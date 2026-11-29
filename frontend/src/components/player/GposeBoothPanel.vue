@@ -34,8 +34,14 @@ const props = withDefaults(
     turnstileSiteKey: string
     /** The booth takes no sign-ups: the dashboard shows it for a gpose still there. */
     closed?: boolean
+    /**
+     * The title's heading level: 4 under the dashboard's section heading, 3 right under
+     * the booth page's own title, so the outline never skips a level. The panel's own
+     * sections sit one below it.
+     */
+    headingLevel?: 3 | 4
   }>(),
-  { visitorName: '', visitorWorld: '', fixedVisitor: false, closed: false },
+  { visitorName: '', visitorWorld: '', fixedVisitor: false, closed: false, headingLevel: 4 },
 )
 
 const emit = defineEmits<{
@@ -51,6 +57,8 @@ const STATUS_BADGE: Record<string, string> = {
   canceled: 'badge--muted',
 }
 
+/** The heading each of the panel's sections takes, one below its title. */
+const sectionHeading = computed(() => `h${props.headingLevel + 1}`)
 const timeslot = computed(() => props.booth.mode === 'timeslot')
 const knownVisitor = computed(
   () => props.fixedVisitor && !!props.visitorName && !!props.visitorWorld,
@@ -146,9 +154,9 @@ async function submit(): Promise<void> {
 
 <template>
   <article :id="`gpose-booth-${booth.id}`" class="gpose-booth-panel card card--padded">
-    <h4 class="gpose-booth-panel-title">
+    <component :is="`h${headingLevel}`" class="gpose-booth-panel-title">
       <font-awesome-icon :icon="['fad', 'camera-retro']" /> {{ booth.title }}
-    </h4>
+    </component>
     <p v-if="booth.stallName" class="text-sm text-muted m-0">
       <font-awesome-icon :icon="['fad', 'store']" /> {{ booth.stallName }}
     </p>
@@ -170,7 +178,7 @@ async function submit(): Promise<void> {
 
     <!-- Where the visitor stands. -->
     <section v-if="signups.length" aria-label="Your sign-ups">
-      <h5 class="section-heading">Your sign-ups</h5>
+      <component :is="sectionHeading" class="section-heading">Your sign-ups</component>
       <ul class="list-rows">
         <li v-for="s in signups" :key="s.id" class="gpose-booth-panel-mine">
           <span>
@@ -203,7 +211,7 @@ async function submit(): Promise<void> {
     <!-- What the booth's gposes look like, ahead of the form they help decide. Each
          opens at full size in a new tab. -->
     <section v-if="booth.examples.length" aria-label="Example gposes">
-      <h5 class="section-heading">Example gposes</h5>
+      <component :is="sectionHeading" class="section-heading">Example gposes</component>
       <ul class="thumb-grid">
         <li v-for="(e, i) in booth.examples" :key="e.id" class="thumb-grid-item">
           <a :href="e.url" target="_blank" rel="noopener">

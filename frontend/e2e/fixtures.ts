@@ -19,6 +19,13 @@ export interface GilLottery {
   addPaidEntry: (characterName: string, tickets: number) => Promise<void>
 }
 
+/** An open gpose booth, as its own page shows it. */
+export interface GposeBooth {
+  id: number
+  title: string
+  description: string
+}
+
 /**
  * The pattern the run's games are played for: the middle row. Its centre is the free
  * space, so the game calls from B, I, G and O only.
@@ -62,9 +69,11 @@ async function body<T>(response: Promise<APIResponse>): Promise<T> {
  * - `raffle`: an open raffle, removed again after the test.
  * - `gilLottery`: an open ticket lottery, seeded with 100,000 gil and selling tickets at
  *   10,000, removed again after the test.
+ * - `gposeBooth`: an open basic booth taking five sign-ups for a Solo gpose at 5,000 gil,
+ *   removed again after the test.
  */
 export const test = base.extend<
-  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery },
+  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery; gposeBooth: GposeBooth },
   { staff: APIRequestContext }
 >({
   staff: [
@@ -162,6 +171,33 @@ export const test = base.extend<
       },
     })
     await ok(staff.delete(path))
+  },
+
+  gposeBooth: async ({ staff }, use) => {
+    // The site's types are unique by name, so a later test reuses this one.
+    const { types } = await body<{ types: { id: number; name: string }[] }>(
+      staff.get('/api/v1/gpose-types'),
+    )
+    const solo =
+      types.find((t) => t.name === 'Solo') ??
+      (await body<{ id: number }>(staff.post('/api/v1/gpose-types', { data: { name: 'Solo' } })))
+    const booth = await body<GposeBooth>(
+      staff.post('/api/v1/gpose-booths', {
+        data: {
+          title: 'Lantern Gpose',
+          description: 'A portrait under the festival lanterns.',
+          mode: 'basic',
+          maxSignups: 5,
+          maxWaitlist: 2,
+          perPerson: 1,
+          slotStep: 15,
+          types: [{ typeId: solo.id, price: 5000 }],
+          windows: [],
+        },
+      }),
+    )
+    await use(booth)
+    await ok(staff.delete(`/api/v1/gpose-booths/${String(booth.id)}`))
   },
 })
 

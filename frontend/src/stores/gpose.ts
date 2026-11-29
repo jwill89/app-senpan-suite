@@ -138,6 +138,26 @@ export function gposeBoothForm(b: GposeBooth): GposeBoothForm {
   }
 }
 
+/**
+ * A new booth's form seeded from an existing one: its wording, mode, limits and the
+ * types it offers at their prices and lengths, with a new id and "(Copy)" on the title.
+ * A copy is almost always next festival's, so its open times are dropped (a timeslot
+ * copy needs its own) and so is its festival link, which would file it under the
+ * finished one. Its example gposes stay with the original: they are files that booth
+ * owns.
+ */
+export function copyGposeBoothForm(b: GposeBooth): GposeBoothForm {
+  return {
+    ...gposeBoothForm(b),
+    id: 0,
+    title: `${b.title} (Copy)`,
+    windows: [],
+    festivalMapId: null,
+    occupantId: null,
+    examples: [],
+  }
+}
+
 /** How many example gposes the form's booth will show once saved. */
 export function gposeExampleCount(f: GposeBoothForm): number {
   return f.examples.length + f.addedExamples.length
@@ -364,6 +384,11 @@ export const useGposeStore = defineStore('gpose', () => {
     boothForm.value = gposeBoothForm(b)
   }
 
+  /** Opens the create form seeded from a booth (see copyGposeBoothForm). */
+  function copyBoothForm(b: GposeBooth): void {
+    boothForm.value = copyGposeBoothForm(b)
+  }
+
   function cancelBoothForm(): void {
     boothForm.value = null
   }
@@ -508,12 +533,9 @@ export const useGposeStore = defineStore('gpose', () => {
     }
   }
 
-  /**
-   * Closes (after asking) or reopens a booth: the one given, from the list, or else
-   * the one open on its detail screen.
-   */
-  async function setBoothClosed(closed: boolean, target?: GposeBooth): Promise<void> {
-    const b = target ?? selectedBooth.value
+  /** Closes (after asking) or reopens the booth open on its detail screen. */
+  async function setBoothClosed(closed: boolean): Promise<void> {
+    const b = selectedBooth.value
     if (!b) {
       return
     }
@@ -861,6 +883,7 @@ export const useGposeStore = defineStore('gpose', () => {
     viewBooth,
     newBoothForm,
     editBoothForm,
+    copyBoothForm,
     cancelBoothForm,
     saveBooth,
     setBoothClosed,

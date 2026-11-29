@@ -26,6 +26,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }))
 
 import {
+  copyGposeBoothForm,
   emptyGposeBoothForm,
   formatGposeSlot,
   gposeBoothForm,
@@ -105,6 +106,24 @@ describe('gpose helpers', () => {
     expect(sent.types[0]?.minutes).toBe(0)
     expect(sent.occupantId).toBeNull()
     expect(emptyGposeBoothForm().mode).toBe('basic')
+  })
+
+  it('copies a booth as a new one, without its dates, festival or examples', () => {
+    const copy = copyGposeBoothForm(
+      booth({ examples: [{ id: 4, url: 'https://apps.example/images/gpose_examples/a.png' }] }),
+    )
+    expect(copy.id).toBe(0)
+    expect(copy.title).toBe('Lantern Gpose (Copy)')
+    // What it offers, and at what price and length, carries over.
+    expect(copy.mode).toBe('timeslot')
+    expect(copy.maxWaitlist).toBe(2)
+    expect(copy.types).toEqual([{ typeId: 1, price: 5000, minutes: 30 }])
+    // Last festival's open times and stall don't.
+    expect(copy.windows).toEqual([])
+    expect(copy.festivalMapId).toBeNull()
+    expect(copy.occupantId).toBeNull()
+    // Its example gposes are the original booth's files.
+    expect(copy.examples).toEqual([])
   })
 
   it('words prices, slots and where a sign-up stands', () => {

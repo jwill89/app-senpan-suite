@@ -1,17 +1,19 @@
 <script setup lang="ts">
 /**
- * Admin Gpose Booth manager, in the standard manager model:
+ * Admin Gpose Booth manager, in the manager model the Raffles page uses:
  *
- *   - list: the open booths, then the closed ones, each with its counts and its
- *     Sign-ups (or View), Edit and Close (or Reopen) buttons.
- *   - detail: one booth's sign-ups. A basic booth lists who is in line in the order
+ *   - list: "Current Booths" (every open one) as cards with their mode, counts and
+ *     festival, then a searchable, paginated "Closed Booths" table with a Copy action
+ *     that seeds a new booth from a past one.
+ *   - detail: one booth's sign-ups, under Edit, Duplicate, Close (or Reopen) and
+ *     Delete. A basic booth lists who is in line in the order
  *     they signed up, with Call (alerts the person on their dashboard and booth page),
  *     Complete, No-Show and Cancel; a timeslot booth lists its bookings by time with
  *     Complete, No-Show and Cancel, and the waitlist with the times each one's shoot
  *     fits now - a no-show's freed slot among them. Finished ones can be undone, and a
  *     completed one takes its gpose: uploaded here, the visitor views and downloads it
  *     on their festival dashboard and the booth page for a day, then it is deleted.
- *   - form: the create/edit form (GposeBoothFormTab).
+ *   - form: the create/edit/copy form (GposeBoothFormTab).
  *   - types: the site's list of gpose types (Solo, Couple, Group...).
  *
  * All state and actions come from the gpose store.
@@ -21,8 +23,14 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
+import SearchInput from '@/components/common/ui/SearchInput.vue'
 import ListRow from '@/components/common/ui/ListRow.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
+import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
+import DataTable, {
+  type DataColumn,
+  type DataTableView,
+} from '@/components/common/ui/DataTable.vue'
+import PaginationBar from '@/components/common/ui/PaginationBar.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
 import GposeBoothFormTab from './GposeBoothFormTab.vue'
 import { formatGposeSlot, formatGposeTime, gposePriceLabel, useGposeStore } from '@/stores/gpose'
@@ -61,6 +69,29 @@ function countsLabel(b: GposeBooth): string {
   }
   return parts.join(' - ')
 }
+
+/** The festival a booth is filed under, and its stall; '' for none. */
+function festivalLabel(b: GposeBooth): string {
+  if (!b.festivalMapName) {
+    return ''
+  }
+  return b.stallName ? `${b.festivalMapName} - ${b.stallName}` : b.festivalMapName
+}
+
+// -- Closed-booth table ------------------------------------------------------------
+
+const closedColumns: DataColumn[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'mode', label: 'Mode' },
+  { key: 'signups', label: 'Sign-ups' },
+  { key: 'festival', label: 'Festival' },
+  { key: 'actions', label: '', align: 'right' },
+]
+const closedSearch = ref('')
+const closedPage = ref(1)
+const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
+const closedMatches = (b: GposeBooth, q: string): boolean =>
+  [b.title, b.festivalMapName, b.stallName].some((s) => s.toLowerCase().includes(q))
 
 // -- The sign-up tables ------------------------------------------------------------
 
@@ -181,11 +212,16 @@ function editSelected(): void {
     screen.value = 'form'
   }
 }
-/** Edits a booth from the list: a list row carries no types, open times or examples. */
-async function editFromList(b: GposeBooth): Promise<void> {
+/**
+ * Opens the create form seeded from a booth (see copyGposeBoothForm), from the detail
+ * screen or a closed table row. The whole booth is read first: a list row carries no
+ * types, and the detail screen may not have finished reading them. The copy is a new
+ * booth, so the form goes back to the list.
+ */
+async function copyBooth(b: GposeBooth): Promise<void> {
   await gpose.loadBoothDetail(b.id)
   if (gpose.selectedBooth?.id === b.id) {
-    gpose.editBoothForm(gpose.selectedBooth)
+    gpose.copyBoothForm(gpose.selectedBooth)
     formFrom.value = 'list'
     screen.value = 'form'
   }
@@ -322,6 +358,14 @@ async function saveRename(): Promise<void> {
       <div class="flex-toolbar flex-end mb-16">
         <button type="button" class="btn-confirm btn-sm" @click="editSelected">
           <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
+        </button>
+        <button
+          type="button"
+          class="btn-view btn-sm"
+          title="Start a new booth pre-filled from this one"
+          @click="copyBooth(booth)"
+        >
+          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
         <button type="button" class="btn-caution btn-sm" @click="gpose.setBoothClosed(isOpen)">
           <font-awesome-icon :icon="['fas', isOpen ? 'lock' : 'rotate']" />
@@ -620,78 +664,108 @@ async function saveRename(): Promise<void> {
       />
       <template v-else>
         <h4 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'camera-retro']" /> Open Booths
+          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Current Booths
         </h4>
-        <div v-if="gpose.openBooths.length" class="list-rows">
-          <ListRow v-for="b in gpose.openBooths" :key="b.id">
-            <h4 class="list-row__title">{{ b.title }}</h4>
-            <p class="list-row__meta list-row__meta--inline">
-              <span class="badge badge--accent">{{ modeLabel(b) }}</span>
-            </p>
-            <p class="text-sm text-muted list-row__meta">
-              {{ countsLabel(b) }}
-              <template v-if="b.festivalMapName"> - {{ b.festivalMapName }}</template>
-            </p>
-            <template #actions>
-              <button type="button" class="btn-view btn-sm" @click="openBooth(b)">
-                <font-awesome-icon :icon="['fas', 'eye']" /> Sign-ups
-              </button>
-              <button
-                type="button"
-                class="btn-confirm btn-sm"
-                :aria-label="`Edit ${b.title}`"
-                @click="editFromList(b)"
-              >
-                <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-              </button>
-              <button
-                type="button"
-                class="btn-caution btn-sm"
-                :aria-label="`Close ${b.title}`"
-                @click="gpose.setBoothClosed(true, b)"
-              >
-                <font-awesome-icon :icon="['fas', 'lock']" /> Close
-              </button>
-            </template>
-          </ListRow>
-        </div>
-        <EmptyState v-else text="No open booths." />
-
-        <template v-if="gpose.closedBooths.length">
-          <h4 class="section-heading mt-20">
-            <font-awesome-icon :icon="['fad', 'lock']" /> Closed Booths
-          </h4>
-          <div class="list-rows">
-            <ListRow v-for="b in gpose.closedBooths" :key="b.id">
-              <h4 class="list-row__title">{{ b.title }}</h4>
-              <p class="list-row__meta list-row__meta--inline">
-                <span class="badge badge--muted">{{ modeLabel(b) }}</span>
+        <div v-if="gpose.openBooths.length" class="card-grid">
+          <div
+            v-for="b in gpose.openBooths"
+            :key="b.id"
+            class="media-card"
+            role="button"
+            tabindex="0"
+            @click="openBooth(b)"
+            @keydown.enter="openBooth(b)"
+            @keydown.space.prevent="openBooth(b)"
+          >
+            <div class="media-card-body">
+              <span class="badge badge--accent mb-8">{{ modeLabel(b) }}</span>
+              <h3>{{ b.title }}</h3>
+              <p class="text-sm text-muted">{{ countsLabel(b) }}</p>
+              <p v-if="festivalLabel(b)" class="text-sm text-muted">
+                <font-awesome-icon :icon="['fad', 'store']" /> {{ festivalLabel(b) }}
               </p>
-              <p class="text-sm text-muted list-row__meta">{{ countsLabel(b) }}</p>
-              <template #actions>
-                <button type="button" class="btn-view btn-sm" @click="openBooth(b)">
-                  <font-awesome-icon :icon="['fas', 'eye']" /> View
-                </button>
-                <button
-                  type="button"
-                  class="btn-confirm btn-sm"
-                  :aria-label="`Edit ${b.title}`"
-                  @click="editFromList(b)"
-                >
-                  <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-                </button>
-                <button
-                  type="button"
-                  class="btn-caution btn-sm"
-                  :aria-label="`Reopen ${b.title}`"
-                  @click="gpose.setBoothClosed(false, b)"
-                >
-                  <font-awesome-icon :icon="['fas', 'rotate']" /> Reopen
-                </button>
-              </template>
-            </ListRow>
+            </div>
           </div>
+        </div>
+        <EmptyState v-else text="No current booths." />
+
+        <h4 class="section-heading mt-20">
+          <font-awesome-icon :icon="['fad', 'lock']" /> Closed Booths
+        </h4>
+        <template v-if="gpose.closedBooths.length">
+          <DataTableToolbar
+            :count="closedView.total"
+            :total="gpose.closedBooths.length"
+            noun="closed booth"
+          >
+            <template #search>
+              <SearchInput
+                v-model="closedSearch"
+                placeholder="Search closed booths..."
+                aria-label="Search closed booths"
+              />
+            </template>
+          </DataTableToolbar>
+          <DataTable
+            v-model:page="closedPage"
+            :columns="closedColumns"
+            :rows="gpose.closedBooths"
+            row-key="id"
+            :filter="closedSearch"
+            :filter-fn="closedMatches"
+            :page-size="10"
+            @update:view="closedView = $event"
+          >
+            <template #cell-title="{ row }">{{ row.title }}</template>
+            <template #cell-mode="{ row }">{{ modeLabel(row) }}</template>
+            <template #cell-signups="{ row }">
+              <span class="text-sm">{{ countsLabel(row) }}</span>
+            </template>
+            <template #cell-festival="{ row }">{{ festivalLabel(row) || '-' }}</template>
+            <template #cell-actions="{ row }">
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="btn-view btn-sm"
+                  :aria-label="`View ${row.title}`"
+                  title="View"
+                  @click="openBooth(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'eye']" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-view btn-sm"
+                  :aria-label="`Copy ${row.title} to a new booth`"
+                  title="Copy to new booth"
+                  @click="copyBooth(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'copy']" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-danger btn-sm"
+                  :aria-label="`Delete ${row.title}`"
+                  title="Delete"
+                  @click="gpose.deleteBooth(row.id)"
+                >
+                  <font-awesome-icon :icon="['fas', 'trash']" />
+                </button>
+              </div>
+            </template>
+            <template #empty>
+              <EmptyState text="No closed booths match your search." />
+            </template>
+          </DataTable>
+          <PaginationBar
+            v-if="closedView.totalPages > 1"
+            class="mt-12"
+            :page="closedPage"
+            :total-pages="closedView.totalPages"
+            @go="(p: number) => (closedPage = p)"
+          />
         </template>
+        <EmptyState v-else text="No closed booths yet." />
       </template>
     </ManagerView>
   </div>

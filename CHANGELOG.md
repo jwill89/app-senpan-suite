@@ -18,6 +18,15 @@ The app's major version rises for a breaking change to the JSON API or the live 
 - The pot updates live on the lottery's page and on its festival's dashboard, and a stall running one links to it from the festival map.
 - Staff pick a winner, pick another if they aren't there to claim it, and confirm them; the winner is only shown publicly once confirmed, and confirming closes the lottery.
 
+### Changed
+
+- Gpose Booth (admin): the page now works like the Raffles page. Open booths show as cards that open their sign-ups, and closed booths are listed in a table you can search, with View, Copy and Delete.
+- Gpose Booth (admin): a booth can be duplicated, from its own screen or the closed table, to start a new one with the same types, prices and limits. The copy leaves out its open times, its festival and its example gposes.
+
+### Fixed
+
+- Gpose Booth: on a booth's own page, the booth's headings now follow the page title without skipping a level, so screen readers get a correct outline.
+
 ## [5.9.0] - 2026-11-29
 
 ### Added

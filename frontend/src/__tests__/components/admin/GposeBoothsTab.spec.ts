@@ -73,6 +73,8 @@ function signup(over: Partial<GposeSignup>): GposeSignup {
 }
 
 let signups: GposeSignup[] = []
+/** What the list read answers; the whole-booth read answers the one asked for. */
+let booths: GposeBooth[] = []
 
 /** Opens the booth's sign-ups from the list, the way staff do. */
 async function openBooth(): Promise<VueWrapper> {
@@ -80,7 +82,7 @@ async function openBooth(): Promise<VueWrapper> {
   await useGposeStore().loadBooths()
   const wrapper = mount(GposeBoothsTab, { attachTo: document.body })
   await flushPromises()
-  await wrapper.find('.list-row button.btn-view').trigger('click')
+  await wrapper.get('.media-card').trigger('click')
   await flushPromises()
   return wrapper
 }
@@ -103,12 +105,14 @@ beforeEach(() => {
     signup({ id: 9, characterName: 'Bo', photoUrl: SHOT, photoExpiresAt: '2026-08-02T18:00:00Z' }),
     signup({ id: 10, characterName: 'Cy', status: 'no_show' }),
   ]
-  api.GET.mockImplementation(async (path: string) =>
+  booths = [booth]
+  api.GET.mockImplementation(async (path: string, opts?: { params?: { path?: { id?: number } } }) =>
     ok(
       path === '/gpose-booths'
-        ? { booths: [booth] }
+        ? // A list row carries no types or open times: the whole booth does.
+          { booths: booths.map((b) => ({ ...b, types: [], windows: [] })) }
         : path === '/gpose-booths/{id}'
-          ? booth
+          ? (booths.find((b) => b.id === opts?.params?.path?.id) ?? booth)
           : { signups },
     ),
   )
@@ -161,39 +165,167 @@ describe("a finished sign-up's gpose", () => {
   })
 })
 
+const closedBooth: GposeBooth = {
+  ...booth,
+  id: 4,
+  title: 'Spring Gpose',
+  mode: 'timeslot',
+  maxSignups: 0,
+  status: 'closed',
+  festivalMapId: 7,
+  festivalMapName: 'Obon',
+  occupantId: 11,
+  stallName: 'Tea Bar',
+  types: [{ typeId: 1, name: 'Solo', price: 5000, minutes: 30 }],
+  windows: [{ startAt: '2026-04-01T18:00:00Z', endAt: '2026-04-01T20:00:00Z' }],
+  bookedCount: 6,
+}
+
+/** Mounts the tab on its list, with the form stubbed. */
+async function mountList(): Promise<VueWrapper> {
+  // The admin shell loads the booths when the tab opens; the tab only shows them.
+  await useGposeStore().loadBooths()
+  const wrapper = mount(GposeBoothsTab, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        GposeBoothFormTab: {
+          name: 'GposeBoothFormTab',
+          emits: ['saved', 'cancel'],
+          template: '<div class="booth-form-stub" />',
+        },
+      },
+    },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+/** The whole-booth reads made, by booth id. */
+function boothReads(): unknown[] {
+  return api.GET.mock.calls
+    .filter((c) => c[0] === '/gpose-booths/{id}')
+    .map((c) => (c[1] as { params: { path: { id: number } } }).params.path.id)
+}
+
 describe('the booth list', () => {
-  it('offers Sign-ups, Edit and Close on each open booth, under a spaced title', async () => {
+  beforeEach(() => {
     vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
-    await useGposeStore().loadBooths()
-    const wrapper = mount(GposeBoothsTab, {
-      attachTo: document.body,
-      global: { stubs: { GposeBoothFormTab: { template: '<div class="booth-form-stub" />' } } },
-    })
+    booths = [booth, closedBooth]
+  })
+
+  it('shows each open booth as a card that opens its sign-ups', async () => {
+    const wrapper = await mountList()
+    const cards = wrapper.findAll('.card-grid .media-card')
+    expect(cards).toHaveLength(1)
+    const card = cards[0]!
+    expect(card.get('h3').text()).toBe('Lantern Gpose')
+    expect(card.get('.badge').text()).toBe('Basic')
+    expect(card.text()).toContain('2 of 5 places taken')
+    expect(await axeFindings(wrapper.element)).toEqual([])
+
+    await card.trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    const row = wrapper.get('.list-row')
-    expect(row.get('h4.list-row__title').text()).toBe('Lantern Gpose')
-    // The mode sits on a line of its own beneath the title, not jammed against it.
-    expect(row.get('.list-row__meta .badge').text()).toBe('Basic')
-    expect(row.findAll('.list-row__actions button').map((b) => b.text())).toEqual([
-      'Sign-ups',
+    expect(wrapper.find('.card-grid').exists()).toBe(false)
+    expect(boothReads()).toEqual([3])
+    expect(api.GET.mock.calls.some((c) => c[0] === '/gpose-booths/{id}/signups')).toBe(true)
+    // The detail's toolbar, in the Raffles page's order.
+    expect(wrapper.findAll('.flex-toolbar.flex-end button').map((b) => b.text())).toEqual([
       'Edit',
+      'Duplicate',
       'Close',
+      'Delete',
+    ])
+    wrapper.unmount()
+  })
+
+  it('lists the closed booths in a table that searches them', async () => {
+    const wrapper = await mountList()
+    const row = rowOf(wrapper, 'Spring Gpose')
+    expect(row.text()).toContain('Timeslot')
+    expect(row.text()).toContain('6 booked')
+    expect(row.text()).toContain('Obon - Tea Bar')
+    expect(row.findAll('.row-actions button').map((b) => b.attributes('aria-label'))).toEqual([
+      'View Spring Gpose',
+      'Copy Spring Gpose to a new booth',
+      'Delete Spring Gpose',
     ])
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    // Close asks, then closes this booth.
+    const search = wrapper.get('input[aria-label="Search closed booths"]')
+    await search.setValue('lantern')
+    expect(wrapper.text()).toContain('No closed booths match your search.')
+    // The festival and stall are searched as well as the title.
+    await search.setValue('tea bar')
+    expect(rowOf(wrapper, 'Spring Gpose').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('copies a closed booth into a new one, read whole, without its dates or festival', async () => {
+    const wrapper = await mountList()
+    await rowOf(wrapper, 'Spring Gpose')
+      .get('button[aria-label="Copy Spring Gpose to a new booth"]')
+      .trigger('click')
+    await flushPromises()
+    expect(boothReads()).toEqual([4])
+    expect(wrapper.find('.booth-form-stub').exists()).toBe(true)
+    const form = useGposeStore().boothForm
+    expect(form?.id).toBe(0)
+    expect(form?.title).toBe('Spring Gpose (Copy)')
+    expect(form?.types).toEqual([{ typeId: 1, price: 5000, minutes: 30 }])
+    expect(form?.windows).toEqual([])
+    expect(form?.festivalMapId).toBeNull()
+    expect(form?.occupantId).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('deletes a closed booth after asking', async () => {
+    const wrapper = await mountList()
+    api.DELETE.mockResolvedValueOnce({ data: null, response: new Response(null, { status: 204 }) })
+    await rowOf(wrapper, 'Spring Gpose')
+      .get('button[aria-label="Delete Spring Gpose"]')
+      .trigger('click')
+    await flushPromises()
+    expect(api.DELETE.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}')
+    expect(api.DELETE.mock.calls[0]?.[1]).toEqual({ params: { path: { id: 4 } } })
+    expect(wrapper.findAll('tr').some((tr) => tr.text().includes('Spring Gpose'))).toBe(false)
+    expect(wrapper.text()).toContain('No closed booths yet.')
+    wrapper.unmount()
+  })
+})
+
+describe("a booth's detail toolbar", () => {
+  beforeEach(() => {
+    vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
+  })
+
+  it('duplicates the booth into a new one that goes back to the list', async () => {
+    const wrapper = await mountList()
+    await wrapper.get('.media-card').trigger('click')
+    await flushPromises()
+    await wrapper.get('button[title="Start a new booth pre-filled from this one"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.booth-form-stub').exists()).toBe(true)
+    expect(useGposeStore().boothForm).toMatchObject({ id: 0, title: 'Lantern Gpose (Copy)' })
+
+    // Saving or cancelling the copy lands on the list, not the original's detail.
+    wrapper.getComponent({ name: 'GposeBoothFormTab' }).vm.$emit('cancel')
+    await flushPromises()
+    expect(wrapper.find('.card-grid').exists()).toBe(true)
+    expect(useGposeStore().selectedBooth).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('closes the booth after asking', async () => {
+    const wrapper = await mountList()
+    await wrapper.get('.media-card').trigger('click')
+    await flushPromises()
     api.POST.mockResolvedValueOnce(ok({ ...booth, status: 'closed' }))
-    await row.get('button[aria-label="Close Lantern Gpose"]').trigger('click')
+    const close = wrapper.findAll('.flex-toolbar.flex-end button').find((b) => b.text() === 'Close')
+    await close?.trigger('click')
     await flushPromises()
     expect(api.POST.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/close')
     expect(api.POST.mock.calls[0]?.[1]).toEqual({ params: { path: { id: 3 } } })
-
-    // Edit reads the whole booth first: a list row carries no types or examples.
-    await wrapper.get('button[aria-label="Edit Lantern Gpose"]').trigger('click')
-    await flushPromises()
-    expect(api.GET.mock.calls.some((c) => c[0] === '/gpose-booths/{id}')).toBe(true)
-    expect(wrapper.find('.booth-form-stub').exists()).toBe(true)
-    expect(useGposeStore().boothForm?.types).toEqual([{ typeId: 1, price: 0, minutes: 15 }])
     wrapper.unmount()
   })
 })

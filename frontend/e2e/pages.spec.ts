@@ -107,3 +107,24 @@ test('/gil-lotteries/:id shows the pot, moves it live as payments land, and pass
   await expect(pot).toContainText('120,000 gil')
   await expect(pot).toContainText('72,000 gil')
 })
+
+test('/gpose-booths/:id shows the booth, takes a sign-up, and passes axe', async ({
+  page,
+  gposeBooth,
+}) => {
+  await page.goto(`/gpose-booths/${String(gposeBooth.id)}`)
+  // The page's title and the booth panel's both carry its name, one level apart.
+  await expect(page.getByRole('heading', { level: 2, name: title(gposeBooth.title) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: gposeBooth.title })).toBeVisible()
+  await expect(page.getByText(gposeBooth.description)).toBeVisible()
+  await expect(page.getByText('5 of 5 places left')).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+
+  // Signed up, the visitor's place shows under a heading of its own, one level below.
+  await page.getByRole('textbox', { name: 'Character name' }).fill(PLAYER)
+  await page.getByRole('combobox', { name: 'World' }).selectOption('Balmung')
+  await page.getByRole('button', { name: 'Sign up' }).click()
+  await expect(page.getByRole('heading', { level: 4, name: 'Your sign-ups' })).toBeVisible()
+  await expect(page.getByText('#1 in line')).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+})

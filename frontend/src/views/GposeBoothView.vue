@@ -128,6 +128,7 @@ async function onSignedUp(_s: PublicGposeSignup, n: string, w: string): Promise<
           :visitor-name="name"
           :visitor-world="world"
           :turnstile-site-key="turnstileSiteKey"
+          :heading-level="3"
           @signed-up="onSignedUp"
         />
       </template>

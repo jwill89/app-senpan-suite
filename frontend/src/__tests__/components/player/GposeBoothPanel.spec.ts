@@ -193,6 +193,23 @@ describe('GposeBoothPanel', () => {
     wrapper.unmount()
   })
 
+  it('sets its title at the level the page asks for, its sections one below', async () => {
+    const examples = [{ id: 1, url: 'https://apps.example/images/gpose_examples/a.png' }]
+    const levels = (w: ReturnType<typeof mountPanel>) =>
+      w.findAll('h3, h4, h5').map((h) => `${h.element.tagName} ${h.text()}`)
+
+    // Under the festival dashboard's section heading.
+    const dashboard = mountPanel({ booth: booth({ examples }), signups: [signup()] })
+    expect(levels(dashboard)).toEqual(['H4 Lantern Gpose', 'H5 Your sign-ups', 'H5 Example gposes'])
+    dashboard.unmount()
+
+    // Right under the booth page's own title.
+    const page = mountPanel({ booth: booth({ examples }), signups: [signup()], headingLevel: 3 })
+    expect(levels(page)).toEqual(['H3 Lantern Gpose', 'H4 Your sign-ups', 'H4 Example gposes'])
+    expect(await axeFindings(page.element)).toEqual([])
+    page.unmount()
+  })
+
   it('shows no examples section for a booth without any', () => {
     const wrapper = mountPanel()
     expect(wrapper.find('section[aria-label="Example gposes"]').exists()).toBe(false)
