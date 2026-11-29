@@ -10,6 +10,8 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-11-29
+
 ### Added
 
 - Gil Lottery (Festival): run a lottery for a pot of gil. Each one has a title, a running period, the seed gil the venue starts the pot with, and how the pot splits between the winner and the house (the two shares make 100%).
@@ -17,14 +19,19 @@ The app's major version rises for a breaking change to the JSON API or the live 
 - Visitors enter on the lottery's own page, the festival dashboard or the home page's new card while it runs; staff add entries from the Gil Lottery page at any time until it closes. Only what is paid reaches the pot and the draw, so staff record each payment, in full or in part.
 - The pot updates live on the lottery's page and on its festival's dashboard, and a stall running one links to it from the festival map.
 - Staff pick a winner, pick another if they aren't there to claim it, and confirm them; the winner is only shown publicly once confirmed, and confirming closes the lottery.
+- Ema Plaques: the plaque designer has a Brush. Paint in any size and color, transparency included. The paint goes on a layer of its own, which you can move, hide, reorder and erase like a picture.
+- Ema Plaques (admin): click a plaque waiting for review to open it as large as the window allows, and click it again to see its actual pixels, so details the tile shrinks can be checked before approving. Approve and Reject are beside it.
 
 ### Changed
 
+- Every world drop-down lists only the North American and European data centers. Japanese and Oceanian characters can't travel to the venue's data center, so their worlds are no longer offered. An entry already saved with one of those worlds keeps it.
 - Gpose Booth (admin): the page now works like the Raffles page. Open booths show as cards that open their sign-ups, and closed booths are listed in a table you can search, with View, Copy and Delete.
 - Gpose Booth (admin): a booth can be duplicated, from its own screen or the closed table, to start a new one with the same types, prices and limits. The copy leaves out its open times, its festival and its example gposes.
 
 ### Fixed
 
+- The color picker's typed values (HEX, RGBA) were dark gray on a dark background, in the stamp color picker and the theme editor; they now read in the theme's text color.
+- A confirmation opened from inside another dialog, such as closing the plaque designer with unsaved work, showed behind that dialog, and Escape closed the dialog beneath it. The confirmation now shows on top, and Escape closes it first.
 - Gpose Booth: on a booth's own page, the booth's headings now follow the page title without skipping a level, so screen readers get a correct outline.
 
 ## [5.9.0] - 2026-11-29
@@ -723,7 +730,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...HEAD
+[5.10.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...v5.10.0
 [5.9.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...v5.9.0
 [5.8.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.0...v5.8.1
 [5.8.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.7.1...v5.8.0

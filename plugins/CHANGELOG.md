@@ -6,9 +6,11 @@ The plugin keeps its own version, apart from the app's, as Dalamud needs: the fo
 
 ## [Unreleased]
 
+## [4.2.0.0] - 2026-11-29
+
 ### Added
 
-- Gil Lottery page (Festival): pick a lottery and see its pot and how it splits, add entrants (tickets, or gil in a single-entry lottery, with the nearby-players picker), record payments in full or in part, remove an entry, and pick, pick again or confirm the winner. Lotteries are made on the website. Needs the app release that adds Gil Lotteries.
+- Gil Lottery page (Festival): pick a lottery and see its pot and how it splits, add entrants (tickets, or gil in a single-entry lottery, with the nearby-players picker), record payments in full or in part, remove an entry, and pick, pick again or confirm the winner. Lotteries are made on the website. Needs app 5.10.0.
 
 ## [4.1.0.0] - 2026-11-27
 
@@ -264,7 +266,8 @@ The plugin keeps its own version, apart from the app's, as Dalamud needs: the fo
 
 - Initial Dalamud plugin (Senpan Companion): operate bingo and raffle features from within the game, authenticated by a personal access token.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.1.0.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.2.0.0...HEAD
+[4.2.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.1.0.0...Plugin-v4.2.0.0
 [4.1.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.0.0.0...Plugin-v4.1.0.0
 [4.0.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v3.9.1.0...Plugin-v4.0.0.0
 [3.9.1.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v3.9.0.0...Plugin-v3.9.1.0

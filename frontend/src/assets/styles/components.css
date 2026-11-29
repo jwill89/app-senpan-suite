@@ -118,7 +118,9 @@
    5. MODALS - Overlay + dialog box (card preview, winner verify)
    ================================================================ */
 
-/* Fullscreen semi-transparent overlay */
+/* Fullscreen semi-transparent overlay. A dialog opened over another paints above
+   it whatever their order in the page: ModalOverlay sets `--modal-depth`, its
+   place in the stack of open dialogs. */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -126,7 +128,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 500;
+  z-index: calc(500 + var(--modal-depth, 0));
 }
 
 /* Centered modal content box */
@@ -159,6 +161,105 @@
 /* Centered confirm dialogs put the buttons in the middle */
 .modal-overlay__box.modal-overlay__box--centered .confirm-modal__btns {
   justify-content: center;
+}
+
+/* A picture as large as the window allows (ImageLightbox.vue): the frame takes
+   the box's height and scrolls when the picture is shown at its actual size. */
+.image-lightbox .modal-overlay__box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 96vw;
+  max-width: 96vw;
+  height: 94dvh;
+  max-height: 94dvh;
+  padding: 12px;
+}
+
+.image-lightbox__frame {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel-raised-bg);
+  border-radius: var(--radius-media);
+}
+
+/* The picture is the zoom control, so it wears no button chrome, and it doesn't
+   shrink when pressed the way a button does. */
+.image-lightbox__zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.image-lightbox__zoom:active {
+  transform: none;
+}
+
+.image-lightbox__zoom:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: -2px;
+}
+
+.image-lightbox__frame--actual .image-lightbox__zoom {
+  width: max-content;
+  height: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  cursor: zoom-out;
+}
+
+/* Fitted, the picture fills the frame either way it can, a small one enlarged. */
+.image-lightbox__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-lightbox__frame--actual .image-lightbox__image {
+  width: auto;
+  height: auto;
+}
+
+.image-lightbox__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.image-lightbox__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* A thumbnail that opens its picture larger: the picture is the button, so it
+   wears no button chrome and shows it can be opened with a keyline on hover. */
+.zoom-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--radius-media);
+  background: none;
+  cursor: zoom-in;
+}
+
+.zoom-thumb:active {
+  transform: none;
+}
+
+.zoom-thumb:hover,
+.zoom-thumb:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
 }
 
 /* A secret shown once to be copied - an access token, a sign-up link: the value in

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Ema designer: decorate a wooden wishing plaque right on the site. Pictures and
- * text sit on layers over the plaque template; they move, resize and turn with
- * handles (mouse or touch), an eraser rubs out the parts of a layer that aren't
- * wanted, and the result comes out as a PNG.
+ * Ema designer: decorate a wooden wishing plaque right on the site. Pictures,
+ * text and paint sit on layers over the plaque template; they move, resize and
+ * turn with handles (mouse or touch), a brush paints in any size and color (alpha
+ * included) on layers of its own, an eraser rubs out the parts of a layer that
+ * aren't wanted, and the result comes out as a PNG.
  *
  * Contract (the parent shows this full-screen in a modal):
  *   - `templateSrc`: same-origin URL of the transparent plaque PNG;
@@ -15,9 +16,9 @@
  *   backdrop), so every way out asks the same question.
  *
  * State lives here and only here: `layers` (bottom first) plus an undo history of
- * serialized snapshots of it, eraser strokes included. The canvas (emaStage.ts) is
- * handed every new version and reports back what the pointer did; it keeps no
- * design state of its own. Picture pixels stay out of the
+ * serialized snapshots of it, brush and eraser strokes included. The canvas
+ * (emaStage.ts) is handed every new version and reports back what the pointer
+ * did; it keeps no design state of its own. Picture pixels stay out of the
  * history - a layer names its upload by `assetId`, and uploads are kept for the
  * life of the designer so an undone delete can find them again.
  */
@@ -31,9 +32,11 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import ColorPicker from '@/components/common/ui/ColorPicker.vue'
 import { FALLBACK_GOOGLE_FONTS } from '@/lib/constants'
 import { triggerDownload } from '@/lib/download'
 import {
+  EMA_PAINT_COLOR,
   type EmaHistory,
   type EmaImageLayer,
   type EmaLayerPatch,
@@ -44,17 +47,20 @@ import {
   downscaleSize,
   fontChoices,
   fontFaceSpec,
+  hasErasing,
   historyPush,
   historyRedo,
   historyUndo,
   isWebSafeFont,
   layerLabel,
   moveLayer,
+  newPaintLayer,
   placementScale,
   removeLayer,
   serializeLayers,
   updateLayer,
   waitForFontFace,
+  withoutErasing,
 } from '@/lib/emaDesigner'
 import { loadGoogleFont } from '@/lib/theme'
 import { nextUid } from '@/lib/uid'
@@ -86,7 +92,12 @@ const layers = shallowRef<EmaLayers>([])
 const history = shallowRef<EmaHistory<string>>(createHistory(serializeLayers([])))
 const selectedId = ref<string | null>(null)
 const tool = ref<EmaTool>('move')
-const brushSize = ref(28)
+// The brush and the eraser keep a size each: a fine brush and a broad eraser
+// are both common, and switching between them shouldn't reset either.
+const eraserSize = ref(28)
+const paintSize = ref(16)
+/** The paint's CSS rgba() color, alpha included. */
+const paintColor = ref(EMA_PAINT_COLOR)
 const keepInside = ref(true)
 const templateState = ref<'loading' | 'ready' | 'error'>('loading')
 const exporting = ref(false)
@@ -112,15 +123,27 @@ const ready = computed(() => templateState.value === 'ready')
 const canFinish = computed(
   () => ready.value && layers.value.some((l) => l.visible) && !props.busy && !exporting.value,
 )
+/** The width the brush ring and the next stroke take: the tool in hand's. */
+const brushSize = computed(() => (tool.value === 'paint' ? paintSize.value : eraserSize.value))
+/** The selected layer's kind as the properties panel names it. */
+const selectedKindLabel = computed(
+  () => ({ image: 'Picture', text: 'Text', paint: 'Paint' })[selected.value?.kind ?? 'image'],
+)
 
 const hint = computed(() => {
   if (!ready.value) {
     return ''
   }
-  if (!layers.value.length) {
-    return 'Add a picture or some text to get started.'
-  }
   const layer = selected.value
+  if (tool.value === 'paint') {
+    if (layer?.kind === 'paint' && layer.visible) {
+      return `Painting on "${layerLabel(layer)}". Undo takes a stroke back.`
+    }
+    return 'Paint on the plaque. Your first stroke starts a new paint layer.'
+  }
+  if (!layers.value.length) {
+    return 'Add a picture or some text, or paint, to get started.'
+  }
   if (tool.value === 'erase') {
     if (!layer) {
       return 'Pick a layer in the list, then rub over the parts you want gone.'
@@ -201,9 +224,14 @@ function remove(id: string): void {
   }
 }
 
+/** Takes back every eraser stroke on the selected layer; its paint stays. */
 function restoreErased(): void {
   if (selected.value) {
-    edit(updateLayer(layers.value, selected.value.id, { strokes: [] }))
+    edit(
+      updateLayer(layers.value, selected.value.id, {
+        strokes: withoutErasing(selected.value.strokes),
+      }),
+    )
   }
 }
 
@@ -213,6 +241,12 @@ const stageEvents: EmaStageEvents = {
     edit(updateLayer(layers.value, id, placement))
   },
   stroke: (id, stroke) => {
+    if (id === null) {
+      const layer = newPaintLayer(`ema-${nextUid()}`, layers.value, stroke)
+      edit([...layers.value, layer])
+      selectedId.value = layer.id
+      return
+    }
     const layer = layers.value.find((l) => l.id === id)
     if (layer) {
       edit(updateLayer(layers.value, id, { strokes: [...layer.strokes, stroke] }))
@@ -413,6 +447,7 @@ watch(layers, (next) => stage?.setLayers(next))
 watch(selectedId, (id) => stage?.select(id))
 watch(tool, (next) => stage?.setTool(next))
 watch(brushSize, (size) => stage?.setBrushSize(size))
+watch(paintColor, (color) => stage?.setBrushColor(color))
 watch(keepInside, (on) => stage?.setClip(on))
 watch(
   () => props.templateSrc,
@@ -574,6 +609,7 @@ onMounted(() => {
     handleFill: token(styles, '--panel-bg'),
   })
   stage.setBrushSize(brushSize.value)
+  stage.setBrushColor(paintColor.value)
   stage.setClip(keepInside.value)
   observer = new ResizeObserver(scheduleFit)
   if (root.value) {
@@ -620,6 +656,15 @@ onBeforeUnmount(() => {
             @click="tool = 'erase'"
           >
             <font-awesome-icon :icon="['fas', 'eraser']" /> Eraser
+          </button>
+          <button
+            type="button"
+            class="toggle-btn"
+            :class="{ 'is-active': tool === 'paint' }"
+            :aria-pressed="tool === 'paint'"
+            @click="tool = 'paint'"
+          >
+            <font-awesome-icon :icon="['fas', 'paintbrush']" /> Brush
           </button>
         </div>
         <div class="ema-toolbar-group">
@@ -672,7 +717,7 @@ onBeforeUnmount(() => {
         <div
           ref="stageEl"
           class="ema-stage"
-          :class="{ 'is-erasing': tool === 'erase' }"
+          :class="{ 'is-brushing': tool !== 'move' }"
           role="img"
           aria-label="Your plaque design"
         />
@@ -693,15 +738,26 @@ onBeforeUnmount(() => {
         <h3 :id="`${uid}-eraser`" class="ema-panel-title">
           <font-awesome-icon :icon="['fad', 'eraser']" /> Eraser
         </h3>
-        <EmaSlider v-model="brushSize" label="Size" :min="4" :max="120" unit=" px" />
+        <EmaSlider v-model="eraserSize" label="Size" :min="4" :max="120" unit=" px" />
         <button
-          v-if="selected?.strokes.length"
+          v-if="selected && hasErasing(selected.strokes)"
           type="button"
           class="btn-caution btn-sm"
           @click="restoreErased"
         >
           Bring back everything erased from this layer
         </button>
+      </section>
+
+      <section v-if="tool === 'paint'" class="subpanel ema-panel" :aria-labelledby="`${uid}-brush`">
+        <h3 :id="`${uid}-brush`" class="ema-panel-title">
+          <font-awesome-icon :icon="['fad', 'paintbrush']" /> Brush
+        </h3>
+        <EmaSlider v-model="paintSize" label="Size" :min="2" :max="120" unit=" px" />
+        <div class="field" role="group" :aria-labelledby="`${uid}-brush-color`">
+          <span :id="`${uid}-brush-color`" class="field-label">Color</span>
+          <ColorPicker :value="paintColor" @change="paintColor = $event.rgba" />
+        </div>
       </section>
 
       <section
@@ -711,7 +767,7 @@ onBeforeUnmount(() => {
       >
         <h3 :id="`${uid}-props`" class="ema-panel-title">
           <font-awesome-icon :icon="['fad', 'sliders']" />
-          {{ selected.kind === 'text' ? 'Text' : 'Picture' }}
+          {{ selectedKindLabel }}
         </h3>
         <EmaPropertiesPanel
           :layer="selected"

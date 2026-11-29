@@ -5,7 +5,7 @@
  * the stack, or delete it. Every change is undoable, so none of them asks first.
  */
 import { computed } from 'vue'
-import { type EmaLayers, isAtEnd, layerLabel, topFirst } from '@/lib/emaDesigner'
+import { type EmaLayer, type EmaLayers, isAtEnd, layerLabel, topFirst } from '@/lib/emaDesigner'
 
 const props = defineProps<{ layers: EmaLayers; selectedId: string | null }>()
 const emit = defineEmits<{
@@ -14,6 +14,13 @@ const emit = defineEmits<{
   move: [id: string, direction: 'up' | 'down']
   remove: [id: string]
 }>()
+
+/** The icon each kind of layer goes by. */
+const KIND_ICONS: Record<EmaLayer['kind'], string> = {
+  image: 'image',
+  text: 'font',
+  paint: 'paintbrush',
+}
 
 const rows = computed(() =>
   topFirst(props.layers).map((layer) => ({
@@ -39,7 +46,7 @@ const rows = computed(() =>
         :aria-pressed="row.layer.id === selectedId"
         @click="emit('select', row.layer.id)"
       >
-        <font-awesome-icon :icon="['fas', row.layer.kind === 'image' ? 'image' : 'font']" />
+        <font-awesome-icon :icon="['fas', KIND_ICONS[row.layer.kind]]" />
         <span class="ema-layer-name">{{ row.label }}</span>
       </button>
       <button

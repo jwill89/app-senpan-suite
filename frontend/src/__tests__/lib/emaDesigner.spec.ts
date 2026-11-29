@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   type Affine,
+  EMA_PAINT_COLOR,
   type EmaImageLayer,
   type EmaLayers,
+  type EmaStroke,
   type EmaTextLayer,
   applyAffine,
+  boundingRect,
   createHistory,
   deserializeLayers,
   downscaleSize,
@@ -13,15 +16,20 @@ import {
   fitScale,
   fontChoices,
   fontFaceSpec,
+  hasErasing,
   historyPush,
   historyRedo,
   historyUndo,
   invertAffine,
   isAtEnd,
+  isPaintStroke,
   konvaFontStyle,
   layerLabel,
   localBrushWidth,
+  minStrokeStep,
   moveLayer,
+  newPaintLayer,
+  nextPaintName,
   placementScale,
   reachableShift,
   removeLayer,
@@ -32,6 +40,7 @@ import {
   topFirst,
   updateLayer,
   waitForFontFace,
+  withoutErasing,
   WEB_SAFE_FONTS,
 } from '@/lib/emaDesigner'
 
@@ -161,6 +170,28 @@ describe('affine helpers', () => {
     expect(roundCoord(12.3456)).toBe(12.3)
     expect(roundCoord(-0.04)).toBe(-0)
   })
+
+  it('takes points less often along a broad stroke', () => {
+    // A fine stroke keeps every bit of the path; a broad one, whose round joins
+    // hide a longer step, records an eighth of its width at a time.
+    expect(minStrokeStep(2)).toBe(0.75)
+    expect(minStrokeStep(80)).toBe(10)
+  })
+})
+
+describe('boundingRect', () => {
+  it('surrounds every rectangle', () => {
+    expect(
+      boundingRect([
+        { x: 10, y: 20, width: 30, height: 40 },
+        { x: -5, y: 50, width: 10, height: 30 },
+      ]),
+    ).toEqual({ x: -5, y: 20, width: 45, height: 60 })
+  })
+
+  it('is empty at the origin for no rectangles', () => {
+    expect(boundingRect([])).toEqual({ x: 0, y: 0, width: 0, height: 0 })
+  })
 })
 
 describe('reachableShift', () => {
@@ -242,6 +273,59 @@ describe('layer edits', () => {
   })
 })
 
+describe('paint', () => {
+  const paint: EmaStroke = { size: 12, points: [1, 2, 3, 4], color: 'rgba(200, 0, 0, 0.5)' }
+  const erase: EmaStroke = { size: 30, points: [2, 2, 3, 3] }
+
+  it('tells paint strokes from eraser strokes', () => {
+    expect(isPaintStroke(paint)).toBe(true)
+    expect(isPaintStroke(erase)).toBe(false)
+    expect(hasErasing([paint])).toBe(false)
+    expect(hasErasing([paint, erase])).toBe(true)
+  })
+
+  it('takes the erasing back and keeps the paint, in order', () => {
+    const later = { ...paint, points: [9, 9, 9, 9] }
+    expect(withoutErasing([paint, erase, later])).toEqual([paint, later])
+  })
+
+  it('makes a paint layer at the plaque origin holding its first stroke', () => {
+    expect(newPaintLayer('p', [image('a')], paint)).toEqual({
+      id: 'p',
+      kind: 'paint',
+      name: 'Paint 1',
+      visible: true,
+      opacity: 1,
+      x: 0,
+      y: 0,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      strokes: [paint],
+    })
+  })
+
+  it('numbers a new paint layer past the highest one, gaps and renames aside', () => {
+    const layers: EmaLayers = [
+      newPaintLayer('p1', [], paint),
+      { ...newPaintLayer('p3', [], paint), name: 'Paint 3' },
+      { ...newPaintLayer('px', [], paint), name: 'Sky' },
+      image('i', 'Paint 9'),
+    ]
+    expect(nextPaintName(layers)).toBe('Paint 4')
+    expect(nextPaintName([])).toBe('Paint 1')
+  })
+
+  it('round-trips paint through a snapshot', () => {
+    const layers: EmaLayers = [{ ...newPaintLayer('p', [], paint), strokes: [paint, erase] }]
+    expect(deserializeLayers(serializeLayers(layers))).toEqual(layers)
+  })
+
+  it('starts the brush in the text ink', () => {
+    expect(EMA_PAINT_COLOR).toBe('rgba(43, 26, 14, 1)')
+  })
+})
+
 describe('layerLabel', () => {
   it('names text by its first non-blank line', () => {
     expect(layerLabel(text('t', '\n  Good luck  \nsecond line'))).toBe('Good luck')
@@ -250,6 +334,13 @@ describe('layerLabel', () => {
   it('falls back when there is nothing to show', () => {
     expect(layerLabel(text('t', '   '))).toBe('Text')
     expect(layerLabel(image('i', ''))).toBe('Picture')
+    expect(layerLabel({ ...newPaintLayer('p', [], { size: 1, points: [] }), name: ' ' })).toBe(
+      'Paint',
+    )
+  })
+
+  it('names a paint layer by its own name', () => {
+    expect(layerLabel(newPaintLayer('p', [], { size: 1, points: [] }))).toBe('Paint 1')
   })
 
   it('shortens a long name', () => {

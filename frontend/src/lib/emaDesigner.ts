@@ -1,7 +1,8 @@
 /**
  * Ema designer - the logic behind `components/player/ema/EmaDesigner.vue` that
  * needs no canvas: the layer model and its edits, the undo history, export and
- * upload sizing, the point conversions the eraser relies on, and the font list.
+ * upload sizing, the point conversions the eraser and the brush rely on, and the
+ * font list.
  *
  * Kept apart from the component because jsdom has no canvas, so Konva cannot run
  * under the test runner. Everything here is plain data in, plain data out.
@@ -19,8 +20,10 @@ export const EMA_EXPORT_MAX_WIDTH = 2048
  * across.
  */
 export const EMA_UPLOAD_MAX_SIDE = 2048
-/** Undo steps kept. Each one is a full snapshot, eraser strokes included. */
+/** Undo steps kept. Each one is a full snapshot, brush and eraser strokes included. */
 export const EMA_HISTORY_LIMIT = 60
+/** The brush's color until the visitor picks one: the text's dark ink. */
+export const EMA_PAINT_COLOR = 'rgba(43, 26, 14, 1)'
 
 /** A width and height in pixels. */
 export interface Size {
@@ -116,7 +119,7 @@ export function affineScale(m: Affine): number {
 }
 
 /**
- * An eraser brush `size` wide on the plaque, as a stroke width in a layer's own
+ * A brush or eraser `size` wide on the plaque, as a stroke width in a layer's own
  * coordinates. The brush is sized in template pixels, so it has to undo both the
  * stage's fit-to-screen scale and the layer's own scale.
  */
@@ -125,8 +128,37 @@ export function localBrushWidth(size: number, stageScale: number, absolute: Affi
   return scale > 0 ? (size * stageScale) / scale : size
 }
 
+/**
+ * How far the pointer has to travel, in a layer's units, before a stroke `width`
+ * wide takes another point. Round joins hide the corners of a step this short,
+ * and every point is kept in each undo step, so a broad stroke needn't record
+ * every pixel it crosses.
+ */
+export function minStrokeStep(width: number): number {
+  return Math.max(0.75, width / 8)
+}
+
 /** A rectangle: its top-left corner and size. */
 export type Rect = Point & Size
+
+/** The smallest rectangle around every one of `rects`; an empty one at 0, 0 for none. */
+export function boundingRect(rects: readonly Rect[]): Rect {
+  const [first, ...rest] = rects
+  if (!first) {
+    return { x: 0, y: 0, width: 0, height: 0 }
+  }
+  let left = first.x
+  let top = first.y
+  let right = first.x + first.width
+  let bottom = first.y + first.height
+  for (const r of rest) {
+    left = Math.min(left, r.x)
+    top = Math.min(top, r.y)
+    right = Math.max(right, r.x + r.width)
+    bottom = Math.max(bottom, r.y + r.height)
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
 
 /**
  * How far to move a layer dropped at `rect` so at least `margin` of it is still
@@ -167,12 +199,32 @@ export function roundCoord(n: number): number {
 
 // -- Layers --------------------------------------------------------------------
 
-/** One eraser stroke, in its layer's own coordinates. */
+/** One brush or eraser stroke, in its layer's own coordinates. */
 export interface EmaStroke {
   /** Stroke width, in the layer's coordinates. */
   size: number
   /** Flat `[x0, y0, x1, y1, ...]`, as Konva's Line takes them. */
   points: number[]
+  /**
+   * A paint stroke's CSS color, alpha included. An eraser stroke has none: it
+   * rubs out whatever its layer drew before it.
+   */
+  color?: string
+}
+
+/** Whether a stroke paints, rather than erases. */
+export function isPaintStroke(stroke: EmaStroke): boolean {
+  return stroke.color !== undefined
+}
+
+/** Whether any of `strokes` rubs something out. */
+export function hasErasing(strokes: readonly EmaStroke[]): boolean {
+  return strokes.some((s) => !isPaintStroke(s))
+}
+
+/** `strokes` with every eraser stroke taken out and the paint kept. */
+export function withoutErasing(strokes: readonly EmaStroke[]): EmaStroke[] {
+  return strokes.filter(isPaintStroke)
 }
 
 export type EmaTextAlign = 'left' | 'center' | 'right'
@@ -212,14 +264,55 @@ export interface EmaTextLayer extends EmaLayerBase {
   align: EmaTextAlign
 }
 
-export type EmaLayer = EmaImageLayer | EmaTextLayer
+/**
+ * Brush strokes on a layer of their own, which moves, hides and erases like any
+ * other. It is made at the plaque's origin at full scale, so its first stroke's
+ * plaque pixels are already its own coordinates.
+ */
+export interface EmaPaintLayer extends EmaLayerBase {
+  kind: 'paint'
+  /** Its name in the layers list: "Paint 1", "Paint 2"... */
+  name: string
+}
+
+export type EmaLayer = EmaImageLayer | EmaTextLayer | EmaPaintLayer
 
 /** Every layer, BOTTOM first: index 0 sits directly on the plaque. */
 export type EmaLayers = readonly EmaLayer[]
 
 /** The fields of a layer that can be patched, whatever its kind. */
 export type EmaLayerPatch = Partial<Omit<EmaImageLayer, 'id' | 'kind'>> &
-  Partial<Omit<EmaTextLayer, 'id' | 'kind'>>
+  Partial<Omit<EmaTextLayer, 'id' | 'kind'>> &
+  Partial<Omit<EmaPaintLayer, 'id' | 'kind'>>
+
+/** The name a new paint layer takes: one past the highest "Paint N" in `layers`. */
+export function nextPaintName(layers: EmaLayers): string {
+  let highest = 0
+  for (const layer of layers) {
+    const n = layer.kind === 'paint' ? /^Paint (\d+)$/.exec(layer.name)?.[1] : undefined
+    if (n) {
+      highest = Math.max(highest, Number(n))
+    }
+  }
+  return `Paint ${highest + 1}`
+}
+
+/** A new paint layer holding its first stroke, drawn in plaque pixels. */
+export function newPaintLayer(id: string, layers: EmaLayers, stroke: EmaStroke): EmaPaintLayer {
+  return {
+    id,
+    kind: 'paint',
+    name: nextPaintName(layers),
+    visible: true,
+    opacity: 1,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    scaleX: 1,
+    scaleY: 1,
+    strokes: [stroke],
+  }
+}
 
 /** `layers` with one layer's fields replaced. Unknown ids leave it unchanged. */
 export function updateLayer(layers: EmaLayers, id: string, patch: EmaLayerPatch): EmaLayers {
@@ -274,7 +367,7 @@ export function layerLabel(layer: EmaLayer, maxLength = 28): string {
     layer.kind === 'text'
       ? (layer.text.split('\n').find((line) => line.trim()) ?? '').trim()
       : layer.name.trim()
-  const fallback = layer.kind === 'text' ? 'Text' : 'Picture'
+  const fallback = { text: 'Text', image: 'Picture', paint: 'Paint' }[layer.kind]
   if (!raw) {
     return fallback
   }

@@ -4,8 +4,9 @@
  *
  * The list shows every board with how many plaques wait for review and how many
  * wait on the artist. A board's page is where staff work: the review queue of
- * plaques designed on the site - each approved one is posted to its day's Discord
- * webhook and its stored image deleted, each rejected one just deleted - the
+ * plaques designed on the site - each opens larger for a closer look, each
+ * approved one is posted to its day's Discord webhook and its stored image
+ * deleted, each rejected one just deleted - the
  * artist's requests, a table by day, and the board's whole plaque record. The
  * board's setup is a Back sub-page (EmaBoardFormTab).
  */
@@ -18,8 +19,10 @@ import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
 import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
+import ImageLightbox from '@/components/common/ImageLightbox.vue'
 import EmaBoardFormTab from './EmaBoardFormTab.vue'
 import EmaRequestPostModal from './EmaRequestPostModal.vue'
+import EmaReviewButtons from './EmaReviewButtons.vue'
 import { useEmaStore } from '@/stores/ema'
 import { useUiStore } from '@/stores/ui'
 import { assetUrl } from '@/lib/assets'
@@ -66,6 +69,18 @@ const posting = ref<EmaPlaque | null>(null)
 const showFinished = ref(false)
 /** The day the requests are narrowed to, or all of them. */
 const requestDay = ref<number | ''>('')
+/** The plaque opened larger from the review queue. */
+const viewingId = ref<number | null>(null)
+/** It stays open only while it waits for review, so a decision closes it. */
+const viewing = computed(
+  () => ema.pendingPlaques.find((p) => p.id === viewingId.value && p.image) ?? null,
+)
+// Approved, rejected or decided at another console: nothing left to look at.
+watch(viewing, (p) => {
+  if (!p) {
+    viewingId.value = null
+  }
+})
 
 /** The requests the table is about: all of them, or only what's left to make. */
 const requestsInScope = computed(() =>
@@ -205,38 +220,42 @@ function copyDashboardLink(): void {
           :key="p.id"
           class="card card--padded ema-review-card"
         >
-          <img
+          <button
             v-if="p.image"
-            :src="assetUrl(p.image)"
-            class="ema-review-image"
-            :alt="`${p.characterName}'s plaque`"
-          />
+            type="button"
+            class="zoom-thumb"
+            :aria-label="`Open ${participantLabel(p.characterName, p.world)}'s plaque larger`"
+            @click="viewingId = p.id"
+          >
+            <img :src="assetUrl(p.image)" class="ema-review-image" alt="" />
+          </button>
           <p class="m-0">
             <strong>{{ participantLabel(p.characterName, p.world) }}</strong>
           </p>
           <p class="text-muted text-sm m-0">{{ p.windowLabel }} - sent {{ when(p.createdAt) }}</p>
-          <div class="form-actions">
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
-              :disabled="ema.reviewing.has(p.id) || p.status === 'posting'"
-              @click="ema.review(p, 'approve')"
-            >
-              <LoadingSpinner v-if="ema.reviewing.has(p.id)" label="Posting..." />
-              <template v-else><font-awesome-icon :icon="['fas', 'check']" /> Approve</template>
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
-              :disabled="ema.reviewing.has(p.id) || p.status === 'posting'"
-              @click="ema.review(p, 'reject')"
-            >
-              <font-awesome-icon :icon="['fas', 'circle-xmark']" /> Reject
-            </button>
-          </div>
+          <EmaReviewButtons :plaque="p" />
         </article>
       </div>
       <EmptyState v-else text="Nothing waiting for review." />
+
+      <!-- One plaque as large as the window allows, to check what a tile shrinks before deciding. -->
+      <ImageLightbox
+        v-if="viewing"
+        :src="assetUrl(viewing.image)"
+        :alt="`${participantLabel(viewing.characterName, viewing.world)}'s plaque`"
+        :label="`${participantLabel(viewing.characterName, viewing.world)}'s plaque`"
+        @close="viewingId = null"
+      >
+        <div>
+          <p class="m-0">
+            <strong>{{ participantLabel(viewing.characterName, viewing.world) }}</strong>
+          </p>
+          <p class="text-muted text-sm m-0">
+            {{ viewing.windowLabel }} - sent {{ when(viewing.createdAt) }}
+          </p>
+        </div>
+        <EmaReviewButtons :plaque="viewing" />
+      </ImageLightbox>
 
       <!-- The artist's requests, by day -->
       <h4 class="section-heading mt-20">

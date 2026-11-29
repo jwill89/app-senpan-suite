@@ -1,18 +1,20 @@
 /**
  * The Konva side of the Ema designer: the canvas, its layers, selection handles,
- * the eraser and the PNG export. EmaDesigner.vue owns the state (the layer list
+ * the brush and the eraser, and the PNG export. EmaDesigner.vue owns the state (the layer list
  * and its undo history) and hands every version of it to `setLayers`; this class
  * draws what it is given and reports back what the visitor did with the pointer,
  * so the component never touches a Konva node and this file never touches Vue.
  *
  * Coordinates: everything is laid out in TEMPLATE pixels - the plaque PNG's own
  * size - and the stage is scaled to fit the screen. A layer's position and size,
- * the eraser brush and the export all use those units, whatever the window does.
+ * the brush and eraser sizes and the export all use those units, whatever the
+ * window does.
  *
  * Three Konva layers, each its own canvas:
  *   - `base`: the plaque template, never editable;
- *   - `design`: one Group per visitor layer, then the "keep inside" clip;
- *   - `ui`: the selection handles and the eraser ring, left out of the export.
+ *   - `design`: one Group per visitor layer, the stroke that is starting a new
+ *     paint layer, then the "keep inside" clip;
+ *   - `ui`: the selection handles and the brush ring, left out of the export.
  *
  * Imported piecemeal (Core plus the five shapes it uses) rather than from `konva`,
  * which bundles every shape and filter.
@@ -20,7 +22,7 @@
 import Konva from 'konva/lib/Core'
 import type { Group } from 'konva/lib/Group'
 import type { Layer } from 'konva/lib/Layer'
-import type { KonvaEventObject } from 'konva/lib/Node'
+import type { GetClientRectConfig, KonvaEventObject } from 'konva/lib/Node'
 import type { Stage } from 'konva/lib/Stage'
 import { Circle } from 'konva/lib/shapes/Circle'
 import { Image as KonvaImage } from 'konva/lib/shapes/Image'
@@ -35,17 +37,19 @@ import {
   type EmaTextAlign,
   type Size,
   applyAffine,
+  boundingRect,
   exportSize,
   fitScale,
   invertAffine,
   konvaFontStyle,
   localBrushWidth,
+  minStrokeStep,
   reachableShift,
   roundCoord,
   textAnchor,
 } from '@/lib/emaDesigner'
 
-export type EmaTool = 'move' | 'erase'
+export type EmaTool = 'move' | 'erase' | 'paint'
 
 /** A picture's pixels: the decoded upload, or the canvas it was shrunk onto. */
 export type EmaAsset = HTMLImageElement | HTMLCanvasElement
@@ -59,11 +63,14 @@ export interface EmaStageEvents {
     id: string,
     placement: { x: number; y: number; rotation: number; scaleX: number; scaleY: number },
   ) => void
-  /** An eraser stroke finished on a layer. */
-  stroke: (id: string, stroke: EmaStroke) => void
+  /**
+   * A brush or eraser stroke finished on a layer. `id` is null for paint with no
+   * paint layer selected to land on: the stroke starts a new one.
+   */
+  stroke: (id: string | null, stroke: EmaStroke) => void
 }
 
-/** Colors for the handles and the eraser ring, read from the theme by the component. */
+/** Colors for the handles and the brush ring, read from the theme by the component. */
 export interface EmaStageColors {
   handle: string
   handleFill: string
@@ -74,23 +81,25 @@ type LayerNodes = {
   /** The stroke list last drawn, compared by identity to skip rebuilding the lines. */
   strokes: readonly EmaStroke[] | null
   lines: Line[]
-} & ({ kind: 'image'; content: KonvaImage } | { kind: 'text'; content: KonvaText })
+} & (
+  { kind: 'image'; content: KonvaImage } | { kind: 'text'; content: KonvaText } | { kind: 'paint' }
+)
 
 interface ActiveStroke {
-  id: string
+  /** The layer it lands on; null when it starts a new paint layer. */
+  id: string | null
   pointerId: number
-  nodes: LayerNodes
   line: Line
   /** Stage pixels -> the layer's own coordinates, fixed for the stroke. */
   toLocal: Affine
   width: number
+  /** The paint's color; none for an eraser stroke. */
+  color: string | undefined
   points: number[]
 }
 
 /** A dragged-off layer is pulled back until this much of it is on the plaque. */
 const REACHABLE_MARGIN = 24
-/** Pointer moves shorter than this, in the layer's units, add no point. */
-const MIN_STROKE_STEP = 0.75
 
 function asAffine(m: number[]): Affine {
   return [m[0] ?? 1, m[1] ?? 0, m[2] ?? 0, m[3] ?? 1, m[4] ?? 0, m[5] ?? 0]
@@ -105,10 +114,13 @@ export class EmaStage {
   private readonly clip: KonvaImage
   private readonly transformer: Transformer
   private readonly ring: Circle
+  /** Holds the stroke that is starting a new paint layer, in plaque pixels. */
+  private readonly scratch: Group
   private readonly nodes = new Map<string, LayerNodes>()
   private selectedId: string | null = null
   private tool: EmaTool = 'move'
   private brushSize = 24
+  private brushColor = '#000'
   /** The template's natural size: the design's coordinate space. */
   private size: Size = { width: 1, height: 1 }
   /** Screen pixels per template pixel. */
@@ -139,6 +151,8 @@ export class EmaStage {
       globalCompositeOperation: 'destination-in',
     })
     this.design.add(this.clip)
+    this.scratch = new Konva.Group({ listening: false })
+    this.design.add(this.scratch)
 
     const coarse = window.matchMedia('(pointer: coarse)').matches
     this.transformer = new Transformer({
@@ -242,6 +256,7 @@ export class EmaStage {
         nodes.group.destroy()
         this.nodes.delete(id)
       }
+      this.scratch.moveToTop()
       this.clip.moveToTop()
       this.refreshHandles()
     } finally {
@@ -261,8 +276,8 @@ export class EmaStage {
     }
     this.finishStroke()
     this.tool = tool
-    // While erasing, every press belongs to the brush: nothing on the design
-    // canvas should catch it, and no layer should start a drag.
+    // While erasing or painting, every press belongs to the brush: nothing on the
+    // design canvas should catch it, and no layer should start a drag.
     this.design.listening(tool === 'move')
     for (const nodes of this.nodes.values()) {
       nodes.group.draggable(tool === 'move')
@@ -273,11 +288,16 @@ export class EmaStage {
     this.refreshHandles()
   }
 
-  /** Eraser width, in template pixels. */
+  /** Brush or eraser width, in template pixels. */
   setBrushSize(size: number): void {
     this.brushSize = size
     this.ring.radius(size / 2)
     this.ui.batchDraw()
+  }
+
+  /** The paint's CSS color, alpha included. */
+  setBrushColor(color: string): void {
+    this.brushColor = color
   }
 
   setClip(on: boolean): void {
@@ -307,7 +327,7 @@ export class EmaStage {
   /**
    * The finished plaque as a PNG: the template and every visible layer, clipped
    * when "keep inside" is on, at twice the template's resolution (capped). The
-   * selection handles and the eraser ring are on the `ui` layer, which is hidden
+   * selection handles and the brush ring are on the `ui` layer, which is hidden
    * for the duration - the draw is synchronous, so it never shows on screen.
    */
   async toPng(): Promise<Blob> {
@@ -364,36 +384,36 @@ export class EmaStage {
     // layers beneath on the shared design canvas. It draws live at whatever pixel
     // ratio the destination has, so the export gets full-resolution erasing too.
     const group = new Konva.Group({ id: layer.id, isolated: true })
-    const nodes: LayerNodes =
-      layer.kind === 'image'
-        ? {
-            kind: 'image',
-            content: new KonvaImage({ image: undefined }),
-            group,
-            strokes: null,
-            lines: [],
-          }
-        : {
-            kind: 'text',
-            // Stroke first, fill over it: an outline then frames the letters
-            // instead of eating into them.
-            content: new KonvaText({ fillAfterStrokeEnabled: true, lineHeight: 1.15 }),
-            group,
-            strokes: null,
-            lines: [],
-          }
-    const content = nodes.content
-    group.add(content)
+    const nodes = this.layerNodes(layer, group)
     // The eraser strokes are children of the group too, and a stroke that runs
     // off the edge of a picture - which is how anyone rubs out an overhang - would
     // stretch the selection box and the isolation surface out to wherever the
     // pointer went. The layer's bounds are its content's. With `skipTransform` the
     // caller wants them in the group's own space, which for text is offset from
     // the content's own (see anchorText), so that case is measured from the group.
-    group.getClientRect = (config = {}) =>
+    const measure = (shape: KonvaImage | KonvaText | Line, config: GetClientRectConfig) =>
       config.skipTransform
-        ? content.getClientRect({ ...config, skipTransform: false, relativeTo: group })
-        : content.getClientRect(config)
+        ? shape.getClientRect({ ...config, skipTransform: false, relativeTo: group })
+        : shape.getClientRect(config)
+    if (nodes.kind === 'paint') {
+      // A paint layer's content is its paint, so its bounds are its paint
+      // strokes'. Drawing still measures every child: a stroke being painted
+      // past them isn't part of the layer yet, and the isolation surface would
+      // otherwise cut it off at the edge of the paint so far.
+      const everyChild = group.getClientRect.bind(group)
+      group.getClientRect = (config = {}) =>
+        config._forDrawing
+          ? everyChild(config)
+          : boundingRect(
+              nodes.lines
+                .filter((line) => line.globalCompositeOperation() !== 'destination-out')
+                .map((line) => measure(line, config)),
+            )
+    } else {
+      const content = nodes.content
+      group.add(content)
+      group.getClientRect = (config = {}) => measure(content, config)
+    }
     group.on('dragend', () => {
       this.keepReachable(group)
       this.emitPlacement(group)
@@ -405,6 +425,31 @@ export class EmaStage {
     this.design.add(group)
     this.nodes.set(layer.id, nodes)
     return nodes
+  }
+
+  private layerNodes(layer: EmaLayer, group: Group): LayerNodes {
+    switch (layer.kind) {
+      case 'image':
+        return {
+          kind: 'image',
+          content: new KonvaImage({ image: undefined }),
+          group,
+          strokes: null,
+          lines: [],
+        }
+      case 'text':
+        return {
+          kind: 'text',
+          // Stroke first, fill over it: an outline then frames the letters
+          // instead of eating into them.
+          content: new KonvaText({ fillAfterStrokeEnabled: true, lineHeight: 1.15 }),
+          group,
+          strokes: null,
+          lines: [],
+        }
+      case 'paint':
+        return { kind: 'paint', group, strokes: null, lines: [] }
+    }
   }
 
   private applyLayer(nodes: LayerNodes, layer: EmaLayer): void {
@@ -441,7 +486,7 @@ export class EmaStage {
       for (const line of nodes.lines) {
         line.destroy()
       }
-      nodes.lines = layer.strokes.map((s) => this.strokeLine(s.size, s.points))
+      nodes.lines = layer.strokes.map((s) => this.strokeLine(s.size, s.points, s.color))
       if (nodes.lines.length) {
         nodes.group.add(...nodes.lines)
       }
@@ -453,15 +498,21 @@ export class EmaStage {
     text.offset(textAnchor(text.align() as EmaTextAlign, text.size()))
   }
 
-  private strokeLine(width: number, points: number[]): Line {
+  /**
+   * One stroke's line: painted in `color`, or rubbing out what is beneath it in
+   * its layer when there is none. Paint can be tapped and dragged like a picture;
+   * an eraser stroke can't. A whole stroke is one path, so a semi-transparent one
+   * crossing itself stays even rather than darkening where it overlaps.
+   */
+  private strokeLine(width: number, points: number[], color?: string): Line {
     return new Line({
       points,
-      stroke: '#000',
+      stroke: color ?? '#000',
       strokeWidth: width,
       lineCap: 'round',
       lineJoin: 'round',
-      globalCompositeOperation: 'destination-out',
-      listening: false,
+      globalCompositeOperation: color === undefined ? 'destination-out' : 'source-over',
+      listening: color !== undefined,
     })
   }
 
@@ -517,24 +568,41 @@ export class EmaStage {
     }
   }
 
-  private startStroke(pointerId: number): void {
+  /**
+   * Where a new stroke goes: the eraser rubs out the selected layer, and the
+   * brush paints on the selected paint layer or, without one, starts a new layer.
+   */
+  private strokeTarget(): { id: string | null; group: Group } | null {
     const nodes = this.selectedId ? this.nodes.get(this.selectedId) : undefined
+    const visible = nodes?.group.visible() ?? false
+    if (this.tool === 'erase') {
+      return nodes && visible ? { id: nodes.group.id(), group: nodes.group } : null
+    }
+    if (nodes?.kind === 'paint' && visible) {
+      return { id: nodes.group.id(), group: nodes.group }
+    }
+    return { id: null, group: this.scratch }
+  }
+
+  private startStroke(pointerId: number): void {
+    const target = this.strokeTarget()
     const pos = this.stage.getPointerPosition()
-    if (!nodes?.group.visible() || !pos) {
+    if (!target || !pos) {
       return
     }
-    const absolute = asAffine(nodes.group.getAbsoluteTransform().getMatrix())
+    const absolute = asAffine(target.group.getAbsoluteTransform().getMatrix())
     const toLocal = invertAffine(absolute)
     if (!toLocal) {
       return
     }
     const start = applyAffine(toLocal, pos)
     const width = localBrushWidth(this.brushSize, this.scale, absolute)
+    const color = this.tool === 'paint' ? this.brushColor : undefined
     // Two copies of the first point, so a single tap leaves a round dot.
     const points = [start.x, start.y, start.x, start.y]
-    const line = this.strokeLine(width, points)
-    nodes.group.add(line)
-    this.active = { id: nodes.group.id(), pointerId, nodes, line, toLocal, width, points }
+    const line = this.strokeLine(width, points, color)
+    target.group.add(line)
+    this.active = { id: target.id, pointerId, line, toLocal, width, color, points }
     // Followed on the window rather than the stage, so a stroke that runs off the
     // canvas and back keeps going, and one let go outside it still ends.
     window.addEventListener('pointermove', this.extendStroke)
@@ -556,7 +624,7 @@ export class EmaStage {
     const p = applyAffine(active.toLocal, pos)
     const lastX = active.points[active.points.length - 2] ?? p.x
     const lastY = active.points[active.points.length - 1] ?? p.y
-    if (Math.hypot(p.x - lastX, p.y - lastY) < MIN_STROKE_STEP) {
+    if (Math.hypot(p.x - lastX, p.y - lastY) < minStrokeStep(active.width)) {
       return
     }
     active.points.push(p.x, p.y)
@@ -583,10 +651,14 @@ export class EmaStage {
       return
     }
     this.cancelStroke()
-    this.events.stroke(active.id, {
+    const stroke: EmaStroke = {
       size: roundCoord(active.width),
       points: active.points.map(roundCoord),
-    })
+    }
+    if (active.color !== undefined) {
+      stroke.color = active.color
+    }
+    this.events.stroke(active.id, stroke)
   }
 
   /**
@@ -608,7 +680,7 @@ export class EmaStage {
 
   private moveRing(): void {
     const pos = this.stage.getPointerPosition()
-    if (this.tool !== 'erase' || !pos) {
+    if (this.tool === 'move' || !pos) {
       return
     }
     this.ring.setAttrs({

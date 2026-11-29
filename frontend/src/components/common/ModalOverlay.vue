@@ -1,29 +1,4 @@
-<script setup lang="ts">
-/**
- * Accessible modal overlay + centered dialog box.
- *
- * Behaviour:
- *  - Clicking the backdrop or pressing Escape emits `close`.
- *  - `role="dialog"` + `aria-modal` mark it as a modal for assistive tech.
- *  - Focus is moved into the dialog on open, trapped within it while open
- *    (Tab/Shift+Tab cycle), and restored to the previously focused element on
- *    close - so keyboard and screen-reader users aren't stranded.
- *
- * The dialog content is provided via the default slot.
- */
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
-
-defineProps<{
-  /** Adds the `modal-overlay__box--centered` class to the box (used by simple prompts). */
-  centered?: boolean
-  /** Inline style applied to the box (some modals set max-width/height). */
-  boxStyle?: string | Record<string, string>
-  /** Accessible label for the dialog (falls back to a generic label). */
-  ariaLabel?: string
-}>()
-
-const emit = defineEmits<{ close: [] }>()
-
+<script lang="ts">
 // -- Shared modal stack -------------------------------------------------------
 // Stacked modals (e.g. a ui.confirm() dialog opened from inside an edit modal)
 // must not share Escape and focus. We keep a module-level stack of the open
@@ -31,17 +6,27 @@ const emit = defineEmits<{ close: [] }>()
 // every modal beneath it - plus the page behind - is made `inert` + aria-hidden
 // so keyboard/pointer/AT focus can't reach it. Closing the top one restores the
 // one beneath (or the page) automatically.
+//
+// It lives in this plain block because `<script setup>` runs once per dialog: a
+// stack declared there held only its own dialog, so every open dialog took itself
+// for the top one, and Escape closed whichever had opened first.
 interface ModalEntry {
   overlay: HTMLElement | null
 }
 const modalStack: ModalEntry[] = []
 
-/** Re-apply inert/aria-hidden across the stack: only the top overlay is live. */
+/**
+ * Re-apply inert/aria-hidden across the stack: only the top overlay is live. Each
+ * also paints at its depth, so the top one covers the rest: a ui.confirm() is
+ * mounted before the page's content, and by the page's order alone a dialog it
+ * opens over would cover it.
+ */
 function restack(): void {
   modalStack.forEach((m, i) => {
     if (!m.overlay) {
       return
     }
+    m.overlay.style.setProperty('--modal-depth', String(i))
     const isTop = i === modalStack.length - 1
     m.overlay.inert = !isTop
     if (isTop) {
@@ -90,6 +75,33 @@ function inertBackground(overlay: HTMLElement): () => void {
     }
   }
 }
+</script>
+
+<script setup lang="ts">
+/**
+ * Accessible modal overlay + centered dialog box.
+ *
+ * Behaviour:
+ *  - Clicking the backdrop or pressing Escape emits `close`.
+ *  - `role="dialog"` + `aria-modal` mark it as a modal for assistive tech.
+ *  - Focus is moved into the dialog on open, trapped within it while open
+ *    (Tab/Shift+Tab cycle), and restored to the previously focused element on
+ *    close - so keyboard and screen-reader users aren't stranded.
+ *
+ * The dialog content is provided via the default slot.
+ */
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+
+defineProps<{
+  /** Adds the `modal-overlay__box--centered` class to the box (used by simple prompts). */
+  centered?: boolean
+  /** Inline style applied to the box (some modals set max-width/height). */
+  boxStyle?: string | Record<string, string>
+  /** Accessible label for the dialog (falls back to a generic label). */
+  ariaLabel?: string
+}>()
+
+const emit = defineEmits<{ close: [] }>()
 
 const box = useTemplateRef<HTMLElement>('box')
 const overlay = useTemplateRef<HTMLElement>('overlay')

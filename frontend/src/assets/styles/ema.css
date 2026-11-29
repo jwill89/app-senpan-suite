@@ -70,13 +70,13 @@
   border-radius: var(--radius);
 }
 
-/* Konva's container. A press on the canvas is a drag or an eraser stroke, never
-   a page scroll or a pinch-zoom. */
+/* Konva's container. A press on the canvas is a drag or a brush or eraser
+   stroke, never a page scroll or a pinch-zoom. */
 .ema-stage {
   touch-action: none;
 }
 
-.ema-stage.is-erasing {
+.ema-stage.is-brushing {
   cursor: crosshair;
 }
 

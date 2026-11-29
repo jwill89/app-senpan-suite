@@ -12,6 +12,8 @@ import {
   validateBoard,
   patternColumns,
   DEFAULT_SETTINGS,
+  FF14_WORLDS,
+  FF14_WORLD_NAMES,
 } from '@/lib/constants'
 
 // Build a 5x5 pattern grid marking the given columns (a true cell in row 0 of each).
@@ -172,5 +174,24 @@ describe('bingo card helpers', () => {
     const b = validBoard()
     b[1]![0] = b[0]![0]! // duplicate in B
     expect(validateBoard(b)).toMatch(/more than once/)
+  })
+})
+
+describe('FF14_WORLDS', () => {
+  // The venue is on NA: NA and EU characters can travel there, JP and OCE ones can't.
+  it('offers only the regions that can visit the venue', () => {
+    expect([...new Set(FF14_WORLDS.map((dc) => dc.region))].sort()).toEqual(['EU', 'NA'])
+    expect(FF14_WORLDS.map((dc) => dc.name)).toEqual([
+      'Aether',
+      'Crystal',
+      'Dynamis',
+      'Primal',
+      'Chaos',
+      'Light',
+    ])
+    expect(FF14_WORLD_NAMES).toContain('Balmung')
+    expect(FF14_WORLD_NAMES).toContain('Odin')
+    expect(FF14_WORLD_NAMES).not.toContain('Tonberry')
+    expect(FF14_WORLD_NAMES).not.toContain('Ravana')
   })
 })

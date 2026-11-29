@@ -90,6 +90,15 @@ const plaques: EmaPlaque[] = [
     windowLabel: 'Day 2',
   }),
   plaque({ id: 4, kind: 'site', characterName: 'Dara', description: '', status: 'posted' }),
+  plaque({
+    id: 5,
+    kind: 'site',
+    characterName: 'Eve',
+    world: 'Balmung',
+    description: '',
+    image: 'images/ema_plaques/eve.png',
+    status: 'pending',
+  }),
 ]
 
 /** Opens the board from the list, the way staff do. */
@@ -186,6 +195,42 @@ describe("a board's artist requests", () => {
     const wrapper = await openBoard()
     expect(wrapper.text()).toContain('No plaque requests yet.')
     expect(wrapper.find('.ema-request-text').exists()).toBe(false)
+  })
+})
+
+describe('the review queue', () => {
+  it('opens a plaque larger and approves it from there', async () => {
+    const wrapper = await openBoard()
+    await wrapper.get('button.zoom-thumb').trigger('click')
+    const lightbox = wrapper.get('.image-lightbox')
+    expect(lightbox.get('[role="dialog"]').attributes('aria-label')).toBe("Eve @ Balmung's plaque")
+    expect(lightbox.get('img').attributes('src')).toContain('images/ema_plaques/eve.png')
+    expect(lightbox.text()).toContain('Day 1 - sent')
+    expect(await axeFindings(wrapper.element)).toEqual([])
+
+    api.POST.mockResolvedValueOnce(ok({ ...plaques[4]!, status: 'posted' }))
+    const approve = lightbox.findAll('button').find((b) => b.text() === 'Approve')!
+    await approve.trigger('click')
+    await flushPromises()
+    expect(api.POST).toHaveBeenCalledWith('/ema-boards/{id}/plaques/{plaqueId}/approve', {
+      params: { path: { id: 4, plaqueId: 5 } },
+    })
+    // Decided, it leaves the queue, and its larger view goes with it.
+    expect(wrapper.find('.image-lightbox').exists()).toBe(false)
+    expect(wrapper.find('button.zoom-thumb').exists()).toBe(false)
+  })
+
+  it('closes the larger view without deciding', async () => {
+    const wrapper = await openBoard()
+    await wrapper.get('button.zoom-thumb').trigger('click')
+    const close = wrapper
+      .get('.image-lightbox')
+      .findAll('button')
+      .find((b) => b.text() === 'Close')!
+    await close.trigger('click')
+    expect(wrapper.find('.image-lightbox').exists()).toBe(false)
+    expect(api.POST).not.toHaveBeenCalled()
+    expect(wrapper.find('button.zoom-thumb').exists()).toBe(true)
   })
 })
 

@@ -182,13 +182,16 @@ export function patternColumns(patterns: { patternData: boolean[][] }[]): boolea
 }
 
 /**
- * FF14 worlds grouped by data center, for the World picker on the public Personal
- * Card Requests page. Maintained by hand; update when Square Enix adds/moves worlds.
+ * FF14 worlds grouped by data center, for every World picker (WorldPicker). Only the
+ * data centers whose characters can travel to the venue's: the venue is on NA, which
+ * NA and EU characters can visit through data center travel and JP and OCE characters
+ * can't, so those regions are left out. Maintained by hand; update when Square Enix
+ * adds or moves worlds.
  */
 export interface WorldDataCenter {
   /** Data center name (the <optgroup> label). */
   name: string
-  /** Region the data center belongs to (NA / EU / JP / OCE). */
+  /** Region the data center belongs to (NA / EU). */
   region: string
   worlds: string[]
 }
@@ -261,42 +264,6 @@ export const FF14_WORLDS: WorldDataCenter[] = [
     name: 'Light',
     region: 'EU',
     worlds: ['Alpha', 'Lich', 'Odin', 'Phoenix', 'Raiden', 'Shiva', 'Twintania', 'Zodiark'],
-  },
-  // Japan
-  {
-    name: 'Elemental',
-    region: 'JP',
-    worlds: ['Aegis', 'Atomos', 'Carbuncle', 'Garuda', 'Gungnir', 'Kujata', 'Tonberry', 'Typhon'],
-  },
-  {
-    name: 'Gaia',
-    region: 'JP',
-    worlds: ['Alexander', 'Bahamut', 'Durandal', 'Fenrir', 'Ifrit', 'Ridill', 'Tiamat', 'Ultima'],
-  },
-  {
-    name: 'Mana',
-    region: 'JP',
-    worlds: ['Anima', 'Asura', 'Chocobo', 'Hades', 'Ixion', 'Masamune', 'Pandaemonium', 'Titan'],
-  },
-  {
-    name: 'Meteor',
-    region: 'JP',
-    worlds: [
-      'Belias',
-      'Mandragora',
-      'Ramuh',
-      'Shinryu',
-      'Unicorn',
-      'Valefor',
-      'Yojimbo',
-      'Zeromus',
-    ],
-  },
-  // Oceania
-  {
-    name: 'Materia',
-    region: 'OCE',
-    worlds: ['Bismarck', 'Ravana', 'Sephirot', 'Sophia', 'Zurvan'],
   },
 ]
 

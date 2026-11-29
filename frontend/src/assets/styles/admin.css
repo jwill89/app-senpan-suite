@@ -810,10 +810,12 @@
    The Chrome picker ships a light skin and its inputs would otherwise inherit
    the global dark `input` background with dark text. Wrapping the picker in
    `.color-picker` re-maps its surfaces + fields to the app theme tokens (so it
-   blends into any modal/panel and stays legible), and the descendant selectors
-   keep the edge over the library's own single-class styles regardless of load
-   order. Used by ColorPicker.vue: the player stamp-color modal and the theme
-   editor's alpha tokens. */
+   blends into any modal/panel and stays legible). The library's style is added
+   when the picker first loads, after the app's, so each rule here outranks the
+   one it overrides rather than matching it: the fields are styled through
+   `.vc-chrome-fields`, as the library's own field rules are. Used by
+   ColorPicker.vue: the player stamp-color modal, the theme editor's alpha
+   tokens and the Ema designer's brush. */
 .color-picker .vc-chrome {
   width: 100%;
   max-width: 320px;
@@ -830,7 +832,7 @@
   background: var(--panel-raised-bg);
 }
 
-.color-picker .vc-input__input {
+.color-picker .vc-chrome-fields .vc-input__input {
   width: 100%;
   height: 26px;
   padding: 2px 4px;
@@ -843,11 +845,11 @@
   box-shadow: inset 0 0 0 1px var(--panel-raised-bg);
 }
 
-.color-picker .vc-input__input:focus {
+.color-picker .vc-chrome-fields .vc-input__input:focus {
   box-shadow: inset 0 0 0 1px var(--accent-2);
 }
 
-.color-picker .vc-input__label {
+.color-picker .vc-chrome-fields .vc-input__label {
   color: var(--text-muted);
 }
 
