@@ -46,10 +46,13 @@ const store = useFestivalMapsStore()
  *
  * The form holds an affiliate ID rather than a name, so it is resolved against the
  * same list the affiliate picker offers. An occupant with no affiliate (or one not
- * in the list) is named by its own title, as the public map names it.
+ * in the list, or one that hides it) is named by its own title, as the public map
+ * names it.
  */
 function editorLabel(occupant: FestivalStallOccupantForm): string {
-  const affiliate = store.affiliates.find((a) => a.id === occupant.affiliateId)
+  const affiliate = occupant.hideAffiliate
+    ? undefined
+    : store.affiliates.find((a) => a.id === occupant.affiliateId)
   return occupantMapLabel({ title: occupant.title, affiliateName: affiliate?.name ?? '' })
 }
 

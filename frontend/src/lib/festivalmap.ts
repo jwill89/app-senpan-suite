@@ -376,7 +376,8 @@ export function splitTitleNote(title: string): { title: string; note: string } {
  *
  * The affiliate is who a visitor is looking for, and a stall title is optional -
  * so labelling by title would leave untitled pitches blank. An occupant with no
- * affiliate is named by its own title.
+ * affiliate is named by its own title, and so is one set to hide its affiliate,
+ * which the server sends without one.
  */
 export function occupantMapLabel(occupant: {
   title?: string
@@ -652,6 +653,7 @@ export function toPublicStalls(
       typeLabel: string
       times: EventTime[]
       affiliateName?: string
+      hideAffiliate?: boolean
     }[]
   }[],
 ): PublicFestivalStall[] {
@@ -677,16 +679,18 @@ export function toPublicStalls(
       stampImage: '',
       raffle: null,
       gposeBooth: null,
-      affiliate: o.affiliateName
-        ? {
-            name: o.affiliateName,
-            subtitle: '',
-            owners: [],
-            logo: '',
-            discordLink: '',
-            carrdLink: '',
-          }
-        : null,
+      // A stall that hides its affiliate is sent without one, so it is drawn without one.
+      affiliate:
+        o.affiliateName && !o.hideAffiliate
+          ? {
+              name: o.affiliateName,
+              subtitle: '',
+              owners: [],
+              logo: '',
+              discordLink: '',
+              carrdLink: '',
+            }
+          : null,
     })),
   }))
 }

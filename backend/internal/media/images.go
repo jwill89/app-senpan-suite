@@ -33,12 +33,15 @@ const (
 	// CoverDir is the book-club covers' folder: not a category, so a page with the
 	// library alone can't list, replace or delete them.
 	CoverDir = "bookclub"
+	// GposeExampleDir is the gpose booths' example gposes: not a category either, so
+	// only the Gpose Booth page adds or removes them.
+	GposeExampleDir = "gpose_examples"
 )
 
 // reservedDirs belong to a feature that writes under images/ without the manifest: a
 // category made or renamed onto one would let the library's page list, replace or wipe
 // files another page's permission guards.
-var reservedDirs = []string{CoverDir, "announcements", "ema_plaques"}
+var reservedDirs = []string{CoverDir, "announcements", "ema_plaques", GposeExampleDir}
 
 // Reserved reports whether dir is a folder that is not the library's to make a
 // category of.

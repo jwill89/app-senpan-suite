@@ -53,6 +53,7 @@ function makeMap(over: Partial<FestivalMap> = {}): FestivalMap {
             typeLabel: '',
             times: [{ label: 'Day 1', start: '2026-08-01T19:00:00Z', end: null }],
             sortOrder: 0,
+            hideAffiliate: false,
           },
         ],
       },
@@ -230,6 +231,28 @@ describe('festivalMaps store', () => {
       expect(await store.saveMap()).toBe(false)
       expect(api.POST).not.toHaveBeenCalled()
       expect(ui.toast.message).toMatch(/affiliate/i)
+    })
+
+    /** With its affiliate hidden, the title is all that names a stall on the map. */
+    it('refuses a stall that hides its affiliate without a title', async () => {
+      const store = useFestivalMapsStore()
+      const ui = useUiStore()
+      store.newMapForm()
+      store.mapForm!.title = 'Obon'
+      store.addStall('other')
+      const occupant = store.mapForm!.stalls[0]!.occupants[0]!
+      occupant.affiliateId = 7
+      occupant.hideAffiliate = true
+      occupant.title = '   '
+
+      expect(await store.saveMap()).toBe(false)
+      expect(api.POST).not.toHaveBeenCalled()
+      expect(ui.toast.message).toBe('Stall 1 hides its affiliate, so it needs a title')
+
+      occupant.title = 'Front Desk'
+      expect(await store.saveMap()).toBe(true)
+      const pitch = (lastPayload(api.POST).stalls as Record<string, unknown>[])[0]!
+      expect((pitch.occupants as Record<string, unknown>[])[0]!.hideAffiliate).toBe(true)
     })
 
     it('saves once every occupant names one', async () => {

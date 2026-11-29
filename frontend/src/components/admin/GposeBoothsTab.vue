@@ -2,7 +2,8 @@
 /**
  * Admin Gpose Booth manager, in the standard manager model:
  *
- *   - list: the open booths, then the closed ones, each with its counts.
+ *   - list: the open booths, then the closed ones, each with its counts and its
+ *     Sign-ups (or View), Edit and Close (or Reopen) buttons.
  *   - detail: one booth's sign-ups. A basic booth lists who is in line in the order
  *     they signed up, with Call (alerts the person on their dashboard and booth page),
  *     Complete, No-Show and Cancel; a timeslot booth lists its bookings by time with
@@ -32,6 +33,8 @@ const gpose = useGposeStore()
 
 type Screen = 'list' | 'detail' | 'form' | 'types'
 const screen = ref<Screen>('list')
+/** Where the form goes back to: the list, or the booth's detail screen. */
+const formFrom = ref<'list' | 'detail'>('detail')
 
 const booth = computed(() => gpose.selectedBooth)
 const timeslot = computed(() => booth.value?.mode === 'timeslot')
@@ -164,6 +167,7 @@ async function onPhotoPicked(e: Event): Promise<void> {
 
 function openNew(): void {
   gpose.newBoothForm()
+  formFrom.value = 'list'
   screen.value = 'form'
 }
 function openBooth(b: GposeBooth): void {
@@ -173,6 +177,16 @@ function openBooth(b: GposeBooth): void {
 function editSelected(): void {
   if (booth.value) {
     gpose.editBoothForm(booth.value)
+    formFrom.value = 'detail'
+    screen.value = 'form'
+  }
+}
+/** Edits a booth from the list: a list row carries no types, open times or examples. */
+async function editFromList(b: GposeBooth): Promise<void> {
+  await gpose.loadBoothDetail(b.id)
+  if (gpose.selectedBooth?.id === b.id) {
+    gpose.editBoothForm(gpose.selectedBooth)
+    formFrom.value = 'list'
     screen.value = 'form'
   }
 }
@@ -185,10 +199,14 @@ function backToList(): void {
   screen.value = 'list'
 }
 function onFormDone(): void {
-  screen.value = booth.value ? 'detail' : 'list'
-  if (booth.value) {
-    void gpose.loadSignups(booth.value.id)
+  if (formFrom.value === 'list' || !booth.value) {
+    gpose.selectedBooth = null
+    formFrom.value = 'detail'
+    screen.value = 'list'
+    return
   }
+  screen.value = 'detail'
+  void gpose.loadSignups(booth.value.id)
 }
 async function deleteSelected(): Promise<void> {
   if (booth.value && (await gpose.deleteBooth(booth.value.id))) {
@@ -606,15 +624,33 @@ async function saveRename(): Promise<void> {
         </h4>
         <div v-if="gpose.openBooths.length" class="list-rows">
           <ListRow v-for="b in gpose.openBooths" :key="b.id">
-            <strong>{{ b.title }}</strong>
-            <span class="badge badge--accent">{{ modeLabel(b) }}</span>
-            <div class="text-sm text-muted">
+            <h4 class="list-row__title">{{ b.title }}</h4>
+            <p class="list-row__meta list-row__meta--inline">
+              <span class="badge badge--accent">{{ modeLabel(b) }}</span>
+            </p>
+            <p class="text-sm text-muted list-row__meta">
               {{ countsLabel(b) }}
               <template v-if="b.festivalMapName"> - {{ b.festivalMapName }}</template>
-            </div>
+            </p>
             <template #actions>
               <button type="button" class="btn-view btn-sm" @click="openBooth(b)">
                 <font-awesome-icon :icon="['fas', 'eye']" /> Sign-ups
+              </button>
+              <button
+                type="button"
+                class="btn-confirm btn-sm"
+                :aria-label="`Edit ${b.title}`"
+                @click="editFromList(b)"
+              >
+                <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
+              </button>
+              <button
+                type="button"
+                class="btn-caution btn-sm"
+                :aria-label="`Close ${b.title}`"
+                @click="gpose.setBoothClosed(true, b)"
+              >
+                <font-awesome-icon :icon="['fas', 'lock']" /> Close
               </button>
             </template>
           </ListRow>
@@ -627,11 +663,30 @@ async function saveRename(): Promise<void> {
           </h4>
           <div class="list-rows">
             <ListRow v-for="b in gpose.closedBooths" :key="b.id">
-              <strong>{{ b.title }}</strong>
-              <div class="text-sm text-muted">{{ countsLabel(b) }}</div>
+              <h4 class="list-row__title">{{ b.title }}</h4>
+              <p class="list-row__meta list-row__meta--inline">
+                <span class="badge badge--muted">{{ modeLabel(b) }}</span>
+              </p>
+              <p class="text-sm text-muted list-row__meta">{{ countsLabel(b) }}</p>
               <template #actions>
                 <button type="button" class="btn-view btn-sm" @click="openBooth(b)">
                   <font-awesome-icon :icon="['fas', 'eye']" /> View
+                </button>
+                <button
+                  type="button"
+                  class="btn-confirm btn-sm"
+                  :aria-label="`Edit ${b.title}`"
+                  @click="editFromList(b)"
+                >
+                  <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
+                </button>
+                <button
+                  type="button"
+                  class="btn-caution btn-sm"
+                  :aria-label="`Reopen ${b.title}`"
+                  @click="gpose.setBoothClosed(false, b)"
+                >
+                  <font-awesome-icon :icon="['fas', 'rotate']" /> Reopen
                 </button>
               </template>
             </ListRow>

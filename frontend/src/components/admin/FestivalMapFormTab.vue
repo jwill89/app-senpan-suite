@@ -470,16 +470,27 @@ function cancel(): void {
               </select>
             </FormField>
             <FormField
-              label="Title (optional)"
-              help="The map labels a stall by its affiliate. A title adds detail beside it in the info panel; a trailing (Day 1) is shown under the affiliate name on the map."
+              :label="occupant.hideAffiliate ? 'Title*' : 'Title (optional)'"
+              :help="
+                occupant.hideAffiliate
+                  ? 'The map labels this stall by its title, since its affiliate is hidden.'
+                  : 'The map labels a stall by its affiliate. A title adds detail beside it in the info panel; a trailing (Day 1) is shown under the affiliate name on the map.'
+              "
             >
               <input
                 v-model="occupant.title"
-                placeholder="e.g. Tea Bar (Day 1)"
+                :placeholder="occupant.hideAffiliate ? 'e.g. Front Desk' : 'e.g. Tea Bar (Day 1)'"
                 aria-label="Stall title"
               />
             </FormField>
           </FormRow>
+          <!-- For a stall of the venue's that is about its activity (a Front Desk run
+               by the tea house): the affiliate's name would only crowd it. -->
+          <label class="checkbox-inline mb-10">
+            <input v-model="occupant.hideAffiliate" type="checkbox" />
+            Hide Affiliate Name (the public map shows the title instead, with no affiliate logo or
+            links)
+          </label>
 
           <FormRow>
             <FormField

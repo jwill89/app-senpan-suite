@@ -7,7 +7,7 @@
  * A basic booth puts them next in line, or on its waitlist once its places are taken;
  * a timeslot booth offers the start times the server says each type fits, and the
  * waitlist beside them. On the dashboard the visitor is already known, so the form
- * doesn't ask who they are.
+ * doesn't ask who they are. The booth's example gposes sit above the form.
  *
  * Once a shoot is done, staff may upload its gpose: it shows under that sign-up to view
  * and download, for a day. The dashboard keeps a closed booth while one lasts, with no
@@ -196,6 +196,24 @@ async function submit(): Promise<void> {
               </a>
             </div>
           </figure>
+        </li>
+      </ul>
+    </section>
+
+    <!-- What the booth's gposes look like, ahead of the form they help decide. Each
+         opens at full size in a new tab. -->
+    <section v-if="booth.examples.length" aria-label="Example gposes">
+      <h5 class="section-heading">Example gposes</h5>
+      <ul class="thumb-grid">
+        <li v-for="(e, i) in booth.examples" :key="e.id" class="thumb-grid-item">
+          <a :href="e.url" target="_blank" rel="noopener">
+            <img
+              :src="e.url"
+              :alt="`Example gpose ${i + 1} from ${booth.title} (opens full size in a new tab)`"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
         </li>
       </ul>
     </section>

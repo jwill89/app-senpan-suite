@@ -59,7 +59,8 @@ FROM festival_stalls WHERE map_id = ? ORDER BY sort_order ASC, id ASC;
 -- name: ListMapOccupants :many
 -- Every occupant on a map's pitches, in display order, with the affiliate's name.
 SELECT o.id, o.stall_id, o.affiliate_id, CAST(COALESCE(a.name, '') AS TEXT) AS affiliate_name,
-       o.title, o.description, o.event_carrd, o.stall_type, o.type_label, o.times, o.sort_order
+       o.title, o.description, o.event_carrd, o.stall_type, o.type_label, o.times, o.sort_order,
+       o.hide_affiliate
 FROM festival_stall_occupants o
 JOIN festival_stalls st ON st.id = o.stall_id
 LEFT JOIN affiliates a ON a.id = o.affiliate_id
@@ -99,13 +100,14 @@ SELECT id FROM festival_stall_occupants WHERE stall_id = ?;
 
 -- name: InsertStallOccupant :one
 INSERT INTO festival_stall_occupants
-  (stall_id, affiliate_id, title, description, event_carrd, stall_type, type_label, times, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  (stall_id, affiliate_id, title, description, event_carrd, stall_type, type_label, times, sort_order, hide_affiliate)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateStallOccupant :execrows
 UPDATE festival_stall_occupants
-SET affiliate_id = ?, title = ?, description = ?, event_carrd = ?, stall_type = ?, type_label = ?, times = ?, sort_order = ?
+SET affiliate_id = ?, title = ?, description = ?, event_carrd = ?, stall_type = ?, type_label = ?, times = ?, sort_order = ?,
+    hide_affiliate = ?
 WHERE id = ? AND stall_id = ?;
 
 -- name: ClearOccupantStamps :exec

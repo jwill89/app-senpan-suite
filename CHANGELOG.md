@@ -10,6 +10,13 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-11-29
+
+### Added
+
+- Festival Map: a stall can hide its affiliate's name. With **Hide Affiliate Name** on, the public map labels the stall by its title (a Front Desk, say) and its panel shows no affiliate logo or links, so a stall that needs it must have a title.
+- Gpose Booth: staff can add up to 12 example gposes to a booth (PNG, JPEG or WebP, up to 32 MB each) from its form. People see them on the booth's page and the festival dashboard when they sign up, and can open each one full size.
+
 ## [5.8.1] - 2026-11-28
 
 ### Fixed
@@ -699,7 +706,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...HEAD
+[5.9.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...v5.9.0
 [5.8.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.0...v5.8.1
 [5.8.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.7.1...v5.8.0
 [5.7.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.7.0...v5.7.1

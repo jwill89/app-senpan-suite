@@ -83,6 +83,17 @@ func (q *Queries) CountGposeBooked(ctx context.Context, boothID int64) (int64, e
 	return count, err
 }
 
+const countGposeBoothExamples = `-- name: CountGposeBoothExamples :one
+SELECT COUNT(*) FROM gpose_booth_examples WHERE booth_id = ?
+`
+
+func (q *Queries) CountGposeBoothExamples(ctx context.Context, boothID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countGposeBoothExamples, boothID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countGposePersonWaiting = `-- name: CountGposePersonWaiting :one
 SELECT COUNT(*) FROM gpose_signups
 WHERE booth_id = ?1 AND status = 'waiting'
@@ -193,6 +204,23 @@ func (q *Queries) DeleteGposeBooth(ctx context.Context, id int64) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteGposeBoothExample = `-- name: DeleteGposeBoothExample :one
+DELETE FROM gpose_booth_examples WHERE id = ? AND booth_id = ? RETURNING file
+`
+
+type DeleteGposeBoothExampleParams struct {
+	ID      int64
+	BoothID int64
+}
+
+// Scoped to the booth, and answering the file so it can go too.
+func (q *Queries) DeleteGposeBoothExample(ctx context.Context, arg DeleteGposeBoothExampleParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, deleteGposeBoothExample, arg.ID, arg.BoothID)
+	var file string
+	err := row.Scan(&file)
+	return file, err
 }
 
 const deleteGposeBoothTypes = `-- name: DeleteGposeBoothTypes :exec
@@ -375,6 +403,22 @@ func (q *Queries) GetGposeType(ctx context.Context, id int64) (*GposeType, error
 	var i GposeType
 	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
 	return &i, err
+}
+
+const insertGposeBoothExample = `-- name: InsertGposeBoothExample :one
+INSERT INTO gpose_booth_examples (booth_id, file) VALUES (?, ?) RETURNING id
+`
+
+type InsertGposeBoothExampleParams struct {
+	BoothID int64
+	File    string
+}
+
+func (q *Queries) InsertGposeBoothExample(ctx context.Context, arg InsertGposeBoothExampleParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertGposeBoothExample, arg.BoothID, arg.File)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertGposeBoothType = `-- name: InsertGposeBoothType :exec
@@ -563,6 +607,67 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 			&i.WaitlistCount,
 			&i.WaitingCount,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGposeBoothExampleFiles = `-- name: ListGposeBoothExampleFiles :many
+SELECT file FROM gpose_booth_examples WHERE booth_id = ?
+`
+
+// A booth's example files, which go when it does.
+func (q *Queries) ListGposeBoothExampleFiles(ctx context.Context, boothID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listGposeBoothExampleFiles, boothID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var file string
+		if err := rows.Scan(&file); err != nil {
+			return nil, err
+		}
+		items = append(items, file)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGposeBoothExamples = `-- name: ListGposeBoothExamples :many
+SELECT id, file FROM gpose_booth_examples WHERE booth_id = ? ORDER BY id
+`
+
+type ListGposeBoothExamplesRow struct {
+	ID   int64
+	File string
+}
+
+// A booth's example gposes, in the order they were added.
+func (q *Queries) ListGposeBoothExamples(ctx context.Context, boothID int64) ([]*ListGposeBoothExamplesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listGposeBoothExamples, boothID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListGposeBoothExamplesRow{}
+	for rows.Next() {
+		var i ListGposeBoothExamplesRow
+		if err := rows.Scan(&i.ID, &i.File); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)

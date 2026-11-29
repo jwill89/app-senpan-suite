@@ -102,6 +102,8 @@ func TestGposeGuard(t *testing.T) {
 		{http.MethodDelete, gposeBoothPath(id, "/signups/1")},
 		{http.MethodPost, gposeBoothPath(id, "/signups/1/photo")},
 		{http.MethodDelete, gposeBoothPath(id, "/signups/1/photo")},
+		{http.MethodPost, gposeBoothPath(id, "/examples")},
+		{http.MethodDelete, gposeBoothPath(id, "/examples/1")},
 	}
 	for _, c := range staff {
 		if got := status(env.reqJSON(t, c.method, c.path, map[string]any{})); got != http.StatusUnauthorized {

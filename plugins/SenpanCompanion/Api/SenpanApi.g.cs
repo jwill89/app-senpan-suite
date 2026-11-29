@@ -8425,6 +8425,12 @@ namespace SenpanCompanion.Api
         public string EventCarrd { get; set; } = default!;
 
         /// <summary>
+        /// Whether the public map leaves its affiliate out, naming it by its title alone.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hideAffiliate", Required = Newtonsoft.Json.Required.Always)]
+        public bool HideAffiliate { get; set; } = default!;
+
+        /// <summary>
         /// The occupant's id.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
@@ -8484,6 +8490,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("eventCarrd", Required = Newtonsoft.Json.Required.Always)]
         public string EventCarrd { get; set; } = default!;
+
+        /// <summary>
+        /// Leave its affiliate off the public map: the plan and its panel name it by its title alone, with no affiliate logo or links. It then needs a title (422). False or left out shows the affiliate.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hideAffiliate", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? HideAffiliate { get; set; } = default!;
 
         /// <summary>
         /// The occupant's id to keep it (and the stamps and raffles that name it); 0 or left out adds one. One left out of the pitch's list is deleted.
@@ -9614,6 +9626,12 @@ namespace SenpanCompanion.Api
         public string Description { get; set; } = default!;
 
         /// <summary>
+        /// The example gposes it shows the people signing up, in the order they were added. Empty in a list.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("examples", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<GposeExample> Examples { get; set; } = new System.Collections.Generic.List<GposeExample>();
+
+        /// <summary>
         /// The festival it belongs to; null for none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.AllowNull)]
@@ -9849,6 +9867,24 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("typeId", Required = Newtonsoft.Json.Required.Always)]
         public long TypeId { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GposeExample
+    {
+
+        /// <summary>
+        /// The example's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The picture's address.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("url", Required = Newtonsoft.Json.Required.Always)]
+        public string Url { get; set; } = default!;
 
     }
 
@@ -11566,6 +11602,12 @@ namespace SenpanCompanion.Api
         public string Description { get; set; } = default!;
 
         /// <summary>
+        /// Example gposes the booth shows, in order; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("examples", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<GposeExample> Examples { get; set; } = new System.Collections.Generic.List<GposeExample>();
+
+        /// <summary>
         /// The festival it belongs to; empty for none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("festivalName", Required = Newtonsoft.Json.Required.Always)]
@@ -11886,7 +11928,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// The affiliate it belongs to; null for the venue itself.
+        /// The affiliate it belongs to; null for none, or when the stall is named by its title alone.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("affiliate", Required = Newtonsoft.Json.Required.AllowNull)]
         public PublicStallAffiliate? Affiliate { get; set; } = default!;

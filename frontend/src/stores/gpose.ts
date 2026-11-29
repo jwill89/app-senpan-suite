@@ -17,13 +17,14 @@ import {
   type FestivalStallOccupant,
   type GposeBooth,
   type GposeBoothInput,
+  type GposeExample,
   type GposeSignup,
   type GposeSignupChange,
   type GposeType,
   type PublicGposeBooth,
   type PublicGposeSignup,
 } from '@/api/client'
-import { apiUpload } from '@/lib/api'
+import { ApiError, apiUpload } from '@/lib/api'
 import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { saveGposeSignup } from '@/lib/signups'
 import { useUiStore } from './ui'
@@ -43,6 +44,23 @@ export interface GposeWindowForm {
   endAt: string
 }
 
+/** The most example gposes a booth shows (the server's gpose.MaxExamples). */
+export const GPOSE_MAX_EXAMPLES = 12
+/** The largest example gpose the server takes (gpose.MaxPhotoBytes). */
+export const GPOSE_MAX_EXAMPLE_BYTES = 32 * 1024 * 1024
+/** The types an example gpose, like a gpose, may be. */
+export const GPOSE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+
+/**
+ * A picture picked to add as an example gpose when the booth is saved. Its preview is
+ * a data: URL: the page's policy refuses blob: images.
+ */
+export interface GposeExampleUpload {
+  key: number
+  file: File
+  preview: string
+}
+
 /** The admin form model for a booth (id 0 = new). */
 export interface GposeBoothForm {
   id: number
@@ -57,6 +75,11 @@ export interface GposeBoothForm {
   windows: GposeWindowForm[]
   festivalMapId: number | null
   occupantId: number | null
+  /** The saved example gposes it keeps. */
+  examples: GposeExample[]
+  /** The saved ones to remove, and the pictures to add, when the booth is saved. */
+  removedExamples: number[]
+  addedExamples: GposeExampleUpload[]
 }
 
 /** What a visitor's sign-up sends. */
@@ -84,6 +107,9 @@ export function emptyGposeBoothForm(): GposeBoothForm {
     windows: [],
     festivalMapId: null,
     occupantId: null,
+    examples: [],
+    removedExamples: [],
+    addedExamples: [],
   }
 }
 
@@ -105,7 +131,15 @@ export function gposeBoothForm(b: GposeBooth): GposeBoothForm {
     })),
     festivalMapId: b.festivalMapId,
     occupantId: b.occupantId,
+    examples: [...b.examples],
+    removedExamples: [],
+    addedExamples: [],
   }
+}
+
+/** How many example gposes the form's booth will show once saved. */
+export function gposeExampleCount(f: GposeBoothForm): number {
+  return f.examples.length + f.addedExamples.length
 }
 
 /** The form as the save sends it. */
@@ -272,6 +306,8 @@ export const useGposeStore = defineStore('gpose', () => {
   const changing = ref<number | null>(null)
   const boothForm = ref<GposeBoothForm | null>(null)
   const saving = ref(false)
+  /** What a save is doing once the booth itself is saved ('' = nothing more). */
+  const savingStep = ref('')
   const festivalMaps = ref<FestivalMap[]>([])
   const mapStalls = ref<FestivalStallOccupant[]>([])
 
@@ -331,7 +367,107 @@ export const useGposeStore = defineStore('gpose', () => {
     boothForm.value = null
   }
 
-  /** Saves the form; true once saved. */
+  let exampleKey = 0
+
+  /** Reads a picture as a data: URL for its preview. */
+  function readPreview(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      // readAsDataURL answers a string.
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error ?? new Error('The picture could not be read.'))
+      reader.readAsDataURL(file)
+    })
+  }
+
+  /**
+   * Queues pictures to add as example gposes when the booth is saved. One that isn't a
+   * PNG, JPEG or WebP, is over 32 MB, or is past the most a booth shows is left out,
+   * and says so.
+   */
+  async function addExamples(files: readonly File[]): Promise<void> {
+    const f = boothForm.value
+    if (!f) {
+      return
+    }
+    const refused: string[] = []
+    for (const file of files) {
+      if (!GPOSE_IMAGE_TYPES.includes(file.type)) {
+        refused.push(`${file.name} isn't a PNG, JPEG or WebP image`)
+        continue
+      }
+      if (file.size > GPOSE_MAX_EXAMPLE_BYTES) {
+        refused.push(`${file.name} is over 32 MB`)
+        continue
+      }
+      if (gposeExampleCount(f) >= GPOSE_MAX_EXAMPLES) {
+        refused.push(`a booth shows at most ${GPOSE_MAX_EXAMPLES} examples`)
+        break
+      }
+      try {
+        f.addedExamples.push({ key: ++exampleKey, file, preview: await readPreview(file) })
+      } catch {
+        refused.push(`${file.name} could not be read`)
+      }
+    }
+    if (refused.length) {
+      ui.notify(`Not added: ${refused.join('; ')}.`, 'error')
+    }
+  }
+
+  /** Takes a saved example off the form; it is removed when the booth is saved. */
+  function removeExample(id: number): void {
+    const f = boothForm.value
+    if (!f) {
+      return
+    }
+    f.examples = f.examples.filter((e) => e.id !== id)
+    f.removedExamples.push(id)
+  }
+
+  /** Takes a picture picked to add back off the form. */
+  function dropAddedExample(key: number): void {
+    const f = boothForm.value
+    if (f) {
+      f.addedExamples = f.addedExamples.filter((e) => e.key !== key)
+    }
+  }
+
+  /**
+   * Removes and uploads the example gposes a saved form changed, the removals first so
+   * the booth has room for the new ones. Answers what failed, in words.
+   */
+  async function syncExamples(id: number, f: GposeBoothForm): Promise<string[]> {
+    const failed: string[] = []
+    for (const exampleId of f.removedExamples) {
+      try {
+        await unwrap(
+          api.DELETE('/gpose-booths/{id}/examples/{exampleId}', {
+            params: { path: { id, exampleId } },
+          }),
+        )
+      } catch (e) {
+        // Already gone is what was wanted.
+        if (!(e instanceof ApiError && e.status === 404)) {
+          failed.push((e as Error).message)
+        }
+      }
+    }
+    for (const [i, add] of f.addedExamples.entries()) {
+      savingStep.value = `Uploading example ${i + 1} of ${f.addedExamples.length}...`
+      const form = new FormData()
+      form.append('image', add.file)
+      try {
+        await apiUpload<GposeExample>(`gpose-booths/${id}/examples`, form)
+      } catch (e) {
+        failed.push(`${add.file.name}: ${(e as Error).message}`)
+      }
+    }
+    savingStep.value = ''
+    return failed
+  }
+
+  /** Saves the form, then its example gposes; true once the booth is saved. */
   async function saveBooth(): Promise<boolean> {
     const f = boothForm.value
     if (!f || saving.value) {
@@ -340,14 +476,26 @@ export const useGposeStore = defineStore('gpose', () => {
     saving.value = true
     try {
       const body = gposeBoothInput(f)
-      const saved = f.id
+      let saved = f.id
         ? await unwrap(api.PUT('/gpose-booths/{id}', { params: { path: { id: f.id } }, body }))
         : await unwrap(api.POST('/gpose-booths', { body }))
+      const failed =
+        f.removedExamples.length || f.addedExamples.length ? await syncExamples(saved.id, f) : null
+      if (failed) {
+        saved = await unwrap(api.GET('/gpose-booths/{id}', { params: { path: { id: saved.id } } }))
+      }
       boothForm.value = null
       if (selectedBooth.value?.id === saved.id) {
         selectedBooth.value = saved
       }
-      ui.notify(f.id ? 'Booth saved' : 'Booth created', 'success')
+      if (failed?.length) {
+        ui.notify(
+          `Booth saved, but ${failed.length === 1 ? 'an example gpose' : `${failed.length} example gposes`} failed: ${failed.join('; ')}`,
+          'error',
+        )
+      } else {
+        ui.notify(f.id ? 'Booth saved' : 'Booth created', 'success')
+      }
       await loadBooths()
       return true
     } catch (e) {
@@ -355,18 +503,23 @@ export const useGposeStore = defineStore('gpose', () => {
       return false
     } finally {
       saving.value = false
+      savingStep.value = ''
     }
   }
 
-  async function setBoothClosed(closed: boolean): Promise<void> {
-    const b = selectedBooth.value
+  /**
+   * Closes (after asking) or reopens a booth: the one given, from the list, or else
+   * the one open on its detail screen.
+   */
+  async function setBoothClosed(closed: boolean, target?: GposeBooth): Promise<void> {
+    const b = target ?? selectedBooth.value
     if (!b) {
       return
     }
     if (
       closed &&
       !(await ui.confirm(
-        'Close this booth? It stops taking sign-ups and leaves the public pages.',
+        `Close ${b.title}? It stops taking sign-ups and leaves the public pages.`,
         {
           title: 'Close booth',
           confirmText: 'Close',
@@ -377,11 +530,14 @@ export const useGposeStore = defineStore('gpose', () => {
     }
     try {
       const params = { path: { id: b.id } }
-      selectedBooth.value = await unwrap(
+      const saved = await unwrap(
         closed
           ? api.POST('/gpose-booths/{id}/close', { params })
           : api.POST('/gpose-booths/{id}/reopen', { params }),
       )
+      if (selectedBooth.value?.id === saved.id) {
+        selectedBooth.value = saved
+      }
       ui.notify(closed ? 'Booth closed' : 'Booth reopened', 'success')
       await loadBooths()
     } catch (e) {
@@ -706,6 +862,10 @@ export const useGposeStore = defineStore('gpose', () => {
     signupsLoading,
     changing,
     boothForm,
+    savingStep,
+    addExamples,
+    removeExample,
+    dropAddedExample,
     saving,
     festivalMaps,
     mapStalls,

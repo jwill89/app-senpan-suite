@@ -176,6 +176,11 @@ export interface FestivalStallOccupantForm {
   typeLabel: string
   /** When this occupant is here ([] = the whole festival). */
   times: EventTimeForm[]
+  /**
+   * Leave the affiliate off the public map: the plan and the stall's panel name it
+   * by its title alone, which it then needs.
+   */
+  hideAffiliate: boolean
   /** Client-only stable key for the occupant list; never sent. */
   _uid?: number
 }

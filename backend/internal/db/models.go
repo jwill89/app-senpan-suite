@@ -168,16 +168,17 @@ type FestivalStall struct {
 }
 
 type FestivalStallOccupant struct {
-	ID          int64
-	StallID     int64
-	AffiliateID sql.NullInt64
-	Title       string
-	Description string
-	EventCarrd  string
-	StallType   string
-	TypeLabel   string
-	Times       string
-	SortOrder   int64
+	ID            int64
+	StallID       int64
+	AffiliateID   sql.NullInt64
+	Title         string
+	Description   string
+	EventCarrd    string
+	StallType     string
+	TypeLabel     string
+	Times         string
+	SortOrder     int64
+	HideAffiliate int64
 }
 
 type Game struct {
@@ -260,6 +261,13 @@ type GposeBooth struct {
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
 	CreatedAt     string
+}
+
+type GposeBoothExample struct {
+	ID        int64
+	BoothID   int64
+	File      string
+	CreatedAt string
 }
 
 type GposeBoothType struct {

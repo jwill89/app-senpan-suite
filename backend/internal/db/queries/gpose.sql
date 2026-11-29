@@ -226,3 +226,21 @@ SELECT photo_token FROM gpose_signups WHERE photo_token != '';
 -- name: ListGposeBoothPhotoTokens :many
 -- A booth's gposes, whose files go when it does.
 SELECT photo_token FROM gpose_signups WHERE booth_id = ? AND photo_token != '';
+
+-- name: ListGposeBoothExamples :many
+-- A booth's example gposes, in the order they were added.
+SELECT id, file FROM gpose_booth_examples WHERE booth_id = ? ORDER BY id;
+
+-- name: CountGposeBoothExamples :one
+SELECT COUNT(*) FROM gpose_booth_examples WHERE booth_id = ?;
+
+-- name: InsertGposeBoothExample :one
+INSERT INTO gpose_booth_examples (booth_id, file) VALUES (?, ?) RETURNING id;
+
+-- name: DeleteGposeBoothExample :one
+-- Scoped to the booth, and answering the file so it can go too.
+DELETE FROM gpose_booth_examples WHERE id = ? AND booth_id = ? RETURNING file;
+
+-- name: ListGposeBoothExampleFiles :many
+-- A booth's example files, which go when it does.
+SELECT file FROM gpose_booth_examples WHERE booth_id = ?;

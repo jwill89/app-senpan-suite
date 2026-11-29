@@ -52,6 +52,7 @@ type FestivalStallOccupant struct {
 	TypeLabel     string      `json:"typeLabel" doc:"The caption shown when stallType is other; empty for none."`
 	Times         []EventTime `json:"times" nullable:"false" doc:"When it is here; empty for the whole festival."`
 	SortOrder     int64       `json:"sortOrder" doc:"Its place within the pitch."`
+	HideAffiliate bool        `json:"hideAffiliate" doc:"Whether the public map leaves its affiliate out, naming it by its title alone."`
 }
 
 // FestivalStall is one pitch on the plan.
@@ -96,6 +97,9 @@ type FestivalStallOccupantInput struct {
 	StallType   string           `json:"stallType" enum:"game,food,both,other" doc:"What it offers."`
 	TypeLabel   string           `json:"typeLabel" maxLength:"100" doc:"The caption shown when stallType is other; empty for none."`
 	Times       []EventTimeInput `json:"times" maxItems:"100" nullable:"false" doc:"When it is here; empty for the whole festival."`
+	// HideAffiliate is for a stall of the venue's that is about its activity (a Front
+	// Desk), which the affiliate's name would only crowd.
+	HideAffiliate bool `json:"hideAffiliate,omitempty" doc:"Leave its affiliate off the public map: the plan and its panel name it by its title alone, with no affiliate logo or links. It then needs a title (422). False or left out shows the affiliate."`
 }
 
 // FestivalStallInput is a pitch as a save sends it.
@@ -158,7 +162,7 @@ type PublicStallOccupant struct {
 	TypeLabel    string                `json:"typeLabel" doc:"The caption shown when stallType is other."`
 	Times        []EventTime           `json:"times" nullable:"false" doc:"When it is here; empty for the whole festival."`
 	IsOpen       bool                  `json:"isOpen" doc:"Whether it is open now: inside its own hours and the festival's."`
-	Affiliate    *PublicStallAffiliate `json:"affiliate" doc:"The affiliate it belongs to; null for the venue itself."`
+	Affiliate    *PublicStallAffiliate `json:"affiliate" doc:"The affiliate it belongs to; null for none, or when the stall is named by its title alone."`
 	InStampRally bool                  `json:"inStampRally" doc:"Whether a stamp of the festival's running stamp rally is collected here."`
 	RallyID      *int64                `json:"rallyId" nullable:"true" doc:"That rally; null when none."`
 	RallyTitle   string                `json:"rallyTitle" doc:"That rally's title; empty when none."`
@@ -402,6 +406,7 @@ func (h handlers) withStalls(ctx context.Context, q *db.Queries, row *db.GetFest
 			ID: o.ID, AffiliateID: intPtr(o.AffiliateID), AffiliateName: o.AffiliateName, Title: o.Title,
 			Description: o.Description, EventCarrd: o.EventCarrd, StallType: festival.NormalizeStallType(o.StallType),
 			TypeLabel: o.TypeLabel, Times: toEventTimes(decodeTimes(o.Times)), SortOrder: o.SortOrder,
+			HideAffiliate: o.HideAffiliate != 0,
 		})
 	}
 	for _, s := range stalls {
@@ -514,12 +519,25 @@ func mapColumns(in FestivalMapInput) (mapSave, error) {
 			if !festival.KeepOccupant(o.ID, o.Title, o.AffiliateID != nil) {
 				continue
 			}
+			oloc := loc + ".occupants[" + strconv.Itoa(j) + "]"
+			title := strings.TrimSpace(o.Title)
+			// With the affiliate left off, the title is all that names the stall.
+			if o.HideAffiliate && title == "" {
+				problems = append(problems, &huma.ErrorDetail{
+					Location: oloc + ".title", Value: o.Title,
+					Message: "A stall that hides its affiliate needs a title, which the map shows instead.",
+				})
+			}
+			hide := int64(0)
+			if o.HideAffiliate {
+				hide = 1
+			}
 			s.occupants = append(s.occupants, occupantSave{id: o.ID, InsertStallOccupantParams: db.InsertStallOccupantParams{
-				AffiliateID: nullInt(o.AffiliateID), Title: strings.TrimSpace(o.Title), Description: o.Description,
+				AffiliateID: nullInt(o.AffiliateID), Title: title, Description: o.Description,
 				EventCarrd: strings.TrimSpace(o.EventCarrd), StallType: festival.NormalizeStallType(o.StallType),
 				TypeLabel: strings.TrimSpace(o.TypeLabel),
-				Times:     encodeTimes(eventTimes(loc+".occupants["+strconv.Itoa(j)+"].times", o.Times, add)),
-				SortOrder: int64(len(s.occupants)),
+				Times:     encodeTimes(eventTimes(oloc+".times", o.Times, add)),
+				SortOrder: int64(len(s.occupants)), HideAffiliate: hide,
 			}})
 		}
 		// A shape on the plan that names nobody is a box a visitor can open for an empty panel.
@@ -624,7 +642,8 @@ func saveOccupants(ctx context.Context, q *db.Queries, stallID int64, occupants 
 		if id > 0 {
 			n, err := q.UpdateStallOccupant(ctx, db.UpdateStallOccupantParams{
 				AffiliateID: o.AffiliateID, Title: o.Title, Description: o.Description, EventCarrd: o.EventCarrd,
-				StallType: o.StallType, TypeLabel: o.TypeLabel, Times: o.Times, SortOrder: o.SortOrder, ID: id, StallID: stallID,
+				StallType: o.StallType, TypeLabel: o.TypeLabel, Times: o.Times, SortOrder: o.SortOrder,
+				HideAffiliate: o.HideAffiliate, ID: id, StallID: stallID,
 			})
 			if err != nil {
 				return err
@@ -995,7 +1014,9 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 				// An occupant that keeps no hours of its own follows the festival's.
 				IsOpen: festival.WithinAnyEventTime(ownTimes, now) && festivalOpen,
 			}
-			if o.AffiliateID != nil {
+			// A stall named by its title alone shows nothing of its affiliate: the
+			// label, the panel's heading, the logo and the links all fall back to it.
+			if o.AffiliateID != nil && !o.HideAffiliate {
 				po.Affiliate = affiliates[*o.AffiliateID]
 			}
 			if image, found := rallyStamps[o.ID]; found && rallyID != 0 {

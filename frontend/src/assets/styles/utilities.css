@@ -1040,6 +1040,54 @@
   border: 1px solid var(--control-border);
 }
 
+/* -- Object: thumbnail grid -------------------------------------------------
+   A <ul class="thumb-grid"> of square picture tiles, each a <li class="thumb-grid-item">
+   holding one <img> (or a link around one), cropped to fill. A tile may carry a
+   corner remove button (.thumb-grid-remove) and a corner badge (.thumb-grid-badge).
+   A gpose booth's example gposes, on its form and on its sign-up panel. */
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb-grid-item {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  border: 1px solid var(--control-border);
+  background: var(--panel-raised-bg);
+}
+
+.thumb-grid-item > a {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.thumb-grid-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-grid-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.thumb-grid-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+}
+
 /* -- Object: toggle group --------------------------------------------------
    Flex container for a run of `.toggle-btn` segments (the announcement weekday
    picker, the raffle entry-type picker). Wraps instead of overflowing, so a long

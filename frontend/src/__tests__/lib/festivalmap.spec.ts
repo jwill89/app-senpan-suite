@@ -30,6 +30,7 @@ import {
   stallTypeLabel,
   stallTypeMeta,
   stampTypeForStall,
+  toPublicStalls,
 } from '@/lib/festivalmap'
 import type { EventTime } from '@/api/client'
 
@@ -343,6 +344,43 @@ describe('map labelling', () => {
       'Atelier YAO',
     )
     expect(occupantMapLabel({ affiliate: null })).toBe('')
+  })
+
+  it('draws a stall that hides its affiliate by its title, in the admin preview too', () => {
+    const [stall] = toPublicStalls([
+      {
+        id: 1,
+        shape: 'rect',
+        color: '',
+        placement: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+        occupants: [
+          {
+            id: 2,
+            title: 'Front Desk',
+            description: '',
+            stallType: 'other',
+            typeLabel: '',
+            times: [],
+            affiliateName: 'Senpan Tea House',
+            hideAffiliate: true,
+          },
+          {
+            id: 3,
+            title: 'Tea Bar',
+            description: '',
+            stallType: 'food',
+            typeLabel: '',
+            times: [],
+            affiliateName: 'Senpan Tea House',
+          },
+        ],
+      },
+    ])
+    const [desk, bar] = stall!.occupants
+    expect(desk!.affiliate).toBeNull()
+    expect(occupantMapLabel(desk!)).toBe('Front Desk')
+    expect(occupantListLabel(desk!)).toBe('Front Desk')
+    expect(occupantMapLabel(bar!)).toBe('Senpan Tea House')
   })
 
   it('does not repeat an affiliate whose stall is titled after it', () => {

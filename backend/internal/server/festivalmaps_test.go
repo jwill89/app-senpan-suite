@@ -119,6 +119,7 @@ func inputStalls(d map[string]any) []map[string]any {
 			occupants = append(occupants, map[string]any{
 				"id": occ["id"], "affiliateId": occ["affiliateId"], "title": occ["title"], "description": occ["description"],
 				"eventCarrd": occ["eventCarrd"], "stallType": occ["stallType"], "typeLabel": occ["typeLabel"], "times": occ["times"],
+				"hideAffiliate": occ["hideAffiliate"],
 			})
 		}
 		out = append(out, map[string]any{

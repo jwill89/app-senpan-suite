@@ -41,6 +41,7 @@ const booth: GposeBooth = {
   createdAt: '2026-07-01T00:00:00Z',
   types: [{ typeId: 1, name: 'Solo', price: 0, minutes: 0 }],
   windows: [],
+  examples: [],
   bookedCount: 2,
   waitlistCount: 0,
   waitingCount: 0,
@@ -156,6 +157,43 @@ describe("a finished sign-up's gpose", () => {
     await flushPromises()
     expect(api.DELETE.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/signups/{signupId}/photo')
     expect(rowOf(wrapper, 'Bo').find('button[aria-label="Upload Bo\'s gpose"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+describe('the booth list', () => {
+  it('offers Sign-ups, Edit and Close on each open booth, under a spaced title', async () => {
+    vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
+    await useGposeStore().loadBooths()
+    const wrapper = mount(GposeBoothsTab, {
+      attachTo: document.body,
+      global: { stubs: { GposeBoothFormTab: { template: '<div class="booth-form-stub" />' } } },
+    })
+    await flushPromises()
+    const row = wrapper.get('.list-row')
+    expect(row.get('h4.list-row__title').text()).toBe('Lantern Gpose')
+    // The mode sits on a line of its own beneath the title, not jammed against it.
+    expect(row.get('.list-row__meta .badge').text()).toBe('Basic')
+    expect(row.findAll('.list-row__actions button').map((b) => b.text())).toEqual([
+      'Sign-ups',
+      'Edit',
+      'Close',
+    ])
+    expect(await axeFindings(wrapper.element)).toEqual([])
+
+    // Close asks, then closes this booth.
+    api.POST.mockResolvedValueOnce(ok({ ...booth, status: 'closed' }))
+    await row.get('button[aria-label="Close Lantern Gpose"]').trigger('click')
+    await flushPromises()
+    expect(api.POST.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/close')
+    expect(api.POST.mock.calls[0]?.[1]).toEqual({ params: { path: { id: 3 } } })
+
+    // Edit reads the whole booth first: a list row carries no types or examples.
+    await wrapper.get('button[aria-label="Edit Lantern Gpose"]').trigger('click')
+    await flushPromises()
+    expect(api.GET.mock.calls.some((c) => c[0] === '/gpose-booths/{id}')).toBe(true)
+    expect(wrapper.find('.booth-form-stub').exists()).toBe(true)
+    expect(useGposeStore().boothForm?.types).toEqual([{ typeId: 1, price: 0, minutes: 15 }])
     wrapper.unmount()
   })
 })

@@ -97,6 +97,7 @@ type GposeBooth struct {
 	CreatedAt       string           `json:"createdAt" format:"date-time" doc:"When it was made, RFC 3339 in UTC."`
 	Types           []GposeBoothType `json:"types" nullable:"false" doc:"The types it offers, in order. Empty in a list."`
 	Windows         []GposeWindow    `json:"windows" nullable:"false" doc:"When a timeslot booth is open, in order. Empty in a list and at a basic booth."`
+	Examples        []GposeExample   `json:"examples" nullable:"false" doc:"The example gposes it shows the people signing up, in the order they were added. Empty in a list."`
 	BookedCount     int64            `json:"bookedCount" doc:"Sign-ups holding a place or slot: waiting or completed, off the waitlist."`
 	WaitlistCount   int64            `json:"waitlistCount" doc:"People waiting on the waitlist."`
 	WaitingCount    int64            `json:"waitingCount" doc:"Sign-ups not yet completed, a no-show or canceled, the waitlist included."`
@@ -121,6 +122,17 @@ type GposeBoothInput struct {
 // GposeBoothList is every booth.
 type GposeBoothList struct {
 	Booths []GposeBooth `json:"booths" nullable:"false" doc:"Newest first, with their counts and without their types or open times."`
+}
+
+// GposeExample is an example gpose a booth shows the people signing up at it.
+type GposeExample struct {
+	ID  int64  `json:"id" doc:"The example's id."`
+	URL string `json:"url" doc:"The picture's address."`
+}
+
+// GposeExampleForm is an example gpose staff add to a booth.
+type GposeExampleForm struct {
+	Image huma.FormFile `form:"image" contentType:"image/*" required:"true" doc:"The example: a PNG, JPEG or WebP of at most 32 MB, 40 megapixels and 16384 pixels a side, judged from its bytes. A PNG or JPEG is saved again without its metadata."`
 }
 
 // GposeSignup is a sign-up as the staff see it.
@@ -183,6 +195,7 @@ type PublicGposeBooth struct {
 	FestivalName string            `json:"festivalName" doc:"The festival it belongs to; empty for none."`
 	FestivalPath string            `json:"festivalPath" doc:"The festival's shortcode or id for its page, when that festival is published; empty otherwise."`
 	StallName    string            `json:"stallName" doc:"The stall it is at; empty for none."`
+	Examples     []GposeExample    `json:"examples" nullable:"false" doc:"Example gposes the booth shows, in order; empty for none."`
 }
 
 // PublicGposeBoothList is the open booths.
@@ -272,6 +285,21 @@ type gposePhotoUploadInput struct {
 	ID       int64 `path:"id" doc:"The booth's id."`
 	SignupID int64 `path:"signupId" doc:"The sign-up's id."`
 	RawBody  huma.MultipartFormFiles[GposePhotoForm]
+}
+
+type gposeExampleUploadInput struct {
+	ID      int64 `path:"id" doc:"The booth's id."`
+	RawBody huma.MultipartFormFiles[GposeExampleForm]
+}
+
+type gposeExampleIDInput struct {
+	ID        int64 `path:"id" doc:"The booth's id."`
+	ExampleID int64 `path:"exampleId" doc:"The example's id."`
+}
+
+type gposeExampleCreatedOutput struct {
+	Status int
+	Body   GposeExample
 }
 
 type gposePhotoInput struct {
@@ -395,6 +423,22 @@ func (h handlers) registerGpose(api huma.API) {
 		Summary: "Delete a gpose booth", Description: "Its sign-ups go with it.",
 		Tags: gposeTags, DefaultStatus: http.StatusNoContent, Security: secured, Middlewares: page, Errors: notFound,
 	}, h.deleteGposeBooth)
+	huma.Register(api, huma.Operation{
+		OperationID: "add-gpose-example", Method: http.MethodPost, Path: "/gpose-booths/{id}/examples",
+		Summary: "Add an example gpose to a booth",
+		Description: "Shown to the people signing up, on the booth's page and the festival dashboard, after the ones " +
+			"added before it. A booth shows at most 12 (409).",
+		Tags: gposeTags, DefaultStatus: http.StatusCreated, Security: secured, Middlewares: page,
+		MaxBodyBytes: gpose.MaxPhotoBytes + multipartOverhead,
+		Errors: slices.Concat(notFound, []int{
+			http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity,
+		}),
+	}, h.addGposeExample)
+	huma.Register(api, huma.Operation{
+		OperationID: "delete-gpose-example", Method: http.MethodDelete, Path: "/gpose-booths/{id}/examples/{exampleId}",
+		Summary: "Remove an example gpose from a booth", Description: "Its file is deleted.",
+		Tags: gposeTags, DefaultStatus: http.StatusNoContent, Security: secured, Middlewares: page, Errors: notFound,
+	}, h.deleteGposeExample)
 	huma.Register(api, huma.Operation{
 		OperationID: "list-gpose-signups", Method: http.MethodGet, Path: "/gpose-booths/{id}/signups",
 		Summary: "A gpose booth's sign-ups",
@@ -590,6 +634,7 @@ func toGposeBooth(r *db.GetGposeBoothRow) GposeBooth {
 		MaxWaitlist: r.MaxWaitlist, PerPerson: r.PerPerson, SlotStep: r.SlotStep, Status: r.Status,
 		FestivalMapID: intPtr(r.FestivalMapID), FestivalMapName: r.FestivalMapName, OccupantID: intPtr(r.OccupantID),
 		StallName: r.StallName, CreatedAt: r.CreatedAt, Types: []GposeBoothType{}, Windows: []GposeWindow{},
+		Examples:    []GposeExample{},
 		BookedCount: r.BookedCount, WaitlistCount: r.WaitlistCount, WaitingCount: r.WaitingCount,
 	}
 }
@@ -600,7 +645,7 @@ type gposeBooth struct {
 	festivalSlug, festivalStatus string
 }
 
-// withDetail reads a booth's types and open times.
+// withDetail reads a booth's types, open times and example gposes.
 func (h handlers) withDetail(ctx context.Context, q *db.Queries, r *db.GetGposeBoothRow) (gposeBooth, error) {
 	b := gposeBooth{GposeBooth: toGposeBooth(r), festivalSlug: r.FestivalMapSlug, festivalStatus: r.FestivalMapStatus}
 	types, err := q.ListGposeBoothTypes(ctx, r.ID)
@@ -616,6 +661,14 @@ func (h handlers) withDetail(ctx context.Context, q *db.Queries, r *db.GetGposeB
 	}
 	for _, w := range windows {
 		b.Windows = append(b.Windows, GposeWindow{StartAt: w.StartAt, EndAt: w.EndAt})
+	}
+	examples, err := q.ListGposeBoothExamples(ctx, r.ID)
+	if err != nil {
+		return b, h.fail("read a gpose booth's examples", err)
+	}
+	site := requestOf(ctx).Site
+	for _, e := range examples {
+		b.Examples = append(b.Examples, GposeExample{ID: e.ID, URL: imageURL(site, media.GposeExampleDir, e.File)})
 	}
 	return b, nil
 }
@@ -816,10 +869,13 @@ func (h handlers) reopenGposeBooth(ctx context.Context, in *gposeBoothIDInput) (
 
 func (h handlers) deleteGposeBooth(ctx context.Context, in *gposeBoothIDInput) (*struct{}, error) {
 	ctx = context.WithoutCancel(ctx)
-	var photos []string
+	var photos, examples []string
 	err := h.transact(ctx, func(q *db.Queries) error {
 		var err error
 		if photos, err = q.ListGposeBoothPhotoTokens(ctx, in.ID); err != nil {
+			return err
+		}
+		if examples, err = q.ListGposeBoothExampleFiles(ctx, in.ID); err != nil {
 			return err
 		}
 		n, err := q.DeleteGposeBooth(ctx, in.ID)
@@ -835,6 +891,84 @@ func (h handlers) deleteGposeBooth(ctx context.Context, in *gposeBoothIDInput) (
 	for _, token := range photos {
 		h.GposePhotos.Remove(token)
 	}
+	for _, file := range examples {
+		h.Images.RemoveGposeExample(file)
+	}
+	return nil, nil
+}
+
+// -- Example gposes ------------------------------------------------------------------
+
+func (h handlers) addGposeExample(ctx context.Context, in *gposeExampleUploadInput) (*gposeExampleCreatedOutput, error) {
+	form := in.RawBody.Data()
+	defer func() { _ = form.Image.Close() }() // read in full below; nothing to report on close
+
+	if _, err := h.loadGposeBooth(ctx, h.read(), in.ID); err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(form.Image, gpose.MaxPhotoBytes+1))
+	if err != nil {
+		return nil, h.fail("read an example gpose", err)
+	}
+	if len(data) > gpose.MaxPhotoBytes {
+		return nil, huma.Error413RequestEntityTooLarge("That example is over 32 MB.")
+	}
+	// Judged from its bytes, never the type the browser sent, and saved again without
+	// its metadata when it is a PNG or JPEG.
+	checked, err := uploads.CheckImage(data, uploads.ImageRule{Types: gpose.PhotoTypes})
+	switch {
+	case errors.Is(err, uploads.ErrTooLarge):
+		return nil, fieldProblem("body.image", nil, "That example is too large: over 40 megapixels or 16384 pixels on a side.")
+	case errors.Is(err, uploads.ErrNotImage):
+		return nil, fieldProblem("body.image", nil, "The example must be a PNG, JPEG or WebP image.")
+	case err != nil:
+		return nil, h.fail("check an example gpose", err)
+	}
+	file, err := h.Images.SaveGposeExample(checked.Data, checked.Type)
+	if err != nil {
+		return nil, h.fail("save an example gpose", err)
+	}
+	// Detached: the file is on disk now, and the booth must name it or the file go.
+	ctx = context.WithoutCancel(ctx)
+	var id int64
+	err = h.transact(ctx, func(q *db.Queries) error {
+		// Counted inside the write lock, so two uploads at once can't both take the last place.
+		if _, err := q.GetGposeBooth(ctx, in.ID); errors.Is(err, sql.ErrNoRows) {
+			return noSuchGposeBooth()
+		} else if err != nil {
+			return err
+		}
+		n, err := q.CountGposeBoothExamples(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if n >= gpose.MaxExamples {
+			return huma.Error409Conflict(fmt.Sprintf(
+				"A booth shows at most %d example gposes. Remove one to add another.", gpose.MaxExamples))
+		}
+		id, err = q.InsertGposeBoothExample(ctx, db.InsertGposeBoothExampleParams{BoothID: in.ID, File: file})
+		return err
+	})
+	if err != nil {
+		h.Images.RemoveGposeExample(file)
+		return nil, h.problemOr(err, "record an example gpose")
+	}
+	return &gposeExampleCreatedOutput{Status: http.StatusCreated, Body: GposeExample{
+		ID: id, URL: imageURL(requestOf(ctx).Site, media.GposeExampleDir, file),
+	}}, nil
+}
+
+func (h handlers) deleteGposeExample(ctx context.Context, in *gposeExampleIDInput) (*struct{}, error) {
+	file, err := h.write().DeleteGposeBoothExample(context.WithoutCancel(ctx), db.DeleteGposeBoothExampleParams{
+		ID: in.ExampleID, BoothID: in.ID,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, huma.Error404NotFound("This booth has no such example gpose.")
+	}
+	if err != nil {
+		return nil, h.fail("delete an example gpose", err)
+	}
+	h.Images.RemoveGposeExample(file)
 	return nil, nil
 }
 
@@ -1370,7 +1504,7 @@ func (h handlers) publicGposeBooth(ctx context.Context, q *db.Queries, b gposeBo
 		ID: b.ID, Title: b.Title, Description: b.Description, Mode: b.Mode, PerPerson: b.PerPerson,
 		MaxSignups: b.MaxSignups, MaxWaitlist: b.MaxWaitlist, WaitlistLeft: max(0, b.MaxWaitlist-b.WaitlistCount),
 		Types: make([]PublicGposeType, 0, len(b.Types)), Windows: b.Windows, FestivalName: b.FestivalMapName,
-		StallName: b.StallName,
+		StallName: b.StallName, Examples: b.Examples,
 	}
 	if b.Mode == gpose.ModeBasic {
 		out.PlacesLeft = max(0, b.MaxSignups-b.BookedCount)

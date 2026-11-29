@@ -55,6 +55,7 @@ function booth(over: Partial<GposeBooth> = {}): GposeBooth {
     createdAt: '2026-07-01T00:00:00Z',
     types: [{ typeId: 1, name: 'Solo', price: 5000, minutes: 30 }],
     windows: [{ startAt: '2026-08-01T18:00:00Z', endAt: '2026-08-01T20:00:00Z' }],
+    examples: [],
     bookedCount: 0,
     waitlistCount: 0,
     waitingCount: 0,
@@ -151,6 +152,77 @@ describe('gpose store', () => {
     api.PUT.mockResolvedValueOnce(problem('This booth has sign-ups'))
     expect(await store.saveBooth()).toBe(false)
     expect(store.boothForm).not.toBeNull()
+  })
+
+  it('queues example gposes on the form, refusing what the server would', async () => {
+    const store = useGposeStore()
+    store.editBoothForm(
+      booth({ examples: [{ id: 5, url: 'https://apps.example/images/gpose_examples/a.png' }] }),
+    )
+    const notify = vi.spyOn(useUiStore(), 'notify')
+    const png = new File(['png'], 'shot.png', { type: 'image/png' })
+    const gif = new File(['gif'], 'shot.gif', { type: 'image/gif' })
+    await store.addExamples([png, gif])
+    expect(store.boothForm!.addedExamples.map((a) => a.file.name)).toEqual(['shot.png'])
+    // Previewed as a data: URL, which the page's policy allows.
+    expect(store.boothForm!.addedExamples[0]!.preview).toMatch(/^data:image\/png;base64,/)
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('shot.gif'), 'error')
+
+    // No more than a booth shows.
+    await store.addExamples(
+      Array.from({ length: 12 }, (_, i) => new File(['p'], `p${i}.png`, { type: 'image/png' })),
+    )
+    expect(store.boothForm!.examples.length + store.boothForm!.addedExamples.length).toBe(12)
+
+    store.removeExample(5)
+    expect(store.boothForm!.examples).toEqual([])
+    expect(store.boothForm!.removedExamples).toEqual([5])
+    store.dropAddedExample(store.boothForm!.addedExamples[0]!.key)
+    expect(store.boothForm!.addedExamples).toHaveLength(10)
+  })
+
+  it('removes then uploads the example gposes once the booth is saved', async () => {
+    const store = useGposeStore()
+    store.editBoothForm(
+      booth({ examples: [{ id: 5, url: 'https://apps.example/images/gpose_examples/a.png' }] }),
+    )
+    store.removeExample(5)
+    await store.addExamples([
+      new File(['one'], 'one.png', { type: 'image/png' }),
+      new File(['two'], 'two.webp', { type: 'image/webp' }),
+    ])
+    const order: string[] = []
+    api.PUT.mockResolvedValueOnce(ok(booth()))
+    api.DELETE.mockImplementationOnce(async () => {
+      order.push('delete')
+      return ok(null, 204)
+    })
+    apiUpload.mockImplementation(async (endpoint: string, form: FormData) => {
+      order.push(`${endpoint} ${(form.get('image') as File).name}`)
+      if ((form.get('image') as File).name === 'two.webp') {
+        throw new Error('The example must be a PNG, JPEG or WebP image.')
+      }
+      return { id: 6, url: 'https://apps.example/images/gpose_examples/b.png' }
+    })
+    api.GET.mockResolvedValueOnce(ok(booth({ examples: [{ id: 6, url: 'b' }] })))
+    api.GET.mockResolvedValueOnce(ok({ booths: [booth()] }))
+    const notify = vi.spyOn(useUiStore(), 'notify')
+
+    expect(await store.saveBooth()).toBe(true)
+    expect(api.DELETE.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/examples/{exampleId}')
+    expect(api.DELETE.mock.calls[0]?.[1]).toEqual({ params: { path: { id: 3, exampleId: 5 } } })
+    expect(order).toEqual([
+      'delete',
+      'gpose-booths/3/examples one.png',
+      'gpose-booths/3/examples two.webp',
+    ])
+    // The booth saved; the failed upload says so.
+    expect(store.boothForm).toBeNull()
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringMatching(/^Booth saved, but an example gpose failed: two\.webp/),
+      'error',
+    )
+    apiUpload.mockReset()
   })
 
   it('changes, calls and deletes sign-ups, reading the list after a change', async () => {

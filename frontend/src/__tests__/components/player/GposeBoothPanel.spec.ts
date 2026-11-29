@@ -35,6 +35,7 @@ function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
     festivalName: '',
     festivalPath: '',
     stallName: 'Tea Bar',
+    examples: [],
     ...over,
   }
 }
@@ -166,6 +167,35 @@ describe('GposeBoothPanel', () => {
     expect(download.text()).toContain('Download')
     expect(wrapper.text()).toContain("it's deleted after that")
     expect(await axeFindings(wrapper.element)).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('shows the booth example gposes above the form, each opening full size', async () => {
+    const a = 'https://apps.example/images/gpose_examples/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'
+    const b = 'https://apps.example/images/gpose_examples/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg'
+    const wrapper = mountPanel({
+      booth: booth({
+        examples: [
+          { id: 1, url: a },
+          { id: 2, url: b },
+        ],
+      }),
+    })
+    const section = wrapper.get('section[aria-label="Example gposes"]')
+    const images = section.findAll('img')
+    expect(images.map((i) => i.attributes('src'))).toEqual([a, b])
+    expect(images[0]!.attributes('alt')).toContain('Example gpose 1 from Lantern Gpose')
+    expect(section.findAll('a').map((l) => l.attributes('href'))).toEqual([a, b])
+    // Ahead of the form they help decide.
+    const html = wrapper.html()
+    expect(html.indexOf('Example gposes')).toBeLessThan(html.indexOf('<form'))
+    expect(await axeFindings(wrapper.element)).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('shows no examples section for a booth without any', () => {
+    const wrapper = mountPanel()
+    expect(wrapper.find('section[aria-label="Example gposes"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

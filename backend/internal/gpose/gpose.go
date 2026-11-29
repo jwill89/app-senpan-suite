@@ -55,6 +55,9 @@ const (
 	PhotoLifetime = 24 * time.Hour
 	// MaxPhotoBytes bounds one upload: a 4K PNG gpose is well under it.
 	MaxPhotoBytes = 32 << 20
+	// MaxExamples is the most example gposes a booth shows. Each is held to the
+	// gpose's own limits (MaxPhotoBytes, PhotoTypes).
+	MaxExamples = 12
 )
 
 // PhotoTypes are the content types a gpose is accepted in, judged from its bytes.

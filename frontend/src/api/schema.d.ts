@@ -1820,6 +1820,46 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/gpose-booths/{id}/examples': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Add an example gpose to a booth
+     * @description Shown to the people signing up, on the booth's page and the festival dashboard, after the ones added before it. A booth shows at most 12 (409).
+     */
+    post: operations['add-gpose-example']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gpose-booths/{id}/examples/{exampleId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Remove an example gpose from a booth
+     * @description Its file is deleted.
+     */
+    delete: operations['delete-gpose-example']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/gpose-booths/{id}/lookup': {
     parameters: {
       query?: never
@@ -4753,6 +4793,8 @@ export interface components {
       description: string
       /** @description A link to this occupant's page for the event; empty for none. */
       eventCarrd: string
+      /** @description Whether the public map leaves its affiliate out, naming it by its title alone. */
+      hideAffiliate: boolean
       /**
        * Format: int64
        * @description The occupant's id.
@@ -4785,6 +4827,8 @@ export interface components {
       description: string
       /** @description A link to this occupant's page for the event; empty for none. */
       eventCarrd: string
+      /** @description Leave its affiliate off the public map: the plan and its panel name it by its title alone, with no affiliate logo or links. It then needs a title (422). False or left out shows the affiliate. */
+      hideAffiliate?: boolean
       /**
        * Format: int64
        * @description The occupant's id to keep it (and the stamps and raffles that name it); 0 or left out adds one. One left out of the pitch's list is deleted.
@@ -5336,6 +5380,8 @@ export interface components {
       createdAt: string
       /** @description What it is about and how to pay (Markdown). */
       description: string
+      /** @description The example gposes it shows the people signing up, in the order they were added. Empty in a list. */
+      examples: components['schemas']['GposeExample'][]
       /**
        * Format: int64
        * @description The festival it belongs to; null for none.
@@ -5486,6 +5532,15 @@ export interface components {
        * @description The type's id. One that doesn't exist is refused.
        */
       typeId: number
+    }
+    GposeExample: {
+      /**
+       * Format: int64
+       * @description The example's id.
+       */
+      id: number
+      /** @description The picture's address. */
+      url: string
     }
     GposeLookup: {
       /** @description Theirs, oldest first; empty when they have none. */
@@ -6342,6 +6397,8 @@ export interface components {
     PublicGposeBooth: {
       /** @description What it is about and how to pay (Markdown). */
       description: string
+      /** @description Example gposes the booth shows, in order; empty for none. */
+      examples: components['schemas']['GposeExample'][]
       /** @description The festival it belongs to; empty for none. */
       festivalName: string
       /** @description The festival's shortcode or id for its page, when that festival is published; empty otherwise. */
@@ -6517,7 +6574,7 @@ export interface components {
       title: string
     }
     PublicStallOccupant: {
-      /** @description The affiliate it belongs to; null for the venue itself. */
+      /** @description The affiliate it belongs to; null for none, or when the stall is named by its title alone. */
       affiliate: components['schemas']['PublicStallAffiliate'] | null
       /** @description What it offers (Markdown). */
       description: string
@@ -16891,6 +16948,170 @@ export interface operations {
         content: {
           'application/json': components['schemas']['GposeBooth']
         }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'add-gpose-example': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The booth's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description The example: a PNG, JPEG or WebP of at most 32 MB, 40 megapixels and 16384 pixels a side, judged from its bytes. A PNG or JPEG is saved again without its metadata.
+           */
+          image: string
+        }
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GposeExample']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-gpose-example': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The booth's id. */
+        id: number
+        /** @description The example's id. */
+        exampleId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description Unauthorized */
       401: {

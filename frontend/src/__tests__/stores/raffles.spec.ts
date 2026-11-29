@@ -919,6 +919,7 @@ describe('festival map linkage', () => {
       typeLabel: '',
       times: [],
       sortOrder: 0,
+      hideAffiliate: false,
       ...over,
     }
   }

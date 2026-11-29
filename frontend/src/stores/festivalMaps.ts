@@ -59,6 +59,7 @@ export function blankOccupant(type: StallType): FestivalStallOccupantForm {
     stallType: type,
     typeLabel: '',
     times: [],
+    hideAffiliate: false,
     _uid: nextUid(),
   }
 }
@@ -245,6 +246,7 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
           stallType: o.stallType,
           typeLabel: o.typeLabel,
           times: timesToForm(o.times),
+          hideAffiliate: o.hideAffiliate,
           _uid: nextUid(),
         })),
         _uid: nextUid(),
@@ -351,6 +353,14 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     )
     if (missing >= 0) {
       ui.notify(`Stall ${missing + 1} needs an affiliate`, 'error')
+      return false
+    }
+    // With its affiliate hidden, a stall is named by its title alone.
+    const untitled = f.stalls.findIndex((stall) =>
+      stall.occupants.some((o) => o.hideAffiliate && !o.title.trim()),
+    )
+    if (untitled >= 0) {
+      ui.notify(`Stall ${untitled + 1} hides its affiliate, so it needs a title`, 'error')
       return false
     }
     savingMap.value = true

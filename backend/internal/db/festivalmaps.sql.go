@@ -337,21 +337,22 @@ func (q *Queries) InsertFestivalStall(ctx context.Context, arg InsertFestivalSta
 
 const insertStallOccupant = `-- name: InsertStallOccupant :one
 INSERT INTO festival_stall_occupants
-  (stall_id, affiliate_id, title, description, event_carrd, stall_type, type_label, times, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  (stall_id, affiliate_id, title, description, event_carrd, stall_type, type_label, times, sort_order, hide_affiliate)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type InsertStallOccupantParams struct {
-	StallID     int64
-	AffiliateID sql.NullInt64
-	Title       string
-	Description string
-	EventCarrd  string
-	StallType   string
-	TypeLabel   string
-	Times       string
-	SortOrder   int64
+	StallID       int64
+	AffiliateID   sql.NullInt64
+	Title         string
+	Description   string
+	EventCarrd    string
+	StallType     string
+	TypeLabel     string
+	Times         string
+	SortOrder     int64
+	HideAffiliate int64
 }
 
 func (q *Queries) InsertStallOccupant(ctx context.Context, arg InsertStallOccupantParams) (int64, error) {
@@ -365,6 +366,7 @@ func (q *Queries) InsertStallOccupant(ctx context.Context, arg InsertStallOccupa
 		arg.TypeLabel,
 		arg.Times,
 		arg.SortOrder,
+		arg.HideAffiliate,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -649,7 +651,8 @@ func (q *Queries) ListFestivalStalls(ctx context.Context, mapID int64) ([]*Festi
 
 const listMapOccupants = `-- name: ListMapOccupants :many
 SELECT o.id, o.stall_id, o.affiliate_id, CAST(COALESCE(a.name, '') AS TEXT) AS affiliate_name,
-       o.title, o.description, o.event_carrd, o.stall_type, o.type_label, o.times, o.sort_order
+       o.title, o.description, o.event_carrd, o.stall_type, o.type_label, o.times, o.sort_order,
+       o.hide_affiliate
 FROM festival_stall_occupants o
 JOIN festival_stalls st ON st.id = o.stall_id
 LEFT JOIN affiliates a ON a.id = o.affiliate_id
@@ -669,6 +672,7 @@ type ListMapOccupantsRow struct {
 	TypeLabel     string
 	Times         string
 	SortOrder     int64
+	HideAffiliate int64
 }
 
 // Every occupant on a map's pitches, in display order, with the affiliate's name.
@@ -693,6 +697,7 @@ func (q *Queries) ListMapOccupants(ctx context.Context, mapID int64) ([]*ListMap
 			&i.TypeLabel,
 			&i.Times,
 			&i.SortOrder,
+			&i.HideAffiliate,
 		); err != nil {
 			return nil, err
 		}
@@ -989,21 +994,23 @@ func (q *Queries) UpdateFestivalStall(ctx context.Context, arg UpdateFestivalSta
 
 const updateStallOccupant = `-- name: UpdateStallOccupant :execrows
 UPDATE festival_stall_occupants
-SET affiliate_id = ?, title = ?, description = ?, event_carrd = ?, stall_type = ?, type_label = ?, times = ?, sort_order = ?
+SET affiliate_id = ?, title = ?, description = ?, event_carrd = ?, stall_type = ?, type_label = ?, times = ?, sort_order = ?,
+    hide_affiliate = ?
 WHERE id = ? AND stall_id = ?
 `
 
 type UpdateStallOccupantParams struct {
-	AffiliateID sql.NullInt64
-	Title       string
-	Description string
-	EventCarrd  string
-	StallType   string
-	TypeLabel   string
-	Times       string
-	SortOrder   int64
-	ID          int64
-	StallID     int64
+	AffiliateID   sql.NullInt64
+	Title         string
+	Description   string
+	EventCarrd    string
+	StallType     string
+	TypeLabel     string
+	Times         string
+	SortOrder     int64
+	HideAffiliate int64
+	ID            int64
+	StallID       int64
 }
 
 func (q *Queries) UpdateStallOccupant(ctx context.Context, arg UpdateStallOccupantParams) (int64, error) {
@@ -1016,6 +1023,7 @@ func (q *Queries) UpdateStallOccupant(ctx context.Context, arg UpdateStallOccupa
 		arg.TypeLabel,
 		arg.Times,
 		arg.SortOrder,
+		arg.HideAffiliate,
 		arg.ID,
 		arg.StallID,
 	)
