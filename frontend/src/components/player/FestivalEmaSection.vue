@@ -192,7 +192,7 @@ async function sendRequest(): Promise<void> {
     </p>
     <p v-else-if="currentWindow && !store.visitorName" class="form-alert form-alert-info">
       <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-      <span>Say who you're visiting as at the top of the page to send a plaque.</span>
+      <span>Please enter your name at the top of the page to send a plaque.</span>
     </p>
 
     <div class="festival-ema-options">

@@ -171,7 +171,7 @@ async function submit(): Promise<void> {
     <!-- Entering. -->
     <template v-if="row.running && takesSignups">
       <p v-if="!store.visitorName" class="text-sm text-muted m-0">
-        Say who you're visiting as at the top of the page to enter.
+        Please enter your name at the top of the page to enter.
       </p>
       <p v-else-if="remaining === 0" class="text-sm text-muted m-0">
         You hold the most entries this raffle allows.
