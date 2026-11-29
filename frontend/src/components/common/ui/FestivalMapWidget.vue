@@ -61,6 +61,8 @@ defineSlots<{
   'raffle-action'?: (props: { occupant: PublicStallOccupant }) => unknown
   /** Replaces the stall panel's link to the gpose booth's page. */
   'gpose-action'?: (props: { occupant: PublicStallOccupant }) => unknown
+  /** Replaces the stall panel's link to the gil lottery's page. */
+  'gil-lottery-action'?: (props: { occupant: PublicStallOccupant }) => unknown
 }>()
 
 /** Whether the visitor holds this occupant's rally stamp. */
@@ -553,6 +555,28 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                   </RouterLink>
                 </p>
                 <slot name="gpose-action" :occupant="occupant" />
+              </div>
+            </div>
+
+            <!-- A gil lottery at this stall (only one running now is sent). -->
+            <div v-if="occupant.gilLottery" class="festival-map-widget__stall-rally">
+              <div class="festival-map-widget__stall-rally-body">
+                <strong>
+                  <font-awesome-icon :icon="['fad', 'sack-dollar']" />
+                  {{ occupant.gilLottery.title }}
+                </strong>
+                <p class="text-sm text-muted">
+                  A gil lottery is running at this stall.
+                  <RouterLink
+                    v-if="!$slots['gil-lottery-action']"
+                    class="link-btn"
+                    :to="{ name: 'gil-lottery', params: { id: String(occupant.gilLottery.id) } }"
+                    :target="linkTarget"
+                  >
+                    See the pot
+                  </RouterLink>
+                </p>
+                <slot name="gil-lottery-action" :occupant="occupant" />
               </div>
             </div>
 

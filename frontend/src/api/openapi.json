@@ -2192,6 +2192,13 @@
               }
             ]
           },
+          "gilLotteries": {
+            "description": "The festival's gil lotteries a visitor may see, newest first, each with the visitor's own entry. stream-festival-events follows their pots.",
+            "items": {
+              "$ref": "#/components/schemas/FestivalGilLottery"
+            },
+            "type": "array"
+          },
           "gposeBooths": {
             "description": "The festival's open gpose booths, oldest first, each with the visitor's own sign-ups.",
             "items": {
@@ -2235,7 +2242,8 @@
           "garapon",
           "raffles",
           "ema",
-          "gposeBooths"
+          "gposeBooths",
+          "gilLotteries"
         ],
         "type": "object"
       },
@@ -2422,6 +2430,32 @@
           "hasPlaqueThisWindow",
           "plaques"
         ],
+        "type": "object"
+      },
+      "FestivalGilLottery": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "The visitor's own entry, on their whole name and world; null when they have none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GilLotteryStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isWinner": {
+            "description": "Whether the visitor is its confirmed winner.",
+            "type": "boolean"
+          },
+          "lottery": {
+            "$ref": "#/components/schemas/PublicGilLottery",
+            "description": "The lottery."
+          }
+        },
+        "required": ["lottery", "entry", "isWinner"],
         "type": "object"
       },
       "FestivalGposeBooth": {
@@ -3910,6 +3944,709 @@
           }
         },
         "required": ["name", "rate"],
+        "type": "object"
+      },
+      "GilLottery": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When visitors may start entering, RFC 3339 in UTC; null for always.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When visitors stop being able to enter, RFC 3339 in UTC; null for no end.",
+            "type": ["string", "null"]
+          },
+          "chances": {
+            "description": "The chances in the draw: paid tickets in ticket mode, entries that have paid at least the minimum in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "description": {
+            "description": "What it is about (Markdown).",
+            "type": "string"
+          },
+          "entryCount": {
+            "description": "The people who have entered, paid or not.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "entryMode": {
+            "description": "ticket sells tickets at ticketPrice, one chance each; single takes one entry per person of between minGil and maxGil, every entry one chance.",
+            "enum": ["ticket", "single"],
+            "type": "string"
+          },
+          "festivalMapId": {
+            "description": "The festival it belongs to; null for none.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "festivalMapName": {
+            "description": "The festival's title; empty for none.",
+            "type": "string"
+          },
+          "houseCut": {
+            "description": "The house's share of the pot: the rest.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "housePercent": {
+            "description": "The share the house keeps; with winnerPercent it makes 100.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The lottery's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxGil": {
+            "description": "The most gil one person's entry may come to in single mode; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxTickets": {
+            "description": "The most tickets one person may hold in ticket mode; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "minGil": {
+            "description": "The least gil one person's entry may be in single mode; 0 in ticket mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "occupantId": {
+            "description": "The stall on that festival's plan it is assigned to; null for none.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "payImage": {
+            "description": "A screenshot showing where to pay, shown under the instructions: a path from the image library.",
+            "type": "string"
+          },
+          "pot": {
+            "description": "The gil in the pot: the seed and everything paid in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "prize": {
+            "description": "The winner's share of the pot, rounded down to whole gil.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seedGil": {
+            "description": "The gil the venue starts the pot with.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "signupInstructions": {
+            "description": "How to pay once signed up (Markdown).",
+            "type": "string"
+          },
+          "stallName": {
+            "description": "The stall's title; empty for none.",
+            "type": "string"
+          },
+          "status": {
+            "description": "open takes entries (visitors' inside its window); closed is done, showing its winner when it has one.",
+            "enum": ["open", "closed"],
+            "type": "string"
+          },
+          "ticketPrice": {
+            "description": "What a ticket costs in ticket mode; 0 in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The lottery's title.",
+            "type": "string"
+          },
+          "winnerEntryId": {
+            "description": "The entry picked as the winner: pending while the lottery is open, confirmed once it is closed; null for none.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "winnerName": {
+            "description": "That entry as Character @ World; null for none.",
+            "type": ["string", "null"]
+          },
+          "winnerPercent": {
+            "description": "The share of the pot the winner takes, in whole percent.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "signupInstructions",
+          "payImage",
+          "entryMode",
+          "seedGil",
+          "ticketPrice",
+          "maxTickets",
+          "minGil",
+          "maxGil",
+          "winnerPercent",
+          "housePercent",
+          "availableFrom",
+          "availableTo",
+          "status",
+          "winnerEntryId",
+          "winnerName",
+          "festivalMapId",
+          "festivalMapName",
+          "occupantId",
+          "stallName",
+          "createdAt",
+          "pot",
+          "prize",
+          "houseCut",
+          "entryCount",
+          "chances"
+        ],
+        "type": "object"
+      },
+      "GilLotteryEnterInput": {
+        "additionalProperties": false,
+        "properties": {
+          "characterName": {
+            "description": "The character signing up.",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "[\\p{L}\\p{N}\\p{P}\\p{S}]",
+            "patternDescription": "more than spaces",
+            "type": "string"
+          },
+          "gil": {
+            "description": "The gil to add to the character's entry, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tickets": {
+            "description": "The tickets to add to the character's entry, in ticket mode (at least 1 there); ignored in single mode.",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turnstileToken": {
+            "description": "The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "world": {
+            "description": "Their home world.",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "[\\p{L}\\p{N}\\p{P}\\p{S}]",
+            "patternDescription": "more than spaces",
+            "type": "string"
+          }
+        },
+        "required": ["characterName", "world"],
+        "type": "object"
+      },
+      "GilLotteryEnterResult": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/GilLotteryStanding",
+            "description": "The character's entry now."
+          },
+          "message": {
+            "description": "Signed up, or added to an existing entry.",
+            "type": "string"
+          },
+          "signupInstructions": {
+            "description": "How to pay (Markdown).",
+            "type": "string"
+          }
+        },
+        "required": ["message", "entry", "signupInstructions"],
+        "type": "object"
+      },
+      "GilLotteryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "chances": {
+            "description": "Its chances in the draw: its paid tickets, or 1 once a single-mode entry has paid the minimum.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "characterName": {
+            "description": "The character.",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "due": {
+            "description": "The gil it still owes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "gil": {
+            "description": "The gil entered, in single mode; 0 in ticket mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The entry's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lotteryId": {
+            "description": "The lottery it is in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paidAmount": {
+            "description": "The gil this entry has paid into the pot.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paidGil": {
+            "description": "How much of it is paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paidTickets": {
+            "description": "How many of them are paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paymentState": {
+            "description": "unpaid when nothing is paid, partial when some is (more entered since), paid when all is.",
+            "enum": ["unpaid", "partial", "paid"],
+            "type": "string"
+          },
+          "tickets": {
+            "description": "The tickets held, in ticket mode; 0 in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "world": {
+            "description": "Their home world.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lotteryId",
+          "characterName",
+          "world",
+          "tickets",
+          "paidTickets",
+          "gil",
+          "paidGil",
+          "paidAmount",
+          "due",
+          "chances",
+          "paymentState",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "GilLotteryEntryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "characterName": {
+            "description": "The character.",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "[\\p{L}\\p{N}\\p{P}\\p{S}]",
+            "patternDescription": "more than spaces",
+            "type": "string"
+          },
+          "gil": {
+            "description": "The gil to add, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paid": {
+            "description": "Whether what is added is paid at once.",
+            "type": "boolean"
+          },
+          "tickets": {
+            "description": "The tickets to add, in ticket mode (at least 1 there); ignored in single mode.",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "world": {
+            "description": "Their home world.",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "[\\p{L}\\p{N}\\p{P}\\p{S}]",
+            "patternDescription": "more than spaces",
+            "type": "string"
+          }
+        },
+        "required": ["characterName", "world"],
+        "type": "object"
+      },
+      "GilLotteryEntryList": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "description": "Every entry, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/GilLotteryEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["entries"],
+        "type": "object"
+      },
+      "GilLotteryEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "When it happened, RFC 3339 in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "gameId": {
+            "description": "The bingo game the event is about; null for an event about no game.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "id": {
+            "description": "The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/GilLotteryPayload",
+            "description": "The lottery."
+          },
+          "type": {
+            "description": "What happened: the same as the SSE event name.",
+            "enum": ["gil_lottery"],
+            "type": "string"
+          }
+        },
+        "required": ["payload", "id", "type", "gameId", "at"],
+        "type": "object"
+      },
+      "GilLotteryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When visitors may start entering, RFC 3339; null or left out for always.",
+            "format": "date-time",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When visitors stop being able to enter, RFC 3339, after availableFrom; null or left out for no end.",
+            "format": "date-time",
+            "type": ["string", "null"]
+          },
+          "description": {
+            "description": "What it is about (Markdown); empty for none.",
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "entryMode": {
+            "description": "ticket or single. It can't change once the lottery has entries.",
+            "enum": ["ticket", "single"],
+            "type": "string"
+          },
+          "festivalMapId": {
+            "description": "The festival to file it under; null or left out for none. One that doesn't exist is refused.",
+            "format": "int64",
+            "minimum": 1,
+            "type": ["integer", "null"]
+          },
+          "housePercent": {
+            "description": "The share the house keeps. With winnerPercent it must make 100.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxGil": {
+            "description": "The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxTickets": {
+            "description": "The most tickets one person may hold in ticket mode, 0 for no limit; ignored in single mode.",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minGil": {
+            "description": "The least gil one person's entry may be in single mode; ignored in ticket mode.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occupantId": {
+            "description": "The stall on that festival's plan to assign it to; null or left out for none. A stall that isn't on the festival is dropped.",
+            "format": "int64",
+            "minimum": 1,
+            "type": ["integer", "null"]
+          },
+          "payImage": {
+            "description": "A screenshot showing where to pay: a path from the image library; empty for none.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "seedGil": {
+            "description": "The gil the venue starts the pot with.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "signupInstructions": {
+            "description": "How to pay once signed up (Markdown); empty for none.",
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "ticketPrice": {
+            "description": "What a ticket costs in ticket mode, at least 1; ignored in single mode. It can't change once the lottery has entries.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "The lottery's title.",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "[\\p{L}\\p{N}\\p{P}\\p{S}]",
+            "patternDescription": "more than spaces",
+            "type": "string"
+          },
+          "winnerPercent": {
+            "description": "The share of the pot the winner takes, in whole percent.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "signupInstructions",
+          "payImage",
+          "entryMode",
+          "seedGil",
+          "ticketPrice",
+          "maxTickets",
+          "minGil",
+          "maxGil",
+          "winnerPercent",
+          "housePercent"
+        ],
+        "type": "object"
+      },
+      "GilLotteryList": {
+        "additionalProperties": false,
+        "properties": {
+          "lotteries": {
+            "description": "Every lottery, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/GilLottery"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["lotteries"],
+        "type": "object"
+      },
+      "GilLotteryLookup": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "description": "Their entry; null when they have none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GilLotteryStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["entry"],
+        "type": "object"
+      },
+      "GilLotteryLookupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "characterName": {
+            "description": "Their character, the whole name they entered with (case doesn't matter).",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "world": {
+            "description": "Their home world.",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["characterName", "world"],
+        "type": "object"
+      },
+      "GilLotteryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The lottery's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lottery": {
+            "description": "The lottery as get-public-gil-lottery answers it now; null when nobody may see it any more (deleted, or moved out of its window).",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicGilLottery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "lottery"],
+        "type": "object"
+      },
+      "GilLotterySettlement": {
+        "additionalProperties": false,
+        "properties": {
+          "paid": {
+            "description": "For a part payment, how much of the entry is now paid in all: tickets in ticket mode, gil in single mode. Left out, all of it is; more than it holds pays all.",
+            "format": "int64",
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GilLotteryStanding": {
+        "additionalProperties": false,
+        "properties": {
+          "chances": {
+            "description": "Their chances in the draw so far.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "characterName": {
+            "description": "The character, spelled as they entered.",
+            "type": "string"
+          },
+          "due": {
+            "description": "The gil still to pay.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "gil": {
+            "description": "The gil entered, in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paidGil": {
+            "description": "How much of it is paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paidTickets": {
+            "description": "How many of them are paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paymentState": {
+            "description": "How far it is paid.",
+            "enum": ["unpaid", "partial", "paid"],
+            "type": "string"
+          },
+          "tickets": {
+            "description": "The tickets held, in ticket mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "world": {
+            "description": "Their home world.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "characterName",
+          "world",
+          "tickets",
+          "paidTickets",
+          "gil",
+          "paidGil",
+          "due",
+          "chances",
+          "paymentState"
+        ],
+        "type": "object"
+      },
+      "GilLotteryWinner": {
+        "additionalProperties": false,
+        "properties": {
+          "characterName": {
+            "description": "The winning character.",
+            "type": "string"
+          },
+          "world": {
+            "description": "Their home world.",
+            "type": "string"
+          }
+        },
+        "required": ["characterName", "world"],
+        "type": "object"
+      },
+      "GilLotteryWinnerChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "replaces": {
+            "description": "The entry that is the pending winner now. If it isn't, another console changed it and nothing happens.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": ["replaces"],
+        "type": "object"
+      },
+      "GilLotteryWinnerConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "winnerEntryId": {
+            "description": "The entry the staff confirm as the winner. If it isn't the pending winner, another console changed it and nothing happens.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": ["winnerEntryId"],
         "type": "object"
       },
       "GoogleFontList": {
@@ -5836,6 +6573,174 @@
         "required": ["id", "name", "ballColor", "isGrand"],
         "type": "object"
       },
+      "PublicGilLottery": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When it opens for entries, RFC 3339 in UTC; null for always.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When it stops taking entries, RFC 3339 in UTC; null for no end.",
+            "type": ["string", "null"]
+          },
+          "chances": {
+            "description": "The chances in the draw so far: paid tickets in ticket mode, paid entries in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "description": "What it is about (Markdown).",
+            "type": "string"
+          },
+          "entryMode": {
+            "description": "ticket or single.",
+            "enum": ["ticket", "single"],
+            "type": "string"
+          },
+          "festivalMapId": {
+            "description": "The festival it belongs to; null for none.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "festivalName": {
+            "description": "The festival's title; empty for none.",
+            "type": "string"
+          },
+          "festivalPath": {
+            "description": "The festival's shortcode or id for its dashboard, when that festival is published; empty otherwise.",
+            "type": "string"
+          },
+          "housePercent": {
+            "description": "The house's share.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The lottery's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxGil": {
+            "description": "The most gil one entry may come to in single mode; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxTickets": {
+            "description": "The most tickets one person may hold; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "minGil": {
+            "description": "The least gil one entry may be in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "payImage": {
+            "description": "A screenshot showing where to pay: a path from the image library.",
+            "type": "string"
+          },
+          "pot": {
+            "description": "The gil in the pot: the seed and everything paid in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "prize": {
+            "description": "What the winner takes: their share of the pot, rounded down to whole gil.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "running": {
+            "description": "Whether it can be entered now: open and inside its window.",
+            "type": "boolean"
+          },
+          "seedGil": {
+            "description": "The gil the venue started the pot with.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "signupInstructions": {
+            "description": "How to pay once signed up (Markdown).",
+            "type": "string"
+          },
+          "stallName": {
+            "description": "The stall it is run at; empty for none.",
+            "type": "string"
+          },
+          "status": {
+            "description": "open or closed.",
+            "enum": ["open", "closed"],
+            "type": "string"
+          },
+          "ticketPrice": {
+            "description": "What a ticket costs in ticket mode; 0 in single mode.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The lottery's title.",
+            "type": "string"
+          },
+          "winner": {
+            "description": "The confirmed winner once the lottery is closed; null before, and for one closed without a winner.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GilLotteryWinner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winnerPercent": {
+            "description": "The winner's share of the pot, in whole percent.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "signupInstructions",
+          "payImage",
+          "entryMode",
+          "seedGil",
+          "ticketPrice",
+          "maxTickets",
+          "minGil",
+          "maxGil",
+          "winnerPercent",
+          "housePercent",
+          "availableFrom",
+          "availableTo",
+          "status",
+          "running",
+          "festivalMapId",
+          "festivalName",
+          "festivalPath",
+          "stallName",
+          "pot",
+          "prize",
+          "chances",
+          "winner"
+        ],
+        "type": "object"
+      },
+      "PublicGilLotteryList": {
+        "additionalProperties": false,
+        "properties": {
+          "lotteries": {
+            "description": "The lotteries open now inside their window, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PublicGilLottery"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["lotteries"],
+        "type": "object"
+      },
       "PublicGposeBooth": {
         "additionalProperties": false,
         "properties": {
@@ -6134,6 +7039,22 @@
         "required": ["name", "subtitle", "owners", "logo", "discordLink", "carrdLink"],
         "type": "object"
       },
+      "PublicStallGilLottery": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The lottery's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The lottery's title.",
+            "type": "string"
+          }
+        },
+        "required": ["id", "title"],
+        "type": "object"
+      },
       "PublicStallGpose": {
         "additionalProperties": false,
         "properties": {
@@ -6171,6 +7092,17 @@
           "eventCarrd": {
             "description": "A link to its page for the event; empty for none.",
             "type": "string"
+          },
+          "gilLottery": {
+            "description": "A gil lottery running at this stall now; null when none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicStallGilLottery"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "gposeBooth": {
             "description": "An open gpose booth at this stall; null when none.",
@@ -6256,7 +7188,8 @@
           "rallyTitle",
           "stampImage",
           "raffle",
-          "gposeBooth"
+          "gposeBooth",
+          "gilLottery"
         ],
         "type": "object"
       },
@@ -17616,7 +18549,7 @@
     },
     "/festival-maps": {
       "get": {
-        "description": "Also open to the staff of the Ema and Gpose Booth pages, whose editors pick a festival from this list.",
+        "description": "Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a festival from this list.",
         "operationId": "list-festival-maps",
         "responses": {
           "200": {
@@ -17852,7 +18785,7 @@
     },
     "/festival-maps/{id}": {
       "delete": {
-        "description": "Its pitches go with it. The stamp rallies, raffles and gpose booths filed under it stay, unlinked, and the stamps that named its occupants fall back to their affiliates. Its plaque board is deleted with the plaques still waiting for review.",
+        "description": "Its pitches go with it. The stamp rallies, raffles, gpose booths and gil lotteries filed under it stay, unlinked, and the stamps that named its occupants fall back to their affiliates. Its plaque board is deleted with the plaques still waiting for review.",
         "operationId": "delete-festival-map",
         "parameters": [
           {
@@ -17934,7 +18867,7 @@
         "tags": ["Festival Maps"]
       },
       "get": {
-        "description": "Also open to the staff of the Gpose Booth page, whose booth editor picks a stall from it.",
+        "description": "Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
         "operationId": "get-festival-map",
         "parameters": [
           {
@@ -18576,6 +19509,184 @@
         },
         "summary": "Ask the artist for a plaque",
         "tags": ["Ema"]
+      }
+    },
+    "/festivals/{idOrSlug}/events": {
+      "get": {
+        "description": "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.",
+        "operationId": "stream-festival-events",
+        "parameters": [
+          {
+            "description": "The festival's shortcode or numeric id.",
+            "in": "path",
+            "name": "idOrSlug",
+            "required": true,
+            "schema": {
+              "description": "The festival's shortcode or numeric id.",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "schema": {
+              "description": "The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "description": "Each oneOf object in the array represents one possible Server Sent Events (SSE) message, serialized as UTF-8 text according to the SSE specification.",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/GilLotteryEvent"
+                          },
+                          "event": {
+                            "const": "gil_lottery",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event gil_lottery",
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/PingEvent"
+                          },
+                          "event": {
+                            "const": "ping",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event ping",
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/ResyncEvent"
+                          },
+                          "event": {
+                            "const": "resync",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event resync",
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "title": "Server Sent Events",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "A festival dashboard's live events",
+        "tags": ["Live"]
       }
     },
     "/font-files/{name}": {
@@ -20834,6 +21945,1941 @@
         ],
         "summary": "Open a closed garapon again",
         "tags": ["Garapons"]
+      }
+    },
+    "/gil-lotteries": {
+      "get": {
+        "description": "With each one's pot, its split and its entries counted.",
+        "operationId": "list-gil-lotteries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Every gil lottery",
+        "tags": ["Gil Lotteries"]
+      },
+      "post": {
+        "description": "It starts open.",
+        "operationId": "create-gil-lottery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make a gil lottery",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/public": {
+      "get": {
+        "description": "Open, inside their window, with their pots.",
+        "operationId": "list-public-gil-lotteries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGilLotteryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "The gil lotteries anyone may enter now",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}": {
+      "delete": {
+        "description": "Its entries go with it. Its picture stays in the image library.",
+        "operationId": "delete-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a gil lottery",
+        "tags": ["Gil Lotteries"]
+      },
+      "get": {
+        "operationId": "get-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "One gil lottery",
+        "tags": ["Gil Lotteries"]
+      },
+      "put": {
+        "description": "Its status and winner are kept. Once it has entries, a change of entry mode, or of a ticket lottery's price, is a 409: what was paid would no longer add up to the pot.",
+        "operationId": "update-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace a gil lottery's editable fields",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/close": {
+      "post": {
+        "description": "Without confirming a winner, for one that drew nobody. A pending winner is kept. A closed lottery's entries can't change.",
+        "operationId": "close-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Close a gil lottery",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/enter": {
+      "post": {
+        "description": "Anyone may, while it runs: 201 for a new entry, 200 when it adds to the character's existing one. Nothing reaches the pot until staff record the payment. Twenty tries from one address in ten minutes, made or not (429, with Retry-After). A lottery that is closed or outside its window, or more than one person may hold, is a 409; a first single-mode entry below the minimum is a 422.",
+        "operationId": "enter-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryEnterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEnterResult"
+                }
+              }
+            },
+            "description": "The tickets or gil joined the character's existing entry."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEnterResult"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Sign up for a gil lottery",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/entries": {
+      "get": {
+        "operationId": "list-gil-lottery-entries",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A gil lottery's entries",
+        "tags": ["Gil Lotteries"]
+      },
+      "post": {
+        "description": "Staff add tickets, or gil in single mode, for a character at any time while the lottery is open, inside its window or not. 201 when it makes a new entry, 200 when it adds to the character's existing one (matched on the whole name and world, ignoring case). A closed lottery, or more than one person may hold, is a 409; a first single-mode entry below the minimum is a 422.",
+        "operationId": "add-gil-lottery-entry",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryEntryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "The tickets or gil joined the character's existing entry."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Add an entry",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/entries/{entryId}": {
+      "delete": {
+        "description": "If it was the pending winner, the lottery has none again. A closed lottery is a 409.",
+        "operationId": "delete-gil-lottery-entry",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The entry's id.",
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "description": "The entry's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete an entry",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/entries/{entryId}/settle": {
+      "post": {
+        "description": "Pays all of the entry, or up to paid of it for a part payment. A payment only moves forward: settling an entry with nothing outstanding changes nothing. A closed lottery is a 409.",
+        "operationId": "settle-gil-lottery-entry",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The entry's id.",
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "description": "The entry's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotterySettlement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Record a payment on an entry",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/entries/{entryId}/unsettle": {
+      "post": {
+        "description": "Nothing of it paid. A closed lottery is a 409.",
+        "operationId": "unsettle-gil-lottery-entry",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The entry's id.",
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "description": "The entry's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Clear an entry's payment",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/events": {
+      "get": {
+        "description": "Server-sent events for a lottery's public page: the lottery as the public sees it whenever its pot, details or winner change. A lottery nobody may see is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the lottery again on every open.",
+        "operationId": "stream-gil-lottery-events",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "schema": {
+              "description": "The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "description": "Each oneOf object in the array represents one possible Server Sent Events (SSE) message, serialized as UTF-8 text according to the SSE specification.",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/GilLotteryEvent"
+                          },
+                          "event": {
+                            "const": "gil_lottery",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event gil_lottery",
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/PingEvent"
+                          },
+                          "event": {
+                            "const": "ping",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event ping",
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/ResyncEvent"
+                          },
+                          "event": {
+                            "const": "resync",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event resync",
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "title": "Server Sent Events",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "A gil lottery's live events",
+        "tags": ["Live"]
+      }
+    },
+    "/gil-lotteries/{id}/lookup": {
+      "post": {
+        "description": "On the whole name and world, ignoring case. A POST so the name stays out of the access log. 150 reads from one address in ten minutes (429, with Retry-After). Only for a lottery the caller can see.",
+        "operationId": "look-up-gil-lottery-entry",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryLookupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryLookup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "A visitor's own entry in a gil lottery",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/pick-another": {
+      "post": {
+        "description": "Replaces the pending winner, for one who isn't there to claim it. If the pending winner isn't the one named (another console changed it) nothing changes (409). With no other entry to draw, the lottery is left with no pending winner (409).",
+        "operationId": "pick-another-gil-lottery-winner",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryWinnerChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Draw another winner",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/pick-winner": {
+      "post": {
+        "description": "An entry chosen at random, one chance per paid ticket, or one per entry that has paid the minimum in single mode. The winner is not public until confirmed. One that already has a pending winner, a closed one, or one with nothing paid to draw from, is a 409.",
+        "operationId": "pick-gil-lottery-winner",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLotteryEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Draw the pending winner",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/public": {
+      "get": {
+        "description": "A closed lottery, with its winner once confirmed, or one open inside its window. One not open yet is a 404, so guessing its id reveals nothing. Its entries are never listed; stream-gil-lottery-events follows its pot.",
+        "operationId": "get-public-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "One gil lottery as anyone sees it",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/reopen": {
+      "post": {
+        "description": "The undo of a close. A winner recorded becomes the pending winner again, to confirm or replace.",
+        "operationId": "reopen-gil-lottery",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Open a closed gil lottery again",
+        "tags": ["Gil Lotteries"]
+      }
+    },
+    "/gil-lotteries/{id}/verify-winner": {
+      "post": {
+        "description": "The pending winner becomes the lottery's winner, shown to everyone, and the lottery closes. With no pending winner, or one that isn't the entry named, nothing happens (409).",
+        "operationId": "verify-gil-lottery-winner",
+        "parameters": [
+          {
+            "description": "The lottery's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The lottery's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GilLotteryWinnerConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GilLottery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Confirm the winner and close the lottery",
+        "tags": ["Gil Lotteries"]
       }
     },
     "/google-fonts": {

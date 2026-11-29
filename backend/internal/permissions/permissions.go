@@ -22,6 +22,7 @@ const (
 	FestivalStampRally    = "festival-stamp-rally"
 	FestivalEma           = "festival-ema"
 	FestivalGpose         = "festival-gpose"
+	FestivalGilLottery    = "festival-gil-lottery"
 	AtelierFonts          = "atelier-fonts"
 	AtelierCarrd          = "atelier-carrd"
 	SystemSettings        = "system-settings"
@@ -36,6 +37,7 @@ func ImageBrowsers() []string {
 	return []string{
 		SystemImages, TeahouseAnnouncements, TeahouseRaffles, TeahouseAffiliates,
 		FestivalGarapon, FestivalStampRally, SystemThemes, FestivalMap, TeahouseTeaRooms, FestivalEma,
+		FestivalGilLottery,
 	}
 }
 
@@ -47,7 +49,7 @@ func Valid() map[string]bool {
 	keys := []string{
 		BingoGame, BingoCards, BingoWinnersLog, BingoPatterns, BingoPresets,
 		TeahouseAnnouncements, TeahouseAffiliates, TeahouseTeaRooms, TeahouseRaffles,
-		FestivalMap, FestivalGarapon, FestivalStampRally, FestivalEma, FestivalGpose,
+		FestivalMap, FestivalGarapon, FestivalStampRally, FestivalEma, FestivalGpose, FestivalGilLottery,
 		AtelierFonts, AtelierCarrd,
 		SystemSettings, SystemThemes, SystemImages,
 	}

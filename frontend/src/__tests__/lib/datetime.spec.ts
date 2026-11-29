@@ -4,6 +4,8 @@ import {
   datetimeLocalToUtc,
   parseServerTimestamp,
   formatServerTimestamp,
+  windowLabel,
+  windowTiming,
 } from '@/lib/datetime'
 
 describe('datetime helpers', () => {
@@ -79,5 +81,21 @@ describe('formatServerTimestamp', () => {
   it('formats a UTC timestamp as the local string for that instant', () => {
     const expected = new Date(Date.UTC(2026, 5, 13, 20, 0, 0)).toLocaleString()
     expect(formatServerTimestamp('2026-06-13 20:00:00')).toBe(expected)
+  })
+})
+
+describe('an event window', () => {
+  const now = Date.parse('2026-08-01T12:00:00Z')
+
+  it('says where now sits against it', () => {
+    expect(windowTiming('2026-08-01T13:00:00Z', null, now)).toBe('upcoming')
+    expect(windowTiming(null, '2026-08-01T11:00:00Z', now)).toBe('ended')
+    expect(windowTiming('2026-08-01T11:00:00Z', '2026-08-01T13:00:00Z', now)).toBe('')
+    expect(windowTiming(null, null, now)).toBe('')
+  })
+
+  it('writes it in a line, or says it is always open', () => {
+    expect(windowLabel(null, null)).toBe('Always open')
+    expect(windowLabel('2026-08-01T11:00:00Z', null)).toMatch(/ - -$/)
   })
 })

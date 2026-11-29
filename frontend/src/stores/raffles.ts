@@ -22,6 +22,7 @@ import type { RaffleMode } from '@/types/api'
 import { useUiStore } from './ui'
 import { withLoading } from '@/lib/withLoading'
 import { saveRaffleSignup } from '@/lib/signups'
+import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { RAFFLE_MAX_ENTRIES, RAFFLE_LOOKUP_MIN_QUERY } from '@/lib/constants'
 
 /** What the pricing helpers need of a raffle: how it prices a ticket. */
@@ -484,30 +485,13 @@ export const useRafflesStore = defineStore('raffles', () => {
    * the moment the festival closed would silently unpin it.
    */
   async function loadFormSources(): Promise<void> {
-    try {
-      festivalMaps.value = (await unwrap(api.GET('/festival-maps'))).maps
-    } catch {
-      // No festival-map permission (or none exist) - the link select stays empty
-      // and the raffle simply belongs to no festival.
-      festivalMaps.value = []
-    }
+    festivalMaps.value = await loadFestivalMaps()
     await loadMapStalls(raffleForm.value?.festivalMapId ?? null)
   }
 
   /** Loads a festival map's stalls for the stall select (null clears them). */
   async function loadMapStalls(mapId: number | null): Promise<void> {
-    if (!mapId) {
-      mapStalls.value = []
-      return
-    }
-    try {
-      const stalls = (
-        await unwrap(api.GET('/festival-maps/{id}', { params: { path: { id: mapId } } }))
-      ).stalls
-      mapStalls.value = stalls.flatMap((stall) => stall.occupants)
-    } catch {
-      mapStalls.value = []
-    }
+    mapStalls.value = await loadFestivalStalls(mapId)
   }
 
   /**

@@ -175,7 +175,8 @@
 
 /* -- Festival raffle card ------------------------------------------------------ */
 
-/* Worn with `.card .card--padded`, which supply the tile. */
+/* Worn with `.card .card--padded`, which supply the tile. The gil lottery panel
+   (GilLotteryPanel) has the same shape and wears these too. */
 .festival-raffle {
   display: flex;
   flex-direction: column;
@@ -230,6 +231,26 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* -- Gil lottery pot ----------------------------------------------------------- */
+
+/* The pot on a gil lottery's panel, kept live from the page's stream. */
+.gil-lottery-pot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--highlight) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--highlight) 45%, transparent);
+  border-radius: var(--radius);
+}
+
+.gil-lottery-pot-amount {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--highlight);
 }
 
 /* -- Ema plaques (the dashboard section) ---------------------------------------- */

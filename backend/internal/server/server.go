@@ -83,6 +83,9 @@ type Server struct {
 	// page read it every half minute while a sign-up waits, so a staff call reaches
 	// them, which this allows with room to spare.
 	gposeLookupLimiter *rateLimiter
+	// Public gil lottery sign-ups, every one counted, and a visitor's look at their own
+	// entry, which the lottery page and the festival dashboard read as its pot moves.
+	gilLotteryEntryLimiter, gilLotteryLookupLimiter *rateLimiter
 	// Discord sign-ins started and admins' Discord links opened. Each start leaves a
 	// state in the session store until it expires, so every one counts; a person who
 	// cancels at Discord and tries again a few times stays well under it.
@@ -257,49 +260,53 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		// Generous: a real user may open the passkey prompt, cancel, pick the wrong
 		// authenticator and retry several times in a sitting. It exists to bound
 		// unauthenticated session-store growth, not to police login attempts.
-		passkeyBeginLimiter: newRateLimiter(30, 10*time.Minute),
-		dashboardLimiter:    newRateLimiter(120, 10*time.Minute),
-		emaLimiter:          newRateLimiter(10, 10*time.Minute),
-		gposeSignupLimiter:  newRateLimiter(15, 10*time.Minute),
-		gposeLookupLimiter:  newRateLimiter(150, 10*time.Minute),
-		discordLimiter:      newRateLimiter(30, 10*time.Minute),
-		googleFontLimiter:   newRateLimiter(30, 10*time.Minute),
-		discordOAuth:        &discord.OAuth{},
+		passkeyBeginLimiter:     newRateLimiter(30, 10*time.Minute),
+		dashboardLimiter:        newRateLimiter(120, 10*time.Minute),
+		emaLimiter:              newRateLimiter(10, 10*time.Minute),
+		gposeSignupLimiter:      newRateLimiter(15, 10*time.Minute),
+		gposeLookupLimiter:      newRateLimiter(150, 10*time.Minute),
+		gilLotteryEntryLimiter:  newRateLimiter(20, 10*time.Minute),
+		gilLotteryLookupLimiter: newRateLimiter(150, 10*time.Minute),
+		discordLimiter:          newRateLimiter(30, 10*time.Minute),
+		googleFontLimiter:       newRateLimiter(30, 10*time.Minute),
+		discordOAuth:            &discord.OAuth{},
 	}
 
 	// The operations (internal/api) are mounted on the mux, which sits behind the
 	// session, CSRF and access-log layers.
 	api.New(s.mux, api.Deps{
-		Store:             st,
-		Discord:           s.discord,
-		DiscordOAuth:      s.discordOAuth,
-		DiscordLimit:      s.discordLimiter,
-		AniList:           s.anilist,
-		Version:           version.Version,
-		Live:              hub,
-		TurnstileSiteKey:  func() string { return s.turnstileSiteKey },
-		LogFile:           func() string { return s.logFile },
-		Sessions:          sm,
-		SignInLimit:       s.limiter,
-		RegisterLimit:     s.regLimiter,
-		PasskeyLimit:      s.passkeyBeginLimiter,
-		CardRequestLimit:  s.cardReqLimiter,
-		RaffleEntryLimit:  s.raffleLimiter,
-		RaffleLookupLimit: s.raffleLookupLimiter,
-		GaraponDrawLimit:  s.garaponDrawLimiter,
-		StampGuessLimit:   s.stampGuessLimiter,
-		RallyLimit:        s.rallyLimiter,
-		DashboardLimit:    s.dashboardLimiter,
-		EmaLimit:          s.emaLimiter,
-		GposeSignupLimit:  s.gposeSignupLimiter,
-		GposeLookupLimit:  s.gposeLookupLimiter,
-		DataDir:           dataDir,
-		Images:            s.images,
-		Carrd:             s.carrd,
-		Fonts:             s.fonts,
-		GoogleFonts:       s.googleFonts,
-		GposePhotos:       s.gposePhotos,
-		GoogleFontLimit:   s.googleFontLimiter,
+		Store:                 st,
+		Discord:               s.discord,
+		DiscordOAuth:          s.discordOAuth,
+		DiscordLimit:          s.discordLimiter,
+		AniList:               s.anilist,
+		Version:               version.Version,
+		Live:                  hub,
+		TurnstileSiteKey:      func() string { return s.turnstileSiteKey },
+		LogFile:               func() string { return s.logFile },
+		Sessions:              sm,
+		SignInLimit:           s.limiter,
+		RegisterLimit:         s.regLimiter,
+		PasskeyLimit:          s.passkeyBeginLimiter,
+		CardRequestLimit:      s.cardReqLimiter,
+		RaffleEntryLimit:      s.raffleLimiter,
+		RaffleLookupLimit:     s.raffleLookupLimiter,
+		GaraponDrawLimit:      s.garaponDrawLimiter,
+		StampGuessLimit:       s.stampGuessLimiter,
+		RallyLimit:            s.rallyLimiter,
+		DashboardLimit:        s.dashboardLimiter,
+		EmaLimit:              s.emaLimiter,
+		GposeSignupLimit:      s.gposeSignupLimiter,
+		GposeLookupLimit:      s.gposeLookupLimiter,
+		GilLotteryEntryLimit:  s.gilLotteryEntryLimiter,
+		GilLotteryLookupLimit: s.gilLotteryLookupLimiter,
+		DataDir:               dataDir,
+		Images:                s.images,
+		Carrd:                 s.carrd,
+		Fonts:                 s.fonts,
+		GoogleFonts:           s.googleFonts,
+		GposePhotos:           s.gposePhotos,
+		GoogleFontLimit:       s.googleFontLimiter,
 		Turnstile: func(ctx context.Context, response, ip string) bool {
 			return !s.turnstileEnabled() || s.verifyTurnstile(ctx, response, ip)
 		},
@@ -772,6 +779,12 @@ func adminMutationResource(path string) (string, bool) {
 			return "", false
 		}
 		return "raffles", true
+	case "gil-lotteries":
+		// A visitor's sign-up tells the page itself, and a visitor's lookup changes nothing.
+		if strings.HasSuffix(path, "/enter") || strings.HasSuffix(path, "/lookup") {
+			return "", false
+		}
+		return seg, true
 	case "gpose-booths", "gpose-types":
 		// A visitor's sign-up tells the page itself, and a visitor's lookup changes nothing.
 		if strings.HasSuffix(path, "/sign-up") || strings.HasSuffix(path, "/lookup") {

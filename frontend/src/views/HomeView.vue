@@ -16,6 +16,7 @@ import { useRafflesStore } from '@/stores/raffles'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
 import { useGposeStore } from '@/stores/gpose'
+import { useGilLotteriesStore } from '@/stores/gilLotteries'
 
 const router = useRouter()
 const app = useAppStore()
@@ -24,6 +25,7 @@ const raffles = useRafflesStore()
 const stampRallies = useStampRalliesStore()
 const festivalMaps = useFestivalMapsStore()
 const gpose = useGposeStore()
+const lotteries = useGilLotteriesStore()
 const game = useGameStore()
 const { ready: markdownReady } = useMarkdown()
 
@@ -88,7 +90,8 @@ const nothingOn = computed(
     raffles.homeRaffles.length === 0 &&
     stampRallies.signupRallies.length === 0 &&
     festivalMaps.publicMaps.length === 0 &&
-    gpose.publicBooths.length === 0,
+    gpose.publicBooths.length === 0 &&
+    lotteries.publicLotteries.length === 0,
 )
 
 // Focus the board-ID field on load so players can type their code immediately.
@@ -103,6 +106,8 @@ onMounted(() => {
   void festivalMaps.loadPublicMaps()
   // Open gpose booths only, so an empty list means no card.
   void gpose.loadPublicBooths()
+  // Gil lotteries running now only, so an empty list means no card.
+  void lotteries.loadPublicLotteries()
 })
 
 // The logo (and the other brand images) are served at runtime from the data
@@ -203,6 +208,16 @@ const logoUrl = '/images/logo.png'
         </div>
         <button type="button" class="btn-view" @click="router.push({ name: 'gpose-booths' })">
           View Gpose Booths
+        </button>
+      </div>
+      <!-- Gil Lotteries (only when one is running) -->
+      <div v-if="lotteries.publicLotteries.length" class="home-card home-card--dest">
+        <div class="home-dest-body">
+          <h2><font-awesome-icon :icon="['fad', 'sack-dollar']" /> Gil Lottery</h2>
+          <p>Add to the pot for your chance to win it!</p>
+        </div>
+        <button type="button" class="btn-view" @click="router.push({ name: 'gil-lotteries' })">
+          View Gil Lotteries
         </button>
       </div>
       <p v-if="nothingOn" class="text-muted ta-center">

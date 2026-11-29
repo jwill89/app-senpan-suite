@@ -264,6 +264,41 @@ func TestPlayerLimit(t *testing.T) {
 	subscribe(t, h, Viewer{Card: "BBBBBB"})
 }
 
+// A topic stream hears only the events naming its topic, never the players' or the
+// staff's, and counts against the public limit as a board does.
+func TestTopicStreams(t *testing.T) {
+	h := New()
+	h.SetPlayerLimit(2)
+	festival := subscribe(t, h, Viewer{Topic: "festival:1"})
+	lottery := subscribe(t, h, Viewer{Topic: "gil-lottery:5"})
+	admin := subscribe(t, h, Viewer{Account: 1, Admin: true})
+
+	h.Publish(ev(), players)
+	h.Publish(ev(), staff)
+	h.Publish(ev(), Audience{Topics: []string{"festival:1", "gil-lottery:5"}})
+	h.Publish(ev(), Audience{Topics: []string{"festival:2"}})
+	h.Publish(ev(), Audience{Staff: true, Topics: []string{"gil-lottery:5"}})
+
+	for name, c := range map[string]struct {
+		s    *Subscriber
+		want int
+	}{"festival": {festival, 1}, "lottery": {lottery, 2}, "admin": {admin, 2}} {
+		if got := len(received(c.s)); got != c.want {
+			t.Errorf("%s heard %d; want %d", name, got, c.want)
+		}
+	}
+	if _, _, err := h.Subscribe(Viewer{Card: "AAAAAA"}, 0); !errors.Is(err, ErrFull) {
+		t.Fatalf("a board past the public limit: %v", err)
+	}
+	h.RecheckStaff()
+	if len(festival.Recheck()) != 0 {
+		t.Error("a topic stream has no account to check")
+	}
+	if public, staffStreams := h.Streams(); public != 2 || staffStreams != 1 {
+		t.Errorf("open: %d public, %d staff", public, staffStreams)
+	}
+}
+
 func TestRecheckStaff(t *testing.T) {
 	h := New()
 	player := subscribe(t, h, Viewer{Card: "AAAAAA"})

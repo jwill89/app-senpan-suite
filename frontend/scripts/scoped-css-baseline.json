@@ -1,5 +1,5 @@
 {
-  "total": 2330,
+  "total": 2312,
   "cap": 120,
   "files": {
     "frontend/src/components/admin/AffiliateFormTab.vue": 20,
@@ -18,7 +18,6 @@
     "frontend/src/components/admin/ImagesTab.vue": 50,
     "frontend/src/components/admin/LogsTab.vue": 156,
     "frontend/src/components/admin/PresetsTab.vue": 6,
-    "frontend/src/components/admin/RafflesTab.vue": 18,
     "frontend/src/components/admin/SettingsTab.vue": 45,
     "frontend/src/components/admin/StampRalliesTab.vue": 61,
     "frontend/src/components/admin/StampRallyFormTab.vue": 10,

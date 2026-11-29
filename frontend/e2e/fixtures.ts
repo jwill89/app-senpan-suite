@@ -11,6 +11,14 @@ export interface Raffle {
   description: string
 }
 
+/** An open gil lottery, as the public list and its own page show it. */
+export interface GilLottery {
+  id: number
+  title: string
+  /** Adds a paid entry of `tickets` tickets, as the admin page or the plugin does. */
+  addPaidEntry: (characterName: string, tickets: number) => Promise<void>
+}
+
 /**
  * The pattern the run's games are played for: the middle row. Its centre is the free
  * space, so the game calls from B, I, G and O only.
@@ -52,8 +60,13 @@ async function body<T>(response: Promise<APIResponse>): Promise<T> {
  *   seeds the rest through the endpoints the admin pages call.
  * - `bingo`: a game that has just started, with a card in it.
  * - `raffle`: an open raffle, removed again after the test.
+ * - `gilLottery`: an open ticket lottery, seeded with 100,000 gil and selling tickets at
+ *   10,000, removed again after the test.
  */
-export const test = base.extend<{ bingo: Bingo; raffle: Raffle }, { staff: APIRequestContext }>({
+export const test = base.extend<
+  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery },
+  { staff: APIRequestContext }
+>({
   staff: [
     async ({ playwright }, use) => {
       const staff = await playwright.request.newContext({ baseURL: SITE_URL })
@@ -116,6 +129,39 @@ export const test = base.extend<{ bingo: Bingo; raffle: Raffle }, { staff: APIRe
     )
     await use(raffle)
     await ok(staff.delete(`/api/v1/raffles/${String(raffle.id)}`))
+  },
+
+  gilLottery: async ({ staff }, use) => {
+    const lottery = await body<{ id: number; title: string }>(
+      staff.post('/api/v1/gil-lotteries', {
+        data: {
+          title: 'Lantern Lottery',
+          description: 'Add to the pot for your chance to win it.',
+          signupInstructions: 'Trade the gil to the host.',
+          payImage: '',
+          entryMode: 'ticket',
+          seedGil: 100000,
+          ticketPrice: 10000,
+          maxTickets: 5,
+          minGil: 0,
+          maxGil: 0,
+          winnerPercent: 60,
+          housePercent: 40,
+        },
+      }),
+    )
+    const path = `/api/v1/gil-lotteries/${String(lottery.id)}`
+    await use({
+      ...lottery,
+      addPaidEntry: async (characterName, tickets) => {
+        await ok(
+          staff.post(`${path}/entries`, {
+            data: { characterName, world: 'Balmung', tickets, paid: true },
+          }),
+        )
+      },
+    })
+    await ok(staff.delete(path))
   },
 })
 

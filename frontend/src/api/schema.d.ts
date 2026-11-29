@@ -1143,7 +1143,7 @@ export interface paths {
     }
     /**
      * Every festival map
-     * @description Also open to the staff of the Ema and Gpose Booth pages, whose editors pick a festival from this list.
+     * @description Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a festival from this list.
      */
     get: operations['list-festival-maps']
     put?: never
@@ -1204,7 +1204,7 @@ export interface paths {
     }
     /**
      * One festival map with its pitches
-     * @description Also open to the staff of the Gpose Booth page, whose booth editor picks a stall from it.
+     * @description Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.
      */
     get: operations['get-festival-map']
     /**
@@ -1215,7 +1215,7 @@ export interface paths {
     post?: never
     /**
      * Delete a festival map
-     * @description Its pitches go with it. The stamp rallies, raffles and gpose booths filed under it stay, unlinked, and the stamps that named its occupants fall back to their affiliates. Its plaque board is deleted with the plaques still waiting for review.
+     * @description Its pitches go with it. The stamp rallies, raffles, gpose booths and gil lotteries filed under it stay, unlinked, and the stamps that named its occupants fall back to their affiliates. Its plaque board is deleted with the plaques still waiting for review.
      */
     delete: operations['delete-festival-map']
     options?: never
@@ -1281,6 +1281,26 @@ export interface paths {
      * @description One per person per day, within the day's limit. Ten tries from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).
      */
     post: operations['request-ema-plaque']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/festivals/{idOrSlug}/events': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A festival dashboard's live events
+     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
+     */
+    get: operations['stream-festival-events']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -1671,6 +1691,336 @@ export interface paths {
     put?: never
     /** Open a closed garapon again */
     post: operations['reopen-garapon']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Every gil lottery
+     * @description With each one's pot, its split and its entries counted.
+     */
+    get: operations['list-gil-lotteries']
+    put?: never
+    /**
+     * Make a gil lottery
+     * @description It starts open.
+     */
+    post: operations['create-gil-lottery']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The gil lotteries anyone may enter now
+     * @description Open, inside their window, with their pots.
+     */
+    get: operations['list-public-gil-lotteries']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** One gil lottery */
+    get: operations['get-gil-lottery']
+    /**
+     * Replace a gil lottery's editable fields
+     * @description Its status and winner are kept. Once it has entries, a change of entry mode, or of a ticket lottery's price, is a 409: what was paid would no longer add up to the pot.
+     */
+    put: operations['update-gil-lottery']
+    post?: never
+    /**
+     * Delete a gil lottery
+     * @description Its entries go with it. Its picture stays in the image library.
+     */
+    delete: operations['delete-gil-lottery']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/close': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Close a gil lottery
+     * @description Without confirming a winner, for one that drew nobody. A pending winner is kept. A closed lottery's entries can't change.
+     */
+    post: operations['close-gil-lottery']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/enter': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Sign up for a gil lottery
+     * @description Anyone may, while it runs: 201 for a new entry, 200 when it adds to the character's existing one. Nothing reaches the pot until staff record the payment. Twenty tries from one address in ten minutes, made or not (429, with Retry-After). A lottery that is closed or outside its window, or more than one person may hold, is a 409; a first single-mode entry below the minimum is a 422.
+     */
+    post: operations['enter-gil-lottery']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/entries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** A gil lottery's entries */
+    get: operations['list-gil-lottery-entries']
+    put?: never
+    /**
+     * Add an entry
+     * @description Staff add tickets, or gil in single mode, for a character at any time while the lottery is open, inside its window or not. 201 when it makes a new entry, 200 when it adds to the character's existing one (matched on the whole name and world, ignoring case). A closed lottery, or more than one person may hold, is a 409; a first single-mode entry below the minimum is a 422.
+     */
+    post: operations['add-gil-lottery-entry']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/entries/{entryId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete an entry
+     * @description If it was the pending winner, the lottery has none again. A closed lottery is a 409.
+     */
+    delete: operations['delete-gil-lottery-entry']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/entries/{entryId}/settle': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Record a payment on an entry
+     * @description Pays all of the entry, or up to paid of it for a part payment. A payment only moves forward: settling an entry with nothing outstanding changes nothing. A closed lottery is a 409.
+     */
+    post: operations['settle-gil-lottery-entry']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/entries/{entryId}/unsettle': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Clear an entry's payment
+     * @description Nothing of it paid. A closed lottery is a 409.
+     */
+    post: operations['unsettle-gil-lottery-entry']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/events': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A gil lottery's live events
+     * @description Server-sent events for a lottery's public page: the lottery as the public sees it whenever its pot, details or winner change. A lottery nobody may see is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the lottery again on every open.
+     */
+    get: operations['stream-gil-lottery-events']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/lookup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * A visitor's own entry in a gil lottery
+     * @description On the whole name and world, ignoring case. A POST so the name stays out of the access log. 150 reads from one address in ten minutes (429, with Retry-After). Only for a lottery the caller can see.
+     */
+    post: operations['look-up-gil-lottery-entry']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/pick-another': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Draw another winner
+     * @description Replaces the pending winner, for one who isn't there to claim it. If the pending winner isn't the one named (another console changed it) nothing changes (409). With no other entry to draw, the lottery is left with no pending winner (409).
+     */
+    post: operations['pick-another-gil-lottery-winner']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/pick-winner': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Draw the pending winner
+     * @description An entry chosen at random, one chance per paid ticket, or one per entry that has paid the minimum in single mode. The winner is not public until confirmed. One that already has a pending winner, a closed one, or one with nothing paid to draw from, is a 409.
+     */
+    post: operations['pick-gil-lottery-winner']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * One gil lottery as anyone sees it
+     * @description A closed lottery, with its winner once confirmed, or one open inside its window. One not open yet is a 404, so guessing its id reveals nothing. Its entries are never listed; stream-gil-lottery-events follows its pot.
+     */
+    get: operations['get-public-gil-lottery']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/reopen': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Open a closed gil lottery again
+     * @description The undo of a close. A winner recorded becomes the pending winner again, to confirm or replace.
+     */
+    post: operations['reopen-gil-lottery']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gil-lotteries/{id}/verify-winner': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Confirm the winner and close the lottery
+     * @description The pending winner becomes the lottery's winner, shown to everyone, and the lottery closes. With no pending winner, or one that isn't the entry named, nothing happens (409).
+     */
+    post: operations['verify-gil-lottery-winner']
     delete?: never
     options?: never
     head?: never
@@ -4559,6 +4909,8 @@ export interface components {
       ema: components['schemas']['FestivalEma'] | null
       /** @description The garapon serving the rally; null when there is none. */
       garapon: components['schemas']['FestivalDashboardGarapon'] | null
+      /** @description The festival's gil lotteries a visitor may see, newest first, each with the visitor's own entry. stream-festival-events follows their pots. */
+      gilLotteries: components['schemas']['FestivalGilLottery'][]
       /** @description The festival's open gpose booths, oldest first, each with the visitor's own sign-ups. */
       gposeBooths: components['schemas']['FestivalGposeBooth'][]
       /** @description Who the visitor is: the card's participant, else the drawing link's, else the name they sent. */
@@ -4648,6 +5000,14 @@ export interface components {
       title: string
       /** @description Its days in order. */
       windows: components['schemas']['PublicEmaWindow'][]
+    }
+    FestivalGilLottery: {
+      /** @description The visitor's own entry, on their whole name and world; null when they have none. */
+      entry: components['schemas']['GilLotteryStanding'] | null
+      /** @description Whether the visitor is its confirmed winner. */
+      isWinner: boolean
+      /** @description The lottery. */
+      lottery: components['schemas']['PublicGilLottery']
     }
     FestivalGposeBooth: {
       /** @description The booth. */
@@ -5362,6 +5722,409 @@ export interface components {
        * @description How often it comes up, relative to the other prizes' rates.
        */
       rate: number
+    }
+    GilLottery: {
+      /** @description When visitors may start entering, RFC 3339 in UTC; null for always. */
+      availableFrom: string | null
+      /** @description When visitors stop being able to enter, RFC 3339 in UTC; null for no end. */
+      availableTo: string | null
+      /**
+       * Format: int64
+       * @description The chances in the draw: paid tickets in ticket mode, entries that have paid at least the minimum in single mode.
+       */
+      chances: number
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /** @description What it is about (Markdown). */
+      description: string
+      /**
+       * Format: int64
+       * @description The people who have entered, paid or not.
+       */
+      entryCount: number
+      /**
+       * @description ticket sells tickets at ticketPrice, one chance each; single takes one entry per person of between minGil and maxGil, every entry one chance.
+       * @enum {string}
+       */
+      entryMode: 'ticket' | 'single'
+      /**
+       * Format: int64
+       * @description The festival it belongs to; null for none.
+       */
+      festivalMapId: number | null
+      /** @description The festival's title; empty for none. */
+      festivalMapName: string
+      /**
+       * Format: int64
+       * @description The house's share of the pot: the rest.
+       */
+      houseCut: number
+      /**
+       * Format: int64
+       * @description The share the house keeps; with winnerPercent it makes 100.
+       */
+      housePercent: number
+      /**
+       * Format: int64
+       * @description The lottery's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The most gil one person's entry may come to in single mode; 0 for no limit.
+       */
+      maxGil: number
+      /**
+       * Format: int64
+       * @description The most tickets one person may hold in ticket mode; 0 for no limit.
+       */
+      maxTickets: number
+      /**
+       * Format: int64
+       * @description The least gil one person's entry may be in single mode; 0 in ticket mode.
+       */
+      minGil: number
+      /**
+       * Format: int64
+       * @description The stall on that festival's plan it is assigned to; null for none.
+       */
+      occupantId: number | null
+      /** @description A screenshot showing where to pay, shown under the instructions: a path from the image library. */
+      payImage: string
+      /**
+       * Format: int64
+       * @description The gil in the pot: the seed and everything paid in.
+       */
+      pot: number
+      /**
+       * Format: int64
+       * @description The winner's share of the pot, rounded down to whole gil.
+       */
+      prize: number
+      /**
+       * Format: int64
+       * @description The gil the venue starts the pot with.
+       */
+      seedGil: number
+      /** @description How to pay once signed up (Markdown). */
+      signupInstructions: string
+      /** @description The stall's title; empty for none. */
+      stallName: string
+      /**
+       * @description open takes entries (visitors' inside its window); closed is done, showing its winner when it has one.
+       * @enum {string}
+       */
+      status: 'open' | 'closed'
+      /**
+       * Format: int64
+       * @description What a ticket costs in ticket mode; 0 in single mode.
+       */
+      ticketPrice: number
+      /** @description The lottery's title. */
+      title: string
+      /**
+       * Format: int64
+       * @description The entry picked as the winner: pending while the lottery is open, confirmed once it is closed; null for none.
+       */
+      winnerEntryId: number | null
+      /** @description That entry as Character @ World; null for none. */
+      winnerName: string | null
+      /**
+       * Format: int64
+       * @description The share of the pot the winner takes, in whole percent.
+       */
+      winnerPercent: number
+    }
+    GilLotteryEnterInput: {
+      /** @description The character signing up. */
+      characterName: string
+      /**
+       * Format: int64
+       * @description The gil to add to the character's entry, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.
+       */
+      gil?: number
+      /**
+       * Format: int64
+       * @description The tickets to add to the character's entry, in ticket mode (at least 1 there); ignored in single mode.
+       */
+      tickets?: number
+      /** @description The Cloudflare Turnstile response, when the check is on (GET /config gives its site key). */
+      turnstileToken?: string
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryEnterResult: {
+      /** @description The character's entry now. */
+      entry: components['schemas']['GilLotteryStanding']
+      /** @description Signed up, or added to an existing entry. */
+      message: string
+      /** @description How to pay (Markdown). */
+      signupInstructions: string
+    }
+    GilLotteryEntry: {
+      /**
+       * Format: int64
+       * @description Its chances in the draw: its paid tickets, or 1 once a single-mode entry has paid the minimum.
+       */
+      chances: number
+      /** @description The character. */
+      characterName: string
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /**
+       * Format: int64
+       * @description The gil it still owes.
+       */
+      due: number
+      /**
+       * Format: int64
+       * @description The gil entered, in single mode; 0 in ticket mode.
+       */
+      gil: number
+      /**
+       * Format: int64
+       * @description The entry's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The lottery it is in.
+       */
+      lotteryId: number
+      /**
+       * Format: int64
+       * @description The gil this entry has paid into the pot.
+       */
+      paidAmount: number
+      /**
+       * Format: int64
+       * @description How much of it is paid.
+       */
+      paidGil: number
+      /**
+       * Format: int64
+       * @description How many of them are paid.
+       */
+      paidTickets: number
+      /**
+       * @description unpaid when nothing is paid, partial when some is (more entered since), paid when all is.
+       * @enum {string}
+       */
+      paymentState: 'unpaid' | 'partial' | 'paid'
+      /**
+       * Format: int64
+       * @description The tickets held, in ticket mode; 0 in single mode.
+       */
+      tickets: number
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryEntryInput: {
+      /** @description The character. */
+      characterName: string
+      /**
+       * Format: int64
+       * @description The gil to add, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.
+       */
+      gil?: number
+      /** @description Whether what is added is paid at once. */
+      paid?: boolean
+      /**
+       * Format: int64
+       * @description The tickets to add, in ticket mode (at least 1 there); ignored in single mode.
+       */
+      tickets?: number
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryEntryList: {
+      /** @description Every entry, oldest first. */
+      entries: components['schemas']['GilLotteryEntry'][]
+    }
+    GilLotteryEvent: {
+      /**
+       * Format: date-time
+       * @description When it happened, RFC 3339 in UTC.
+       */
+      at: string
+      /**
+       * Format: int64
+       * @description The bingo game the event is about; null for an event about no game.
+       */
+      gameId: number | null
+      /**
+       * Format: int64
+       * @description The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+       */
+      id: number
+      /** @description The lottery. */
+      payload: components['schemas']['GilLotteryPayload']
+      /**
+       * @description What happened: the same as the SSE event name.
+       * @enum {string}
+       */
+      type: 'gil_lottery'
+    }
+    GilLotteryInput: {
+      /**
+       * Format: date-time
+       * @description When visitors may start entering, RFC 3339; null or left out for always.
+       */
+      availableFrom?: string | null
+      /**
+       * Format: date-time
+       * @description When visitors stop being able to enter, RFC 3339, after availableFrom; null or left out for no end.
+       */
+      availableTo?: string | null
+      /** @description What it is about (Markdown); empty for none. */
+      description: string
+      /**
+       * @description ticket or single. It can't change once the lottery has entries.
+       * @enum {string}
+       */
+      entryMode: 'ticket' | 'single'
+      /**
+       * Format: int64
+       * @description The festival to file it under; null or left out for none. One that doesn't exist is refused.
+       */
+      festivalMapId?: number | null
+      /**
+       * Format: int64
+       * @description The share the house keeps. With winnerPercent it must make 100.
+       */
+      housePercent: number
+      /**
+       * Format: int64
+       * @description The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.
+       */
+      maxGil: number
+      /**
+       * Format: int64
+       * @description The most tickets one person may hold in ticket mode, 0 for no limit; ignored in single mode.
+       */
+      maxTickets: number
+      /**
+       * Format: int64
+       * @description The least gil one person's entry may be in single mode; ignored in ticket mode.
+       */
+      minGil: number
+      /**
+       * Format: int64
+       * @description The stall on that festival's plan to assign it to; null or left out for none. A stall that isn't on the festival is dropped.
+       */
+      occupantId?: number | null
+      /** @description A screenshot showing where to pay: a path from the image library; empty for none. */
+      payImage: string
+      /**
+       * Format: int64
+       * @description The gil the venue starts the pot with.
+       */
+      seedGil: number
+      /** @description How to pay once signed up (Markdown); empty for none. */
+      signupInstructions: string
+      /**
+       * Format: int64
+       * @description What a ticket costs in ticket mode, at least 1; ignored in single mode. It can't change once the lottery has entries.
+       */
+      ticketPrice: number
+      /** @description The lottery's title. */
+      title: string
+      /**
+       * Format: int64
+       * @description The share of the pot the winner takes, in whole percent.
+       */
+      winnerPercent: number
+    }
+    GilLotteryList: {
+      /** @description Every lottery, newest first. */
+      lotteries: components['schemas']['GilLottery'][]
+    }
+    GilLotteryLookup: {
+      /** @description Their entry; null when they have none. */
+      entry: components['schemas']['GilLotteryStanding'] | null
+    }
+    GilLotteryLookupInput: {
+      /** @description Their character, the whole name they entered with (case doesn't matter). */
+      characterName: string
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryPayload: {
+      /**
+       * Format: int64
+       * @description The lottery's id.
+       */
+      id: number
+      /** @description The lottery as get-public-gil-lottery answers it now; null when nobody may see it any more (deleted, or moved out of its window). */
+      lottery: components['schemas']['PublicGilLottery'] | null
+    }
+    GilLotterySettlement: {
+      /**
+       * Format: int64
+       * @description For a part payment, how much of the entry is now paid in all: tickets in ticket mode, gil in single mode. Left out, all of it is; more than it holds pays all.
+       */
+      paid?: number
+    }
+    GilLotteryStanding: {
+      /**
+       * Format: int64
+       * @description Their chances in the draw so far.
+       */
+      chances: number
+      /** @description The character, spelled as they entered. */
+      characterName: string
+      /**
+       * Format: int64
+       * @description The gil still to pay.
+       */
+      due: number
+      /**
+       * Format: int64
+       * @description The gil entered, in single mode.
+       */
+      gil: number
+      /**
+       * Format: int64
+       * @description How much of it is paid.
+       */
+      paidGil: number
+      /**
+       * Format: int64
+       * @description How many of them are paid.
+       */
+      paidTickets: number
+      /**
+       * @description How far it is paid.
+       * @enum {string}
+       */
+      paymentState: 'unpaid' | 'partial' | 'paid'
+      /**
+       * Format: int64
+       * @description The tickets held, in ticket mode.
+       */
+      tickets: number
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryWinner: {
+      /** @description The winning character. */
+      characterName: string
+      /** @description Their home world. */
+      world: string
+    }
+    GilLotteryWinnerChoice: {
+      /**
+       * Format: int64
+       * @description The entry that is the pending winner now. If it isn't, another console changed it and nothing happens.
+       */
+      replaces: number
+    }
+    GilLotteryWinnerConfirm: {
+      /**
+       * Format: int64
+       * @description The entry the staff confirm as the winner. If it isn't the pending winner, another console changed it and nothing happens.
+       */
+      winnerEntryId: number
     }
     GoogleFontList: {
       /** @description The family names, most popular first. Empty when no API key is set or Google can't be reached. */
@@ -6394,6 +7157,104 @@ export interface components {
       /** @description The prize. */
       name: string
     }
+    PublicGilLottery: {
+      /** @description When it opens for entries, RFC 3339 in UTC; null for always. */
+      availableFrom: string | null
+      /** @description When it stops taking entries, RFC 3339 in UTC; null for no end. */
+      availableTo: string | null
+      /**
+       * Format: int64
+       * @description The chances in the draw so far: paid tickets in ticket mode, paid entries in single mode.
+       */
+      chances: number
+      /** @description What it is about (Markdown). */
+      description: string
+      /**
+       * @description ticket or single.
+       * @enum {string}
+       */
+      entryMode: 'ticket' | 'single'
+      /**
+       * Format: int64
+       * @description The festival it belongs to; null for none.
+       */
+      festivalMapId: number | null
+      /** @description The festival's title; empty for none. */
+      festivalName: string
+      /** @description The festival's shortcode or id for its dashboard, when that festival is published; empty otherwise. */
+      festivalPath: string
+      /**
+       * Format: int64
+       * @description The house's share.
+       */
+      housePercent: number
+      /**
+       * Format: int64
+       * @description The lottery's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The most gil one entry may come to in single mode; 0 for no limit.
+       */
+      maxGil: number
+      /**
+       * Format: int64
+       * @description The most tickets one person may hold; 0 for no limit.
+       */
+      maxTickets: number
+      /**
+       * Format: int64
+       * @description The least gil one entry may be in single mode.
+       */
+      minGil: number
+      /** @description A screenshot showing where to pay: a path from the image library. */
+      payImage: string
+      /**
+       * Format: int64
+       * @description The gil in the pot: the seed and everything paid in.
+       */
+      pot: number
+      /**
+       * Format: int64
+       * @description What the winner takes: their share of the pot, rounded down to whole gil.
+       */
+      prize: number
+      /** @description Whether it can be entered now: open and inside its window. */
+      running: boolean
+      /**
+       * Format: int64
+       * @description The gil the venue started the pot with.
+       */
+      seedGil: number
+      /** @description How to pay once signed up (Markdown). */
+      signupInstructions: string
+      /** @description The stall it is run at; empty for none. */
+      stallName: string
+      /**
+       * @description open or closed.
+       * @enum {string}
+       */
+      status: 'open' | 'closed'
+      /**
+       * Format: int64
+       * @description What a ticket costs in ticket mode; 0 in single mode.
+       */
+      ticketPrice: number
+      /** @description The lottery's title. */
+      title: string
+      /** @description The confirmed winner once the lottery is closed; null before, and for one closed without a winner. */
+      winner: components['schemas']['GilLotteryWinner'] | null
+      /**
+       * Format: int64
+       * @description The winner's share of the pot, in whole percent.
+       */
+      winnerPercent: number
+    }
+    PublicGilLotteryList: {
+      /** @description The lotteries open now inside their window, newest first. */
+      lotteries: components['schemas']['PublicGilLottery'][]
+    }
     PublicGposeBooth: {
       /** @description What it is about and how to pay (Markdown). */
       description: string
@@ -6564,6 +7425,15 @@ export interface components {
       /** @description Its tagline. */
       subtitle: string
     }
+    PublicStallGilLottery: {
+      /**
+       * Format: int64
+       * @description The lottery's id.
+       */
+      id: number
+      /** @description The lottery's title. */
+      title: string
+    }
     PublicStallGpose: {
       /**
        * Format: int64
@@ -6580,6 +7450,8 @@ export interface components {
       description: string
       /** @description A link to its page for the event; empty for none. */
       eventCarrd: string
+      /** @description A gil lottery running at this stall now; null when none. */
+      gilLottery: components['schemas']['PublicStallGilLottery'] | null
       /** @description An open gpose booth at this stall; null when none. */
       gposeBooth: components['schemas']['PublicStallGpose'] | null
       /**
@@ -14705,6 +15577,105 @@ export interface operations {
       }
     }
   }
+  'stream-festival-events': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync. */
+        'Last-Event-ID'?: string
+      }
+      path: {
+        /** @description The festival's shortcode or numeric id. */
+        idOrSlug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/event-stream': (
+            | {
+                data: components['schemas']['GilLotteryEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'gil_lottery'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+            | {
+                data: components['schemas']['PingEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'ping'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+            | {
+                data: components['schemas']['ResyncEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'resync'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+          )[]
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'delete-font-file': {
     parameters: {
       query?: never
@@ -16389,6 +17360,1431 @@ export interface operations {
       }
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'list-gil-lotteries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryList']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'create-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryInput']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'list-public-gil-lotteries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicGilLotteryList']
+        }
+      }
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'update-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'close-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'enter-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryEnterInput']
+      }
+    }
+    responses: {
+      /** @description The tickets or gil joined the character's existing entry. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEnterResult']
+        }
+      }
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEnterResult']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'list-gil-lottery-entries': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntryList']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'add-gil-lottery-entry': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryEntryInput']
+      }
+    }
+    responses: {
+      /** @description The tickets or gil joined the character's existing entry. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-gil-lottery-entry': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+        /** @description The entry's id. */
+        entryId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'settle-gil-lottery-entry': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+        /** @description The entry's id. */
+        entryId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotterySettlement']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'unsettle-gil-lottery-entry': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+        /** @description The entry's id. */
+        entryId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'stream-gil-lottery-events': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync. */
+        'Last-Event-ID'?: string
+      }
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/event-stream': (
+            | {
+                data: components['schemas']['GilLotteryEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'gil_lottery'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+            | {
+                data: components['schemas']['PingEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'ping'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+            | {
+                data: components['schemas']['ResyncEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'resync'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+          )[]
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'look-up-gil-lottery-entry': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryLookupInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryLookup']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'pick-another-gil-lottery-winner': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryWinnerChoice']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'pick-gil-lottery-winner': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLotteryEntry']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-public-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicGilLottery']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'reopen-gil-lottery': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'verify-gil-lottery-winner': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The lottery's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GilLotteryWinnerConfirm']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GilLottery']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown
         }

@@ -26,6 +26,7 @@ import { useFestivalMapsStore } from '@/stores/festivalMaps'
 import { useGaraponsStore } from '@/stores/garapons'
 import { useEmaStore } from '@/stores/ema'
 import { useGposeStore } from '@/stores/gpose'
+import { useGilLotteriesStore } from '@/stores/gilLotteries'
 import { BOOK_CLUBS } from '@/lib/constants'
 import AppVersions from '@/components/admin/AppVersions.vue'
 
@@ -48,6 +49,7 @@ const festivalMaps = useFestivalMapsStore()
 const garapons = useGaraponsStore()
 const ema = useEmaStore()
 const gpose = useGposeStore()
+const lotteries = useGilLotteriesStore()
 
 // "User Options" isn't tied to a route/tab, so it tracks its own accordion state.
 const userOptionsOpen = ref(false)
@@ -84,6 +86,7 @@ const showFestival = computed(() =>
     'festival-stamp-rally',
     'festival-ema',
     'festival-gpose',
+    'festival-gil-lottery',
     'teahouse-raffles',
   ].some(can),
 )
@@ -333,6 +336,17 @@ function toggleSection(section: AdminSection): void {
           <font-awesome-icon :icon="['fad', 'camera-retro']" /> Gpose Booth
           <span v-if="gpose.openBooths.length" class="nav-count">
             ({{ gpose.openBooths.length }})
+          </span>
+        </button>
+        <button
+          v-if="can('festival-gil-lottery')"
+          type="button"
+          :class="{ 'is-active': admin.adminTab === 'festival-gil-lottery' }"
+          @click="go('festival-gil-lottery')"
+        >
+          <font-awesome-icon :icon="['fad', 'sack-dollar']" /> Gil Lottery
+          <span v-if="lotteries.openLotteries.length" class="nav-count">
+            ({{ lotteries.openLotteries.length }})
           </span>
         </button>
       </div>

@@ -152,23 +152,30 @@ type PublicStallGpose struct {
 	Title string `json:"title" doc:"The booth's title."`
 }
 
+// PublicStallGilLottery is a gil lottery running at a stall.
+type PublicStallGilLottery struct {
+	ID    int64  `json:"id" doc:"The lottery's id."`
+	Title string `json:"title" doc:"The lottery's title."`
+}
+
 // PublicStallOccupant is an occupant as a visitor sees it.
 type PublicStallOccupant struct {
-	ID           int64                 `json:"id" doc:"The occupant's id."`
-	Title        string                `json:"title" doc:"The stall's title."`
-	Description  string                `json:"description" doc:"What it offers (Markdown)."`
-	EventCarrd   string                `json:"eventCarrd" doc:"A link to its page for the event; empty for none."`
-	StallType    string                `json:"stallType" enum:"game,food,both,other" doc:"What it offers."`
-	TypeLabel    string                `json:"typeLabel" doc:"The caption shown when stallType is other."`
-	Times        []EventTime           `json:"times" nullable:"false" doc:"When it is here; empty for the whole festival."`
-	IsOpen       bool                  `json:"isOpen" doc:"Whether it is open now: inside its own hours and the festival's."`
-	Affiliate    *PublicStallAffiliate `json:"affiliate" doc:"The affiliate it belongs to; null for none, or when the stall is named by its title alone."`
-	InStampRally bool                  `json:"inStampRally" doc:"Whether a stamp of the festival's running stamp rally is collected here."`
-	RallyID      *int64                `json:"rallyId" nullable:"true" doc:"That rally; null when none."`
-	RallyTitle   string                `json:"rallyTitle" doc:"That rally's title; empty when none."`
-	StampImage   string                `json:"stampImage" doc:"The stamp's picture; empty when none."`
-	Raffle       *PublicStallRaffle    `json:"raffle" doc:"A raffle running at this stall now; null when none."`
-	GposeBooth   *PublicStallGpose     `json:"gposeBooth" doc:"An open gpose booth at this stall; null when none."`
+	ID           int64                  `json:"id" doc:"The occupant's id."`
+	Title        string                 `json:"title" doc:"The stall's title."`
+	Description  string                 `json:"description" doc:"What it offers (Markdown)."`
+	EventCarrd   string                 `json:"eventCarrd" doc:"A link to its page for the event; empty for none."`
+	StallType    string                 `json:"stallType" enum:"game,food,both,other" doc:"What it offers."`
+	TypeLabel    string                 `json:"typeLabel" doc:"The caption shown when stallType is other."`
+	Times        []EventTime            `json:"times" nullable:"false" doc:"When it is here; empty for the whole festival."`
+	IsOpen       bool                   `json:"isOpen" doc:"Whether it is open now: inside its own hours and the festival's."`
+	Affiliate    *PublicStallAffiliate  `json:"affiliate" doc:"The affiliate it belongs to; null for none, or when the stall is named by its title alone."`
+	InStampRally bool                   `json:"inStampRally" doc:"Whether a stamp of the festival's running stamp rally is collected here."`
+	RallyID      *int64                 `json:"rallyId" nullable:"true" doc:"That rally; null when none."`
+	RallyTitle   string                 `json:"rallyTitle" doc:"That rally's title; empty when none."`
+	StampImage   string                 `json:"stampImage" doc:"The stamp's picture; empty when none."`
+	Raffle       *PublicStallRaffle     `json:"raffle" doc:"A raffle running at this stall now; null when none."`
+	GposeBooth   *PublicStallGpose      `json:"gposeBooth" doc:"An open gpose booth at this stall; null when none."`
+	GilLottery   *PublicStallGilLottery `json:"gilLottery" doc:"A gil lottery running at this stall now; null when none."`
 }
 
 // PublicFestivalStall is a pitch as a visitor sees it.
@@ -257,10 +264,11 @@ func (h handlers) registerFestivalMaps(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-festival-maps", Method: http.MethodGet, Path: "/festival-maps",
 		Summary:     "Every festival map",
-		Description: "Also open to the staff of the Ema and Gpose Booth pages, whose editors pick a festival from this list.",
+		Description: "Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a festival from this list.",
 		Tags:        festivalMapTags, Security: secured,
-		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalEma, permissions.FestivalGpose)},
-		Errors:      guarded,
+		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalEma, permissions.FestivalGpose,
+			permissions.FestivalGilLottery)},
+		Errors: guarded,
 	}, h.listFestivalMaps)
 	huma.Register(api, huma.Operation{
 		OperationID: "create-festival-map", Method: http.MethodPost, Path: "/festival-maps",
@@ -283,9 +291,10 @@ func (h handlers) registerFestivalMaps(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-festival-map", Method: http.MethodGet, Path: "/festival-maps/{id}",
 		Summary:     "One festival map with its pitches",
-		Description: "Also open to the staff of the Gpose Booth page, whose booth editor picks a stall from it.",
+		Description: "Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
 		Tags:        festivalMapTags, Security: secured,
-		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalGpose)}, Errors: notFound,
+		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalGpose, permissions.FestivalGilLottery)},
+		Errors:      notFound,
 	}, h.getFestivalMap)
 	huma.Register(api, huma.Operation{
 		OperationID: "update-festival-map", Method: http.MethodPut, Path: "/festival-maps/{id}",
@@ -306,7 +315,7 @@ func (h handlers) registerFestivalMaps(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "delete-festival-map", Method: http.MethodDelete, Path: "/festival-maps/{id}",
 		Summary: "Delete a festival map",
-		Description: "Its pitches go with it. The stamp rallies, raffles and gpose booths filed under it stay, unlinked, and the stamps " +
+		Description: "Its pitches go with it. The stamp rallies, raffles, gpose booths and gil lotteries filed under it stay, unlinked, and the stamps " +
 			"that named its occupants fall back to their affiliates. Its plaque board is deleted with the plaques still " +
 			"waiting for review.",
 		Tags: festivalMapTags, DefaultStatus: http.StatusNoContent, Security: secured, Middlewares: page, Errors: notFound,
@@ -626,6 +635,9 @@ func saveStalls(ctx context.Context, q *db.Queries, mapID int64, stalls []stallS
 		if err := q.ClearStallGposeOccupants(ctx, id); err != nil {
 			return err
 		}
+		if err := q.ClearStallGilLotteryOccupants(ctx, id); err != nil {
+			return err
+		}
 		if err := q.DeleteFestivalStall(ctx, id); err != nil {
 			return err
 		}
@@ -676,6 +688,9 @@ func saveOccupants(ctx context.Context, q *db.Queries, stallID int64, occupants 
 			return err
 		}
 		if err := q.ClearOccupantGposeBooths(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
+			return err
+		}
+		if err := q.ClearOccupantGilLotteries(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
 			return err
 		}
 		if err := q.DeleteStallOccupant(ctx, id); err != nil {
@@ -757,10 +772,12 @@ func (h handlers) updateFestivalMap(ctx context.Context, in *festivalMapSaveInpu
 	if err != nil {
 		return nil, err
 	}
-	// The stall names show on the stamp cards, the raffles and the gpose booths.
+	// The stall names show on the stamp cards, the raffles, the gpose booths and the
+	// gil lotteries.
 	ResourceChanged(h.Live, "stamp-rallies")
 	ResourceChanged(h.Live, "raffles")
 	ResourceChanged(h.Live, "gpose-booths")
+	ResourceChanged(h.Live, "gil-lotteries")
 	return &festivalMapOutput{Body: m}, nil
 }
 
@@ -804,6 +821,9 @@ func (h handlers) deleteFestivalMap(ctx context.Context, in *festivalMapIDInput)
 		if err := q.ClearMapGposeBooths(ctx, sql.NullInt64{Int64: in.ID, Valid: true}); err != nil {
 			return err
 		}
+		if err := q.ClearMapGilLotteries(ctx, sql.NullInt64{Int64: in.ID, Valid: true}); err != nil {
+			return err
+		}
 		if err := q.ClearMapRallies(ctx, sql.NullInt64{Int64: in.ID, Valid: true}); err != nil {
 			return err
 		}
@@ -821,7 +841,7 @@ func (h handlers) deleteFestivalMap(ctx context.Context, in *festivalMapIDInput)
 		h.removePlaqueImage(img)
 	}
 	// The middleware tells the maps; these pages showed what the delete unlinked or removed.
-	for _, resource := range []string{"stamp-rallies", "raffles", "ema-boards", "gpose-booths"} {
+	for _, resource := range []string{"stamp-rallies", "raffles", "ema-boards", "gpose-booths", "gil-lotteries"} {
 		ResourceChanged(h.Live, resource)
 	}
 	return nil, nil
@@ -979,6 +999,18 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 	for _, b := range booths {
 		stallBooths[b.OccupantID.Int64] = &PublicStallGpose{ID: b.ID, Title: b.Title}
 	}
+	// Gil lotteries pinned to this map's pitches, oldest first so the newest of a pitch
+	// wins, each only while it can be entered.
+	lotteries, err := q.ListStallGilLotteries(ctx, row.ID)
+	if err != nil {
+		return nil, h.fail("list a festival map's gil lotteries", err)
+	}
+	stallLotteries := make(map[int64]*PublicStallGilLottery, len(lotteries))
+	for _, l := range lotteries {
+		if raffles.Running(l.Status, deref(l.AvailableFrom), deref(l.AvailableTo), now) {
+			stallLotteries[l.OccupantID.Int64] = &PublicStallGilLottery{ID: l.ID, Title: l.Title}
+		}
+	}
 
 	affiliates, err := h.publicAffiliates(ctx, q, m)
 	if err != nil {
@@ -1027,6 +1059,7 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 				po.Raffle = &PublicStallRaffle{ID: r.ID, Title: r.Title, PrizeImage: r.PrizeImage}
 			}
 			po.GposeBooth = stallBooths[o.ID]
+			po.GilLottery = stallLotteries[o.ID]
 			ps.Occupants = append(ps.Occupants, po)
 		}
 		out.Stalls = append(out.Stalls, ps)

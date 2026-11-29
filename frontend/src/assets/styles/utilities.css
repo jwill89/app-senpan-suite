@@ -565,6 +565,12 @@
   background: color-mix(in srgb, var(--panel-raised-bg) 55%, transparent);
 }
 
+/* A row a table singles out - a raffle's or a lottery's picked winner - through
+   `rowClass`. After the bands, so it wins on an even row too. */
+.data-table tbody tr.is-highlighted {
+  background: color-mix(in srgb, var(--highlight) 12%, transparent);
+}
+
 /* Expandable rows: the whole row is the toggle, and the detail band sits under it. */
 .data-table .data-table__expandable {
   cursor: pointer;

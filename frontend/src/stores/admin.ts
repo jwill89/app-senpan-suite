@@ -17,6 +17,7 @@ import { useStampRalliesStore } from './stampRallies'
 import { useFestivalMapsStore } from './festivalMaps'
 import { useEmaStore } from './ema'
 import { useGposeStore } from './gpose'
+import { useGilLotteriesStore } from './gilLotteries'
 import { useBookclubStore } from './bookclub'
 import { useStylesStore } from './styles'
 import { useAppStore } from './app'
@@ -53,6 +54,7 @@ export type AdminTab =
   | 'festival-stamp-rally'
   | 'festival-ema'
   | 'festival-gpose'
+  | 'festival-gil-lottery'
   | 'atelier-fonts'
   | 'atelier-carrd'
   | 'system-settings'
@@ -83,6 +85,7 @@ const TAB_RESOURCE: Partial<Record<AdminTab, string>> = {
   'festival-stamp-rally': 'stamp-rallies',
   'festival-ema': 'ema-boards',
   'festival-gpose': 'gpose-booths',
+  'festival-gil-lottery': 'gil-lotteries',
   'atelier-fonts': 'fonts',
   'atelier-carrd': 'carrd',
   'system-settings': 'integrations',
@@ -102,6 +105,7 @@ const TAB_KEYS = [
   'stamp-rallies',
   'ema-boards',
   'gpose-booths',
+  'gil-lotteries',
   'announcements',
   'styles',
   'settings',
@@ -225,6 +229,14 @@ export const useAdminStore = defineStore('admin', () => {
       gpose.boothForm = null
       loadFresh('gpose-booths', () => {
         void gpose.loadBooths()
+      })
+    }
+    if (tab === 'festival-gil-lottery') {
+      const lotto = useGilLotteriesStore()
+      lotto.selectedLottery = null
+      lotto.lotteryForm = null
+      loadFresh('gil-lotteries', () => {
+        void lotto.loadLotteries()
       })
     }
     // openClub manages its own per-club freshness (and preserves the open list /
@@ -371,6 +383,17 @@ export const useAdminStore = defineStore('admin', () => {
           void gpose.loadBooths()
           if (gpose.selectedBooth) {
             void gpose.loadSignups(gpose.selectedBooth.id)
+          }
+        })
+        break
+      case 'gil-lotteries':
+        // A visitor's sign-up, or another console recording a payment or picking: the
+        // open lottery's entries and pot move at once, so nobody is paid in twice.
+        apply('gil-lotteries', tab === 'festival-gil-lottery', () => {
+          const lotto = useGilLotteriesStore()
+          void lotto.loadLotteries()
+          if (lotto.selectedLottery) {
+            void lotto.loadLotteryDetail(lotto.selectedLottery.id)
           }
         })
         break

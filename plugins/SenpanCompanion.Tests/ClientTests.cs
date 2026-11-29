@@ -178,6 +178,40 @@ public class ClientTests
     }
 
     [Fact]
+    public async Task A_gil_lottery_and_its_entries_read_as_the_server_sends_them_and_a_payment_sends_only_what_it_sets()
+    {
+        var entry = JObject.Parse(FakeServer.Fixture("gil-lottery-entries.json"))["entries"]![0]!.ToString();
+        var server = new FakeServer()
+            .Answer("gil-lotteries/4", "gil-lottery.json")
+            .Answer("gil-lotteries/4/entries", "gil-lottery-entries.json")
+            .AnswerWith("gil-lotteries/4/entries/8/settle", entry);
+        var (api, http) = server.Client();
+        using (http)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var lottery = await api.GetGilLotteryAsync(4, ct);
+            Assert.Equal(GilLotteryEntryMode.Ticket, lottery.EntryMode);
+            Assert.Equal(GilLotteryStatus.Open, lottery.Status);
+            Assert.Equal(140000, lottery.Pot);
+            Assert.Equal(84000, lottery.Prize);
+            Assert.Equal(9, lottery.WinnerEntryId);
+            Assert.Null(lottery.AvailableFrom);
+
+            var list = await api.ListGilLotteryEntriesAsync(4, ct);
+            Assert.Equal(GilLotteryEntryPaymentState.Partial, list.Entries[0].PaymentState);
+            Assert.Equal(20000, list.Entries[0].Due);
+            Assert.Equal(3, list.Entries[1].Chances);
+
+            await api.SettleGilLotteryEntryAsync(4, 8, new GilLotterySettlement(), ct);
+            await api.SettleGilLotteryEntryAsync(4, 8, new GilLotterySettlement { Paid = 2 }, ct);
+
+            var bodies = server.Requests.Skip(2).Select(s => JsonConvert.DeserializeObject<JObject>(s.Body!, SenpanApi.Reading)!).ToArray();
+            Assert.Equal(new JObject(), bodies[0]);
+            Assert.Equal(new JObject { ["paid"] = 2 }, bodies[1]);
+        }
+    }
+
+    [Fact]
     public async Task A_change_sends_only_what_it_sets()
     {
         const string room = "{\"color\":\"\",\"costPerHalfHour\":1,\"createdAt\":null,\"description\":\"\",\"discounted\":false,\"hashtags\":\"\",\"id\":1,\"image\":\"\",\"lockable\":true,\"locked\":true,\"lockedUntil\":null,\"name\":\"R\",\"open\":true,\"roomNumber\":\"1\",\"roomOwner\":\"\",\"seasonal\":false,\"sortOrder\":0,\"subtitle\":\"\"}";

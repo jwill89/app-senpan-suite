@@ -21,6 +21,7 @@ import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
+import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import FormRow from '@/components/common/ui/FormRow.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
@@ -31,7 +32,6 @@ import {
   useGposeStore,
   type GposeMode,
 } from '@/stores/gpose'
-import { occupantListLabel, stallCaption } from '@/lib/festivalmap'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const gpose = useGposeStore()
@@ -85,13 +85,9 @@ function removeWindow(i: number): void {
   form.value?.windows.splice(i, 1)
 }
 
-function setFestivalMap(value: string): void {
-  void gpose.setFestivalMap(value ? Number(value) : null)
-}
-
-function setOccupant(value: string): void {
+function setOccupant(id: number | null): void {
   if (form.value) {
-    form.value.occupantId = value ? Number(value) : null
+    form.value.occupantId = id
   }
 }
 
@@ -280,37 +276,16 @@ function cancel(): void {
 
       <!-- Festival Map: files the booth under a festival and, optionally, pins it to a
            stall so the public plan links to it. -->
-      <FormRow>
-        <FormField
-          label="Festival Map"
-          help="Optional. Shows the booth on that festival's dashboard."
-        >
-          <select
-            :value="form.festivalMapId ?? ''"
-            aria-label="Linked festival map"
-            @change="setFestivalMap(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">Not part of a festival</option>
-            <option v-for="m in gpose.festivalMaps" :key="m.id" :value="m.id">{{ m.title }}</option>
-          </select>
-        </FormField>
-        <FormField
-          v-if="form.festivalMapId != null"
-          label="Stall"
-          help="Optional. The stall's panel on the map links to the booth while it is open."
-        >
-          <select
-            :value="form.occupantId ?? ''"
-            aria-label="Festival map stall"
-            @change="setOccupant(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">Not pinned to a stall</option>
-            <option v-for="o in gpose.mapStalls" :key="o.id" :value="o.id">
-              {{ occupantListLabel(o) }} ({{ stallCaption(o) || 'Other' }})
-            </option>
-          </select>
-        </FormField>
-      </FormRow>
+      <FestivalStallPicker
+        :maps="gpose.festivalMaps"
+        :stalls="gpose.mapStalls"
+        :festival-map-id="form.festivalMapId"
+        :occupant-id="form.occupantId"
+        festival-help="Optional. Shows the booth on that festival's dashboard."
+        stall-help="Optional. The stall's panel on the map links to the booth while it is open."
+        @update:festival-map-id="gpose.setFestivalMap($event)"
+        @update:occupant-id="setOccupant"
+      />
 
       <!-- Example gposes: shown to people signing up, so they can see what they get. -->
       <FormField

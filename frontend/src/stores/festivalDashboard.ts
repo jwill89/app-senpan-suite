@@ -21,7 +21,9 @@ import {
   api,
   unwrap,
   type FestivalDashboard,
+  type FestivalGilLottery,
   type FestivalGposeBooth,
+  type GilLotteryPayload,
   type PublicEmaPlaque,
   type PublicFestivalMap,
   type RaffleEnterResult,
@@ -36,6 +38,7 @@ import {
   savedRallySignup,
 } from '@/lib/signups'
 import { useGaraponsStore } from './garapons'
+import { useGilLotteriesStore } from './gilLotteries'
 import { useGposeStore } from './gpose'
 import { useStampRalliesStore } from './stampRallies'
 import { useUiStore } from './ui'
@@ -123,6 +126,8 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
       (b) => b.open && b.signups.some((s) => s.status === 'completed' && !s.photoUrl),
     ),
   )
+
+  const gilLotteries = computed<FestivalGilLottery[]>(() => dashboard.value?.gilLotteries ?? [])
 
   const runningRaffles = computed(() => dashboard.value?.raffles.filter((r) => r.running) ?? [])
   /** Raffles the visitor holds tickets in, running or not. */
@@ -311,6 +316,9 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     for (const b of gposeBooths.value) {
       forgetSignup('gpose', b.booth.id)
     }
+    for (const l of gilLotteries.value) {
+      forgetSignup('gil-lottery', l.lottery.id)
+    }
     forgetSignup('festival', m.id)
     entered.value = {}
     await refresh()
@@ -458,6 +466,65 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     await refresh()
   }
 
+  /**
+   * A gil lottery as the public sees it now, from the festival's stream: its pot moves
+   * here at once. One no longer filed under this festival, or no longer public, leaves
+   * the section. When the visitor's own entry there is not yet fully paid, it is read
+   * again too, since the pot moving is most likely their payment being recorded.
+   */
+  async function applyGilLottery(payload: GilLotteryPayload): Promise<void> {
+    const d = dashboard.value
+    const m = map.value
+    if (!d || !m) {
+      return
+    }
+    const row = d.gilLotteries.find((l) => l.lottery.id === payload.id)
+    const lottery = payload.lottery
+    if (lottery?.festivalMapId !== m.id) {
+      if (row) {
+        dashboard.value = { ...d, gilLotteries: d.gilLotteries.filter((l) => l !== row) }
+      }
+      return
+    }
+    if (!row) {
+      // A lottery newly filed under the festival: the whole read brings the visitor's
+      // own entry in it too.
+      await refresh()
+      return
+    }
+    let entry = row.entry
+    if (entry && entry.paymentState !== 'paid' && visitorName.value) {
+      entry =
+        (await useGilLotteriesStore().lookUp(lottery.id, visitorName.value, visitorWorld.value)) ??
+        entry
+    }
+    const isWinner =
+      !!visitorName.value &&
+      lottery.winner?.characterName.toLowerCase() === visitorName.value.toLowerCase() &&
+      lottery.winner.world.toLowerCase() === visitorWorld.value.toLowerCase()
+    const now = dashboard.value
+    if (now) {
+      dashboard.value = {
+        ...now,
+        gilLotteries: now.gilLotteries.map((l) =>
+          l.lottery.id === lottery.id ? { lottery, entry, isWinner } : l,
+        ),
+      }
+    }
+  }
+
+  /**
+   * After a lottery entry made on the dashboard: a visitor nobody knew yet becomes who
+   * the page visits as, and the lotteries (and their own entry) are read again.
+   */
+  async function afterGilLotteryEntry(name: string, world: string): Promise<void> {
+    if (!visitorName.value) {
+      await setVisitor(name, world)
+      return
+    }
+    await refresh()
+  }
+
   /** Loads the designer's Google Fonts list once; it is empty without a server key. */
   async function loadGoogleFonts(): Promise<void> {
     if (googleFonts.value.length) {
@@ -564,6 +631,9 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     runningRaffles,
     enteredRaffles,
     gposeBooths,
+    gilLotteries,
+    applyGilLottery,
+    afterGilLotteryEntry,
     gposeWaiting,
     gposeAwaitingPhoto,
     refreshGpose,

@@ -2,8 +2,9 @@
 /**
  * The festival dashboard (/festival/:id): one page where a visitor follows and
  * takes part in everything filed under a festival - the plan, the stamp rally,
- * the garapon, the raffles, the plaque board and the gpose booths - without being
- * sent off to a page for each.
+ * the garapon, the raffles, the plaque board, the gpose booths and the gil lotteries
+ * - without being sent off to a page for each. The lotteries' pots follow the
+ * festival's live stream.
  *
  * A gpose sign-up alerts the visitor here until they dismiss it (useGposeAlerts):
  * when staff call them up, and as a timeslot booking's time comes. While one waits,
@@ -31,7 +32,10 @@ import FestivalDashSection from '@/components/player/FestivalDashSection.vue'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
 import FestivalRaffleCard from '@/components/player/FestivalRaffleCard.vue'
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
+import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { useGposeAlerts } from '@/composables/useGposeAlerts'
+import { useTopicFeed } from '@/composables/useTopicFeed'
+import { formatGil } from '@/stores/gilLotteries'
 import GaraponPanel from '@/components/player/GaraponPanel.vue'
 import StampCardPanel from '@/components/player/StampCardPanel.vue'
 import { useFestivalDashboardStore } from '@/stores/festivalDashboard'
@@ -45,7 +49,7 @@ import { participantLabel } from '@/lib/participant'
 // resolves either, so it is passed through as typed.
 const props = defineProps<{ id: string }>()
 
-type Section = 'map' | 'stamps' | 'garapon' | 'raffles' | 'ema' | 'gpose'
+type Section = 'map' | 'stamps' | 'garapon' | 'raffles' | 'ema' | 'gpose' | 'gil-lotteries'
 
 const router = useRouter()
 const store = useFestivalDashboardStore()
@@ -122,6 +126,22 @@ useGposeAlerts(
 
 function onGposeSignedUp(_signup: unknown, name: string, world: string): void {
   void store.afterGposeSignup(name, world)
+}
+
+// -- Gil lotteries: their pots, live ----------------------------------------------------
+
+// The festival's stream carries each lottery's pot as it moves; opened once the
+// festival has loaded, by its own id.
+useTopicFeed(
+  () => (store.map ? `/api/v1/festivals/${encodeURIComponent(String(store.map.id))}/events` : null),
+  {
+    onLottery: (payload) => void store.applyGilLottery(payload),
+    onMissed: () => void store.refresh(),
+  },
+)
+
+function onGilLotteryEntered(_result: unknown, name: string, world: string): void {
+  void store.afterGilLotteryEntry(name, world)
 }
 
 const data = computed(() => store.dashboard)
@@ -212,6 +232,20 @@ const gposeTally = computed(() => {
   return open === 1 ? 'Open' : `${open} open`
 })
 
+const gilLotteryTally = computed(() => {
+  const list = store.gilLotteries
+  const mine = list.filter((l) => l.entry).length
+  if (mine) {
+    return `In ${mine}`
+  }
+  const running = list.filter((l) => l.lottery.running)
+  const only = running.length === 1 ? running[0] : undefined
+  if (only) {
+    return formatGil(only.lottery.pot)
+  }
+  return running.length ? `${running.length} open` : 'Drawn'
+})
+
 const tiles = computed(() => {
   const list: { key: Section; label: string; icon: string; value: string }[] = [
     {
@@ -235,6 +269,14 @@ const tiles = computed(() => {
   }
   if (store.gposeBooths.length) {
     list.push({ key: 'gpose', label: 'Gpose Booth', icon: 'camera-retro', value: gposeTally.value })
+  }
+  if (store.gilLotteries.length) {
+    list.push({
+      key: 'gil-lotteries',
+      label: 'Gil Lottery',
+      icon: 'sack-dollar',
+      value: gilLotteryTally.value,
+    })
   }
   return list
 })
@@ -508,6 +550,16 @@ function goBack(): void {
                   Sign up for a gpose
                 </button>
               </template>
+              <template #gil-lottery-action="{ occupant }">
+                <button
+                  v-if="occupant.gilLottery"
+                  type="button"
+                  class="link-btn"
+                  @click="goTo('gil-lotteries', `gil-lottery-${occupant.gilLottery.id}`)"
+                >
+                  See the lottery
+                </button>
+              </template>
             </FestivalMapWidget>
           </FestivalDashSection>
 
@@ -699,6 +751,36 @@ function goBack(): void {
                 :turnstile-site-key="turnstileSiteKey"
                 :closed="!b.open"
                 @signed-up="onGposeSignedUp"
+              />
+            </div>
+          </FestivalDashSection>
+
+          <!-- Gil lotteries -->
+          <FestivalDashSection
+            v-if="store.gilLotteries.length"
+            id="gil-lotteries"
+            :title="
+              store.gilLotteries.length === 1
+                ? store.gilLotteries[0]!.lottery.title
+                : 'Gil Lotteries'
+            "
+            icon="sack-dollar"
+            :summary="tally['gil-lotteries']"
+            :collapsed="collapsed.has('gil-lotteries')"
+            :current="current === 'gil-lotteries'"
+            @toggle="toggle('gil-lotteries')"
+          >
+            <div class="festival-raffle-grid">
+              <GilLotteryPanel
+                v-for="l in store.gilLotteries"
+                :key="l.lottery.id"
+                :lottery="l.lottery"
+                :entry="l.entry"
+                :visitor-name="store.visitorName"
+                :visitor-world="store.visitorWorld"
+                :fixed-visitor="!!store.visitorName"
+                :turnstile-site-key="turnstileSiteKey"
+                @entered="onGilLotteryEntered"
               />
             </div>
           </FestivalDashSection>

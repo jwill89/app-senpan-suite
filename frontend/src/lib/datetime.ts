@@ -79,3 +79,37 @@ export function formatServerTimestamp(ts: string | null | undefined): string {
   const ms = parseServerTimestamp(ts)
   return Number.isFinite(ms) ? new Date(ms).toLocaleString() : ''
 }
+
+/**
+ * Where now sits against an event's window (raffles, gil lotteries): 'upcoming'
+ * before it opens, 'ended' once it has passed, '' inside it. An end left out means
+ * no end, and a start left out always.
+ */
+export function windowTiming(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  now = Date.now(),
+): 'upcoming' | 'ended' | '' {
+  const start = parseServerTimestamp(from)
+  if (!Number.isNaN(start) && start > now) {
+    return 'upcoming'
+  }
+  const end = parseServerTimestamp(to)
+  if (!Number.isNaN(end) && end <= now) {
+    return 'ended'
+  }
+  return ''
+}
+
+/** An event's window in a line, for a table: "from - to", or "Always open". */
+export function windowLabel(
+  from: string | null | undefined,
+  to: string | null | undefined,
+): string {
+  const start = formatServerTimestamp(from)
+  const end = formatServerTimestamp(to)
+  if (!start && !end) {
+    return 'Always open'
+  }
+  return `${start || '-'} - ${end || '-'}`
+}

@@ -6,6 +6,10 @@ The plugin keeps its own version, apart from the app's, as Dalamud needs: the fo
 
 ## [Unreleased]
 
+### Added
+
+- Gil Lottery page (Festival): pick a lottery and see its pot and how it splits, add entrants (tickets, or gil in a single-entry lottery, with the nearby-players picker), record payments in full or in part, remove an entry, and pick, pick again or confirm the winner. Lotteries are made on the website. Needs the app release that adds Gil Lotteries.
+
 ## [4.1.0.0] - 2026-11-27
 
 ### Added

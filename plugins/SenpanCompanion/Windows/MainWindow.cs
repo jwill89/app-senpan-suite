@@ -36,6 +36,7 @@ public sealed class MainWindow : Window, IDisposable
     private readonly GaraponTab garapon;
     private readonly StampRallyTab stampRally;
     private readonly GposeTab gpose;
+    private readonly GilLotteryTab gilLottery;
     private readonly RollsTab rolls;
     private readonly TimedMacrosTab timedMacros;
 
@@ -92,6 +93,7 @@ public sealed class MainWindow : Window, IDisposable
         this.garapon = new GaraponTab(api, nearby, config, chat);
         this.stampRally = new StampRallyTab(api, nearby, config, chat);
         this.gpose = new GposeTab(api);
+        this.gilLottery = new GilLotteryTab(api, nearby);
         this.rolls = new RollsTab(rollTracker);
         this.timedMacros = new TimedMacrosTab(config, timedMacroRunner);
         this.live.Opened += this.OnStreamOpened;
@@ -233,7 +235,7 @@ public sealed class MainWindow : Window, IDisposable
         }
 
         var showFestival = s.Has(Perms.TeahouseRaffles) || s.Has(Perms.FestivalGarapon) || s.Has(Perms.FestivalStampRally)
-            || s.Has(Perms.FestivalGpose);
+            || s.Has(Perms.FestivalGpose) || s.Has(Perms.FestivalGilLottery);
         if (showFestival && ImGui.CollapsingHeader("Festival###secFestival", ImGuiTreeNodeFlags.DefaultOpen))
         {
             this.NavItem("Raffles", Page.Raffles, s.Has(Perms.TeahouseRaffles));
@@ -242,6 +244,7 @@ public sealed class MainWindow : Window, IDisposable
             this.NavItem("Stamp Rally", Page.StampRally, s.Has(Perms.FestivalStampRally));
             this.NavItem("Stamp Rally Log", Page.StampRallyLog, s.Has(Perms.FestivalStampRally));
             this.NavItem("Gpose Booth", Page.Gpose, s.Has(Perms.FestivalGpose));
+            this.NavItem("Gil Lottery", Page.GilLottery, s.Has(Perms.FestivalGilLottery));
         }
 
         // Account-free tools live under their own always-visible group, mirroring the
@@ -320,6 +323,10 @@ public sealed class MainWindow : Window, IDisposable
                 this.gpose.EnsureLoaded();
                 this.gpose.Draw();
                 break;
+            case Page.GilLottery:
+                this.gilLottery.EnsureLoaded();
+                this.gilLottery.Draw();
+                break;
             case Page.Rolls:
                 this.rolls.Draw();
                 break;
@@ -352,6 +359,7 @@ public sealed class MainWindow : Window, IDisposable
         Page.Garapon or Page.GaraponLog => this.session.Has(Perms.FestivalGarapon),
         Page.StampRally or Page.StampRallyLog => this.session.Has(Perms.FestivalStampRally),
         Page.Gpose => this.session.Has(Perms.FestivalGpose),
+        Page.GilLottery => this.session.Has(Perms.FestivalGilLottery),
         Page.Rolls or Page.TimedMacros or Page.Settings or Page.About => true,
         _ => false,
     };
@@ -361,7 +369,8 @@ public sealed class MainWindow : Window, IDisposable
         Page[] order =
         {
             Page.BingoGame, Page.BingoCards, Page.BingoWinners, Page.TeaRooms, Page.Raffles,
-            Page.Garapon, Page.GaraponLog, Page.StampRally, Page.StampRallyLog, Page.Gpose, Page.Rolls, Page.TimedMacros,
+            Page.Garapon, Page.GaraponLog, Page.StampRally, Page.StampRallyLog, Page.Gpose, Page.GilLottery, Page.Rolls,
+            Page.TimedMacros,
             Page.Settings,
         };
         foreach (var p in order)
@@ -385,6 +394,7 @@ public sealed class MainWindow : Window, IDisposable
         StampRally,
         StampRallyLog,
         Gpose,
+        GilLottery,
         Rolls,
         TimedMacros,
         Settings,
@@ -427,7 +437,7 @@ public sealed class MainWindow : Window, IDisposable
             || this.session.Has(Perms.BingoWinnersLog) || this.session.Has(Perms.TeahouseTeaRooms)
             || this.session.Has(Perms.TeahouseRaffles)
             || this.session.Has(Perms.FestivalGarapon) || this.session.Has(Perms.FestivalStampRally)
-            || this.session.Has(Perms.FestivalGpose);
+            || this.session.Has(Perms.FestivalGpose) || this.session.Has(Perms.FestivalGilLottery);
         if (!anyPanel)
             UiText.WrappedDisabled("Your account has no Senpan panel permissions - ask an admin to grant access.");
     }
@@ -668,6 +678,7 @@ public sealed class MainWindow : Window, IDisposable
         this.garapon.MarkStale();
         this.stampRally.MarkStale();
         this.gpose.MarkStale();
+        this.gilLottery.MarkStale();
     }
 
     /// <summary>
@@ -700,6 +711,9 @@ public sealed class MainWindow : Window, IDisposable
                 break;
             case "gpose-booths":
                 this.gpose.MarkStale();
+                break;
+            case "gil-lotteries":
+                this.gilLottery.MarkStale();
                 break;
             case "winners-log":
                 this.winnersLog.MarkStale();

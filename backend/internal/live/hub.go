@@ -47,28 +47,39 @@ func Stamp(m Message, id int64) Message {
 }
 
 // Audience is who may hear an event. A player stream hears it when Players is set,
-// or when it is Card's. A staff stream hears it when Staff is set and the account
-// covers it: Admins limits it to admins; otherwise an account holding any of Perms
-// hears it (an admin holds every permission), and an empty Perms is every account.
+// or when it is Card's. A topic stream hears it when its topic is among Topics. A
+// staff stream hears it when Staff is set and the account covers it: Admins limits it
+// to admins; otherwise an account holding any of Perms hears it (an admin holds every
+// permission), and an empty Perms is every account.
 type Audience struct {
 	Players bool
 	Card    string
+	Topics  []string
 	Staff   bool
 	Perms   []string
 	Admins  bool
 }
 
-// Viewer is who a stream is for: a player's board (Card), or a signed-in account.
+// Viewer is who a stream is for: a player's board (Card), a public page following a
+// topic (a festival's dashboard, a lottery's page), or a signed-in account.
 type Viewer struct {
 	Card    string
+	Topic   string
 	Account int64
 	Admin   bool
 	Perms   []string
 }
 
+// public reports whether the stream takes no sign-in: a board's or a topic's. Those
+// count against the hub's limit on public streams.
+func (v *Viewer) public() bool { return v.Card != "" || v.Topic != "" }
+
 func (a Audience) reaches(v *Viewer) bool {
 	if v.Card != "" {
 		return a.Players || a.Card == v.Card
+	}
+	if v.Topic != "" {
+		return slices.Contains(a.Topics, v.Topic)
 	}
 	switch {
 	case !a.Staff:
@@ -98,8 +109,9 @@ const (
 	DefaultHeartbeat = 25 * time.Second
 )
 
-// ErrFull is a player stream refused because the players' streams are at their limit.
-var ErrFull = errors.New("too many player streams are open")
+// ErrFull is a public stream refused because the public streams (the boards' and the
+// topics') are at their limit.
+var ErrFull = errors.New("too many public streams are open")
 
 // Hub keeps the recent events and fans new ones out to the open streams. Ids start
 // from the time the hub was made, in milliseconds, so they keep rising across a
@@ -113,7 +125,7 @@ type Hub struct {
 	ring      []entry
 	forgotten int64 // the newest id the ring has let go of
 	subs      map[*Subscriber]struct{}
-	players   int
+	players   int // the public streams open: boards' and topics'
 	closed    bool
 
 	playerLimit int
@@ -142,8 +154,9 @@ func (h *Hub) Heartbeat() time.Duration { return time.Duration(h.heartbeat.Load(
 // sets it short.
 func (h *Hub) SetHeartbeat(d time.Duration) { h.heartbeat.Store(int64(d)) }
 
-// SetPlayerLimit changes how many player streams may be open at once. They take no
-// sign-in, so the limit keeps one client from holding the server's memory open.
+// SetPlayerLimit changes how many public streams (the boards' and the topics') may be
+// open at once. They take no sign-in, so the limit keeps one client from holding the
+// server's memory open.
 func (h *Hub) SetPlayerLimit(n int) {
 	h.mu.Lock()
 	h.playerLimit = n
@@ -219,7 +232,7 @@ type Opened struct {
 // Subscribe opens a stream for v, resuming after the event id after (0 for a stream
 // opened afresh). The backlog and the stream's place among new events are taken
 // together, so nothing published meanwhile is missed or sent twice. A hub that has
-// closed answers a stream already ended. A player stream past the limit is ErrFull.
+// closed answers a stream already ended. A public stream past the limit is ErrFull.
 func (h *Hub) Subscribe(v Viewer, after int64) (*Subscriber, Opened, error) {
 	s := &Subscriber{
 		hub:     h,
@@ -235,7 +248,7 @@ func (h *Hub) Subscribe(v Viewer, after int64) (*Subscriber, Opened, error) {
 		close(s.events)
 		return s, Opened{}, nil
 	}
-	if v.Card != "" {
+	if v.public() {
 		if h.players >= h.playerLimit {
 			return nil, Opened{}, ErrFull
 		}
@@ -263,7 +276,7 @@ func (h *Hub) RecheckStaff() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs {
-		if s.viewer.Load().Card == "" {
+		if !s.viewer.Load().public() {
 			select {
 			case s.recheck <- struct{}{}:
 			default:
@@ -272,7 +285,7 @@ func (h *Hub) RecheckStaff() {
 	}
 }
 
-// Streams is how many streams are open: players' and staff's.
+// Streams is how many streams are open: the public's (boards and topics) and staff's.
 func (h *Hub) Streams() (players, staff int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -296,7 +309,7 @@ func (h *Hub) drop(s *Subscriber) {
 	}
 	s.ended = true
 	delete(h.subs, s)
-	if s.viewer.Load().Card != "" {
+	if s.viewer.Load().public() {
 		h.players--
 	}
 	close(s.events)

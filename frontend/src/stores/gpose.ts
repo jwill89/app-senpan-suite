@@ -24,6 +24,7 @@ import {
   type PublicGposeBooth,
   type PublicGposeSignup,
 } from '@/api/client'
+import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { ApiError, apiUpload } from '@/lib/api'
 import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { saveGposeSignup } from '@/lib/signups'
@@ -574,27 +575,12 @@ export const useGposeStore = defineStore('gpose', () => {
     if (!types.value.length) {
       await loadTypes()
     }
-    try {
-      festivalMaps.value = (await unwrap(api.GET('/festival-maps'))).maps
-    } catch {
-      festivalMaps.value = []
-    }
+    festivalMaps.value = await loadFestivalMaps()
     await loadMapStalls(boothForm.value?.festivalMapId ?? null)
   }
 
   async function loadMapStalls(mapId: number | null): Promise<void> {
-    if (!mapId) {
-      mapStalls.value = []
-      return
-    }
-    try {
-      const stalls = (
-        await unwrap(api.GET('/festival-maps/{id}', { params: { path: { id: mapId } } }))
-      ).stalls
-      mapStalls.value = stalls.flatMap((stall) => stall.occupants)
-    } catch {
-      mapStalls.value = []
-    }
+    mapStalls.value = await loadFestivalStalls(mapId)
   }
 
   /** Files the form's booth under a festival (or none); its stall belongs to the old one. */

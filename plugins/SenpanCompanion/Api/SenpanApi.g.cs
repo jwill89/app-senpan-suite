@@ -2051,6 +2051,1424 @@ namespace SenpanCompanion.Api
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// Every gil lottery
+        /// </summary>
+        /// <remarks>
+        /// With each one's pot, its split and its entries counted.
+        /// </remarks>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryList> ListGilLotteriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries"
+                    urlBuilder_.Append("gil-lotteries");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryList>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// One gil lottery
+        /// </summary>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLottery> GetGilLotteryAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLottery>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// A gil lottery's entries
+        /// </summary>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntryList> ListGilLotteryEntriesAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/entries"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/entries");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntryList>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Add an entry
+        /// </summary>
+        /// <remarks>
+        /// Staff add tickets, or gil in single mode, for a character at any time while the lottery is open, inside its window or not. 201 when it makes a new entry, 200 when it adds to the character's existing one (matched on the whole name and world, ignoring case). A closed lottery, or more than one person may hold, is a 409; a first single-mode entry below the minimum is a 422.
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>The tickets or gil joined the character's existing entry.</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntry> AddGilLotteryEntryAsync(long id, GilLotteryEntryInput body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/entries"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/entries");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 201)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Delete an entry
+        /// </summary>
+        /// <remarks>
+        /// If it was the pending winner, the lottery has none again. A closed lottery is a 409.
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <param name="entryId">The entry's id.</param>
+        /// <returns>No Content</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task DeleteGilLotteryEntryAsync(long id, long entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (entryId == null)
+                throw new System.ArgumentNullException("entryId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("DELETE");
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/entries/{entryId}"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/entries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(entryId, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 204)
+                        {
+                            return;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Record a payment on an entry
+        /// </summary>
+        /// <remarks>
+        /// Pays all of the entry, or up to paid of it for a part payment. A payment only moves forward: settling an entry with nothing outstanding changes nothing. A closed lottery is a 409.
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <param name="entryId">The entry's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntry> SettleGilLotteryEntryAsync(long id, long entryId, GilLotterySettlement body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (entryId == null)
+                throw new System.ArgumentNullException("entryId");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/entries/{entryId}/settle"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/entries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(entryId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/settle");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Clear an entry's payment
+        /// </summary>
+        /// <remarks>
+        /// Nothing of it paid. A closed lottery is a 409.
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <param name="entryId">The entry's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntry> UnsettleGilLotteryEntryAsync(long id, long entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (entryId == null)
+                throw new System.ArgumentNullException("entryId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/entries/{entryId}/unsettle"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/entries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(entryId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/unsettle");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Draw another winner
+        /// </summary>
+        /// <remarks>
+        /// Replaces the pending winner, for one who isn't there to claim it. If the pending winner isn't the one named (another console changed it) nothing changes (409). With no other entry to draw, the lottery is left with no pending winner (409).
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntry> PickAnotherGilLotteryWinnerAsync(long id, GilLotteryWinnerChoice body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/pick-another"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/pick-another");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Draw the pending winner
+        /// </summary>
+        /// <remarks>
+        /// An entry chosen at random, one chance per paid ticket, or one per entry that has paid the minimum in single mode. The winner is not public until confirmed. One that already has a pending winner, a closed one, or one with nothing paid to draw from, is a 409.
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLotteryEntry> PickGilLotteryWinnerAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/pick-winner"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/pick-winner");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLotteryEntry>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Confirm the winner and close the lottery
+        /// </summary>
+        /// <remarks>
+        /// The pending winner becomes the lottery's winner, shown to everyone, and the lottery closes. With no pending winner, or one that isn't the entry named, nothing happens (409).
+        /// </remarks>
+        /// <param name="id">The lottery's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GilLottery> VerifyGilLotteryWinnerAsync(long id, GilLotteryWinnerConfirm body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gil-lotteries/{id}/verify-winner"
+                    urlBuilder_.Append("gil-lotteries/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/verify-winner");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GilLottery>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Conflict", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Every gpose booth
         /// </summary>
         /// <returns>OK</returns>
@@ -7863,6 +9281,12 @@ namespace SenpanCompanion.Api
         public FestivalDashboardGarapon? Garapon { get; set; } = default!;
 
         /// <summary>
+        /// The festival's gil lotteries a visitor may see, newest first, each with the visitor's own entry. stream-festival-events follows their pots.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gilLotteries", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<FestivalGilLottery> GilLotteries { get; set; } = new System.Collections.Generic.List<FestivalGilLottery>();
+
+        /// <summary>
         /// The festival's open gpose booths, oldest first, each with the visitor's own sign-ups.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("gposeBooths", Required = Newtonsoft.Json.Required.Always)]
@@ -8083,6 +9507,30 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("windows", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<PublicEmaWindow> Windows { get; set; } = new System.Collections.Generic.List<PublicEmaWindow>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FestivalGilLottery
+    {
+
+        /// <summary>
+        /// The visitor's own entry, on their whole name and world; null when they have none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entry", Required = Newtonsoft.Json.Required.AllowNull)]
+        public GilLotteryStanding? Entry { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the visitor is its confirmed winner.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("isWinner", Required = Newtonsoft.Json.Required.Always)]
+        public bool IsWinner { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lottery", Required = Newtonsoft.Json.Required.Always)]
+        public PublicGilLottery Lottery { get; set; } = new PublicGilLottery();
 
     }
 
@@ -9588,6 +11036,690 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("rate", Required = Newtonsoft.Json.Required.Always)]
         public double Rate { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLottery
+    {
+
+        /// <summary>
+        /// When visitors may start entering, RFC 3339 in UTC; null for always.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When visitors stop being able to enter, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// The chances in the draw: paid tickets in ticket mode, entries that have paid at least the minimum in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("chances", Required = Newtonsoft.Json.Required.Always)]
+        public long Chances { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// What it is about (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The people who have entered, paid or not.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entryCount", Required = Newtonsoft.Json.Required.Always)]
+        public long EntryCount { get; set; } = default!;
+
+        /// <summary>
+        /// ticket sells tickets at ticketPrice, one chance each; single takes one entry per person of between minGil and maxGil, every entry one chance.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entryMode", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryEntryMode EntryMode { get; set; } = default!;
+
+        /// <summary>
+        /// The festival it belongs to; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? FestivalMapId { get; set; } = default!;
+
+        /// <summary>
+        /// The festival's title; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalMapName", Required = Newtonsoft.Json.Required.Always)]
+        public string FestivalMapName { get; set; } = default!;
+
+        /// <summary>
+        /// The house's share of the pot: the rest.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("houseCut", Required = Newtonsoft.Json.Required.Always)]
+        public long HouseCut { get; set; } = default!;
+
+        /// <summary>
+        /// The share the house keeps; with winnerPercent it makes 100.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("housePercent", Required = Newtonsoft.Json.Required.Always)]
+        public long HousePercent { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The most gil one person's entry may come to in single mode; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxGil { get; set; } = default!;
+
+        /// <summary>
+        /// The most tickets one person may hold in ticket mode; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxTickets", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxTickets { get; set; } = default!;
+
+        /// <summary>
+        /// The least gil one person's entry may be in single mode; 0 in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("minGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MinGil { get; set; } = default!;
+
+        /// <summary>
+        /// The stall on that festival's plan it is assigned to; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("occupantId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? OccupantId { get; set; } = default!;
+
+        /// <summary>
+        /// A screenshot showing where to pay, shown under the instructions: a path from the image library.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payImage", Required = Newtonsoft.Json.Required.Always)]
+        public string PayImage { get; set; } = default!;
+
+        /// <summary>
+        /// The gil in the pot: the seed and everything paid in.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("pot", Required = Newtonsoft.Json.Required.Always)]
+        public long Pot { get; set; } = default!;
+
+        /// <summary>
+        /// The winner's share of the pot, rounded down to whole gil.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("prize", Required = Newtonsoft.Json.Required.Always)]
+        public long Prize { get; set; } = default!;
+
+        /// <summary>
+        /// The gil the venue starts the pot with.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("seedGil", Required = Newtonsoft.Json.Required.Always)]
+        public long SeedGil { get; set; } = default!;
+
+        /// <summary>
+        /// How to pay once signed up (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("signupInstructions", Required = Newtonsoft.Json.Required.Always)]
+        public string SignupInstructions { get; set; } = default!;
+
+        /// <summary>
+        /// The stall's title; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("stallName", Required = Newtonsoft.Json.Required.Always)]
+        public string StallName { get; set; } = default!;
+
+        /// <summary>
+        /// open takes entries (visitors' inside its window); closed is done, showing its winner when it has one.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryStatus Status { get; set; } = default!;
+
+        /// <summary>
+        /// What a ticket costs in ticket mode; 0 in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("ticketPrice", Required = Newtonsoft.Json.Required.Always)]
+        public long TicketPrice { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// The entry picked as the winner: pending while the lottery is open, confirmed once it is closed; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerEntryId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? WinnerEntryId { get; set; } = default!;
+
+        /// <summary>
+        /// That entry as Character @ World; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerName", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? WinnerName { get; set; } = default!;
+
+        /// <summary>
+        /// The share of the pot the winner takes, in whole percent.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerPercent", Required = Newtonsoft.Json.Required.Always)]
+        public long WinnerPercent { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEnterInput
+    {
+
+        /// <summary>
+        /// The character signing up.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// The gil to add to the character's entry, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gil", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? Gil { get; set; } = default!;
+
+        /// <summary>
+        /// The tickets to add to the character's entry, in ticket mode (at least 1 there); ignored in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("tickets", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? Tickets { get; set; } = default!;
+
+        /// <summary>
+        /// The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnstileToken", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? TurnstileToken { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEnterResult
+    {
+
+        /// <summary>
+        /// The character's entry now.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entry", Required = Newtonsoft.Json.Required.Always)]
+        public GilLotteryStanding Entry { get; set; } = new GilLotteryStanding();
+
+        /// <summary>
+        /// Signed up, or added to an existing entry.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("message", Required = Newtonsoft.Json.Required.Always)]
+        public string Message { get; set; } = default!;
+
+        /// <summary>
+        /// How to pay (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("signupInstructions", Required = Newtonsoft.Json.Required.Always)]
+        public string SignupInstructions { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEntry
+    {
+
+        /// <summary>
+        /// Its chances in the draw: its paid tickets, or 1 once a single-mode entry has paid the minimum.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("chances", Required = Newtonsoft.Json.Required.Always)]
+        public long Chances { get; set; } = default!;
+
+        /// <summary>
+        /// The character.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// The gil it still owes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("due", Required = Newtonsoft.Json.Required.Always)]
+        public long Due { get; set; } = default!;
+
+        /// <summary>
+        /// The gil entered, in single mode; 0 in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gil", Required = Newtonsoft.Json.Required.Always)]
+        public long Gil { get; set; } = default!;
+
+        /// <summary>
+        /// The entry's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery it is in.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lotteryId", Required = Newtonsoft.Json.Required.Always)]
+        public long LotteryId { get; set; } = default!;
+
+        /// <summary>
+        /// The gil this entry has paid into the pot.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paidAmount", Required = Newtonsoft.Json.Required.Always)]
+        public long PaidAmount { get; set; } = default!;
+
+        /// <summary>
+        /// How much of it is paid.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paidGil", Required = Newtonsoft.Json.Required.Always)]
+        public long PaidGil { get; set; } = default!;
+
+        /// <summary>
+        /// How many of them are paid.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paidTickets", Required = Newtonsoft.Json.Required.Always)]
+        public long PaidTickets { get; set; } = default!;
+
+        /// <summary>
+        /// unpaid when nothing is paid, partial when some is (more entered since), paid when all is.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paymentState", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryEntryPaymentState PaymentState { get; set; } = default!;
+
+        /// <summary>
+        /// The tickets held, in ticket mode; 0 in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("tickets", Required = Newtonsoft.Json.Required.Always)]
+        public long Tickets { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEntryInput
+    {
+
+        /// <summary>
+        /// The character.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// The gil to add, in single mode (at least 1 there, and the minimum on a first entry); ignored in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gil", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? Gil { get; set; } = default!;
+
+        /// <summary>
+        /// Whether what is added is paid at once.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paid", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? Paid { get; set; } = default!;
+
+        /// <summary>
+        /// The tickets to add, in ticket mode (at least 1 there); ignored in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("tickets", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? Tickets { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEntryList
+    {
+
+        /// <summary>
+        /// Every entry, oldest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entries", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<GilLotteryEntry> Entries { get; set; } = new System.Collections.Generic.List<GilLotteryEntry>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryEvent
+    {
+
+        /// <summary>
+        /// When it happened, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        public System.DateTimeOffset At { get; set; } = default!;
+
+        /// <summary>
+        /// The bingo game the event is about; null for an event about no game.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gameId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? GameId { get; set; } = default!;
+
+        /// <summary>
+        /// The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payload", Required = Newtonsoft.Json.Required.Always)]
+        public GilLotteryPayload Payload { get; set; } = new GilLotteryPayload();
+
+        /// <summary>
+        /// What happened: the same as the SSE event name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryEventType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryInput
+    {
+
+        /// <summary>
+        /// When visitors may start entering, RFC 3339; null or left out for always.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.DateTimeOffset? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When visitors stop being able to enter, RFC 3339, after availableFrom; null or left out for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.DateTimeOffset? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// What it is about (Markdown); empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// ticket or single. It can't change once the lottery has entries.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entryMode", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryInputEntryMode EntryMode { get; set; } = default!;
+
+        /// <summary>
+        /// The festival to file it under; null or left out for none. One that doesn't exist is refused.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? FestivalMapId { get; set; } = default!;
+
+        /// <summary>
+        /// The share the house keeps. With winnerPercent it must make 100.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("housePercent", Required = Newtonsoft.Json.Required.Always)]
+        public long HousePercent { get; set; } = default!;
+
+        /// <summary>
+        /// The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxGil { get; set; } = default!;
+
+        /// <summary>
+        /// The most tickets one person may hold in ticket mode, 0 for no limit; ignored in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxTickets", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxTickets { get; set; } = default!;
+
+        /// <summary>
+        /// The least gil one person's entry may be in single mode; ignored in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("minGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MinGil { get; set; } = default!;
+
+        /// <summary>
+        /// The stall on that festival's plan to assign it to; null or left out for none. A stall that isn't on the festival is dropped.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("occupantId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? OccupantId { get; set; } = default!;
+
+        /// <summary>
+        /// A screenshot showing where to pay: a path from the image library; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payImage", Required = Newtonsoft.Json.Required.Always)]
+        public string PayImage { get; set; } = default!;
+
+        /// <summary>
+        /// The gil the venue starts the pot with.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("seedGil", Required = Newtonsoft.Json.Required.Always)]
+        public long SeedGil { get; set; } = default!;
+
+        /// <summary>
+        /// How to pay once signed up (Markdown); empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("signupInstructions", Required = Newtonsoft.Json.Required.Always)]
+        public string SignupInstructions { get; set; } = default!;
+
+        /// <summary>
+        /// What a ticket costs in ticket mode, at least 1; ignored in single mode. It can't change once the lottery has entries.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("ticketPrice", Required = Newtonsoft.Json.Required.Always)]
+        public long TicketPrice { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// The share of the pot the winner takes, in whole percent.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerPercent", Required = Newtonsoft.Json.Required.Always)]
+        public long WinnerPercent { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryList
+    {
+
+        /// <summary>
+        /// Every lottery, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lotteries", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<GilLottery> Lotteries { get; set; } = new System.Collections.Generic.List<GilLottery>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryLookup
+    {
+
+        /// <summary>
+        /// Their entry; null when they have none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entry", Required = Newtonsoft.Json.Required.AllowNull)]
+        public GilLotteryStanding? Entry { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryLookupInput
+    {
+
+        /// <summary>
+        /// Their character, the whole name they entered with (case doesn't matter).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryPayload
+    {
+
+        /// <summary>
+        /// The lottery's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery as get-public-gil-lottery answers it now; null when nobody may see it any more (deleted, or moved out of its window).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lottery", Required = Newtonsoft.Json.Required.AllowNull)]
+        public PublicGilLottery? Lottery { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotterySettlement
+    {
+
+        /// <summary>
+        /// For a part payment, how much of the entry is now paid in all: tickets in ticket mode, gil in single mode. Left out, all of it is; more than it holds pays all.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paid", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? Paid { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryStanding
+    {
+
+        /// <summary>
+        /// Their chances in the draw so far.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("chances", Required = Newtonsoft.Json.Required.Always)]
+        public long Chances { get; set; } = default!;
+
+        /// <summary>
+        /// The character, spelled as they entered.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// The gil still to pay.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("due", Required = Newtonsoft.Json.Required.Always)]
+        public long Due { get; set; } = default!;
+
+        /// <summary>
+        /// The gil entered, in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gil", Required = Newtonsoft.Json.Required.Always)]
+        public long Gil { get; set; } = default!;
+
+        /// <summary>
+        /// How much of it is paid.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paidGil", Required = Newtonsoft.Json.Required.Always)]
+        public long PaidGil { get; set; } = default!;
+
+        /// <summary>
+        /// How many of them are paid.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paidTickets", Required = Newtonsoft.Json.Required.Always)]
+        public long PaidTickets { get; set; } = default!;
+
+        /// <summary>
+        /// How far it is paid.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("paymentState", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GilLotteryStandingPaymentState PaymentState { get; set; } = default!;
+
+        /// <summary>
+        /// The tickets held, in ticket mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("tickets", Required = Newtonsoft.Json.Required.Always)]
+        public long Tickets { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryWinner
+    {
+
+        /// <summary>
+        /// The winning character.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryWinnerChoice
+    {
+
+        /// <summary>
+        /// The entry that is the pending winner now. If it isn't, another console changed it and nothing happens.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("replaces", Required = Newtonsoft.Json.Required.Always)]
+        public long Replaces { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GilLotteryWinnerConfirm
+    {
+
+        /// <summary>
+        /// The entry the staff confirm as the winner. If it isn't the pending winner, another console changed it and nothing happens.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerEntryId", Required = Newtonsoft.Json.Required.Always)]
+        public long WinnerEntryId { get; set; } = default!;
 
     }
 
@@ -11592,6 +13724,176 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicGilLottery
+    {
+
+        /// <summary>
+        /// When it opens for entries, RFC 3339 in UTC; null for always.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking entries, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// The chances in the draw so far: paid tickets in ticket mode, paid entries in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("chances", Required = Newtonsoft.Json.Required.Always)]
+        public long Chances { get; set; } = default!;
+
+        /// <summary>
+        /// What it is about (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// ticket or single.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entryMode", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PublicGilLotteryEntryMode EntryMode { get; set; } = default!;
+
+        /// <summary>
+        /// The festival it belongs to; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? FestivalMapId { get; set; } = default!;
+
+        /// <summary>
+        /// The festival's title; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalName", Required = Newtonsoft.Json.Required.Always)]
+        public string FestivalName { get; set; } = default!;
+
+        /// <summary>
+        /// The festival's shortcode or id for its dashboard, when that festival is published; empty otherwise.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalPath", Required = Newtonsoft.Json.Required.Always)]
+        public string FestivalPath { get; set; } = default!;
+
+        /// <summary>
+        /// The house's share.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("housePercent", Required = Newtonsoft.Json.Required.Always)]
+        public long HousePercent { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The most gil one entry may come to in single mode; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxGil { get; set; } = default!;
+
+        /// <summary>
+        /// The most tickets one person may hold; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxTickets", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxTickets { get; set; } = default!;
+
+        /// <summary>
+        /// The least gil one entry may be in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("minGil", Required = Newtonsoft.Json.Required.Always)]
+        public long MinGil { get; set; } = default!;
+
+        /// <summary>
+        /// A screenshot showing where to pay: a path from the image library.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payImage", Required = Newtonsoft.Json.Required.Always)]
+        public string PayImage { get; set; } = default!;
+
+        /// <summary>
+        /// The gil in the pot: the seed and everything paid in.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("pot", Required = Newtonsoft.Json.Required.Always)]
+        public long Pot { get; set; } = default!;
+
+        /// <summary>
+        /// What the winner takes: their share of the pot, rounded down to whole gil.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("prize", Required = Newtonsoft.Json.Required.Always)]
+        public long Prize { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it can be entered now: open and inside its window.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("running", Required = Newtonsoft.Json.Required.Always)]
+        public bool Running { get; set; } = default!;
+
+        /// <summary>
+        /// The gil the venue started the pot with.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("seedGil", Required = Newtonsoft.Json.Required.Always)]
+        public long SeedGil { get; set; } = default!;
+
+        /// <summary>
+        /// How to pay once signed up (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("signupInstructions", Required = Newtonsoft.Json.Required.Always)]
+        public string SignupInstructions { get; set; } = default!;
+
+        /// <summary>
+        /// The stall it is run at; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("stallName", Required = Newtonsoft.Json.Required.Always)]
+        public string StallName { get; set; } = default!;
+
+        /// <summary>
+        /// open or closed.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PublicGilLotteryStatus Status { get; set; } = default!;
+
+        /// <summary>
+        /// What a ticket costs in ticket mode; 0 in single mode.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("ticketPrice", Required = Newtonsoft.Json.Required.Always)]
+        public long TicketPrice { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// The confirmed winner once the lottery is closed; null before, and for one closed without a winner.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winner", Required = Newtonsoft.Json.Required.AllowNull)]
+        public GilLotteryWinner? Winner { get; set; } = default!;
+
+        /// <summary>
+        /// The winner's share of the pot, in whole percent.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("winnerPercent", Required = Newtonsoft.Json.Required.Always)]
+        public long WinnerPercent { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicGilLotteryList
+    {
+
+        /// <summary>
+        /// The lotteries open now inside their window, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lotteries", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<PublicGilLottery> Lotteries { get; set; } = new System.Collections.Generic.List<PublicGilLottery>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PublicGposeBooth
     {
 
@@ -11906,6 +14208,24 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicStallGilLottery
+    {
+
+        /// <summary>
+        /// The lottery's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PublicStallGpose
     {
 
@@ -11944,6 +14264,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("eventCarrd", Required = Newtonsoft.Json.Required.Always)]
         public string EventCarrd { get; set; } = default!;
+
+        /// <summary>
+        /// A gil lottery running at this stall now; null when none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gilLottery", Required = Newtonsoft.Json.Required.AllowNull)]
+        public PublicStallGilLottery? GilLottery { get; set; } = default!;
 
         /// <summary>
         /// An open gpose booth at this stall; null when none.
@@ -15758,6 +18084,81 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryEntryMode
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ticket")]
+        Ticket = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"single")]
+        Single = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryEntryPaymentState
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"unpaid")]
+        Unpaid = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"partial")]
+        Partial = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"paid")]
+        Paid = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryEventType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"gil_lottery")]
+        Gil_lottery = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryInputEntryMode
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ticket")]
+        Ticket = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"single")]
+        Single = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GilLotteryStandingPaymentState
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"unpaid")]
+        Unpaid = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"partial")]
+        Partial = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"paid")]
+        Paid = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum GposeBoothMode
     {
 
@@ -16011,6 +18412,30 @@ namespace SenpanCompanion.Api
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum PublicGaraponStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PublicGilLotteryEntryMode
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ticket")]
+        Ticket = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"single")]
+        Single = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PublicGilLotteryStatus
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"open")]

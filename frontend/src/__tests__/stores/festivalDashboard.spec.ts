@@ -17,6 +17,7 @@ const ep = vi.hoisted(() => {
   const dashboard = vi.fn()
   const enter = vi.fn()
   const lookup = vi.fn()
+  const lotteryLookup = vi.fn()
   const reply = async (fn: () => unknown) => {
     try {
       return { data: await fn(), response: new Response(null, { status: 200 }) }
@@ -36,6 +37,7 @@ const ep = vi.hoisted(() => {
     dashboard,
     enter,
     lookup,
+    lotteryLookup,
     GET: vi.fn((_path: string, init: Init) => reply(() => publicDetail(init.params.path.idOrSlug))),
     POST: vi.fn((path: string, init: Init) => {
       if (path === '/raffles/{id}/enter') {
@@ -43,6 +45,9 @@ const ep = vi.hoisted(() => {
       }
       if (path === '/gpose-booths/{id}/lookup') {
         return reply(() => lookup(init.params.path.id, init.body))
+      }
+      if (path === '/gil-lotteries/{id}/lookup') {
+        return reply(() => lotteryLookup(init.params.path.id, init.body))
       }
       return reply(() => dashboard(init.params.path.idOrSlug, init.body))
     }),
@@ -54,6 +59,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 }))
 
 import { festivalConnectState, useFestivalDashboardStore } from '@/stores/festivalDashboard'
+import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
 import { useGaraponsStore } from '@/stores/garapons'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import {
@@ -101,6 +107,7 @@ function dashboard(over: Partial<FestivalDashboard> = {}): FestivalDashboard {
     raffles: [],
     ema: null,
     gposeBooths: [],
+    gilLotteries: [],
     ...over,
   }
 }
@@ -354,5 +361,58 @@ describe('the gpose booths', () => {
     expect(ep.lookup.mock.calls[0]?.[0]).toBe(4)
     expect(store.gposeBooths.map((b) => b.signups[0]?.photoUrl)).toEqual([shot, shot])
     expect(store.gposeAwaitingPhoto).toBe(false)
+  })
+})
+
+describe('the gil lotteries', () => {
+  async function openWithLottery() {
+    ep.dashboard.mockResolvedValue(
+      dashboard({
+        participantName: 'Tara Moon',
+        world: 'Balmung',
+        gilLotteries: [{ lottery: publicGilLottery(), entry: standing(), isWinner: false }],
+      }),
+    )
+    const store = useFestivalDashboardStore()
+    await store.open('obon')
+    return store
+  }
+
+  it("takes a moving pot from the stream, and reads the visitor's unpaid entry again", async () => {
+    const store = await openWithLottery()
+    ep.lotteryLookup.mockResolvedValueOnce({
+      entry: standing({ paidTickets: 3, due: 0, paymentState: 'paid' }),
+    })
+    await store.applyGilLottery({ id: 4, lottery: publicGilLottery({ pot: 170000 }) })
+    expect(store.gilLotteries[0]?.lottery.pot).toBe(170000)
+    expect(ep.lotteryLookup).toHaveBeenCalledWith(4, {
+      characterName: 'Tara Moon',
+      world: 'Balmung',
+    })
+    expect(store.gilLotteries[0]?.entry?.paymentState).toBe('paid')
+  })
+
+  it('names the visitor the winner once confirmed', async () => {
+    const store = await openWithLottery()
+    ep.lotteryLookup.mockResolvedValueOnce({ entry: standing() })
+    await store.applyGilLottery({
+      id: 4,
+      lottery: publicGilLottery({
+        status: 'closed',
+        running: false,
+        winner: { characterName: 'tara moon', world: 'balmung' },
+      }),
+    })
+    expect(store.gilLotteries[0]?.isWinner).toBe(true)
+  })
+
+  it('drops a lottery nobody may see, or one moved to another festival', async () => {
+    const store = await openWithLottery()
+    await store.applyGilLottery({ id: 4, lottery: publicGilLottery({ festivalMapId: 9 }) })
+    expect(store.gilLotteries).toEqual([])
+
+    const again = await openWithLottery()
+    await again.applyGilLottery({ id: 4, lottery: null })
+    expect(again.gilLotteries).toEqual([])
   })
 })

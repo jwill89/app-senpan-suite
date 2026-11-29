@@ -83,3 +83,27 @@ test('/play/:cardId shows the board and passes axe', async ({ page, bingo }) => 
   await expect(page.getByRole('status', { name: 'Connection status: Live' })).toBeVisible()
   expect(await axeViolations(page)).toEqual([])
 })
+
+test('/gil-lotteries lists the running lottery and passes axe', async ({ page, gilLottery }) => {
+  await page.goto('/gil-lotteries')
+  await expect(page.getByRole('heading', { name: title('Gil Lotteries') })).toBeVisible()
+  await expect(page.getByRole('heading', { name: gilLottery.title })).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+})
+
+test('/gil-lotteries/:id shows the pot, moves it live as payments land, and passes axe', async ({
+  page,
+  gilLottery,
+}) => {
+  await page.goto(`/gil-lotteries/${String(gilLottery.id)}`)
+  await expect(page.getByRole('heading', { name: title(gilLottery.title) })).toBeVisible()
+  const pot = page.getByRole('status').filter({ hasText: 'Pot' })
+  await expect(pot).toContainText('100,000 gil')
+  await expect(page.getByRole('button', { name: 'Enter this lottery' })).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+
+  // Staff record a paid entry at the booth: the page's stream carries the new pot.
+  await gilLottery.addPaidEntry(PLAYER, 2)
+  await expect(pot).toContainText('120,000 gil')
+  await expect(pot).toContainText('72,000 gil')
+})

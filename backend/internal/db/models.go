@@ -248,6 +248,41 @@ type GaraponPrize struct {
 	SortOrder int64
 }
 
+type GilLottery struct {
+	ID                 int64
+	Title              string
+	Description        string
+	SignupInstructions string
+	PayImage           string
+	EntryMode          string
+	SeedGil            int64
+	TicketPrice        int64
+	MaxTickets         int64
+	MinGil             int64
+	MaxGil             int64
+	WinnerPercent      int64
+	HousePercent       int64
+	AvailableFrom      *string
+	AvailableTo        *string
+	Status             string
+	WinnerEntryID      sql.NullInt64
+	FestivalMapID      sql.NullInt64
+	OccupantID         sql.NullInt64
+	CreatedAt          string
+}
+
+type GilLotteryEntry struct {
+	ID            int64
+	LotteryID     int64
+	CharacterName string
+	World         string
+	Tickets       int64
+	PaidTickets   int64
+	Gil           int64
+	PaidGil       int64
+	CreatedAt     string
+}
+
 type GposeBooth struct {
 	ID            int64
 	Title         string

@@ -85,6 +85,10 @@ type Deps struct {
 	// GposeSignupLimit counts every public gpose booth sign-up and GposeLookupLimit
 	// every look a visitor takes at their own sign-ups, each by client address.
 	GposeSignupLimit, GposeLookupLimit Limiter
+	// GilLotteryEntryLimit counts every public gil lottery sign-up and
+	// GilLotteryLookupLimit every look a visitor takes at their own entry, each by
+	// client address.
+	GilLotteryEntryLimit, GilLotteryLookupLimit Limiter
 	// DataDir is the folder the uploads live under; the plaques waiting for review are
 	// kept in images/ema_plaques within it.
 	DataDir string
@@ -230,6 +234,7 @@ func New(mux *http.ServeMux, d Deps) huma.API {
 	h.registerFestivals(api)
 	h.registerEma(api)
 	h.registerGpose(api)
+	h.registerGilLotteries(api)
 	h.registerImages(api)
 	h.registerCarrd(api)
 	h.registerFonts(api)

@@ -18,6 +18,7 @@ internal static class Perms
     public const string FestivalGarapon = "festival-garapon";
     public const string FestivalStampRally = "festival-stamp-rally";
     public const string FestivalGpose = "festival-gpose";
+    public const string FestivalGilLottery = "festival-gil-lottery";
 }
 
 /// <summary>

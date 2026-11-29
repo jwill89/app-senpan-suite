@@ -22,32 +22,20 @@ import FormField from '@/components/common/ui/FormField.vue'
 import FormRow from '@/components/common/ui/FormRow.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import { useRafflesStore } from '@/stores/raffles'
 import { RAFFLE_MODES, type RaffleMode } from '@/types/api'
 import { RAFFLE_MAX_ENTRIES } from '@/lib/constants'
-import { occupantListLabel, stallCaption } from '@/lib/festivalmap'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const raffles = useRafflesStore()
 
 onMounted(() => raffles.loadFormSources())
 
-/**
- * Whether this raffle is filed under a festival map, which is what turns the
- * Stall select on. Read off the form rather than off the loaded stall list, which
- * is momentarily empty while a newly-picked map's stalls are fetched.
- */
-const linkedToMap = computed(() => raffles.raffleForm?.festivalMapId != null)
-
-/** File the raffle under a festival map ('' -> not part of a festival). */
-function setFestivalMap(value: string): void {
-  void raffles.setFestivalMap(value ? Number(value) : null)
-}
-
-/** Pin the raffle to one stall on the linked map ('' -> not pinned). */
-function setOccupant(value: string): void {
+/** Pin the raffle to one stall on the linked map (null -> not pinned). */
+function setOccupant(id: number | null): void {
   if (raffles.raffleForm) {
-    raffles.raffleForm.occupantId = value ? Number(value) : null
+    raffles.raffleForm.occupantId = id
   }
 }
 
@@ -136,39 +124,16 @@ function cancel(): void {
 
       <!-- Festival Map: files the raffle under a festival and, optionally, pins it
            to one stall so the public plan links to it. -->
-      <FormRow>
-        <FormField
-          label="Festival Map"
-          help="Optional. Files this raffle under a festival, the same way a stamp rally is."
-        >
-          <select
-            :value="raffles.raffleForm.festivalMapId ?? ''"
-            aria-label="Linked festival map"
-            @change="setFestivalMap(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">Not part of a festival</option>
-            <option v-for="m in raffles.festivalMaps" :key="m.id" :value="m.id">
-              {{ m.title }}
-            </option>
-          </select>
-        </FormField>
-        <FormField
-          v-if="linkedToMap"
-          label="Stall"
-          help="Optional. The stall running it - its panel on the map links here while the raffle is open and inside its dates."
-        >
-          <select
-            :value="raffles.raffleForm.occupantId ?? ''"
-            aria-label="Festival map stall"
-            @change="setOccupant(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">Not pinned to a stall</option>
-            <option v-for="o in raffles.mapStalls" :key="o.id" :value="o.id">
-              {{ occupantListLabel(o) }} ({{ stallCaption(o) || 'Other' }})
-            </option>
-          </select>
-        </FormField>
-      </FormRow>
+      <FestivalStallPicker
+        :maps="raffles.festivalMaps"
+        :stalls="raffles.mapStalls"
+        :festival-map-id="raffles.raffleForm.festivalMapId"
+        :occupant-id="raffles.raffleForm.occupantId"
+        festival-help="Optional. Files this raffle under a festival, the same way a stamp rally is."
+        stall-help="Optional. The stall running it - its panel on the map links here while the raffle is open and inside its dates."
+        @update:festival-map-id="raffles.setFestivalMap($event)"
+        @update:occupant-id="setOccupant"
+      />
 
       <!-- Entry mode: decides which cost controls below exist at all. -->
       <FormField label="Entry Type" :help="modeHelp">

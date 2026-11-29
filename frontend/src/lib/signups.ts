@@ -82,8 +82,26 @@ export interface SavedGposeSignup {
   savedAt: number
 }
 
+/**
+ * One gil lottery entry. No token, as with a raffle: what is kept is the name and
+ * world it was made under, which entries merge on and the lottery page looks the
+ * visitor's own entry up by.
+ */
+export interface SavedGilLotterySignup {
+  kind: 'gil-lottery'
+  lotteryId: number
+  lotteryTitle: string
+  name: string
+  world: string
+  savedAt: number
+}
+
 export type SavedSignup =
-  SavedRallySignup | SavedRaffleSignup | SavedFestivalVisit | SavedGposeSignup
+  | SavedRallySignup
+  | SavedRaffleSignup
+  | SavedFestivalVisit
+  | SavedGposeSignup
+  | SavedGilLotterySignup
 
 /** The id a saved entry is keyed on within its kind. */
 function entryId(entry: SavedSignup): number {
@@ -96,6 +114,8 @@ function entryId(entry: SavedSignup): number {
       return entry.mapId
     case 'gpose':
       return entry.boothId
+    case 'gil-lottery':
+      return entry.lotteryId
   }
 }
 
@@ -161,6 +181,14 @@ function read(): SavedSignup[] {
         continue
       }
       kept.push({ ...(g as SavedGposeSignup), ...splitName(g.name, g.world) })
+      continue
+    }
+    if (e.kind === 'gil-lottery') {
+      const g = entry as Partial<SavedGilLotterySignup>
+      if (typeof g.lotteryId !== 'number' || typeof g.name !== 'string' || !g.name) {
+        continue
+      }
+      kept.push({ ...(g as SavedGilLotterySignup), ...splitName(g.name, g.world) })
       continue
     }
     if (e.kind === 'festival') {
@@ -249,6 +277,22 @@ export function saveGposeSignup(
   const saved: SavedGposeSignup = { ...entry, kind: 'gpose', savedAt: Date.now() }
   put(saved)
   return saved
+}
+
+export function saveGilLotterySignup(
+  entry: Omit<SavedGilLotterySignup, 'kind' | 'savedAt'>,
+): SavedGilLotterySignup {
+  const saved: SavedGilLotterySignup = { ...entry, kind: 'gil-lottery', savedAt: Date.now() }
+  put(saved)
+  return saved
+}
+
+/** Who this browser entered one gil lottery as, if it did. */
+export function savedGilLotterySignup(lotteryId: number): SavedGilLotterySignup | undefined {
+  return read().find(
+    (entry): entry is SavedGilLotterySignup =>
+      entry.kind === 'gil-lottery' && entry.lotteryId === lotteryId,
+  )
 }
 
 /** Who this browser signed up at one gpose booth as, if it did. */

@@ -40,7 +40,7 @@ import {
   raffleHasCost,
 } from '@/stores/raffles'
 import { assetUrl } from '@/lib/assets'
-import { formatServerTimestamp, parseServerTimestamp } from '@/lib/datetime'
+import { windowLabel, windowTiming } from '@/lib/datetime'
 import type { Raffle, RaffleEntry } from '@/api/client'
 
 const raffles = useRafflesStore()
@@ -117,7 +117,7 @@ const PAID_BUTTON = {
 
 /** Highlights the winner's row in the entries table. */
 function entryRowClass(e: RaffleEntry): string {
-  return raffles.raffleWinner?.id === e.id ? 'entry-winner-row' : ''
+  return raffles.raffleWinner?.id === e.id ? 'is-highlighted' : ''
 }
 
 // -- Display helpers ----------------------------------------------------------
@@ -128,29 +128,7 @@ function entryRowClass(e: RaffleEntry): string {
  * it's live (no icon). Closed raffles never show one.
  */
 function raffleTiming(r: Raffle): 'upcoming' | 'ended' | '' {
-  if (r.status !== 'open') {
-    return ''
-  }
-  const now = Date.now()
-  const from = parseServerTimestamp(r.availableFrom)
-  if (!Number.isNaN(from) && from > now) {
-    return 'upcoming'
-  }
-  const to = parseServerTimestamp(r.availableTo)
-  if (!Number.isNaN(to) && to <= now) {
-    return 'ended'
-  }
-  return ''
-}
-
-/** Compact "from - to" availability window for the closed table. */
-function periodLabel(r: Raffle): string {
-  const from = r.availableFrom ? formatServerTimestamp(r.availableFrom) : ''
-  const to = r.availableTo ? formatServerTimestamp(r.availableTo) : ''
-  if (!from && !to) {
-    return 'Always open'
-  }
-  return `${from || '-'} - ${to || '-'}`
+  return r.status === 'open' ? windowTiming(r.availableFrom, r.availableTo) : ''
 }
 
 /** Gil amount formatted with thousands separators (or "-" for nothing). */
@@ -337,13 +315,13 @@ async function deleteSelected(): Promise<void> {
             />
           </FormField>
         </div>
-        <div class="flex-toolbar entry-add-actions">
+        <div class="flex-toolbar flex-between">
           <div class="flex-toolbar">
-            <label class="entry-add-paid">
+            <label class="checkbox-inline">
               <input v-model="raffles.entryAdd.paid" type="checkbox" />
               Mark as paid
             </label>
-            <label v-if="charges && raffles.entryAdd.paid" class="entry-add-paid">
+            <label v-if="charges && raffles.entryAdd.paid" class="checkbox-inline">
               Waived
               <input
                 v-model.number="raffles.entryAdd.amountWaived"
@@ -465,16 +443,10 @@ async function deleteSelected(): Promise<void> {
               alt="Prize"
             />
             <div class="media-card-body">
-              <span
-                v-if="raffleTiming(r) === 'upcoming'"
-                class="badge badge--warning raffle-status-pill"
-              >
+              <span v-if="raffleTiming(r) === 'upcoming'" class="badge badge--warning mb-8">
                 <font-awesome-icon :icon="['fad', 'calendar-clock']" /> Scheduled
               </span>
-              <span
-                v-else-if="raffleTiming(r) === 'ended'"
-                class="badge badge--danger raffle-status-pill"
-              >
+              <span v-else-if="raffleTiming(r) === 'ended'" class="badge badge--danger mb-8">
                 <font-awesome-icon :icon="['fad', 'calendar-circle-exclamation']" /> Window passed
               </span>
               <h3>{{ r.title }}</h3>
@@ -516,7 +488,7 @@ async function deleteSelected(): Promise<void> {
             <template #cell-title="{ row }">{{ row.title }}</template>
             <template #cell-winner="{ row }">{{ row.winnerName || '-' }}</template>
             <template #cell-period="{ row }">
-              <span class="text-sm">{{ periodLabel(row) }}</span>
+              <span class="text-sm">{{ windowLabel(row.availableFrom, row.availableTo) }}</span>
             </template>
             <template #cell-total="{ row }">{{ gilLabel(row.paidTotal) }}</template>
             <template #cell-actions="{ row }">
@@ -567,27 +539,3 @@ async function deleteSelected(): Promise<void> {
     </ManagerView>
   </div>
 </template>
-
-<style scoped>
-.entry-add-actions {
-  justify-content: space-between;
-}
-
-.entry-add-paid {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-/* Timing pill above a current-raffle card's title (Scheduled / Window passed). */
-.raffle-status-pill {
-  margin-bottom: 8px;
-}
-
-/* Winner row highlight in the entries DataTable. `:deep` reaches the row that
-   the DataTable child renders (a plain scoped selector wouldn't penetrate it). */
-:deep(.entry-winner-row) {
-  background: color-mix(in srgb, var(--highlight) 12%, transparent);
-}
-</style>

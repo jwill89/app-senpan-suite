@@ -144,6 +144,7 @@ function stall(over: Partial<PublicStallOccupant> = {}, id = 1): PublicFestivalS
         stampImage: '',
         raffle: null,
         gposeBooth: null,
+        gilLottery: null,
         ...over,
       },
     ],

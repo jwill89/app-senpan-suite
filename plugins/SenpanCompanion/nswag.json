@@ -54,7 +54,17 @@
         "list-gpose-booths",
         "list-gpose-signups",
         "change-gpose-signup",
-        "call-gpose-signup"
+        "call-gpose-signup",
+        "list-gil-lotteries",
+        "get-gil-lottery",
+        "list-gil-lottery-entries",
+        "add-gil-lottery-entry",
+        "delete-gil-lottery-entry",
+        "settle-gil-lottery-entry",
+        "unsettle-gil-lottery-entry",
+        "pick-gil-lottery-winner",
+        "pick-another-gil-lottery-winner",
+        "verify-gil-lottery-winner"
       ],
       "operationGenerationMode": "SingleClientFromOperationId",
       "injectHttpClient": true,

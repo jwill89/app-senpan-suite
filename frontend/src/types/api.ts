@@ -63,6 +63,28 @@ export const RAFFLE_MODES: { value: RaffleMode; label: string; help: string }[] 
   },
 ]
 
+/**
+ * How a gil lottery takes entries. Mirrors the server's `gillottery.Mode*` constants.
+ *   'ticket' - tickets at a set price, one chance each.
+ *   'single' - one entry per person of any gil between a minimum and a maximum,
+ *              every entry one chance.
+ */
+export type GilLotteryMode = 'ticket' | 'single'
+
+/** Gil lottery entry modes with their admin-facing labels, in picker order. */
+export const GIL_LOTTERY_MODES: { value: GilLotteryMode; label: string; help: string }[] = [
+  {
+    value: 'ticket',
+    label: 'Ticket Entry',
+    help: 'Each ticket has a set price and is one chance in the draw; the price of every ticket goes into the pot.',
+  },
+  {
+    value: 'single',
+    label: 'Single Entry',
+    help: 'Each person enters once, adding any amount between the minimum and the maximum to the pot; every entry is one chance, whatever it added.',
+  },
+]
+
 // Form models for the admin garapon create/edit form. A prize row carries a name,
 // ball color (hex), an appearance-rate weight, and whether it's the grand prize.
 export interface GaraponPrizeForm {

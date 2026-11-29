@@ -10,6 +10,14 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+### Added
+
+- Gil Lottery (Festival): run a lottery for a pot of gil. Each one has a title, a running period, the seed gil the venue starts the pot with, and how the pot splits between the winner and the house (the two shares make 100%).
+- Two entry types: **Ticket Entry** sells tickets at a set price, one chance each, with an optional cap per person; **Single Entry** takes one entry each of any amount between a minimum and a maximum, every entry one equal chance.
+- Visitors enter on the lottery's own page, the festival dashboard or the home page's new card while it runs; staff add entries from the Gil Lottery page at any time until it closes. Only what is paid reaches the pot and the draw, so staff record each payment, in full or in part.
+- The pot updates live on the lottery's page and on its festival's dashboard, and a stall running one links to it from the festival map.
+- Staff pick a winner, pick another if they aren't there to claim it, and confirm them; the winner is only shown publicly once confirmed, and confirming closes the lottery.
+
 ## [5.9.0] - 2026-11-29
 
 ### Added

@@ -64,6 +64,7 @@ function festivalMap(): PublicFestivalMap {
             rallyTitle: 'Lantern Rally',
             stampImage: '/images/onigiri.png',
             gposeBooth: null,
+            gilLottery: null,
             affiliate: {
               name: 'Lunaria',
               subtitle: '',

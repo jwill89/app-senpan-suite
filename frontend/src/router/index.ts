@@ -20,8 +20,11 @@
  *   /admin/teahouse/bookclub/:slug   -> Admin: a book club (Yaoi, Yuri, ...)
  *   /admin/festival/map              -> Admin: Festival Map (plan + stalls)
  *   /admin/festival/gpose            -> Admin: Gpose Booth (booths, their sign-ups, the site's types)
+ *   /admin/festival/gil-lottery      -> Admin: Gil Lottery (current cards + closed table; detail/form sub-pages)
  *   /gpose-booths             -> Public list of the open gpose booths
  *   /gpose-booths/:id         -> One gpose booth: sign up, see where you stand
+ *   /gil-lotteries            -> Public list of the gil lotteries running now
+ *   /gil-lotteries/:id        -> One gil lottery: its live pot, sign up, see your entry
  *   /embed/festival-maps/:id  -> One festival map, bare, for embedding in an iframe
  *   /admin/atelier/fonts      -> Admin: Font Upload
  *   /admin/atelier/carrd      -> Admin: Carrd Upload
@@ -156,6 +159,13 @@ const adminChildren: RouteRecordRaw[] = [
     component: () => import('@/components/admin/GposeBoothsTab.vue'),
     meta: { tab: 'festival-gpose' },
   },
+  // Festival -> Gil Lottery: the lotteries, each one's entries, payments and winner.
+  {
+    path: 'festival/gil-lottery',
+    name: 'admin-festival-gil-lottery',
+    component: () => import('@/components/admin/GilLotteriesTab.vue'),
+    meta: { tab: 'festival-gil-lottery' },
+  },
   {
     path: 'system/settings',
     name: 'admin-system-settings',
@@ -252,6 +262,18 @@ const routes: RouteRecordRaw[] = [
     path: '/gpose-booths/:id',
     name: 'gpose-booth',
     component: () => import('@/views/GposeBoothView.vue'),
+    props: true,
+  },
+  // Public gil lotteries: the ones running now, and one lottery's page with its pot.
+  {
+    path: '/gil-lotteries',
+    name: 'gil-lotteries',
+    component: () => import('@/views/GilLotteriesView.vue'),
+  },
+  {
+    path: '/gil-lotteries/:id',
+    name: 'gil-lottery',
+    component: () => import('@/views/GilLotteryView.vue'),
     props: true,
   },
   // The festival dashboard: the map, the stamp rally, the garapon and the raffles

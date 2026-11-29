@@ -22,11 +22,13 @@ import (
 	"app-suite/internal/permissions"
 )
 
-// The live events: two streams of server-sent events, one for the staff (the
-// consoles and the plugin) and one for a player's board. An event names what changed
-// and the client reads it again over REST; a draw carries its number, and an event
-// with nothing to read again carries what it reports. Each stream starts with what
-// it missed since the Last-Event-ID it sends, and sends a ping every 25 seconds.
+// The live events: streams of server-sent events, one for the staff (the consoles and
+// the plugin), one for a player's board, and the public pages' that follow a topic (a
+// festival's dashboard, a gil lottery's page). An event names what changed and the
+// client reads it again over REST; a draw carries its number, and an event with
+// nothing to read again, or one for a public page that would otherwise send every
+// visitor back to the server at once, carries what it reports. Each stream starts with
+// what it missed since the Last-Event-ID it sends, and sends a ping every 25 seconds.
 
 var liveTags = []string{"Live"}
 
@@ -173,6 +175,12 @@ func boardEvents() []live.Message {
 	}
 }
 
+// topicEvents are the events on a public page's stream: a festival dashboard's or a
+// gil lottery page's.
+func topicEvents() []live.Message {
+	return []live.Message{&GilLotteryEvent{}, &ResyncEvent{}, &PingEvent{}}
+}
+
 // eventMap names each event as sse.Register takes them.
 func eventMap(events []live.Message) map[string]any {
 	m := make(map[string]any, len(events))
@@ -220,6 +228,7 @@ var resources = map[string][]string{
 	"festival-maps": {permissions.FestivalMap, permissions.FestivalEma},
 	"fonts":         {permissions.AtelierFonts},
 	"garapons":      {permissions.FestivalGarapon},
+	"gil-lotteries": {permissions.FestivalGilLottery},
 	"gpose-booths":  {permissions.FestivalGpose},
 	"images":        permissions.ImageBrowsers(),
 	"integrations":  nil,
@@ -297,6 +306,16 @@ type staffStreamInput struct {
 	LastEventID string `header:"Last-Event-ID" doc:"The id of the last event this client got, sent when it reopens the stream: the events since it that the account may hear come first. One the server doesn't keep is answered with resync."`
 }
 
+type festivalStreamInput struct {
+	IDOrSlug    string `path:"idOrSlug" maxLength:"100" doc:"The festival's shortcode or numeric id."`
+	LastEventID string `header:"Last-Event-ID" doc:"The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync."`
+}
+
+type gilLotteryStreamInput struct {
+	ID          int64  `path:"id" doc:"The lottery's id."`
+	LastEventID string `header:"Last-Event-ID" doc:"The id of the last event this page got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync."`
+}
+
 type boardStreamInput struct {
 	ID          string `path:"id" pattern:"^[A-Za-z0-9]{6}$" patternDescription:"six letters or digits" doc:"The board's card id, in any case."`
 	LastEventID string `header:"Last-Event-ID" doc:"The id of the last event this board got, sent when it reopens the stream: the events since it come first. One the server doesn't keep is answered with resync."`
@@ -305,7 +324,7 @@ type boardStreamInput struct {
 var cardIDPattern = regexp.MustCompile(`^[A-Za-z0-9]{6}$`)
 
 func (h handlers) registerLive(api huma.API) {
-	staff, board := staffEvents(), boardEvents()
+	staff, board, topic := staffEvents(), boardEvents(), topicEvents()
 	sse.Register(api, huma.Operation{
 		OperationID: "stream-staff-events", Method: http.MethodGet, Path: "/events",
 		Summary: "The staff's live events",
@@ -332,7 +351,29 @@ func (h handlers) registerLive(api huma.API) {
 		Middlewares: huma.Middlewares{h.boardFeed(api)},
 		Errors:      []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, eventMap(board), h.streamBoard)
-	typeEvents(api.OpenAPI().Components.Schemas, append(staff, board...))
+	sse.Register(api, huma.Operation{
+		OperationID: "stream-festival-events", Method: http.MethodGet, Path: "/festivals/{idOrSlug}/events",
+		Summary: "A festival dashboard's live events",
+		Description: "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public " +
+			"sees it whenever its pot, details or winner change. A festival that isn't published is not found; past " +
+			"500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening " +
+			"to resume; read the dashboard again on every open.",
+		Tags:        liveTags,
+		Middlewares: huma.Middlewares{h.topicFeed(api, h.festivalStreamTopic)},
+		Errors:      []int{http.StatusNotFound, http.StatusServiceUnavailable},
+	}, eventMap(topic), h.streamFestival)
+	sse.Register(api, huma.Operation{
+		OperationID: "stream-gil-lottery-events", Method: http.MethodGet, Path: "/gil-lotteries/{id}/events",
+		Summary: "A gil lottery's live events",
+		Description: "Server-sent events for a lottery's public page: the lottery as the public sees it whenever its " +
+			"pot, details or winner change. A lottery nobody may see is not found; past 500 open public streams, one " +
+			"more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the lottery " +
+			"again on every open.",
+		Tags:        liveTags,
+		Middlewares: huma.Middlewares{h.topicFeed(api, h.gilLotteryStreamTopic)},
+		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
+	}, eventMap(topic), h.streamGilLottery)
+	typeEvents(api.OpenAPI().Components.Schemas, slices.Concat(staff, board, topic))
 }
 
 // feedKey carries an opened stream from its middleware to its handler.
@@ -421,6 +462,67 @@ func (h handlers) boardFeed(api huma.API) func(huma.Context, func(huma.Context))
 		}
 		defer sub.Close()
 		next(huma.WithValue(ctx, feedKey{}, &feed{sub: sub, opened: opened}))
+	}
+}
+
+// topicFeed lets anyone open a public page's stream, on the topic resolve finds for the
+// request, opening it here. A topic of "" is a path value that isn't one, left to the
+// operation's validation.
+func (h handlers) topicFeed(api huma.API, resolve func(huma.Context) (string, error)) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		topic, err := resolve(ctx)
+		switch {
+		case err != nil:
+			_ = huma.WriteErr(api, ctx, statusOf(err), messageOf(err))
+			return
+		case topic == "":
+			next(ctx)
+			return
+		case h.Live == nil:
+			_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "The live events aren't running.")
+			return
+		}
+		sub, opened, err := h.Live.Subscribe(live.Viewer{Topic: topic}, lastEventID(ctx.Header("Last-Event-ID")))
+		if errors.Is(err, live.ErrFull) {
+			ctx.SetHeader("Retry-After", "30")
+			_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Too many pages are following live right now. Try again in a moment.")
+			return
+		}
+		defer sub.Close()
+		next(huma.WithValue(ctx, feedKey{}, &feed{sub: sub, opened: opened}))
+	}
+}
+
+// festivalStreamTopic is the topic of the published festival a stream names.
+func (h handlers) festivalStreamTopic(ctx huma.Context) (string, error) {
+	m, err := h.publishedMap(ctx.Context(), h.read(), ctx.Param("idOrSlug"))
+	if err != nil {
+		return "", err
+	}
+	return festivalTopic(m.ID), nil
+}
+
+// gilLotteryStreamTopic is the topic of the lottery a stream names, when anyone may see it.
+func (h handlers) gilLotteryStreamTopic(ctx huma.Context) (string, error) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		return "", nil //nolint:nilerr // not an id: the operation's validation answers it
+	}
+	if _, err := h.loadVisibleGilLottery(ctx.Context(), id, time.Now().UTC()); err != nil {
+		return "", err
+	}
+	return gilLotteryTopic(id), nil
+}
+
+func (h handlers) streamFestival(ctx context.Context, _ *festivalStreamInput, send sse.Sender) {
+	if f, _ := ctx.Value(feedKey{}).(*feed); f != nil {
+		h.stream(ctx, f, send, nil)
+	}
+}
+
+func (h handlers) streamGilLottery(ctx context.Context, _ *gilLotteryStreamInput, send sse.Sender) {
+	if f, _ := ctx.Value(feedKey{}).(*feed); f != nil {
+		h.stream(ctx, f, send, nil)
 	}
 }
 
