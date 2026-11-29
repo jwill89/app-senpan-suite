@@ -269,9 +269,9 @@ export default defineConfig({
     // the PWA plugin's manifest transform reads later, at `closeBundle`.
     markAdminOnlyOutput(),
     // Installable PWA + offline app-shell. The service worker auto-updates on
-    // each deploy (new precache manifest). The API (its event streams included) and
-    // the persistent /images/ are explicitly excluded from the SPA navigation fallback so
-    // they always hit the network (and the server's own handling of them).
+    // each deploy (new precache manifest). The API (its event streams included), the
+    // persistent /images/ and the embeds are explicitly excluded from the SPA navigation
+    // fallback so they always hit the network (and the server's own handling of them).
     VitePWA({
       registerType: 'autoUpdate',
       // Static images live in the server's persistent images/ folder (stripped from
@@ -328,9 +328,15 @@ export default defineConfig({
             },
           },
         ],
-        // SPA deep-link fallback, but never intercept the API or /images/.
+        // SPA deep-link fallback: any other navigation gets the precached index.html,
+        // with the headers stored beside it, the ordinary page's
+        // `frame-ancestors 'none'` and `X-Frame-Options: DENY` among them. So the
+        // worker never takes the API, /images/ or an embed's page: the server answers
+        // /embed/ with a framing policy of its own (internal/web), and from here the
+        // allowed sites' frames would be refused. internal/web's tests read the built
+        // sw.js for the embed's entry.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/images\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/images\//, /^\/embed\//],
         cleanupOutdatedCaches: true,
       },
     }),

@@ -99,6 +99,44 @@ test("a festival map's embed may be framed by the allowed sites alone", async ({
   expect(map.headers()['x-frame-options']).toBe('DENY')
 })
 
+test.describe('with the service worker installed', () => {
+  // Blocked for the rest of the run (playwright.config.ts). The worker answers a page
+  // from its precached index.html, whose stored headers refuse every framer, so an
+  // embed it answered would be refused in every frame from a visitor's second view on.
+  test.use({ serviceWorkers: 'allow' })
+
+  test("an embed's page still comes from the server and loads in a frame", async ({ page }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+
+    // An ordinary page now comes from the worker, so what follows tests it.
+    const map = await page.goto('/festival-maps/1')
+    expect(map?.fromServiceWorker()).toBe(true)
+
+    const embed = await page.goto('/embed/festival-maps/1')
+    expect(embed?.fromServiceWorker()).toBe(false)
+    expect(embed?.headers()['content-security-policy']).toContain(
+      "frame-ancestors 'self' https://senpan.cafe https://*.senpan.cafe;",
+    )
+    expect(embed?.headers()['x-frame-options']).toBeUndefined()
+
+    // A page of this site that frames it, as an allowed site's does. It sits under
+    // /api/, which the worker leaves to the network, where the route answers it.
+    await page.route('/api/e2e-frame-host', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Host</title><iframe src="/embed/festival-maps/1"></iframe>',
+      }),
+    )
+    await page.goto('/api/e2e-frame-host')
+    // The app's own heading: a refused frame holds the browser's error page, which
+    // has a heading of its own.
+    await expect(
+      page.frameLocator('iframe').getByRole('heading', { level: 1, name: 'Senpan App Suite' }),
+    ).toBeAttached()
+  })
+})
+
 const publicPages: { path: string; heading: string }[] = [
   { path: '/', heading: 'Senpan App Suite' },
   { path: '/card-requests', heading: 'Personal Card Request' },

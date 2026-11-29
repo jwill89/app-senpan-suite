@@ -10,6 +10,12 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.8.1] - 2026-11-28
+
+### Fixed
+
+- A festival map embedded on another site no longer says the site "refused to connect" to a visitor who had been to this site, or seen the embed, before: the app's offline copy answered for the embed with the policy that refuses every frame, and now leaves it to the server. A browser still holding the old copy may show the error once more while it updates.
+
 ## [5.8.0] - 2026-11-28
 
 ### Added
@@ -693,7 +699,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...HEAD
+[5.8.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.0...v5.8.1
 [5.8.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.7.1...v5.8.0
 [5.7.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.7.0...v5.7.1
 [5.7.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.6.0...v5.7.0

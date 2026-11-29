@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/base64"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -320,5 +321,52 @@ func TestAnEmbedsPageMayBeFramedByTheAllowedSitesAlone(t *testing.T) {
 	w = get(t, h, http.MethodGet, "/embed/festival-maps/1", nil)
 	if got := directive(w.Header().Get("Content-Security-Policy"), "frame-ancestors"); got != "'self'" {
 		t.Errorf("an empty allowlist: frame-ancestors = %q, want only 'self'", got)
+	}
+}
+
+var (
+	// navigateDenylist is the navigation fallback's denylist as Workbox writes it into
+	// the built service worker: NavigationRoute's `{denylist:[/^\/api\//,...]}`.
+	navigateDenylist = regexp.MustCompile(`\{denylist:\[([^\]]*)\]\}`)
+	// regexpLiteral is one JavaScript regular expression literal: its source, then
+	// its flags.
+	regexpLiteral = regexp.MustCompile(`/((?:\\.|[^/\\])+)/[a-z]*`)
+)
+
+// The service worker answers a navigation it doesn't deny with its precached page and
+// the headers kept with it, which refuse every framer. So the worker in the binary's
+// own build must leave an embed's page to this handler, or once a visitor has the
+// worker, every allowed site's frame of the embed is refused.
+func TestTheServiceWorkerLeavesAnEmbedsPageToTheServer(t *testing.T) {
+	sw, err := fs.ReadFile(Dist(), "sw.js")
+	if err != nil {
+		t.Fatalf("the embedded build has no service worker: %v", err)
+	}
+	list := navigateDenylist.FindSubmatch(sw)
+	if list == nil {
+		t.Fatal("found no navigation denylist in sw.js: has Workbox changed how it writes one?")
+	}
+	var denylist []*regexp.Regexp
+	for _, literal := range regexpLiteral.FindAllSubmatch(list[1], -1) {
+		re, err := regexp.Compile(string(literal[1]))
+		if err != nil {
+			t.Fatalf("sw.js denylist entry %s: %v", literal[0], err)
+		}
+		denylist = append(denylist, re)
+	}
+	denied := func(target string) bool {
+		for _, re := range denylist {
+			if re.MatchString(target) {
+				return true
+			}
+		}
+		return false
+	}
+
+	if target := embedPrefix + "festival-maps/obon-2026"; !denied(target) {
+		t.Errorf("the service worker answers %s from its precache: add %s to navigateFallbackDenylist in vite.config.ts", target, embedPrefix)
+	}
+	if denied("/festival-maps/obon-2026") {
+		t.Error("the service worker leaves the app's own pages to the network, so they no longer open offline")
 	}
 }

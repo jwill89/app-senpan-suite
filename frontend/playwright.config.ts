@@ -18,7 +18,8 @@ export default defineConfig({
     ...playwrightDefaults.use,
     baseURL: SITE_URL,
     // The production build registers a service worker that precaches the shell; the
-    // run checks the pages, not the worker.
+    // run checks the pages, not the worker, except where csp.spec.ts allows it to
+    // check what the worker leaves to the server.
     serviceWorkers: 'block',
   },
   webServer: {
