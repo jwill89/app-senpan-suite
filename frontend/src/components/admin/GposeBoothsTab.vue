@@ -34,7 +34,7 @@ import PaginationBar from '@/components/common/ui/PaginationBar.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
 import GposeBoothFormTab from './GposeBoothFormTab.vue'
 import { formatGposeSlot, formatGposeTime, gposePriceLabel, useGposeStore } from '@/stores/gpose'
-import { formatServerTimestamp } from '@/lib/datetime'
+import { formatServerTimestamp, windowLabel, windowTiming } from '@/lib/datetime'
 import type { GposeBooth, GposeSignup } from '@/api/client'
 
 const gpose = useGposeStore()
@@ -68,6 +68,11 @@ function countsLabel(b: GposeBooth): string {
     parts.push(`${b.waitlistCount} of ${b.maxWaitlist} on the waitlist`)
   }
   return parts.join(' - ')
+}
+
+/** Where an open booth stands against its sign-up window, as the Raffles page says it. */
+function boothTiming(b: GposeBooth): 'upcoming' | 'ended' | '' {
+  return b.status === 'open' ? windowTiming(b.availableFrom, b.availableTo) : ''
 }
 
 /** The festival a booth is filed under, and its stall; '' for none. */
@@ -380,6 +385,9 @@ async function saveRename(): Promise<void> {
         <template v-if="booth.festivalMapName"> - {{ booth.festivalMapName }}</template>
         <template v-if="booth.stallName"> ({{ booth.stallName }})</template>
       </p>
+      <p class="text-sm text-muted">
+        Sign-ups: {{ windowLabel(booth.availableFrom, booth.availableTo) }}
+      </p>
 
       <LoadingSpinner v-if="gpose.signupsLoading" block label="Loading sign-ups..." />
       <template v-else>
@@ -678,6 +686,12 @@ async function saveRename(): Promise<void> {
             @keydown.space.prevent="openBooth(b)"
           >
             <div class="media-card-body">
+              <span v-if="boothTiming(b) === 'upcoming'" class="badge badge--warning mb-8">
+                <font-awesome-icon :icon="['fad', 'calendar-clock']" /> Scheduled
+              </span>
+              <span v-else-if="boothTiming(b) === 'ended'" class="badge badge--danger mb-8">
+                <font-awesome-icon :icon="['fad', 'calendar-circle-exclamation']" /> Window passed
+              </span>
               <span class="badge badge--accent mb-8">{{ modeLabel(b) }}</span>
               <h3>{{ b.title }}</h3>
               <p class="text-sm text-muted">{{ countsLabel(b) }}</p>

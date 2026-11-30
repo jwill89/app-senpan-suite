@@ -1,78 +1,49 @@
 package media
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"encoding/json"
 	"errors"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
-// The example gposes a gpose booth shows the people signing up at it. Each is one
-// file under <dataDir>/images/gpose_examples, named by a random token and the
-// extension of its type, and served with the library's pictures at
-// /images/gpose_examples/<name>. The booth's row names its files, so a name is never
-// shared and removing one touches no other booth's.
+// gposeExampleDir is where the gpose booths kept the example gposes staff uploaded on
+// the booth's form, before a booth's examples became pictures picked from the library.
+// Migration 84 points the booths' rows at the files' library paths in it.
+const gposeExampleDir = "gpose_examples"
 
-// exampleExts are the extensions an example is stored under, by its content type.
-var exampleExts = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+// MigrateGposeExamples makes that folder an ordinary category, Gpose Examples, so the
+// pictures the booths name stay in the picker and staff can manage them on the Images
+// page. It does nothing when there is no such folder or the manifest already names it,
+// so a category staff delete (its folder goes with it) never comes back. A manifest
+// that is missing or doesn't parse is left for MigrateManifest to report.
+func (m *Images) MigrateGposeExamples() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 
-// ValidGposeExampleName reports whether name is one SaveGposeExample could have made:
-// 32 lowercase hex characters and one of its extensions. Anything else names no file.
-func ValidGposeExampleName(name string) bool {
-	ext := filepath.Ext(name)
-	token := strings.TrimSuffix(name, ext)
-	if len(token) != 32 {
-		return false
-	}
-	known := false
-	for _, e := range exampleExts {
-		known = known || e == ext
-	}
-	if !known {
-		return false
-	}
-	for _, c := range token {
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-func (m *Images) exampleDir() string { return filepath.Join(m.dir(), GposeExampleDir) }
-
-// SaveGposeExample writes an example gpose of the content type given (a PNG, JPEG or
-// WebP) under a new random name and answers the name.
-func (m *Images) SaveGposeExample(data []byte, contentType string) (string, error) {
-	ext, ok := exampleExts[contentType]
-	if !ok {
-		return "", errors.New("an example gpose must be a PNG, JPEG or WebP")
-	}
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	name := hex.EncodeToString(b) + ext
-	if err := os.MkdirAll(m.exampleDir(), 0o755); err != nil { //nolint:gosec // a public folder, served by the app
-		return "", err
-	}
-	if err := os.WriteFile(filepath.Join(m.exampleDir(), name), data, 0o644); err != nil { //nolint:gosec // a random name, served publicly
-		return "", err
-	}
-	return name, nil
-}
-
-// RemoveGposeExample deletes an example gpose. Best effort: one already gone is fine,
-// and any other failure is logged.
-func (m *Images) RemoveGposeExample(name string) {
-	if !ValidGposeExampleName(name) {
+	info, err := os.Stat(filepath.Join(m.dir(), gposeExampleDir))
+	if err != nil || !info.IsDir() {
 		return
 	}
-	if err := os.Remove(filepath.Join(m.exampleDir(), name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("remove an example gpose", "error", err)
+	data, err := os.ReadFile(filepath.Join(m.dir(), manifestFile)) //nolint:gosec // the manifest's fixed name under the images root
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			slog.Error("image category manifest unreadable; not adding Gpose Examples", "error", err)
+		}
+		return
+	}
+	var mf manifest
+	if err := json.Unmarshal(data, &mf); err != nil {
+		return
+	}
+	cats := m.read()
+	for _, c := range cats {
+		if c.Dir == gposeExampleDir {
+			return
+		}
+	}
+	if err := m.write(append(cats, Category{Name: "Gpose Examples", Dir: gposeExampleDir})); err != nil {
+		slog.Error("add the Gpose Examples image category", "error", err)
 	}
 }

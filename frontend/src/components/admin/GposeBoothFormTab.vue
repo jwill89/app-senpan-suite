@@ -1,21 +1,19 @@
 <script setup lang="ts">
 /**
  * Admin Gpose Booth create/edit form: the booth's title and description, how it takes
- * sign-ups, the types it offers (from the site's list) with their prices and - for a
- * timeslot booth - their lengths, the open times, the festival and stall it is filed
- * under, and the example gposes shown to the people signing up.
+ * sign-ups, when visitors may sign up, the types it offers (from the site's list) with
+ * their prices and - for a timeslot booth - their lengths, the open times, the festival
+ * and stall it is filed under, and the example gposes shown to the people signing up,
+ * picked from the image library as every other picture field is.
  *
  *   Basic Signup     - a most-sign-ups limit, then an optional waitlist.
  *   Timeslot Signup  - start times every N minutes inside the open times, each type
  *                      taking its own length, with an optional waitlist beside them.
  *
- * The examples picked or removed here are uploaded or removed when the booth is saved,
- * with the rest of it, so a new booth takes them too.
- *
  * Hosted as a Back sub-page of the Gpose Booth manager: it emits `saved` on a
  * successful save and `cancel` to return to the list.
  */
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed, onMounted } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
@@ -25,13 +23,8 @@ import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import FormRow from '@/components/common/ui/FormRow.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
-import {
-  GPOSE_IMAGE_TYPES,
-  GPOSE_MAX_EXAMPLES,
-  gposeExampleCount,
-  useGposeStore,
-  type GposeMode,
-} from '@/stores/gpose'
+import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import { GPOSE_MAX_EXAMPLES, useGposeStore, type GposeMode } from '@/stores/gpose'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const gpose = useGposeStore()
@@ -89,22 +82,6 @@ function setOccupant(id: number | null): void {
   if (form.value) {
     form.value.occupantId = id
   }
-}
-
-/** The examples the booth will show: the saved ones it keeps, then the ones picked. */
-const exampleCount = computed(() => (form.value ? gposeExampleCount(form.value) : 0))
-const examplesFull = computed(() => exampleCount.value >= GPOSE_MAX_EXAMPLES)
-const EXAMPLE_ACCEPT = GPOSE_IMAGE_TYPES.join(',')
-
-/** A bare file input can't be themed, so a button opens this hidden one. */
-const examplesInput = useTemplateRef<HTMLInputElement>('examplesInput')
-
-async function onExamplesPicked(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement
-  const files = [...(input.files ?? [])]
-  // Cleared, so picking the same picture again still fires a change.
-  input.value = ''
-  await gpose.addExamples(files)
 }
 
 const canSave = computed(
@@ -175,6 +152,22 @@ function cancel(): void {
           help="How many one character may have waiting at once."
         >
           <input v-model.number="form.perPerson" type="number" min="1" max="20" />
+        </FormField>
+      </FormRow>
+
+      <!-- When visitors may sign up, as a raffle's window. -->
+      <FormRow>
+        <FormField
+          label="Available From"
+          help="When visitors may start signing up. Until then, they don't see the booth."
+        >
+          <input v-model="form.availableFrom" type="datetime-local" aria-label="Available from" />
+        </FormField>
+        <FormField
+          label="Available To"
+          help="When visitors stop signing up. People already in line still see their place until you close the booth."
+        >
+          <input v-model="form.availableTo" type="datetime-local" aria-label="Available to" />
         </FormField>
       </FormRow>
 
@@ -290,54 +283,14 @@ function cancel(): void {
       <!-- Example gposes: shown to people signing up, so they can see what they get. -->
       <FormField
         label="Example Gposes"
-        :help="`Shown to people signing up. Up to ${GPOSE_MAX_EXAMPLES} PNG, JPEG or WebP pictures of at most 32 MB; they are added and removed when you save the booth.`"
+        :help="`Shown to people signing up, in this order: up to ${GPOSE_MAX_EXAMPLES} pictures from the image library.`"
       >
-        <ul v-if="exampleCount" class="thumb-grid">
-          <li v-for="(e, i) in form.examples" :key="`saved-${e.id}`" class="thumb-grid-item">
-            <img :src="e.url" :alt="`Example gpose ${i + 1}`" loading="lazy" decoding="async" />
-            <button
-              type="button"
-              class="btn-danger btn-sm thumb-grid-remove"
-              :aria-label="`Remove example gpose ${i + 1}`"
-              title="Remove this example"
-              @click="gpose.removeExample(e.id)"
-            >
-              <font-awesome-icon :icon="['fas', 'trash']" />
-            </button>
-          </li>
-          <li v-for="a in form.addedExamples" :key="`added-${a.key}`" class="thumb-grid-item">
-            <img :src="a.preview" :alt="`New example gpose: ${a.file.name}`" />
-            <span class="badge badge--accent thumb-grid-badge">New</span>
-            <button
-              type="button"
-              class="btn-danger btn-sm thumb-grid-remove"
-              :aria-label="`Remove ${a.file.name}`"
-              title="Remove this example"
-              @click="gpose.dropAddedExample(a.key)"
-            >
-              <font-awesome-icon :icon="['fas', 'trash']" />
-            </button>
-          </li>
-        </ul>
-        <button
-          type="button"
-          class="btn-confirm btn-sm mt-8"
-          :disabled="examplesFull || gpose.saving"
-          :title="examplesFull ? `A booth shows at most ${GPOSE_MAX_EXAMPLES} examples` : undefined"
-          @click="examplesInput?.click()"
-        >
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Example Gposes
-        </button>
+        <ImagePicker
+          v-model:list="form.examples"
+          :max="GPOSE_MAX_EXAMPLES"
+          item-label="Example gpose"
+        />
       </FormField>
-      <input
-        ref="examplesInput"
-        type="file"
-        :accept="EXAMPLE_ACCEPT"
-        multiple
-        aria-label="Example gpose pictures"
-        hidden
-        @change="onExamplesPicked"
-      />
 
       <FormActions align="start">
         <button type="button" class="btn-neutral" :disabled="gpose.saving" @click="cancel">
@@ -349,7 +302,7 @@ function cancel(): void {
           :disabled="!canSave || gpose.saving"
           @click="save"
         >
-          <LoadingSpinner v-if="gpose.saving" :label="gpose.savingStep || 'Saving...'" />
+          <LoadingSpinner v-if="gpose.saving" label="Saving..." />
           <template v-else>Save Booth</template>
         </button>
       </FormActions>

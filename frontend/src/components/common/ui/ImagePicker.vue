@@ -16,6 +16,11 @@
  * announcement Discord embeds need absolute URLs). Previews resolve through
  * `assetUrl`, which leaves absolute URLs untouched and prefixes relative paths
  * with "/".
+ *
+ * A field that holds several pictures binds `v-model:list` instead (a gpose
+ * booth's examples): the chosen ones show in order above the browser, each with
+ * its own remove button, and clicking a thumbnail adds it or takes it off again,
+ * up to `max`.
  */
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -29,11 +34,37 @@ const props = withDefaults(
     valueKey?: 'path' | 'url'
     /** Only offer images with one of these extensions (lowercase, with dot). */
     extensions?: string[]
+    /** With `v-model:list`, the most pictures it holds (0 = no limit). */
+    max?: number
+    /** With `v-model:list`, what each picture is called in its alt text and button. */
+    itemLabel?: string
   }>(),
-  { valueKey: 'path', extensions: undefined },
+  { valueKey: 'path', extensions: undefined, max: 0, itemLabel: 'Image' },
 )
 
-const model = defineModel<string>({ required: true })
+const model = defineModel<string>({ default: '' })
+/** Several pictures, in order: binding it puts the picker in list mode. */
+const list = defineModel<string[]>('list')
+const listMode = computed(() => list.value !== undefined)
+const atMax = computed(() => props.max > 0 && (list.value?.length ?? 0) >= props.max)
+
+/** Whether a picture is the one picked, or one of those picked. */
+function chosen(value: string): boolean {
+  return list.value ? list.value.includes(value) : model.value === value
+}
+
+/** Picks a picture: the one, or in list mode another, or off the list again. */
+function pick(value: string): void {
+  if (!list.value) {
+    model.value = value
+    return
+  }
+  if (list.value.includes(value)) {
+    list.value = list.value.filter((v) => v !== value)
+  } else if (!atMax.value) {
+    list.value = [...list.value, value]
+  }
+}
 
 const auth = useAuthStore()
 const images = useImagesStore()
@@ -149,15 +180,38 @@ watch(model, (value) => {
 
 onMounted(async () => {
   await images.ensureCategories()
-  const fromValue = dirFromValue(model.value)
+  const fromValue = dirFromValue(list.value?.[0] ?? model.value)
   const dirs = images.sortedCategories.map((c) => c.dir)
   browseDir(dirs.includes(fromValue) ? fromValue : (dirs[0] ?? ''))
 })
 </script>
 
 <template>
-  <div class="flex-row items-start">
-    <div class="image-picker__main">
+  <div :class="listMode ? 'stack' : 'flex-row items-start'">
+    <!-- Several pictures: the ones picked, in order, each with its remove button. -->
+    <template v-if="list">
+      <ul v-if="list.length" class="thumb-grid">
+        <li v-for="(value, i) in list" :key="value" class="thumb-grid-item">
+          <img
+            :src="assetUrl(value)"
+            :alt="`${itemLabel} ${i + 1}`"
+            loading="lazy"
+            decoding="async"
+          />
+          <button
+            type="button"
+            class="btn-danger btn-sm thumb-grid-remove"
+            :aria-label="`Remove ${itemLabel.toLowerCase()} ${i + 1}`"
+            title="Remove"
+            @click="pick(value)"
+          >
+            <font-awesome-icon :icon="['fas', 'trash']" />
+          </button>
+        </li>
+      </ul>
+      <p v-else class="text-muted text-sm m-0">None picked yet.</p>
+    </template>
+    <div v-else class="image-picker__main">
       <img v-if="model" :src="assetUrl(model)" class="image-picker__preview" alt="Image preview" />
       <div v-else class="image-picker__preview media-empty">
         <font-awesome-icon :icon="['fad', 'image']" />
@@ -167,7 +221,12 @@ onMounted(async () => {
       </button>
     </div>
     <div class="image-picker__reuse">
-      <span class="field-label">Select an uploaded image</span>
+      <span class="field-label">
+        <template v-if="list">
+          Pick uploaded images<template v-if="max"> ({{ list.length }} of {{ max }})</template>
+        </template>
+        <template v-else>Select an uploaded image</template>
+      </span>
       <p v-if="!images.sortedCategories.length" class="text-muted text-sm">
         No image categories yet - create one on the System -> Images page.
       </p>
@@ -221,10 +280,12 @@ onMounted(async () => {
               :key="img.name"
               type="button"
               class="image-picker__thumb"
-              :class="{ 'is-active': model === img[valueKey] }"
+              :class="{ 'is-active': chosen(img[valueKey]) }"
               :title="img.name"
               aria-label="Use this image"
-              @click="model = img[valueKey]"
+              :aria-pressed="listMode ? chosen(img[valueKey]) : undefined"
+              :disabled="atMax && !chosen(img[valueKey])"
+              @click="pick(img[valueKey])"
             >
               <!-- The grid paints 72x48 thumbs from the ORIGINALS, so without
                    lazy loading opening a form fetches and decodes every image in

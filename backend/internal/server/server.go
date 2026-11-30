@@ -325,6 +325,9 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 	// Seed the built-in flourish SVGs into the Flourishes image category so they
 	// are pickable in the theme flourish selectors (idempotent).
 	s.images.SeedFlourishes()
+	// Make the folder the gpose booths uploaded their examples into a category, so
+	// the booths keep the pictures they name (once; idempotent).
+	s.images.MigrateGposeExamples()
 	// Move font metadata keyed by file name onto its font and give each font its own
 	// origin allowlist, then reconcile every font's WOFF2 conversion -
 	// backfilling missing ones and sweeping stale copies. Both idempotent;

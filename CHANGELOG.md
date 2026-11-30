@@ -10,6 +10,18 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.12.0] - 2026-11-29
+
+### Added
+
+- Gpose Booth: a booth has an Available From and Available To, as raffles and gil lotteries do. Visitors don't see a booth before it opens; once it ends, it takes no more sign-ups, but the people already in line still see their place and their gpose until staff close it. The admin list marks a booth as Scheduled or Window passed.
+
+### Changed
+
+- Gpose Booth (admin): example gposes are picked from the image library, with the same picker as every other picture on the site, and a copied booth keeps them. Uploading a new picture now needs the Images page, as it does elsewhere. Examples uploaded before are in a new Gpose Examples image category.
+- Festival dashboard: the sections now run Map, Stamp Rally, Garapon, Gil Lottery, Raffles, Gpose Booth, Ema Plaques.
+- The home page's Festival Map card takes you straight to the festival when only one is published, instead of a list with one choice.
+
 ## [5.11.0] - 2026-11-29
 
 ### Added
@@ -741,7 +753,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...HEAD
+[5.12.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...v5.10.0
 [5.9.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...v5.9.0

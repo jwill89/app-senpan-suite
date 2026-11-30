@@ -193,6 +193,7 @@ export const test = base.extend<
           slotStep: 15,
           types: [{ typeId: solo.id, price: 5000 }],
           windows: [],
+          examples: [],
         },
       }),
     )

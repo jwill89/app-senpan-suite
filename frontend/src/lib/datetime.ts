@@ -81,7 +81,7 @@ export function formatServerTimestamp(ts: string | null | undefined): string {
 }
 
 /**
- * Where now sits against an event's window (raffles, gil lotteries): 'upcoming'
+ * Where now sits against an event's window (raffles, gil lotteries, gpose booths): 'upcoming'
  * before it opens, 'ended' once it has passed, '' inside it. An end left out means
  * no end, and a start left out always.
  */

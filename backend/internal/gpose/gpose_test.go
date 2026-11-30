@@ -2,6 +2,7 @@ package gpose
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,6 +150,15 @@ func TestCheckBoothPutsItAsStored(t *testing.T) {
 		t.Errorf("basic booth kept %+v", b)
 	}
 
+	withExamples := basic()
+	withExamples.Examples = []string{" images/gpose_examples/a.png ", "images/raffles/b.webp"}
+	if err := CheckBooth(&withExamples); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"images/gpose_examples/a.png", "images/raffles/b.webp"}; !slices.Equal(withExamples.Examples, want) {
+		t.Errorf("examples %q, want %q", withExamples.Examples, want)
+	}
+
 	ts := timeslot()
 	if err := CheckBooth(&ts); err != nil {
 		t.Fatal(err)
@@ -180,6 +190,10 @@ func TestCheckBoothRefuses(t *testing.T) {
 		{"types[0].price", func(b *Booth) { b.Types[0].Price = -1 }},
 		{"maxSignups", func(b *Booth) { b.MaxSignups = 0 }},
 		{"maxSignups", func(b *Booth) { b.MaxSignups = MaxSignups + 1 }},
+		{"examples", func(b *Booth) { b.Examples = make([]string, MaxExamples+1) }},
+		{"examples[0]", func(b *Booth) { b.Examples = []string{"  "} }},
+		{"examples[0]", func(b *Booth) { b.Examples = []string{strings.Repeat("a", MaxImagePath+1)} }},
+		{"examples[1]", func(b *Booth) { b.Examples = []string{"images/x/a.png", " images/x/a.png"} }},
 	}
 	for _, c := range cases {
 		b := basic()

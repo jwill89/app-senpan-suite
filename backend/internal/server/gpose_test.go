@@ -27,6 +27,7 @@ func gposeBoothBody(over map[string]any) map[string]any {
 	body := map[string]any{
 		"title": "Lantern Gpose", "description": "Pay at the booth.", "mode": "basic", "maxSignups": 2,
 		"maxWaitlist": 1, "perPerson": 1, "slotStep": 15, "types": []map[string]any{}, "windows": []map[string]any{},
+		"examples": []string{},
 	}
 	for k, v := range over {
 		body[k] = v
@@ -102,8 +103,6 @@ func TestGposeGuard(t *testing.T) {
 		{http.MethodDelete, gposeBoothPath(id, "/signups/1")},
 		{http.MethodPost, gposeBoothPath(id, "/signups/1/photo")},
 		{http.MethodDelete, gposeBoothPath(id, "/signups/1/photo")},
-		{http.MethodPost, gposeBoothPath(id, "/examples")},
-		{http.MethodDelete, gposeBoothPath(id, "/examples/1")},
 	}
 	for _, c := range staff {
 		if got := status(env.reqJSON(t, c.method, c.path, map[string]any{})); got != http.StatusUnauthorized {

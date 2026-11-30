@@ -83,17 +83,6 @@ func (q *Queries) CountGposeBooked(ctx context.Context, boothID int64) (int64, e
 	return count, err
 }
 
-const countGposeBoothExamples = `-- name: CountGposeBoothExamples :one
-SELECT COUNT(*) FROM gpose_booth_examples WHERE booth_id = ?
-`
-
-func (q *Queries) CountGposeBoothExamples(ctx context.Context, boothID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countGposeBoothExamples, boothID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countGposePersonWaiting = `-- name: CountGposePersonWaiting :one
 SELECT COUNT(*) FROM gpose_signups
 WHERE booth_id = ?1 AND status = 'waiting'
@@ -148,8 +137,8 @@ func (q *Queries) CountGposeWaitlist(ctx context.Context, boothID int64) (int64,
 
 const createGposeBooth = `-- name: CreateGposeBooth :one
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          festival_map_id, occupant_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -161,6 +150,8 @@ type CreateGposeBoothParams struct {
 	MaxWaitlist   int64
 	PerPerson     int64
 	SlotStep      int64
+	AvailableFrom *string
+	AvailableTo   *string
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
 }
@@ -174,6 +165,8 @@ func (q *Queries) CreateGposeBooth(ctx context.Context, arg CreateGposeBoothPara
 		arg.MaxWaitlist,
 		arg.PerPerson,
 		arg.SlotStep,
+		arg.AvailableFrom,
+		arg.AvailableTo,
 		arg.FestivalMapID,
 		arg.OccupantID,
 	)
@@ -197,7 +190,7 @@ const deleteGposeBooth = `-- name: DeleteGposeBooth :execrows
 DELETE FROM gpose_booths WHERE id = ?
 `
 
-// Its types, open times and sign-ups go with it (cascade).
+// Its types, open times, example gposes and sign-ups go with it (cascade).
 func (q *Queries) DeleteGposeBooth(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteGposeBooth, id)
 	if err != nil {
@@ -206,21 +199,13 @@ func (q *Queries) DeleteGposeBooth(ctx context.Context, id int64) (int64, error)
 	return result.RowsAffected()
 }
 
-const deleteGposeBoothExample = `-- name: DeleteGposeBoothExample :one
-DELETE FROM gpose_booth_examples WHERE id = ? AND booth_id = ? RETURNING file
+const deleteGposeBoothExamples = `-- name: DeleteGposeBoothExamples :exec
+DELETE FROM gpose_booth_examples WHERE booth_id = ?
 `
 
-type DeleteGposeBoothExampleParams struct {
-	ID      int64
-	BoothID int64
-}
-
-// Scoped to the booth, and answering the file so it can go too.
-func (q *Queries) DeleteGposeBoothExample(ctx context.Context, arg DeleteGposeBoothExampleParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, deleteGposeBoothExample, arg.ID, arg.BoothID)
-	var file string
-	err := row.Scan(&file)
-	return file, err
+func (q *Queries) DeleteGposeBoothExamples(ctx context.Context, boothID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteGposeBoothExamples, boothID)
+	return err
 }
 
 const deleteGposeBoothTypes = `-- name: DeleteGposeBoothTypes :exec
@@ -280,6 +265,7 @@ func (q *Queries) FirstGposeWaitlisted(ctx context.Context, boothID int64) (int6
 
 const getGposeBooth = `-- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -304,6 +290,8 @@ type GetGposeBoothRow struct {
 	PerPerson         int64
 	SlotStep          int64
 	Status            string
+	AvailableFrom     *string
+	AvailableTo       *string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -329,6 +317,8 @@ func (q *Queries) GetGposeBooth(ctx context.Context, id int64) (*GetGposeBoothRo
 		&i.PerPerson,
 		&i.SlotStep,
 		&i.Status,
+		&i.AvailableFrom,
+		&i.AvailableTo,
 		&i.FestivalMapID,
 		&i.FestivalMapName,
 		&i.FestivalMapSlug,
@@ -405,20 +395,19 @@ func (q *Queries) GetGposeType(ctx context.Context, id int64) (*GposeType, error
 	return &i, err
 }
 
-const insertGposeBoothExample = `-- name: InsertGposeBoothExample :one
-INSERT INTO gpose_booth_examples (booth_id, file) VALUES (?, ?) RETURNING id
+const insertGposeBoothExample = `-- name: InsertGposeBoothExample :exec
+INSERT INTO gpose_booth_examples (booth_id, image, sort_order) VALUES (?, ?, ?)
 `
 
 type InsertGposeBoothExampleParams struct {
-	BoothID int64
-	File    string
+	BoothID   int64
+	Image     string
+	SortOrder int64
 }
 
-func (q *Queries) InsertGposeBoothExample(ctx context.Context, arg InsertGposeBoothExampleParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, insertGposeBoothExample, arg.BoothID, arg.File)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+func (q *Queries) InsertGposeBoothExample(ctx context.Context, arg InsertGposeBoothExampleParams) error {
+	_, err := q.db.ExecContext(ctx, insertGposeBoothExample, arg.BoothID, arg.Image, arg.SortOrder)
+	return err
 }
 
 const insertGposeBoothType = `-- name: InsertGposeBoothType :exec
@@ -539,6 +528,7 @@ func (q *Queries) ListExpiredGposePhotos(ctx context.Context, now string) ([]*Li
 
 const listFestivalGposeBooths = `-- name: ListFestivalGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -564,6 +554,8 @@ type ListFestivalGposeBoothsRow struct {
 	PerPerson         int64
 	SlotStep          int64
 	Status            string
+	AvailableFrom     *string
+	AvailableTo       *string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -596,6 +588,8 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 			&i.PerPerson,
 			&i.SlotStep,
 			&i.Status,
+			&i.AvailableFrom,
+			&i.AvailableTo,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -620,57 +614,24 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 	return items, nil
 }
 
-const listGposeBoothExampleFiles = `-- name: ListGposeBoothExampleFiles :many
-SELECT file FROM gpose_booth_examples WHERE booth_id = ?
+const listGposeBoothExamples = `-- name: ListGposeBoothExamples :many
+SELECT image FROM gpose_booth_examples WHERE booth_id = ? ORDER BY sort_order, id
 `
 
-// A booth's example files, which go when it does.
-func (q *Queries) ListGposeBoothExampleFiles(ctx context.Context, boothID int64) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listGposeBoothExampleFiles, boothID)
+// A booth's example gposes: image library paths, in the booth's order.
+func (q *Queries) ListGposeBoothExamples(ctx context.Context, boothID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listGposeBoothExamples, boothID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []string{}
 	for rows.Next() {
-		var file string
-		if err := rows.Scan(&file); err != nil {
+		var image string
+		if err := rows.Scan(&image); err != nil {
 			return nil, err
 		}
-		items = append(items, file)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listGposeBoothExamples = `-- name: ListGposeBoothExamples :many
-SELECT id, file FROM gpose_booth_examples WHERE booth_id = ? ORDER BY id
-`
-
-type ListGposeBoothExamplesRow struct {
-	ID   int64
-	File string
-}
-
-// A booth's example gposes, in the order they were added.
-func (q *Queries) ListGposeBoothExamples(ctx context.Context, boothID int64) ([]*ListGposeBoothExamplesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listGposeBoothExamples, boothID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []*ListGposeBoothExamplesRow{}
-	for rows.Next() {
-		var i ListGposeBoothExamplesRow
-		if err := rows.Scan(&i.ID, &i.File); err != nil {
-			return nil, err
-		}
-		items = append(items, &i)
+		items = append(items, image)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -784,6 +745,7 @@ func (q *Queries) ListGposeBoothWindows(ctx context.Context, boothID int64) ([]*
 
 const listGposeBooths = `-- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -808,6 +770,8 @@ type ListGposeBoothsRow struct {
 	PerPerson         int64
 	SlotStep          int64
 	Status            string
+	AvailableFrom     *string
+	AvailableTo       *string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -839,6 +803,8 @@ func (q *Queries) ListGposeBooths(ctx context.Context) ([]*ListGposeBoothsRow, e
 			&i.PerPerson,
 			&i.SlotStep,
 			&i.Status,
+			&i.AvailableFrom,
+			&i.AvailableTo,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -1077,7 +1043,7 @@ func (q *Queries) ListGposeTypes(ctx context.Context) ([]*ListGposeTypesRow, err
 }
 
 const listStallGposeBooths = `-- name: ListStallGposeBooths :many
-SELECT b.occupant_id, b.id, b.title
+SELECT b.occupant_id, b.id, b.title, b.available_from, b.available_to
 FROM gpose_booths b
 JOIN festival_stall_occupants o ON o.id = b.occupant_id
 JOIN festival_stalls st ON st.id = o.stall_id
@@ -1086,13 +1052,16 @@ ORDER BY b.created_at ASC, b.id ASC
 `
 
 type ListStallGposeBoothsRow struct {
-	OccupantID sql.NullInt64
-	ID         int64
-	Title      string
+	OccupantID    sql.NullInt64
+	ID            int64
+	Title         string
+	AvailableFrom *string
+	AvailableTo   *string
 }
 
 // The open booths pinned to a map's occupants, oldest first, so a pitch with more than
-// one keeps the newest (the stall panel links to one).
+// one keeps the newest (the stall panel links to one), with their open windows for the
+// caller to judge.
 func (q *Queries) ListStallGposeBooths(ctx context.Context, mapID int64) ([]*ListStallGposeBoothsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStallGposeBooths, mapID)
 	if err != nil {
@@ -1102,7 +1071,13 @@ func (q *Queries) ListStallGposeBooths(ctx context.Context, mapID int64) ([]*Lis
 	items := []*ListStallGposeBoothsRow{}
 	for rows.Next() {
 		var i ListStallGposeBoothsRow
-		if err := rows.Scan(&i.OccupantID, &i.ID, &i.Title); err != nil {
+		if err := rows.Scan(
+			&i.OccupantID,
+			&i.ID,
+			&i.Title,
+			&i.AvailableFrom,
+			&i.AvailableTo,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, &i)
@@ -1232,7 +1207,7 @@ func (q *Queries) SetGposeSignupWaitlisted(ctx context.Context, arg SetGposeSign
 const updateGposeBooth = `-- name: UpdateGposeBooth :execrows
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
-    festival_map_id = ?, occupant_id = ?
+    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?
 WHERE id = ?
 `
 
@@ -1244,6 +1219,8 @@ type UpdateGposeBoothParams struct {
 	MaxWaitlist   int64
 	PerPerson     int64
 	SlotStep      int64
+	AvailableFrom *string
+	AvailableTo   *string
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
 	ID            int64
@@ -1259,6 +1236,8 @@ func (q *Queries) UpdateGposeBooth(ctx context.Context, arg UpdateGposeBoothPara
 		arg.MaxWaitlist,
 		arg.PerPerson,
 		arg.SlotStep,
+		arg.AvailableFrom,
+		arg.AvailableTo,
 		arg.FestivalMapID,
 		arg.OccupantID,
 		arg.ID,

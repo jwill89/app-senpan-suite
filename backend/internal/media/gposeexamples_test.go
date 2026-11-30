@@ -3,55 +3,56 @@ package media
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
-func TestGposeExampleSaveAndRemove(t *testing.T) {
+// The folder the booths uploaded their examples into becomes a category once, and only
+// when it is there.
+func TestMigrateGposeExamples(t *testing.T) {
 	root := t.TempDir()
 	m := NewImages(root)
+	m.MigrateManifest()
+	before := len(m.read())
 
-	name, err := m.SaveGposeExample([]byte("jpeg bytes"), "image/jpeg")
-	if err != nil {
+	m.MigrateGposeExamples()
+	if got := len(m.read()); got != before {
+		t.Fatalf("no folder, yet the categories went from %d to %d", before, got)
+	}
+
+	dir := filepath.Join(root, "images", gposeExampleDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !ValidGposeExampleName(name) || !strings.HasSuffix(name, ".jpg") {
-		t.Fatalf("name = %q; want a random .jpg name", name)
+	if err := os.WriteFile(filepath.Join(dir, "0123456789abcdef0123456789abcdef.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	file := filepath.Join(root, "images", GposeExampleDir, name)
-	if data, err := os.ReadFile(file); err != nil || string(data) != "jpeg bytes" {
-		t.Fatalf("file = %q, %v; want the bytes saved", data, err)
+	m.MigrateGposeExamples()
+	m.MigrateGposeExamples() // again: nothing more
+	cats := m.read()
+	if len(cats) != before+1 {
+		t.Fatalf("categories %v, want one more than %d", cats, before)
 	}
-	if again, _ := m.SaveGposeExample([]byte("x"), "image/jpeg"); again == name {
-		t.Errorf("two saves shared the name %q", name)
+	if last := cats[len(cats)-1]; last.Dir != gposeExampleDir || last.Name != "Gpose Examples" {
+		t.Errorf("added %+v", last)
 	}
-	if _, err := m.SaveGposeExample([]byte("x"), "image/gif"); err == nil {
-		t.Errorf("a GIF was saved")
+	if !m.Known(gposeExampleDir) {
+		t.Error("the examples' folder isn't a known category")
 	}
-
-	m.RemoveGposeExample(name)
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Errorf("the file is still there after removing it")
-	}
-	m.RemoveGposeExample(name) // already gone: nothing to do
 }
 
-func TestValidGposeExampleName(t *testing.T) {
-	hex := strings.Repeat("a1", 16)
-	for name, want := range map[string]bool{
-		hex + ".png":                       true,
-		hex + ".jpg":                       true,
-		hex + ".webp":                      true,
-		hex + ".gif":                       false,
-		hex:                                false,
-		strings.ToUpper(hex) + ".png":      false,
-		"../" + hex[3:] + ".png":           false,
-		strings.Repeat("a", 31) + ".png":   false,
-		strings.Repeat("g", 32) + ".png":   false,
-		hex + ".png/../../database.sqlite": false,
-	} {
-		if got := ValidGposeExampleName(name); got != want {
-			t.Errorf("ValidGposeExampleName(%q) = %v; want %v", name, got, want)
-		}
+// A manifest that doesn't parse is left alone.
+func TestMigrateGposeExamplesLeavesACorruptManifest(t *testing.T) {
+	root := t.TempDir()
+	m := NewImages(root)
+	if err := os.MkdirAll(filepath.Join(root, "images", gposeExampleDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "images", manifestFile)
+	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.MigrateGposeExamples()
+	if data, _ := os.ReadFile(path); string(data) != "{not json" {
+		t.Errorf("the manifest became %q", data)
 	}
 }

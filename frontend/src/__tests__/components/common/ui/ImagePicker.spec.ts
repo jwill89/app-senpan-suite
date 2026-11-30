@@ -155,6 +155,56 @@ describe('ImagePicker', () => {
     expect(await axeFindings(chosen.element)).toEqual([])
   })
 
+  describe('list mode', () => {
+    function mountList(list: string[], props: Record<string, unknown> = {}) {
+      return mount(ImagePicker, { props: { list, itemLabel: 'Example gpose', ...props } })
+    }
+
+    it('shows the pictures picked, in order, each with a remove button', async () => {
+      const wrapper = mountList(['images/raffles/prize.png', 'images/flourishes/photo.png'])
+      await flushPromises()
+      const tiles = wrapper.findAll('.thumb-grid-item')
+      expect(tiles.map((t) => t.get('img').attributes('src'))).toEqual([
+        '/images/raffles/prize.png',
+        '/images/flourishes/photo.png',
+      ])
+      // It opens on the first picture's category, with that one pressed.
+      expect(wrapper.find('select').element.value).toBe('raffles')
+      expect(wrapper.get('.image-picker__thumb').attributes('aria-pressed')).toBe('true')
+      expect(await axeFindings(wrapper.element)).toEqual([])
+
+      await wrapper.get('button[aria-label="Remove example gpose 1"]').trigger('click')
+      expect(wrapper.emitted('update:list')?.at(-1)).toEqual([['images/flourishes/photo.png']])
+    })
+
+    it('adds a picture clicked, and takes one picked off again', async () => {
+      const wrapper = mountList([])
+      await flushPromises()
+      expect(wrapper.text()).toContain('None picked yet.')
+      await wrapper.find('select').setValue('raffles')
+      await flushPromises()
+      await wrapper.get('.image-picker__thumb').trigger('click')
+      expect(wrapper.emitted('update:list')?.at(-1)).toEqual([['images/raffles/prize.png']])
+
+      await wrapper.setProps({ list: ['images/raffles/prize.png'] })
+      await wrapper.get('.image-picker__thumb').trigger('click')
+      expect(wrapper.emitted('update:list')?.at(-1)).toEqual([[]])
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('takes no more than its max', async () => {
+      const wrapper = mountList(['images/flourishes/photo.png'], { max: 1 })
+      await flushPromises()
+      expect(wrapper.text()).toContain('(1 of 1)')
+      await wrapper.find('select').setValue('raffles')
+      await flushPromises()
+      const thumb = wrapper.get('.image-picker__thumb')
+      expect(thumb.attributes('disabled')).toBeDefined()
+      await thumb.trigger('click')
+      expect(wrapper.emitted('update:list')).toBeUndefined()
+    })
+  })
+
   describe('upload control', () => {
     /** Signs in a user holding exactly the given permission keys. */
     function signIn(...permissions: string[]): void {

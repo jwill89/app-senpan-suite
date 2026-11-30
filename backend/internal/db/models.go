@@ -296,13 +296,15 @@ type GposeBooth struct {
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
 	CreatedAt     string
+	AvailableFrom *string
+	AvailableTo   *string
 }
 
 type GposeBoothExample struct {
 	ID        int64
 	BoothID   int64
-	File      string
-	CreatedAt string
+	Image     string
+	SortOrder int64
 }
 
 type GposeBoothType struct {

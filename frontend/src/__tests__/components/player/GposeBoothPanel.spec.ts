@@ -19,6 +19,9 @@ const T2 = '2026-08-01T18:15:00Z'
 function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
   return {
     id: 3,
+    availableFrom: null,
+    availableTo: null,
+    takingSignups: true,
     title: 'Lantern Gpose',
     description: 'Pay at the booth.',
     mode: 'timeslot',
@@ -171,21 +174,15 @@ describe('GposeBoothPanel', () => {
   })
 
   it('shows the booth example gposes above the form, each opening full size', async () => {
-    const a = 'https://apps.example/images/gpose_examples/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'
-    const b = 'https://apps.example/images/gpose_examples/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg'
-    const wrapper = mountPanel({
-      booth: booth({
-        examples: [
-          { id: 1, url: a },
-          { id: 2, url: b },
-        ],
-      }),
-    })
+    // Library paths, served from the site's root.
+    const a = 'images/gpose_examples/lantern.png'
+    const b = 'images/raffles/prize.jpg'
+    const wrapper = mountPanel({ booth: booth({ examples: [a, b] }) })
     const section = wrapper.get('section[aria-label="Example gposes"]')
     const images = section.findAll('img')
-    expect(images.map((i) => i.attributes('src'))).toEqual([a, b])
+    expect(images.map((i) => i.attributes('src'))).toEqual([`/${a}`, `/${b}`])
     expect(images[0]!.attributes('alt')).toContain('Example gpose 1 from Lantern Gpose')
-    expect(section.findAll('a').map((l) => l.attributes('href'))).toEqual([a, b])
+    expect(section.findAll('a').map((l) => l.attributes('href'))).toEqual([`/${a}`, `/${b}`])
     // Ahead of the form they help decide.
     const html = wrapper.html()
     expect(html.indexOf('Example gposes')).toBeLessThan(html.indexOf('<form'))
@@ -194,7 +191,7 @@ describe('GposeBoothPanel', () => {
   })
 
   it('sets its title at the level the page asks for, its sections one below', async () => {
-    const examples = [{ id: 1, url: 'https://apps.example/images/gpose_examples/a.png' }]
+    const examples = ['images/gpose_examples/a.png']
     const levels = (w: ReturnType<typeof mountPanel>) =>
       w.findAll('h3, h4, h5').map((h) => `${h.element.tagName} ${h.text()}`)
 
@@ -222,6 +219,25 @@ describe('GposeBoothPanel', () => {
     expect(wrapper.find('figure').exists()).toBe(false)
     expect(wrapper.find('a[download]').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('says until when it takes sign-ups, and takes none once that has passed', async () => {
+    const open = mountPanel({ booth: booth({ availableTo: '2026-08-01T22:00:00Z' }) })
+    expect(open.text()).toContain('sign-ups open until')
+    expect(open.find('form').exists()).toBe(true)
+    open.unmount()
+
+    // Past its window the line stays in view, with no form.
+    const past = mountPanel({
+      booth: booth({ availableTo: '2026-08-01T17:00:00Z', takingSignups: false }),
+      signups: [signup()],
+    })
+    expect(past.text()).toContain('This booth is no longer taking sign-ups.')
+    expect(past.text()).not.toContain('Book a time below')
+    expect(past.find('form').exists()).toBe(false)
+    expect(past.find('section[aria-label="Your sign-ups"]').exists()).toBe(true)
+    expect(await axeFindings(past.element)).toEqual([])
+    past.unmount()
   })
 
   it('takes no sign-up at a closed booth, keeping the gpose there', async () => {

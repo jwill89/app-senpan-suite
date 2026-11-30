@@ -33,6 +33,8 @@ const booth: GposeBooth = {
   maxWaitlist: 0,
   perPerson: 1,
   slotStep: 15,
+  availableFrom: null,
+  availableTo: null,
   status: 'open',
   festivalMapId: null,
   festivalMapName: '',

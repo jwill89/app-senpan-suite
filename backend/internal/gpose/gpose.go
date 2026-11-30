@@ -46,6 +46,8 @@ const (
 	MaxPrice     = 999_999_999
 	MaxTypes     = 20
 	MaxWindows   = 60
+	// MaxImagePath bounds an example gpose's library path, as a raffle's pictures are.
+	MaxImagePath = 500
 )
 
 // The gpose staff upload for a completed sign-up, for the visitor to download.
@@ -55,8 +57,8 @@ const (
 	PhotoLifetime = 24 * time.Hour
 	// MaxPhotoBytes bounds one upload: a 4K PNG gpose is well under it.
 	MaxPhotoBytes = 32 << 20
-	// MaxExamples is the most example gposes a booth shows. Each is held to the
-	// gpose's own limits (MaxPhotoBytes, PhotoTypes).
+	// MaxExamples is the most example gposes a booth shows: pictures from the image
+	// library.
 	MaxExamples = 12
 )
 
@@ -199,6 +201,8 @@ type Booth struct {
 	SlotStep    int64
 	Types       []BoothType
 	Windows     []Window
+	// Examples are the example gposes it shows: image library paths, in order.
+	Examples []string
 }
 
 // FieldError is the reason a booth can't be saved and the field to point at, written
@@ -211,11 +215,14 @@ type FieldError struct {
 func (e *FieldError) Error() string { return e.Message }
 
 // CheckBooth validates a booth and puts it as it is stored: the fields its mode doesn't
-// use set to their defaults, the windows sorted and in UTC to the second. It returns the
-// first thing wrong.
+// use set to their defaults, the windows sorted and in UTC to the second, the example
+// paths trimmed. It returns the first thing wrong.
 func CheckBooth(b *Booth) *FieldError {
 	if b.Mode != ModeBasic && b.Mode != ModeTimeslot {
 		return &FieldError{"mode", "Pick the kind of sign-up"}
+	}
+	if bad := checkExamples(b); bad != nil {
+		return bad
 	}
 	if len(b.Types) == 0 {
 		return &FieldError{"types", "Offer at least one type of gpose"}
@@ -260,6 +267,26 @@ func CheckBooth(b *Booth) *FieldError {
 		return &FieldError{"slotStep", fmt.Sprintf("Start times must be every %d to %d minutes", MinStep, MaxStep)}
 	}
 	return checkWindows(b)
+}
+
+func checkExamples(b *Booth) *FieldError {
+	if len(b.Examples) > MaxExamples {
+		return &FieldError{"examples", fmt.Sprintf("Show at most %d example gposes", MaxExamples)}
+	}
+	seen := make(map[string]bool, len(b.Examples))
+	for i, path := range b.Examples {
+		at := fmt.Sprintf("examples[%d]", i)
+		path = strings.TrimSpace(path)
+		if path == "" || len(path) > MaxImagePath {
+			return &FieldError{at, "Pick each example gpose from the image library"}
+		}
+		if seen[path] {
+			return &FieldError{at, "Each example gpose can be shown once"}
+		}
+		seen[path] = true
+		b.Examples[i] = path
+	}
+	return nil
 }
 
 func checkWindows(b *Booth) *FieldError {

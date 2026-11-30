@@ -2,8 +2,8 @@
 /**
  * The festival dashboard (/festival/:id): one page where a visitor follows and
  * takes part in everything filed under a festival - the plan, the stamp rally,
- * the garapon, the raffles, the plaque board, the gpose booths and the gil lotteries
- * - without being sent off to a page for each. The lotteries' pots follow the
+ * the garapon, the gil lotteries, the raffles, the gpose booths and the plaque board,
+ * in that order - without being sent off to a page for each. The lotteries' pots follow the
  * festival's live stream.
  *
  * A gpose sign-up alerts the visitor here until they dismiss it (useGposeAlerts):
@@ -262,15 +262,6 @@ const tiles = computed(() => {
   if (garapon.value) {
     list.push({ key: 'garapon', label: 'Garapon', icon: 'ferris-wheel', value: drawTally.value })
   }
-  if (raffles.value.length) {
-    list.push({ key: 'raffles', label: 'Raffles', icon: 'ticket', value: raffleTally.value })
-  }
-  if (data.value?.ema) {
-    list.push({ key: 'ema', label: 'Ema Plaques', icon: 'torii-gate', value: emaTally.value })
-  }
-  if (store.gposeBooths.length) {
-    list.push({ key: 'gpose', label: 'Gpose Booth', icon: 'camera-retro', value: gposeTally.value })
-  }
   if (store.gilLotteries.length) {
     list.push({
       key: 'gil-lotteries',
@@ -278,6 +269,15 @@ const tiles = computed(() => {
       icon: 'sack-dollar',
       value: gilLotteryTally.value,
     })
+  }
+  if (raffles.value.length) {
+    list.push({ key: 'raffles', label: 'Raffles', icon: 'ticket', value: raffleTally.value })
+  }
+  if (store.gposeBooths.length) {
+    list.push({ key: 'gpose', label: 'Gpose Booth', icon: 'camera-retro', value: gposeTally.value })
+  }
+  if (data.value?.ema) {
+    list.push({ key: 'ema', label: 'Ema Plaques', icon: 'torii-gate', value: emaTally.value })
   }
   return list
 })
@@ -688,6 +688,36 @@ function goBack(): void {
             <GaraponPanel :token="store.garaponToken" :show-details="!garapon.player" />
           </FestivalDashSection>
 
+          <!-- Gil lotteries -->
+          <FestivalDashSection
+            v-if="store.gilLotteries.length"
+            id="gil-lotteries"
+            :title="
+              store.gilLotteries.length === 1
+                ? store.gilLotteries[0]!.lottery.title
+                : 'Gil Lotteries'
+            "
+            icon="sack-dollar"
+            :summary="tally['gil-lotteries']"
+            :collapsed="collapsed.has('gil-lotteries')"
+            :current="current === 'gil-lotteries'"
+            @toggle="toggle('gil-lotteries')"
+          >
+            <div class="festival-raffle-grid">
+              <GilLotteryPanel
+                v-for="l in store.gilLotteries"
+                :key="l.lottery.id"
+                :lottery="l.lottery"
+                :entry="l.entry"
+                :visitor-name="store.visitorName"
+                :visitor-world="store.visitorWorld"
+                :fixed-visitor="!!store.visitorName"
+                :turnstile-site-key="turnstileSiteKey"
+                @entered="onGilLotteryEntered"
+              />
+            </div>
+          </FestivalDashSection>
+
           <!-- The raffles -->
           <FestivalDashSection
             v-if="raffles.length"
@@ -707,20 +737,6 @@ function goBack(): void {
                 :turnstile-site-key="turnstileSiteKey"
               />
             </div>
-          </FestivalDashSection>
-
-          <!-- Ema plaques -->
-          <FestivalDashSection
-            v-if="data?.ema"
-            id="ema"
-            :title="data.ema.title || 'Ema Plaques'"
-            icon="torii-gate"
-            :summary="tally.ema"
-            :collapsed="collapsed.has('ema')"
-            :current="current === 'ema'"
-            @toggle="toggle('ema')"
-          >
-            <FestivalEmaSection :ema="data.ema" :turnstile-site-key="turnstileSiteKey" />
           </FestivalDashSection>
 
           <!-- Gpose booths -->
@@ -756,34 +772,18 @@ function goBack(): void {
             </div>
           </FestivalDashSection>
 
-          <!-- Gil lotteries -->
+          <!-- Ema plaques -->
           <FestivalDashSection
-            v-if="store.gilLotteries.length"
-            id="gil-lotteries"
-            :title="
-              store.gilLotteries.length === 1
-                ? store.gilLotteries[0]!.lottery.title
-                : 'Gil Lotteries'
-            "
-            icon="sack-dollar"
-            :summary="tally['gil-lotteries']"
-            :collapsed="collapsed.has('gil-lotteries')"
-            :current="current === 'gil-lotteries'"
-            @toggle="toggle('gil-lotteries')"
+            v-if="data?.ema"
+            id="ema"
+            :title="data.ema.title || 'Ema Plaques'"
+            icon="torii-gate"
+            :summary="tally.ema"
+            :collapsed="collapsed.has('ema')"
+            :current="current === 'ema'"
+            @toggle="toggle('ema')"
           >
-            <div class="festival-raffle-grid">
-              <GilLotteryPanel
-                v-for="l in store.gilLotteries"
-                :key="l.lottery.id"
-                :lottery="l.lottery"
-                :entry="l.entry"
-                :visitor-name="store.visitorName"
-                :visitor-world="store.visitorWorld"
-                :fixed-visitor="!!store.visitorName"
-                :turnstile-site-key="turnstileSiteKey"
-                @entered="onGilLotteryEntered"
-              />
-            </div>
+            <FestivalEmaSection :ema="data.ema" :turnstile-site-key="turnstileSiteKey" />
           </FestivalDashSection>
         </div>
       </template>

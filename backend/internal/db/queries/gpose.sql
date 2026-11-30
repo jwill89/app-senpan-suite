@@ -24,6 +24,7 @@ DELETE FROM gpose_types WHERE id = ?;
 
 -- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -39,6 +40,7 @@ ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -55,6 +57,7 @@ WHERE b.id = ?;
 -- name: ListFestivalGposeBooths :many
 -- The booths filed under a festival, open or closed, oldest first.
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
+       b.available_from, b.available_to,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -71,22 +74,22 @@ ORDER BY b.created_at ASC, b.id ASC;
 
 -- name: CreateGposeBooth :one
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          festival_map_id, occupant_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateGposeBooth :execrows
 -- Everything a booth's form edits; its status is not.
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
-    festival_map_id = ?, occupant_id = ?
+    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?
 WHERE id = ?;
 
 -- name: SetGposeBoothStatus :execrows
 UPDATE gpose_booths SET status = ? WHERE id = ?;
 
 -- name: DeleteGposeBooth :execrows
--- Its types, open times and sign-ups go with it (cascade).
+-- Its types, open times, example gposes and sign-ups go with it (cascade).
 DELETE FROM gpose_booths WHERE id = ?;
 
 -- name: ListGposeBoothTypes :many
@@ -114,8 +117,9 @@ SELECT COUNT(*) FROM gpose_signups WHERE booth_id = ?;
 
 -- name: ListStallGposeBooths :many
 -- The open booths pinned to a map's occupants, oldest first, so a pitch with more than
--- one keeps the newest (the stall panel links to one).
-SELECT b.occupant_id, b.id, b.title
+-- one keeps the newest (the stall panel links to one), with their open windows for the
+-- caller to judge.
+SELECT b.occupant_id, b.id, b.title, b.available_from, b.available_to
 FROM gpose_booths b
 JOIN festival_stall_occupants o ON o.id = b.occupant_id
 JOIN festival_stalls st ON st.id = o.stall_id
@@ -228,19 +232,11 @@ SELECT photo_token FROM gpose_signups WHERE photo_token != '';
 SELECT photo_token FROM gpose_signups WHERE booth_id = ? AND photo_token != '';
 
 -- name: ListGposeBoothExamples :many
--- A booth's example gposes, in the order they were added.
-SELECT id, file FROM gpose_booth_examples WHERE booth_id = ? ORDER BY id;
+-- A booth's example gposes: image library paths, in the booth's order.
+SELECT image FROM gpose_booth_examples WHERE booth_id = ? ORDER BY sort_order, id;
 
--- name: CountGposeBoothExamples :one
-SELECT COUNT(*) FROM gpose_booth_examples WHERE booth_id = ?;
+-- name: DeleteGposeBoothExamples :exec
+DELETE FROM gpose_booth_examples WHERE booth_id = ?;
 
--- name: InsertGposeBoothExample :one
-INSERT INTO gpose_booth_examples (booth_id, file) VALUES (?, ?) RETURNING id;
-
--- name: DeleteGposeBoothExample :one
--- Scoped to the booth, and answering the file so it can go too.
-DELETE FROM gpose_booth_examples WHERE id = ? AND booth_id = ? RETURNING file;
-
--- name: ListGposeBoothExampleFiles :many
--- A booth's example files, which go when it does.
-SELECT file FROM gpose_booth_examples WHERE booth_id = ?;
+-- name: InsertGposeBoothExample :exec
+INSERT INTO gpose_booth_examples (booth_id, image, sort_order) VALUES (?, ?, ?);

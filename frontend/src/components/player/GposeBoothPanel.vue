@@ -11,7 +11,8 @@
  *
  * Once a shoot is done, staff may upload its gpose: it shows under that sign-up to view
  * and download, for a day. The dashboard keeps a closed booth while one lasts, with no
- * form.
+ * form. Past its sign-up window a booth shows no form either, while the people already
+ * in line keep their places in view.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -19,6 +20,7 @@ import MarkdownText from '@/components/common/MarkdownText.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import type { PublicGposeBooth, PublicGposeSignup } from '@/api/client'
+import { assetUrl } from '@/lib/assets'
 import { formatGposeTime, gposePriceLabel, gposeStanding, useGposeStore } from '@/stores/gpose'
 
 const props = withDefaults(
@@ -165,7 +167,7 @@ async function submit(): Promise<void> {
     <ul class="gpose-booth-panel-types">
       <li v-for="t in booth.types" :key="t.typeId">{{ typeLabel(t) }}</li>
     </ul>
-    <p v-if="!closed" class="text-sm text-muted m-0">
+    <p v-if="!closed && booth.takingSignups" class="text-sm text-muted m-0">
       <template v-if="!timeslot">
         {{ booth.placesLeft }} of {{ booth.maxSignups }}
         {{ booth.maxSignups === 1 ? 'place' : 'places' }} left
@@ -173,6 +175,9 @@ async function submit(): Promise<void> {
       <template v-else>Book a time below</template>
       <template v-if="booth.maxWaitlist > 0">
         - {{ booth.waitlistLeft }} left on the waitlist
+      </template>
+      <template v-if="booth.availableTo">
+        - sign-ups open until {{ formatGposeTime(booth.availableTo) }}
       </template>
     </p>
 
@@ -213,10 +218,10 @@ async function submit(): Promise<void> {
     <section v-if="booth.examples.length" aria-label="Example gposes">
       <component :is="sectionHeading" class="section-heading">Example gposes</component>
       <ul class="thumb-grid">
-        <li v-for="(e, i) in booth.examples" :key="e.id" class="thumb-grid-item">
-          <a :href="e.url" target="_blank" rel="noopener">
+        <li v-for="(e, i) in booth.examples" :key="e" class="thumb-grid-item">
+          <a :href="assetUrl(e)" target="_blank" rel="noopener">
             <img
-              :src="e.url"
+              :src="assetUrl(e)"
               :alt="`Example gpose ${i + 1} from ${booth.title} (opens full size in a new tab)`"
               loading="lazy"
               decoding="async"
@@ -228,6 +233,9 @@ async function submit(): Promise<void> {
 
     <!-- Signing up. -->
     <p v-if="closed" class="text-sm text-muted m-0">This booth is closed.</p>
+    <p v-else-if="!booth.takingSignups" class="text-sm text-muted m-0">
+      This booth is no longer taking sign-ups.
+    </p>
     <p v-else-if="atLimit" class="text-sm text-muted m-0">
       You have {{ waiting === 1 ? 'a sign-up' : `${waiting} sign-ups` }} waiting here, the most this
       booth allows at once.

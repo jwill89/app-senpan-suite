@@ -14,9 +14,8 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GposeBoothFormTab from '@/components/admin/GposeBoothFormTab.vue'
 import { useGposeStore } from '@/stores/gpose'
 import { axeFindings } from '@/__tests__/axe'
-import { soon } from '../../../../../shared/test/web/wait.js'
 
-const SAVED = 'https://apps.example/images/gpose_examples/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'
+const SAVED = 'images/gpose_examples/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'
 
 const booth: GposeBooth = {
   id: 3,
@@ -27,6 +26,8 @@ const booth: GposeBooth = {
   maxWaitlist: 0,
   perPerson: 1,
   slotStep: 15,
+  availableFrom: null,
+  availableTo: null,
   status: 'open',
   festivalMapId: null,
   festivalMapName: '',
@@ -35,7 +36,7 @@ const booth: GposeBooth = {
   createdAt: '2026-07-01T00:00:00Z',
   types: [{ typeId: 1, name: 'Solo', price: 0, minutes: 0 }],
   windows: [],
-  examples: [{ id: 5, url: SAVED }],
+  examples: [SAVED],
   bookedCount: 0,
   waitlistCount: 0,
   waitingCount: 0,
@@ -55,67 +56,77 @@ function mountForm() {
   })
 }
 
+const image = (dir: string, name: string) => ({
+  name,
+  url: `https://apps.example/images/${dir}/${name}`,
+  path: `images/${dir}/${name}`,
+  size: 1,
+  modified: '',
+})
+
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.values(api).forEach((fn) => fn.mockReset())
-  api.GET.mockImplementation(async (path: string) =>
-    ok(
-      path === '/gpose-types'
-        ? { types: [{ id: 1, name: 'Solo', createdAt: '2026-07-01T00:00:00Z', boothCount: 1 }] }
-        : { maps: [] },
-    ),
-  )
+  api.GET.mockImplementation(async (path: string) => {
+    switch (path) {
+      case '/gpose-types':
+        return ok({
+          types: [{ id: 1, name: 'Solo', createdAt: '2026-07-01T00:00:00Z', boothCount: 1 }],
+        })
+      case '/image-categories':
+        return ok({
+          categories: [
+            { name: 'Gpose Examples', dir: 'gpose_examples', fileCount: 2, totalSize: 2 },
+          ],
+        })
+      case '/image-categories/{dir}/images':
+        return ok({
+          dir: 'gpose_examples',
+          images: [
+            image('gpose_examples', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'),
+            image('gpose_examples', 'lantern.webp'),
+          ],
+        })
+      default:
+        return ok({ maps: [] })
+    }
+  })
 })
 
-describe('a booth form example gposes', () => {
-  it('shows the saved ones and the ones picked, each with a remove button', async () => {
+describe('a booth form', () => {
+  it('picks its example gposes from the image library, like every picture field', async () => {
     const store = useGposeStore()
     store.editBoothForm(booth)
     const wrapper = mountForm()
     await flushPromises()
 
-    const input = wrapper.get<HTMLInputElement>('input[type="file"]')
-    expect(input.attributes('accept')).toBe('image/png,image/jpeg,image/webp')
-    expect(input.attributes('multiple')).toBeDefined()
-    // jsdom opens no file picker, so the click is only watched.
-    const click = vi.spyOn(input.element, 'click').mockImplementation(() => undefined)
-    const addButton = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes('Add Example Gposes'))!
-    await addButton.trigger('click')
-    expect(click).toHaveBeenCalled()
-
-    const file = new File(['png'], 'new.png', { type: 'image/png' })
-    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
-    await input.trigger('change')
-    // The preview is read by a FileReader, which answers on a later turn.
-    await soon(() => expect(wrapper.findAll('.thumb-grid-item')).toHaveLength(2))
-
+    // No upload of its own: the shared picker over the library.
+    expect(wrapper.find('input[type="file"]').exists()).toBe(false)
     const tiles = wrapper.findAll('.thumb-grid-item')
-    expect(tiles[0]!.get('img').attributes('src')).toBe(SAVED)
-    expect(tiles[1]!.get('img').attributes('src')).toMatch(/^data:image\/png;base64,/)
-    expect(tiles[1]!.text()).toContain('New')
+    expect(tiles).toHaveLength(1)
+    expect(tiles[0]!.get('img').attributes('src')).toBe(`/${SAVED}`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await tiles[0]!.get('button[aria-label="Remove example gpose 1"]').trigger('click')
-    expect(store.boothForm!.removedExamples).toEqual([5])
-    await wrapper.get('button[aria-label="Remove new.png"]').trigger('click')
-    expect(wrapper.find('.thumb-grid').exists()).toBe(false)
+    const lantern = wrapper
+      .findAll('.image-picker__thumb')
+      .find((t) => t.attributes('title') === 'lantern.webp')!
+    await lantern.trigger('click')
+    expect(store.boothForm!.examples).toEqual([SAVED, 'images/gpose_examples/lantern.webp'])
+
+    await wrapper.get('button[aria-label="Remove example gpose 1"]').trigger('click')
+    expect(store.boothForm!.examples).toEqual(['images/gpose_examples/lantern.webp'])
     wrapper.unmount()
   })
 
-  it('stops taking more once the booth has the most it shows', async () => {
+  it('edits when visitors may sign up', async () => {
     const store = useGposeStore()
-    store.editBoothForm({
-      ...booth,
-      examples: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, url: `${SAVED}?${i}` })),
-    })
+    store.editBoothForm({ ...booth, availableFrom: '2026-08-01T17:00:00Z' })
     const wrapper = mountForm()
     await flushPromises()
-    const addButton = wrapper
-      .findAll('button')
-      .find((b) => b.text().includes('Add Example Gposes'))!
-    expect(addButton.attributes('disabled')).toBeDefined()
+    const from = wrapper.get<HTMLInputElement>('input[aria-label="Available from"]')
+    expect(from.element.value).not.toBe('')
+    await wrapper.get('input[aria-label="Available to"]').setValue('2026-08-02T23:00')
+    expect(store.boothForm!.availableTo).toBe('2026-08-02T23:00')
     wrapper.unmount()
   })
 })

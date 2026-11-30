@@ -46,7 +46,16 @@ function viewStampRallies(): void {
   void router.push({ name: 'stamp-rallies' })
 }
 
+/**
+ * Opens the festivals. With only one published, the list would be a single choice, so
+ * this goes straight to that festival's dashboard, as picking it from the list does.
+ */
 function viewFestivalMaps(): void {
+  const [only, ...rest] = festivalMaps.publicMaps
+  if (only && rest.length === 0) {
+    void router.push({ name: 'festival-dashboard', params: { id: festivalMaps.mapPath(only) } })
+    return
+  }
   void router.push({ name: 'festival-maps' })
 }
 

@@ -32,12 +32,12 @@ const (
 
 // ImageBrowsers are the pages whose editors pick pictures from the image library, so
 // any of them may read it: the Images page, and every page with a picture field
-// (a festival map's base plan and a tea room's art among them).
+// (a festival map's base plan, a tea room's art and a gpose booth's examples among them).
 func ImageBrowsers() []string {
 	return []string{
 		SystemImages, TeahouseAnnouncements, TeahouseRaffles, TeahouseAffiliates,
 		FestivalGarapon, FestivalStampRally, SystemThemes, FestivalMap, TeahouseTeaRooms, FestivalEma,
-		FestivalGilLottery,
+		FestivalGilLottery, FestivalGpose,
 	}
 }
 

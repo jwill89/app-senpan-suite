@@ -491,6 +491,35 @@ func (l *gilLottery) name(id int64, character, world string) {
 	l.winner = &GilLotteryWinner{CharacterName: character, World: world}
 }
 
+// availabilityWindow checks an open window as a save sends it (availableFrom and
+// availableTo, a gil lottery's or a gpose booth's) and answers it as it is stored,
+// either end nil for none, with what is wrong with it.
+func availabilityWindow(fromIn, toIn *string) (from, to *string, problems []error) {
+	for _, t := range []struct {
+		field string
+		in    *string
+		out   **string
+	}{{"availableFrom", fromIn, &from}, {"availableTo", toIn, &to}} {
+		if t.in == nil {
+			continue
+		}
+		n, err := store.NormalizeTime(*t.in)
+		if err != nil {
+			problems = append(problems, &huma.ErrorDetail{Location: "body." + t.field, Value: *t.in, Message: err.Error()})
+			continue
+		}
+		if n != "" {
+			*t.out = &n
+		}
+	}
+	// The stored form sorts as text, to the second, so this compares the instants.
+	if from != nil && to != nil && *to <= *from {
+		problems = append(problems, &huma.ErrorDetail{Location: "body.availableTo", Value: *to,
+			Message: "It must end after it starts."})
+	}
+	return from, to, problems
+}
+
 // running reports whether visitors may enter it now: open, and inside its window.
 func (l GilLottery) running(now time.Time) bool {
 	return l.Status == gillottery.StatusOpen && raffles.InWindow(deref(l.AvailableFrom), deref(l.AvailableTo), now)
@@ -684,29 +713,8 @@ func gilLotteryColumns(in GilLotteryInput) (db.CreateGilLotteryParams, error) {
 				Message: "The most gil an entry may be can't be less than the least."})
 		}
 	}
-	var from, to *string
-	for _, t := range []struct {
-		field string
-		in    *string
-		out   **string
-	}{{"availableFrom", in.AvailableFrom, &from}, {"availableTo", in.AvailableTo, &to}} {
-		if t.in == nil {
-			continue
-		}
-		n, err := store.NormalizeTime(*t.in)
-		if err != nil {
-			problems = append(problems, &huma.ErrorDetail{Location: "body." + t.field, Value: *t.in, Message: err.Error()})
-			continue
-		}
-		if n != "" {
-			*t.out = &n
-		}
-	}
-	// The stored form sorts as text, to the second, so this compares the instants.
-	if from != nil && to != nil && *to <= *from {
-		problems = append(problems, &huma.ErrorDetail{Location: "body.availableTo", Value: *to,
-			Message: "It must end after it starts."})
-	}
+	from, to, bad := availabilityWindow(in.AvailableFrom, in.AvailableTo)
+	problems = append(problems, bad...)
 	if len(problems) > 0 {
 		return db.CreateGilLotteryParams{}, huma.Error422UnprocessableEntity("The lottery can't be saved as it is.", problems...)
 	}

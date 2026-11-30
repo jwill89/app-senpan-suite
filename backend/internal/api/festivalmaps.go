@@ -174,7 +174,7 @@ type PublicStallOccupant struct {
 	RallyTitle   string                 `json:"rallyTitle" doc:"That rally's title; empty when none."`
 	StampImage   string                 `json:"stampImage" doc:"The stamp's picture; empty when none."`
 	Raffle       *PublicStallRaffle     `json:"raffle" doc:"A raffle running at this stall now; null when none."`
-	GposeBooth   *PublicStallGpose      `json:"gposeBooth" doc:"An open gpose booth at this stall; null when none."`
+	GposeBooth   *PublicStallGpose      `json:"gposeBooth" doc:"A gpose booth at this stall taking sign-ups now; null when none."`
 	GilLottery   *PublicStallGilLottery `json:"gilLottery" doc:"A gil lottery running at this stall now; null when none."`
 }
 
@@ -995,9 +995,12 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 	if err != nil {
 		return nil, h.fail("list a festival map's gpose booths", err)
 	}
+	// Each only while it takes sign-ups, as a lottery's link is only while it can be entered.
 	stallBooths := make(map[int64]*PublicStallGpose, len(booths))
 	for _, b := range booths {
-		stallBooths[b.OccupantID.Int64] = &PublicStallGpose{ID: b.ID, Title: b.Title}
+		if raffles.InWindow(deref(b.AvailableFrom), deref(b.AvailableTo), now) {
+			stallBooths[b.OccupantID.Int64] = &PublicStallGpose{ID: b.ID, Title: b.Title}
+		}
 	}
 	// Gil lotteries pinned to this map's pitches, oldest first so the newest of a pitch
 	// wins, each only while it can be entered.

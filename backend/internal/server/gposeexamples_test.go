@@ -1,135 +1,154 @@
 package server_test
 
 import (
+	"fmt"
 	"net/http"
-	"path"
-	"path/filepath"
-	"strconv"
-	"strings"
+	"slices"
 	"testing"
+	"time"
 )
 
-// gposeExampleFile is where an example gpose's file lies, from its address.
-func (e *testEnv) gposeExampleFile(url string) string {
-	return filepath.Join(e.srv.DataDirForTest(), "images", "gpose_examples", path.Base(url))
-}
-
-// sitePath is an address without its site, for the env's client.
-func sitePath(t *testing.T, url, from string) string {
-	t.Helper()
-	i := strings.Index(url, from)
-	if i < 0 {
-		t.Fatalf("%q isn't under %s", url, from)
-	}
-	return url[i:]
-}
-
-// addGposeExample uploads a picture as a booth's example gpose.
-func (e *testEnv) addGposeExample(t *testing.T, boothID int, data []byte) *http.Response {
-	t.Helper()
-	return e.upload(t, gposeBoothPath(boothID, "/examples"), nil,
-		filePart{field: "image", name: "example.png", data: data, kind: "image/png"})
-}
-
-func examplePath(boothID int, example map[string]any) string {
-	return gposeBoothPath(boothID, "/examples/"+strconv.Itoa(num(example["id"])))
-}
-
-// Staff add example gposes to a booth; the booth and its public page list them, their
-// files are served with the library's pictures, and removing one or the booth deletes
-// its files.
+// A booth's example gposes are pictures from the image library: the save names them by
+// path, in order, and the booth and its public page show them so. A booth shows twelve
+// at most, each once; deleting the booth leaves the library's pictures alone.
 func TestGposeExamples(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAdmin(t)
 	typeID := env.createGposeType(t, "Solo")
 	types := []map[string]any{{"typeId": typeID, "price": 0}}
-	id := env.createGposeBooth(t, map[string]any{"types": types})
+	examples := []string{"images/raffles/b.png", " images/gpose_examples/a.webp "}
+	id := env.createGposeBooth(t, map[string]any{"types": types, "examples": examples})
 
-	if got := status(env.addGposeExample(t, id, []byte("not a picture"))); got != http.StatusUnprocessableEntity {
-		t.Errorf("not a picture: %d, want 422", got)
-	}
-	if got := status(env.addGposeExample(t, id, smallGIF(t))); got != http.StatusUnprocessableEntity {
-		t.Errorf("a GIF: %d, want 422", got)
-	}
-	if got := status(env.addGposeExample(t, 999, realPNG(t, 8, 8))); got != http.StatusNotFound {
-		t.Errorf("no such booth: %d, want 404", got)
-	}
-
-	var first map[string]any
-	decodeInto(t, env.addGposeExample(t, id, realPNG(t, 12, 12)), http.StatusCreated, &first)
-	url := first["url"].(string)
-	if !strings.Contains(url, "/images/gpose_examples/") || !strings.HasSuffix(url, ".png") {
-		t.Fatalf("example url = %q; want a PNG under /images/gpose_examples/", url)
-	}
-	if !exists(env.gposeExampleFile(url)) {
-		t.Fatalf("no file at %s", env.gposeExampleFile(url))
-	}
-
+	want := []any{"images/raffles/b.png", "images/gpose_examples/a.webp"}
 	var booth map[string]any
 	decodeInto(t, env.get(t, gposeBoothPath(id, "")), http.StatusOK, &booth)
-	if ex := booth["examples"].([]any); len(ex) != 1 || ex[0].(map[string]any)["url"] != url {
-		t.Errorf("staff examples = %v; want the one added", ex)
+	if got := booth["examples"].([]any); !slices.Equal(got, want) {
+		t.Errorf("staff examples = %v; want %v", got, want)
 	}
-
-	// Anyone may see them, on the booth's page and as files; only staff add them.
 	env.signOut(t)
 	var public map[string]any
 	decodeInto(t, env.get(t, gposeBoothPath(id, "/public")), http.StatusOK, &public)
-	if ex := public["examples"].([]any); len(ex) != 1 || ex[0].(map[string]any)["url"] != url {
-		t.Errorf("public examples = %v; want the one added", ex)
-	}
-	if got := status(env.get(t, sitePath(t, url, "/images/"))); got != http.StatusOK {
-		t.Errorf("serving the example: %d, want 200", got)
-	}
-	if got := status(env.addGposeExample(t, id, realPNG(t, 8, 8))); got != http.StatusUnauthorized {
-		t.Errorf("adding signed out: %d, want 401", got)
-	}
-	if got := status(env.del(t, examplePath(id, first))); got != http.StatusUnauthorized {
-		t.Errorf("removing signed out: %d, want 401", got)
+	if got := public["examples"].([]any); !slices.Equal(got, want) {
+		t.Errorf("public examples = %v; want %v", got, want)
 	}
 	env.loginAdmin(t)
 
-	// A booth shows at most twelve.
-	var last map[string]any
-	for range 11 {
-		decodeInto(t, env.addGposeExample(t, id, realPNG(t, 8, 8)), http.StatusCreated, &last)
-	}
-	if got := status(env.addGposeExample(t, id, realPNG(t, 8, 8))); got != http.StatusConflict {
-		t.Errorf("a thirteenth: %d, want 409", got)
+	// A save replaces them, in its order.
+	put := gposeBoothBody(map[string]any{"types": types, "examples": []string{"images/gpose_examples/a.webp"}})
+	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), put), http.StatusOK, &booth)
+	if got := booth["examples"].([]any); !slices.Equal(got, []any{"images/gpose_examples/a.webp"}) {
+		t.Errorf("after the save: %v", got)
 	}
 
-	// Removing one deletes its file; removing it again finds nothing.
-	if got := status(env.del(t, examplePath(id, first))); got != http.StatusNoContent {
-		t.Fatalf("remove: %d, want 204", got)
+	many := make([]string, 13)
+	for i := range many {
+		many[i] = fmt.Sprintf("images/raffles/%d.png", i)
 	}
-	if exists(env.gposeExampleFile(url)) {
-		t.Errorf("the removed example's file is still there")
+	for _, c := range []struct {
+		name     string
+		examples []string
+	}{
+		{"thirteen", many},
+		{"one twice", []string{"images/raffles/a.png", "images/raffles/a.png"}},
+		{"a blank one", []string{"  "}},
+	} {
+		body := gposeBoothBody(map[string]any{"types": types, "examples": c.examples})
+		if got := status(env.putJSON(t, gposeBoothPath(id, ""), body)); got != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d, want 422", c.name, got)
+		}
 	}
-	if got := status(env.del(t, examplePath(id, first))); got != http.StatusNotFound {
-		t.Errorf("remove again: %d, want 404", got)
-	}
-	// Another booth can't remove this one's.
-	other := env.createGposeBooth(t, map[string]any{"types": types})
-	if got := status(env.del(t, examplePath(other, last))); got != http.StatusNotFound {
-		t.Errorf("remove through another booth: %d, want 404", got)
-	}
-
-	// The rest go with the booth.
-	lastFile := env.gposeExampleFile(last["url"].(string))
-	if got := status(env.del(t, gposeBoothPath(id, ""))); got != http.StatusNoContent {
+	// One picture may serve two booths.
+	other := env.createGposeBooth(t, map[string]any{"types": types, "examples": []string{"images/gpose_examples/a.webp"}})
+	if got := status(env.del(t, gposeBoothPath(other, ""))); got != http.StatusNoContent {
 		t.Fatalf("delete booth: %d, want 204", got)
-	}
-	if exists(lastFile) {
-		t.Errorf("an example's file outlived its booth")
 	}
 }
 
-// The image library can't make a category of the examples' folder.
-func TestGposeExampleFolderIsNotACategory(t *testing.T) {
+// A booth's page can pick from the image library, and upload to it only with the
+// Images page, as every page with a picture field.
+func TestGposeBoothReadsTheImageLibrary(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAdmin(t)
-	resp := env.postJSON(t, "/api/v1/image-categories", map[string]any{"name": "Examples", "dir": "gpose_examples"})
-	if got := status(resp); got != http.StatusConflict {
-		t.Errorf("a category on gpose_examples: %d, want 409", got)
+	addAccount(t, env, "gposer", "correct horse battery", []string{"festival-gpose"})
+	env.signIn(t, "gposer", "correct horse battery")
+	decodeInto(t, env.get(t, "/api/v1/image-categories"), http.StatusOK, nil)
+	if got := status(env.postJSON(t, "/api/v1/image-categories", map[string]any{"name": "Gposes"})); got != http.StatusForbidden {
+		t.Errorf("making a category with the Gpose Booth page alone: %d, want 403", got)
+	}
+}
+
+// A booth takes sign-ups only inside its open window. Before it, visitors don't see it
+// at all; past it, the booth's page and lookup still answer, so the people in line
+// keep their places in view, but it takes no sign-ups and leaves the public list.
+func TestGposeBoothWindow(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	typeID := env.createGposeType(t, "Solo")
+	types := []map[string]any{{"typeId": typeID, "price": 0}}
+	start := time.Now().UTC()
+	hour := func(h int) string { return start.Add(time.Duration(h) * time.Hour).Format(time.RFC3339) }
+
+	// The window is checked on save.
+	for _, c := range []map[string]any{
+		{"availableFrom": "tomorrow"},
+		{"availableFrom": hour(2), "availableTo": hour(1)},
+	} {
+		c["types"] = types
+		if got := status(env.postJSON(t, "/api/v1/gpose-booths", gposeBoothBody(c))); got != http.StatusUnprocessableEntity {
+			t.Errorf("window %v: %d, want 422", c, got)
+		}
+	}
+
+	later := env.createGposeBooth(t, map[string]any{"types": types, "availableFrom": hour(1)})
+	var staff map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(later, "")), http.StatusOK, &staff)
+	if staff["availableFrom"] != hour(1) || staff["availableTo"] != nil {
+		t.Errorf("window as stored: %v to %v", staff["availableFrom"], staff["availableTo"])
+	}
+	now := env.createGposeBooth(t, map[string]any{"types": types, "availableFrom": hour(-1), "availableTo": hour(1)})
+	signedUp := env.createGposeBooth(t, map[string]any{"types": types})
+	if got := status(env.gposeSignUp(t, signedUp, gposeSignUpBody("Aya Lantern", "Balmung", typeID, nil))); got != http.StatusCreated {
+		t.Fatalf("sign-up: %d, want 201", got)
+	}
+	// Its window ends: the line stays in view.
+	ended := gposeBoothBody(map[string]any{"types": types, "availableFrom": hour(-2), "availableTo": hour(-1)})
+	decodeInto(t, env.putJSON(t, gposeBoothPath(signedUp, ""), ended), http.StatusOK, nil)
+	env.signOut(t)
+
+	var list struct {
+		Booths []map[string]any `json:"booths"`
+	}
+	decodeInto(t, env.get(t, "/api/v1/gpose-booths/public"), http.StatusOK, &list)
+	if len(list.Booths) != 1 || num(list.Booths[0]["id"]) != now {
+		t.Errorf("public list = %v; want only the booth inside its window", list.Booths)
+	}
+	if got := status(env.get(t, gposeBoothPath(later, "/public"))); got != http.StatusNotFound {
+		t.Errorf("a booth not open yet: %d, want 404", got)
+	}
+	if got := status(env.gposeSignUp(t, later, gposeSignUpBody("Bo", "Balmung", typeID, nil))); got != http.StatusNotFound {
+		t.Errorf("signing up before the window: %d, want 404", got)
+	}
+
+	var past map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(signedUp, "/public")), http.StatusOK, &past)
+	if past["takingSignups"] != false {
+		t.Errorf("past its window, takingSignups = %v", past["takingSignups"])
+	}
+	if got := status(env.gposeSignUp(t, signedUp, gposeSignUpBody("Bo", "Balmung", typeID, nil))); got != http.StatusConflict {
+		t.Errorf("signing up past the window: %d, want 409", got)
+	}
+	var mine struct {
+		Signups []map[string]any `json:"signups"`
+	}
+	lookup := map[string]any{"characterName": "Aya Lantern", "world": "Balmung"}
+	decodeInto(t, env.postJSON(t, gposeBoothPath(signedUp, "/lookup"), lookup), http.StatusOK, &mine)
+	if len(mine.Signups) != 1 {
+		t.Errorf("past the window, the visitor's sign-ups = %v", mine.Signups)
+	}
+
+	var open map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(now, "/public")), http.StatusOK, &open)
+	if open["takingSignups"] != true {
+		t.Errorf("inside its window, takingSignups = %v", open["takingSignups"])
 	}
 }

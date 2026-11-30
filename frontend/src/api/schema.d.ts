@@ -2115,7 +2115,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** The open gpose booths */
+    /**
+     * The gpose booths taking sign-ups
+     * @description Open, inside their window.
+     */
     get: operations['list-public-gpose-booths']
     put?: never
     post?: never
@@ -2170,46 +2173,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/gpose-booths/{id}/examples': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Add an example gpose to a booth
-     * @description Shown to the people signing up, on the booth's page and the festival dashboard, after the ones added before it. A booth shows at most 12 (409).
-     */
-    post: operations['add-gpose-example']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/gpose-booths/{id}/examples/{exampleId}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    post?: never
-    /**
-     * Remove an example gpose from a booth
-     * @description Its file is deleted.
-     */
-    delete: operations['delete-gpose-example']
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/gpose-booths/{id}/lookup': {
     parameters: {
       query?: never
@@ -2221,7 +2184,7 @@ export interface paths {
     put?: never
     /**
      * A visitor's own sign-ups at a booth
-     * @description On the whole name and world, ignoring case. A POST so the name stays out of the access log. The pages read it every half minute while a sign-up waits, so a staff call reaches them. 150 reads from one address in ten minutes (429, with Retry-After). Only for an open booth.
+     * @description On the whole name and world, ignoring case. A POST so the name stays out of the access log. The pages read it every half minute while a sign-up waits, so a staff call reaches them. 150 reads from one address in ten minutes (429, with Retry-After). Only for an open booth whose window has begun.
      */
     post: operations['look-up-gpose-signups']
     delete?: never
@@ -2239,7 +2202,7 @@ export interface paths {
     }
     /**
      * One open gpose booth
-     * @description With the times each type can be booked now. A closed booth is not found.
+     * @description With the times each type can be booked now, while it takes sign-ups. A closed booth, or one whose window hasn't opened, is not found; past its window it is still found, taking no sign-ups.
      */
     get: operations['get-public-gpose-booth']
     put?: never
@@ -2278,7 +2241,7 @@ export interface paths {
     put?: never
     /**
      * Sign up at a gpose booth
-     * @description Anyone may, at an open booth. A basic booth puts them in the next place, or on its waitlist once the places are taken; a timeslot booth books the start time sent, or the waitlist. A booth that is full, a time just taken, or a character already holding the most sign-ups the booth allows is a 409. Fifteen tries from one address in ten minutes, made or not (429, with Retry-After).
+     * @description Anyone may, at an open booth inside its window (past it, a 409). A basic booth puts them in the next place, or on its waitlist once the places are taken; a timeslot booth books the start time sent, or the waitlist. A booth that is full, a time just taken, or a character already holding the most sign-ups the booth allows is a 409. Fifteen tries from one address in ten minutes, made or not (429, with Retry-After).
      */
     post: operations['sign-up-gpose-booth']
     delete?: never
@@ -5048,7 +5011,7 @@ export interface components {
     FestivalGposeBooth: {
       /** @description The booth. */
       booth: components['schemas']['PublicGposeBooth']
-      /** @description Whether it takes sign-ups. A closed booth is listed only while the visitor has a gpose there to download, and without its start times. */
+      /** @description Whether it is open to visitors: open, its window begun. One that isn't is listed only while the visitor has a gpose there to download, and without its start times. Whether it takes sign-ups now is its booth's takingSignups. */
       open: boolean
       /** @description The visitor's own sign-ups, on their whole name and world; empty when they have none or sent no name. */
       signups: components['schemas']['PublicGposeSignup'][]
@@ -6168,6 +6131,16 @@ export interface components {
     }
     GposeBooth: {
       /**
+       * Format: date-time
+       * @description When visitors may start signing up, RFC 3339 in UTC; null for always. Before it, visitors don't see the booth.
+       */
+      availableFrom: string | null
+      /**
+       * Format: date-time
+       * @description When visitors stop being able to sign up, RFC 3339 in UTC; null for no end. After it, the booth's page and the festival dashboard still show visitors their sign-ups.
+       */
+      availableTo: string | null
+      /**
        * Format: int64
        * @description Sign-ups holding a place or slot: waiting or completed, off the waitlist.
        */
@@ -6179,8 +6152,8 @@ export interface components {
       createdAt: string
       /** @description What it is about and how to pay (Markdown). */
       description: string
-      /** @description The example gposes it shows the people signing up, in the order they were added. Empty in a list. */
-      examples: components['schemas']['GposeExample'][]
+      /** @description The example gposes it shows the people signing up: paths from the image library, in order. Empty in a list. */
+      examples: string[]
       /**
        * Format: int64
        * @description The festival it belongs to; null for none.
@@ -6226,7 +6199,7 @@ export interface components {
       /** @description The stall's title; empty for none. */
       stallName: string
       /**
-       * @description An open booth takes sign-ups and is on the public pages; a closed one is neither, and its sign-ups stay workable.
+       * @description An open booth takes sign-ups inside its window and is on the public pages; a closed one is neither, and its sign-ups stay workable.
        * @enum {string}
        */
       status: 'open' | 'closed'
@@ -6248,8 +6221,20 @@ export interface components {
       windows: components['schemas']['GposeWindow'][]
     }
     GposeBoothInput: {
+      /**
+       * Format: date-time
+       * @description When visitors may start signing up, RFC 3339; null or left out for always.
+       */
+      availableFrom?: string | null
+      /**
+       * Format: date-time
+       * @description When visitors stop being able to sign up, RFC 3339, after availableFrom; null or left out for no end.
+       */
+      availableTo?: string | null
       /** @description What it is about and how to pay (Markdown); empty for none. */
       description: string
+      /** @description The example gposes it shows the people signing up: paths from the image library, in order, each once. */
+      examples: string[]
       /**
        * Format: int64
        * @description The festival to file it under; null or left out for none. One that doesn't exist is refused.
@@ -6331,15 +6316,6 @@ export interface components {
        * @description The type's id. One that doesn't exist is refused.
        */
       typeId: number
-    }
-    GposeExample: {
-      /**
-       * Format: int64
-       * @description The example's id.
-       */
-      id: number
-      /** @description The picture's address. */
-      url: string
     }
     GposeLookup: {
       /** @description Theirs, oldest first; empty when they have none. */
@@ -7292,10 +7268,20 @@ export interface components {
       lotteries: components['schemas']['PublicGilLottery'][]
     }
     PublicGposeBooth: {
+      /**
+       * Format: date-time
+       * @description When it started taking sign-ups, RFC 3339 in UTC; null for always.
+       */
+      availableFrom: string | null
+      /**
+       * Format: date-time
+       * @description When it stops taking sign-ups, RFC 3339 in UTC; null for no end.
+       */
+      availableTo: string | null
       /** @description What it is about and how to pay (Markdown). */
       description: string
-      /** @description Example gposes the booth shows, in order; empty for none. */
-      examples: components['schemas']['GposeExample'][]
+      /** @description Example gposes the booth shows: paths from the image library, in order; empty for none. */
+      examples: string[]
       /** @description The festival it belongs to; empty for none. */
       festivalName: string
       /** @description The festival's shortcode or id for its page, when that festival is published; empty otherwise. */
@@ -7332,6 +7318,8 @@ export interface components {
       placesLeft: number
       /** @description The stall it is at; empty for none. */
       stallName: string
+      /** @description Whether it takes sign-ups now: open and inside its window. Past its window, visitors still see their sign-ups. */
+      takingSignups: boolean
       /** @description The booth's title. */
       title: string
       /** @description The types it offers, in order. */
@@ -7345,7 +7333,7 @@ export interface components {
       windows: components['schemas']['GposeWindow'][]
     }
     PublicGposeBoothList: {
-      /** @description The open booths, newest first, without their start times. */
+      /** @description The booths taking sign-ups now, newest first, without their start times. */
       booths: components['schemas']['PublicGposeBooth'][]
     }
     PublicGposeSignup: {
@@ -7488,7 +7476,7 @@ export interface components {
       eventCarrd: string
       /** @description A gil lottery running at this stall now; null when none. */
       gilLottery: components['schemas']['PublicStallGilLottery'] | null
-      /** @description An open gpose booth at this stall; null when none. */
+      /** @description A gpose booth at this stall taking sign-ups now; null when none. */
       gposeBooth: components['schemas']['PublicStallGpose'] | null
       /**
        * Format: int64
@@ -19392,170 +19380,6 @@ export interface operations {
         content: {
           'application/json': components['schemas']['GposeBooth']
         }
-      }
-      /** @description Unauthorized */
-      401: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Unprocessable Entity */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Internal Server Error */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-    }
-  }
-  'add-gpose-example': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description The booth's id. */
-        id: number
-      }
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'multipart/form-data': {
-          /**
-           * Format: binary
-           * @description The example: a PNG, JPEG or WebP of at most 32 MB, 40 megapixels and 16384 pixels a side, judged from its bytes. A PNG or JPEG is saved again without its metadata.
-           */
-          image: string
-        }
-      }
-    }
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['GposeExample']
-        }
-      }
-      /** @description Unauthorized */
-      401: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Request Entity Too Large */
-      413: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Unprocessable Entity */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-      /** @description Internal Server Error */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/problem+json': components['schemas']['ErrorModel']
-        }
-      }
-    }
-  }
-  'delete-gpose-example': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description The booth's id. */
-        id: number
-        /** @description The example's id. */
-        exampleId: number
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description No Content */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
       }
       /** @description Unauthorized */
       401: {

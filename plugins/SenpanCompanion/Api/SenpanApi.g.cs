@@ -9601,7 +9601,7 @@ namespace SenpanCompanion.Api
         public PublicGposeBooth Booth { get; set; } = new PublicGposeBooth();
 
         /// <summary>
-        /// Whether it takes sign-ups. A closed booth is listed only while the visitor has a gpose there to download, and without its start times.
+        /// Whether it is open to visitors: open, its window begun. One that isn't is listed only while the visitor has a gpose there to download, and without its start times. Whether it takes sign-ups now is its booth's takingSignups.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("open", Required = Newtonsoft.Json.Required.Always)]
         public bool Open { get; set; } = default!;
@@ -11796,6 +11796,18 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
+        /// When visitors may start signing up, RFC 3339 in UTC; null for always. Before it, visitors don't see the booth.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.DateTimeOffset? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When visitors stop being able to sign up, RFC 3339 in UTC; null for no end. After it, the booth's page and the festival dashboard still show visitors their sign-ups.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.DateTimeOffset? AvailableTo { get; set; } = default!;
+
+        /// <summary>
         /// Sign-ups holding a place or slot: waiting or completed, off the waitlist.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("bookedCount", Required = Newtonsoft.Json.Required.Always)]
@@ -11814,10 +11826,10 @@ namespace SenpanCompanion.Api
         public string Description { get; set; } = default!;
 
         /// <summary>
-        /// The example gposes it shows the people signing up, in the order they were added. Empty in a list.
+        /// The example gposes it shows the people signing up: paths from the image library, in order. Empty in a list.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("examples", Required = Newtonsoft.Json.Required.Always)]
-        public System.Collections.Generic.IReadOnlyList<GposeExample> Examples { get; set; } = new System.Collections.Generic.List<GposeExample>();
+        public System.Collections.Generic.IReadOnlyList<string> Examples { get; set; } = new System.Collections.Generic.List<string>();
 
         /// <summary>
         /// The festival it belongs to; null for none.
@@ -11881,7 +11893,7 @@ namespace SenpanCompanion.Api
         public string StallName { get; set; } = default!;
 
         /// <summary>
-        /// An open booth takes sign-ups and is on the public pages; a closed one is neither, and its sign-ups stay workable.
+        /// An open booth takes sign-ups inside its window and is on the public pages; a closed one is neither, and its sign-ups stay workable.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
@@ -11924,10 +11936,28 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
+        /// When visitors may start signing up, RFC 3339; null or left out for always.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.DateTimeOffset? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When visitors stop being able to sign up, RFC 3339, after availableFrom; null or left out for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.DateTimeOffset? AvailableTo { get; set; } = default!;
+
+        /// <summary>
         /// What it is about and how to pay (Markdown); empty for none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
         public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The example gposes it shows the people signing up: paths from the image library, in order, each once.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("examples", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<string> Examples { get; set; } = new System.Collections.Generic.List<string>();
 
         /// <summary>
         /// The festival to file it under; null or left out for none. One that doesn't exist is refused.
@@ -12055,24 +12085,6 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("typeId", Required = Newtonsoft.Json.Required.Always)]
         public long TypeId { get; set; } = default!;
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class GposeExample
-    {
-
-        /// <summary>
-        /// The example's id.
-        /// </summary>
-        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
-        public long Id { get; set; } = default!;
-
-        /// <summary>
-        /// The picture's address.
-        /// </summary>
-        [Newtonsoft.Json.JsonProperty("url", Required = Newtonsoft.Json.Required.Always)]
-        public string Url { get; set; } = default!;
 
     }
 
@@ -13954,16 +13966,28 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
+        /// When it started taking sign-ups, RFC 3339 in UTC; null for always.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.DateTimeOffset? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking sign-ups, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.DateTimeOffset? AvailableTo { get; set; } = default!;
+
+        /// <summary>
         /// What it is about and how to pay (Markdown).
         /// </summary>
         [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
         public string Description { get; set; } = default!;
 
         /// <summary>
-        /// Example gposes the booth shows, in order; empty for none.
+        /// Example gposes the booth shows: paths from the image library, in order; empty for none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("examples", Required = Newtonsoft.Json.Required.Always)]
-        public System.Collections.Generic.IReadOnlyList<GposeExample> Examples { get; set; } = new System.Collections.Generic.List<GposeExample>();
+        public System.Collections.Generic.IReadOnlyList<string> Examples { get; set; } = new System.Collections.Generic.List<string>();
 
         /// <summary>
         /// The festival it belongs to; empty for none.
@@ -14021,6 +14045,12 @@ namespace SenpanCompanion.Api
         public string StallName { get; set; } = default!;
 
         /// <summary>
+        /// Whether it takes sign-ups now: open and inside its window. Past its window, visitors still see their sign-ups.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("takingSignups", Required = Newtonsoft.Json.Required.Always)]
+        public bool TakingSignups { get; set; } = default!;
+
+        /// <summary>
         /// The booth's title.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
@@ -14051,7 +14081,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// The open booths, newest first, without their start times.
+        /// The booths taking sign-ups now, newest first, without their start times.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("booths", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<PublicGposeBooth> Booths { get; set; } = new System.Collections.Generic.List<PublicGposeBooth>();
@@ -14328,7 +14358,7 @@ namespace SenpanCompanion.Api
         public PublicStallGilLottery? GilLottery { get; set; } = default!;
 
         /// <summary>
-        /// An open gpose booth at this stall; null when none.
+        /// A gpose booth at this stall taking sign-ups now; null when none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("gposeBooth", Required = Newtonsoft.Json.Required.AllowNull)]
         public PublicStallGpose? GposeBooth { get; set; } = default!;
