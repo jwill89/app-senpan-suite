@@ -14232,13 +14232,13 @@ namespace SenpanCompanion.Api
         public long Id { get; set; } = default!;
 
         /// <summary>
-        /// Its picture; empty until the card is complete.
+        /// Its picture; empty until it is revealed.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("image", Required = Newtonsoft.Json.Required.Always)]
         public string Image { get; set; } = default!;
 
         /// <summary>
-        /// The prize; empty until the card is complete.
+        /// The prize; empty until it is revealed.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.Always)]
         public string Name { get; set; } = default!;
@@ -14248,6 +14248,18 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("placement", Required = Newtonsoft.Json.Required.Always)]
         public Placement Placement { get; set; } = new Placement();
+
+        /// <summary>
+        /// Whether it waits for the card to hold every stamp, not only to be complete.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("requiresAllStamps", Required = Newtonsoft.Json.Required.Always)]
+        public bool RequiresAllStamps { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it is shown: the card is complete and, for a prize that requires all stamps, holds every stamp.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revealed", Required = Newtonsoft.Json.Required.Always)]
+        public bool Revealed { get; set; } = default!;
 
     }
 
@@ -14558,13 +14570,13 @@ namespace SenpanCompanion.Api
         public string ParticipantName { get; set; } = default!;
 
         /// <summary>
-        /// The prize slots; each shows its prize only once the card is complete.
+        /// The prize slots; each shows its prize only once it is revealed.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("prizes", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<PublicPrize> Prizes { get; set; } = new System.Collections.Generic.List<PublicPrize>();
 
         /// <summary>
-        /// Whether the prizes are shown: the card is complete.
+        /// Whether the card is complete, which reveals its prizes. A prize that requires all stamps may still be hidden: each prize's revealed says.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("prizesRevealed", Required = Newtonsoft.Json.Required.Always)]
         public bool PrizesRevealed { get; set; } = default!;
@@ -16617,6 +16629,12 @@ namespace SenpanCompanion.Api
         public Placement Placement { get; set; } = new Placement();
 
         /// <summary>
+        /// Whether a card shows it only once it holds every stamp, even when it is complete with fewer.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("requiresAllStamps", Required = Newtonsoft.Json.Required.Always)]
+        public bool RequiresAllStamps { get; set; } = default!;
+
+        /// <summary>
         /// Its place in the rally's prizes.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("sortOrder", Required = Newtonsoft.Json.Required.Always)]
@@ -16645,6 +16663,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("placement", Required = Newtonsoft.Json.Required.Always)]
         public Placement Placement { get; set; } = new Placement();
+
+        /// <summary>
+        /// Show it only on a card that holds every stamp, whatever the card's completion rule: a card complete on a count of food and game stamps shows the other prizes, and a stamp that can no longer be collected keeps this one hidden. False or left out shows it once the card is complete.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("requiresAllStamps", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? RequiresAllStamps { get; set; } = default!;
 
     }
 

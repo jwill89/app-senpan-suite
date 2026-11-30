@@ -133,6 +133,8 @@ export interface StampRallyPrizeForm {
   name: string
   image: string
   placement: Placement
+  /** Shown only on a card holding every stamp, even one complete on its counts. */
+  requiresAllStamps: boolean
 }
 export interface StampRallyForm {
   id: number

@@ -344,6 +344,7 @@ async function deleteSelected(): Promise<void> {
           <span v-for="p in store.selectedRally.prizes" :key="p.id" class="prize-chip">
             <img v-if="p.image" :src="assetUrl(p.image)" alt="" />
             {{ p.name || 'Prize' }}
+            <span v-if="p.requiresAllStamps" class="badge badge--accent">All stamps</span>
           </span>
         </div>
         <EmptyState v-else text="No prizes on this card yet." />

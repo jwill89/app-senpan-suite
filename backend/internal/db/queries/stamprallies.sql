@@ -63,7 +63,7 @@ WHERE st.rally_id = ?
 ORDER BY st.sort_order ASC, st.id ASC;
 
 -- name: ListStampRallyPrizes :many
-SELECT id, rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order
+SELECT id, rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order, requires_all_stamps
 FROM stamp_rally_prizes WHERE rally_id = ? ORDER BY sort_order ASC, id ASC;
 
 -- name: InsertStampRallyStamp :one
@@ -87,8 +87,9 @@ SELECT id FROM stamp_rally_stamps WHERE rally_id = ?;
 DELETE FROM stamp_rally_stamps WHERE id = ? AND rally_id = ?;
 
 -- name: InsertStampRallyPrize :exec
-INSERT INTO stamp_rally_prizes (rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO stamp_rally_prizes (rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order,
+                                requires_all_stamps)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: DeleteStampRallyPrizes :exec
 DELETE FROM stamp_rally_prizes WHERE rally_id = ?;

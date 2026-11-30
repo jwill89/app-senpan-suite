@@ -420,20 +420,22 @@ func (q *Queries) GetStampRally(ctx context.Context, id int64) (*GetStampRallyRo
 }
 
 const insertStampRallyPrize = `-- name: InsertStampRallyPrize :exec
-INSERT INTO stamp_rally_prizes (rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO stamp_rally_prizes (rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order,
+                                requires_all_stamps)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertStampRallyPrizeParams struct {
-	RallyID   int64
-	Name      string
-	Image     string
-	PosX      float64
-	PosY      float64
-	Width     float64
-	Height    float64
-	Rotation  float64
-	SortOrder int64
+	RallyID           int64
+	Name              string
+	Image             string
+	PosX              float64
+	PosY              float64
+	Width             float64
+	Height            float64
+	Rotation          float64
+	SortOrder         int64
+	RequiresAllStamps int64
 }
 
 func (q *Queries) InsertStampRallyPrize(ctx context.Context, arg InsertStampRallyPrizeParams) error {
@@ -447,6 +449,7 @@ func (q *Queries) InsertStampRallyPrize(ctx context.Context, arg InsertStampRall
 		arg.Height,
 		arg.Rotation,
 		arg.SortOrder,
+		arg.RequiresAllStamps,
 	)
 	return err
 }
@@ -770,7 +773,7 @@ func (q *Queries) ListStampRallies(ctx context.Context) ([]*ListStampRalliesRow,
 }
 
 const listStampRallyPrizes = `-- name: ListStampRallyPrizes :many
-SELECT id, rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order
+SELECT id, rally_id, name, image, pos_x, pos_y, width, height, rotation, sort_order, requires_all_stamps
 FROM stamp_rally_prizes WHERE rally_id = ? ORDER BY sort_order ASC, id ASC
 `
 
@@ -794,6 +797,7 @@ func (q *Queries) ListStampRallyPrizes(ctx context.Context, rallyID int64) ([]*S
 			&i.Height,
 			&i.Rotation,
 			&i.SortOrder,
+			&i.RequiresAllStamps,
 		); err != nil {
 			return nil, err
 		}

@@ -152,6 +152,29 @@ func CardComplete(r Rally, stamps []Stamp, collected map[int64]string, now time.
 	return true
 }
 
+// HoldsEveryStamp reports whether a card holds every stamp the rally has, which a
+// prize that requires all stamps waits for. It is stricter than CardComplete in either
+// mode: a count of each type doesn't meet it, and a stamp out of reach for good still
+// counts against it, so such a prize can't be won on a count or by time running out. A
+// rally with no stamps has nothing to hold.
+func HoldsEveryStamp(stamps []Stamp, collected map[int64]string) bool {
+	if len(stamps) == 0 {
+		return false
+	}
+	for _, s := range stamps {
+		if _, ok := collected[s.ID]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// PrizeRevealed reports whether a card shows a prize: once the card is complete, and,
+// for a prize that requires all stamps, once it holds every stamp too.
+func PrizeRevealed(complete, requiresAllStamps, holdsEveryStamp bool) bool {
+	return complete && (!requiresAllStamps || holdsEveryStamp)
+}
+
 // CompletionRuleError is the message refusing a counts rally that requires nothing
 // of either type, or "" when the rule is usable. Zero of each is the state a form
 // starts in when the mode is first picked, so it is refused rather than stored.

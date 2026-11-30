@@ -4,7 +4,8 @@
  * + not-stamped images, markdown details + redeem instructions), then the visual
  * placement editor where stamps and prizes are dragged/resized/rotated onto the card,
  * with a per-item panel below for the selected item's settings (a stamp's stall +
- * image + password + active window + pause; a prize's name + image).
+ * image + password + active window + pause; a prize's name + image, and whether it
+ * waits for every stamp rather than the card's completion rule).
  *
  * A rally can also be LINKED to a Festival Map. When it is, each stamp names one
  * of that map's stalls instead of a bare affiliate - so the map can badge the
@@ -451,6 +452,11 @@ function cancel(): void {
           <FormField label="Prize Image" help="Pick from any image category.">
             <ImagePicker v-model="selected.prize.image" />
           </FormField>
+          <label class="checkbox-row">
+            <input v-model="selected.prize.requiresAllStamps" type="checkbox" />
+            Requires all stamps (shown only on a card holding every stamp, even when the card is
+            complete on its food and game stamps)
+          </label>
         </template>
       </div>
       <p v-else class="text-muted text-sm mt-10">

@@ -3192,7 +3192,7 @@ export interface paths {
     }
     /**
      * A participant's card
-     * @description Anyone holding the token. Without the stamps' passwords, and with each prize shown only once the card is complete. A card found complete here is recorded as complete.
+     * @description Anyone holding the token. Without the stamps' passwords, and with each prize shown only once the card is complete, or, for a prize that requires all stamps, once it holds every stamp. A card found complete here is recorded as complete.
      */
     get: operations['get-stamp-card']
     put?: never
@@ -7428,12 +7428,16 @@ export interface components {
        * @description The prize's id.
        */
       id: number
-      /** @description Its picture; empty until the card is complete. */
+      /** @description Its picture; empty until it is revealed. */
       image: string
-      /** @description The prize; empty until the card is complete. */
+      /** @description The prize; empty until it is revealed. */
       name: string
       /** @description Where it sits on the card. */
       placement: components['schemas']['Placement']
+      /** @description Whether it waits for the card to hold every stamp, not only to be complete. */
+      requiresAllStamps: boolean
+      /** @description Whether it is shown: the card is complete and, for a prize that requires all stamps, holds every stamp. */
+      revealed: boolean
     }
     PublicStallAffiliate: {
       /** @description Its page; empty for none. */
@@ -7563,9 +7567,9 @@ export interface components {
       completedAt: string | null
       /** @description The participant as Character @ World. */
       participantName: string
-      /** @description The prize slots; each shows its prize only once the card is complete. */
+      /** @description The prize slots; each shows its prize only once it is revealed. */
       prizes: components['schemas']['PublicPrize'][]
-      /** @description Whether the prizes are shown: the card is complete. */
+      /** @description Whether the card is complete, which reveals its prizes. A prize that requires all stamps may still be hidden: each prize's revealed says. */
       prizesRevealed: boolean
       /** @description The rally. */
       rally: components['schemas']['PublicStampRally']
@@ -8539,6 +8543,8 @@ export interface components {
       name: string
       /** @description Where it sits on the card. */
       placement: components['schemas']['Placement']
+      /** @description Whether a card shows it only once it holds every stamp, even when it is complete with fewer. */
+      requiresAllStamps: boolean
       /**
        * Format: int64
        * @description Its place in the rally's prizes.
@@ -8552,6 +8558,8 @@ export interface components {
       name: string
       /** @description Where it sits on the card; clamped into the card. */
       placement: components['schemas']['Placement']
+      /** @description Show it only on a card that holds every stamp, whatever the card's completion rule: a card complete on a count of food and game stamps shows the other prizes, and a stamp that can no longer be collected keeps this one hidden. False or left out shows it once the card is complete. */
+      requiresAllStamps?: boolean
     }
     StampRallyStamp: {
       /** @description When it can first be collected, RFC 3339 in UTC; null for the whole rally. */

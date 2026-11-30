@@ -5,7 +5,8 @@
  * until then - a password field to collect a stamp (the server checks the stall
  * is open), progress against whatever the rally counts as complete (the whole
  * card, or so many food stamps and so many game stamps), and, once complete, the
- * revealed prizes with redemption instructions.
+ * revealed prizes with redemption instructions. A prize that requires all stamps
+ * stays hidden on a card complete with fewer, until every stamp is collected.
  *
  * It renders the stamp-rally store's loaded public card, so the card page
  * (views/StampCardView) and the festival dashboard show one and the same thing.
@@ -41,7 +42,7 @@ const password = ref('')
 const card = computed<PublicStampCard | null>(() => store.publicCard)
 
 /** Canvas items: collected stamps show their art (others the placeholder); prizes
- * reveal only once the card is complete. */
+ * show theirs once revealed. */
 const items = computed<CanvasItem[]>(() => {
   const c = card.value
   if (!c) {
@@ -56,14 +57,29 @@ const items = computed<CanvasItem[]>(() => {
   }))
   const prizes = c.prizes.map((p) => ({
     key: `p${p.id}`,
-    // Revealed only once the card is complete; otherwise the not-stamped overlay.
-    image: c.prizesRevealed ? p.image : c.rally.notStampedImage,
+    // Revealed once the card is complete (a prize that requires all stamps, once it
+    // holds every one); otherwise the not-stamped overlay.
+    image: p.revealed ? p.image : c.rally.notStampedImage,
     placement: p.placement,
   }))
   return [...stamps, ...prizes]
 })
 
 const progress = computed(() => store.cardProgress)
+
+/** The prizes the server has revealed on this card. */
+const revealedPrizes = computed(() => card.value?.prizes.filter((p) => p.revealed) ?? [])
+
+/** The prizes a complete card still hides: those that wait for every stamp. */
+const lockedPrizes = computed(() =>
+  card.value?.completed ? card.value.prizes.length - revealedPrizes.value.length : 0,
+)
+
+/** Whether every stamp can still be collected, so a prize that waits for all of
+ *  them can still be won: none missed is closed for good. */
+const everyStampReachable = computed(
+  () => card.value?.stamps.every((s) => s.collected || !s.expired) ?? false,
+)
 
 /**
  * The progress tallies to show, each as a collected count plus the rest of its
@@ -149,8 +165,14 @@ async function submit(): Promise<void> {
 
         <!-- Completion banner -->
         <div v-if="card.completed" class="callout">
-          <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> Your card is complete! Your
-          prizes are revealed below.<template v-if="canCollectMore">
+          <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> Your card is complete!<template
+            v-if="revealedPrizes.length || !lockedPrizes"
+          >
+            Your prizes are revealed below.</template
+          ><template v-if="lockedPrizes && everyStampReachable">
+            Collect every stamp to reveal
+            {{ lockedPrizes === 1 ? 'one more prize' : `${lockedPrizes} more prizes` }}.</template
+          ><template v-else-if="canCollectMore">
             You can still collect the stamps you haven't picked up yet.</template
           >
         </div>
@@ -223,8 +245,8 @@ async function submit(): Promise<void> {
         <!-- Prizes + redeem instructions (once complete) -->
         <template v-if="card.completed">
           <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'gift']" /> Your Prizes</h3>
-          <div v-if="card.prizes.length" class="stamp-prizes mb-16">
-            <div v-for="p in card.prizes" :key="p.id" class="stamp-prize">
+          <div v-if="revealedPrizes.length" class="stamp-prizes mb-16">
+            <div v-for="p in revealedPrizes" :key="p.id" class="stamp-prize">
               <img v-if="p.image" :src="assetUrl(p.image)" alt="" />
               <span>{{ p.name }}</span>
             </div>

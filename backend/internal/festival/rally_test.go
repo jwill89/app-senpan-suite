@@ -157,6 +157,51 @@ func TestCardCompleteCounts(t *testing.T) {
 	}
 }
 
+// A prize that requires all stamps waits for every stamp to be collected: a count met
+// doesn't do, and neither does a stamp that can no longer be collected.
+func TestHoldsEveryStamp(t *testing.T) {
+	stamps := []Stamp{
+		{ID: 1, Type: model.StampTypeFood}, {ID: 2, Type: model.StampTypeFood},
+		{ID: 3, Type: model.StampTypeGame, ActiveTo: past},
+	}
+	cases := []struct {
+		name      string
+		stamps    []Stamp
+		collected map[int64]string
+		want      bool
+	}{
+		{"none collected", stamps, map[int64]string{}, false},
+		{"one of each type", stamps, map[int64]string{1: "", 3: ""}, false},
+		{"the one left has expired", stamps, map[int64]string{1: "", 2: ""}, false},
+		{"every stamp", stamps, map[int64]string{1: "", 2: "", 3: ""}, true},
+		{"a deleted stamp's id as well", stamps, map[int64]string{1: "", 2: "", 3: "", 9: ""}, true},
+		{"a rally with no stamps", nil, map[int64]string{}, false},
+	}
+	for _, c := range cases {
+		if got := HoldsEveryStamp(c.stamps, c.collected); got != c.want {
+			t.Errorf("%s: holds every stamp = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestPrizeRevealed(t *testing.T) {
+	cases := []struct {
+		complete, requiresAll, holdsAll, want bool
+	}{
+		{false, false, false, false},
+		{true, false, false, true},
+		{true, true, false, false},
+		{true, true, true, true},
+		{false, true, true, false},
+	}
+	for _, c := range cases {
+		if got := PrizeRevealed(c.complete, c.requiresAll, c.holdsAll); got != c.want {
+			t.Errorf("complete %v, requires all %v, holds all %v: revealed = %v, want %v",
+				c.complete, c.requiresAll, c.holdsAll, got, c.want)
+		}
+	}
+}
+
 func TestCompletionRuleError(t *testing.T) {
 	if CompletionRuleError(model.RallyCompletionCounts, 0, 0) == "" {
 		t.Error("counts requiring nothing was accepted")

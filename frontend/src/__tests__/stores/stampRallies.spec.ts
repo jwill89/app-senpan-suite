@@ -312,6 +312,30 @@ describe('public', () => {
     expect(ui.notify).not.toHaveBeenCalledWith(expect.stringContaining('Card complete'), 'success')
   })
 
+  it('submitPassword announces a prize that waited for every stamp', async () => {
+    const ui = useUiStore()
+    ui.notify = vi.fn()
+    const s = useStampRalliesStore()
+    const prize = (revealed: boolean) => ({
+      id: 5,
+      name: revealed ? 'Lantern' : '',
+      image: '',
+      placement: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+      requiresAllStamps: true,
+      revealed,
+    })
+    s.publicCard = publicCard({ completed: true, prizes: [prize(false)] })
+    api.POST.mockResolvedValueOnce(
+      ok({ card: publicCard({ completed: true, prizes: [prize(true)] }), collectedStampId: 3 }),
+    )
+    await s.submitPassword('tok', 'charlie')
+    expect(ui.notify).toHaveBeenCalledWith(
+      'Every stamp collected - one more prize is revealed below!',
+      'success',
+    )
+    expect(ui.notify).not.toHaveBeenCalledWith(expect.stringContaining('Card complete'), 'success')
+  })
+
   it('submitPassword commits the refreshed card + last collected id', async () => {
     const card = publicCard({ completed: false })
     api.POST.mockResolvedValueOnce(ok({ card, collectedStampId: 9 }))
@@ -616,6 +640,7 @@ describe('copyRallyForm', () => {
           image: 'images/prize.png',
           placement: { x: 3, y: 4, width: 20, height: 20, rotation: 0 },
           sortOrder: 0,
+          requiresAllStamps: true,
         },
       ],
     })
@@ -646,6 +671,7 @@ describe('copyRallyForm', () => {
     expect(f.requiredFood).toBe(1)
     expect(f.requiredGame).toBe(1)
     expect(f.prizes[0]!.name).toBe('Grand')
+    expect(f.prizes[0]!.requiresAllStamps).toBe(true)
   })
 
   /**

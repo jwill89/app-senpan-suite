@@ -473,16 +473,17 @@ type StampRallyCollected struct {
 }
 
 type StampRallyPrize struct {
-	ID        int64
-	RallyID   int64
-	Name      string
-	Image     string
-	PosX      float64
-	PosY      float64
-	Width     float64
-	Height    float64
-	Rotation  float64
-	SortOrder int64
+	ID                int64
+	RallyID           int64
+	Name              string
+	Image             string
+	PosX              float64
+	PosY              float64
+	Width             float64
+	Height            float64
+	Rotation          float64
+	SortOrder         int64
+	RequiresAllStamps int64
 }
 
 type StampRallyStamp struct {

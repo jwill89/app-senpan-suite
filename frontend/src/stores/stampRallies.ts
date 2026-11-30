@@ -58,7 +58,7 @@ function blankStamp(type: StampType): StampRallyStampForm {
 }
 
 function blankPrize(): StampRallyPrizeForm {
-  return { id: 0, name: '', image: '', placement: defaultPlacement() }
+  return { id: 0, name: '', image: '', placement: defaultPlacement(), requiresAllStamps: false }
 }
 
 /**
@@ -398,6 +398,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         name: p.name,
         image: p.image,
         placement: { ...p.placement },
+        requiresAllStamps: p.requiresAllStamps,
       })),
     }
     return true
@@ -915,6 +916,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     // announced only when this stamp is the one that finished it - otherwise every
     // later stamp re-congratulates the participant.
     const wasComplete = publicCard.value?.completed ?? false
+    // A prize that requires all stamps is revealed after completion, by the last stamp.
+    const revealedBefore = publicCard.value?.prizes.filter((p) => p.revealed).length ?? 0
     submitting.value = true
     try {
       const data = await unwrap(
@@ -926,8 +929,14 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       publicCard.value = data.card
       lastCollectedId.value = data.collectedStampId
       ui.notify('Stamp collected!', 'success')
+      const more = data.card.prizes.filter((p) => p.revealed).length - revealedBefore
       if (data.card.completed && !wasComplete) {
         ui.notify('Card complete - your prizes are revealed below!', 'success')
+      } else if (more > 0) {
+        ui.notify(
+          `Every stamp collected - ${more === 1 ? 'one more prize is' : `${more} more prizes are`} revealed below!`,
+          'success',
+        )
       }
       return true
     } catch (e) {

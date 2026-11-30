@@ -88,11 +88,12 @@ type StampRallyStamp struct {
 
 // StampRallyPrize is a prize a finished card reveals.
 type StampRallyPrize struct {
-	ID        int64     `json:"id" doc:"The prize's id."`
-	Name      string    `json:"name" doc:"The prize."`
-	Image     string    `json:"image" doc:"Its picture: a path from the image library."`
-	Placement Placement `json:"placement" doc:"Where it sits on the card."`
-	SortOrder int64     `json:"sortOrder" doc:"Its place in the rally's prizes."`
+	ID                int64     `json:"id" doc:"The prize's id."`
+	Name              string    `json:"name" doc:"The prize."`
+	Image             string    `json:"image" doc:"Its picture: a path from the image library."`
+	Placement         Placement `json:"placement" doc:"Where it sits on the card."`
+	SortOrder         int64     `json:"sortOrder" doc:"Its place in the rally's prizes."`
+	RequiresAllStamps bool      `json:"requiresAllStamps" doc:"Whether a card shows it only once it holds every stamp, even when it is complete with fewer."`
 }
 
 // StampRallyInput is a rally as a save sends it: all of its editable fields, since a
@@ -134,6 +135,9 @@ type StampRallyPrizeInput struct {
 	Name      string    `json:"name" maxLength:"200" doc:"The prize."`
 	Image     string    `json:"image" maxLength:"500" doc:"Its picture: a path from the image library."`
 	Placement Placement `json:"placement" doc:"Where it sits on the card; clamped into the card."`
+	// RequiresAllStamps is for a prize above the rest: on a counts rally, a card
+	// complete on its food and game stamps shows the other prizes, and this one waits.
+	RequiresAllStamps bool `json:"requiresAllStamps,omitempty" doc:"Show it only on a card that holds every stamp, whatever the card's completion rule: a card complete on a count of food and game stamps shows the other prizes, and a stamp that can no longer be collected keeps this one hidden. False or left out shows it once the card is complete."`
 }
 
 // StampRallyList is every rally.
@@ -277,10 +281,12 @@ type PublicStamp struct {
 
 // PublicPrize is a prize slot on a participant's card.
 type PublicPrize struct {
-	ID        int64     `json:"id" doc:"The prize's id."`
-	Name      string    `json:"name" doc:"The prize; empty until the card is complete."`
-	Image     string    `json:"image" doc:"Its picture; empty until the card is complete."`
-	Placement Placement `json:"placement" doc:"Where it sits on the card."`
+	ID                int64     `json:"id" doc:"The prize's id."`
+	Name              string    `json:"name" doc:"The prize; empty until it is revealed."`
+	Image             string    `json:"image" doc:"Its picture; empty until it is revealed."`
+	Placement         Placement `json:"placement" doc:"Where it sits on the card."`
+	RequiresAllStamps bool      `json:"requiresAllStamps" doc:"Whether it waits for the card to hold every stamp, not only to be complete."`
+	Revealed          bool      `json:"revealed" doc:"Whether it is shown: the card is complete and, for a prize that requires all stamps, holds every stamp."`
 }
 
 // PublicStampCard is a participant's card.
@@ -290,8 +296,8 @@ type PublicStampCard struct {
 	Completed       bool             `json:"completed" doc:"Whether the card is complete."`
 	CompletedAt     *string          `json:"completedAt" nullable:"true" doc:"When it was found complete, RFC 3339 in UTC."`
 	Stamps          []PublicStamp    `json:"stamps" nullable:"false" doc:"The rally's stamps, without passwords."`
-	Prizes          []PublicPrize    `json:"prizes" nullable:"false" doc:"The prize slots; each shows its prize only once the card is complete."`
-	PrizesRevealed  bool             `json:"prizesRevealed" doc:"Whether the prizes are shown: the card is complete."`
+	Prizes          []PublicPrize    `json:"prizes" nullable:"false" doc:"The prize slots; each shows its prize only once it is revealed."`
+	PrizesRevealed  bool             `json:"prizesRevealed" doc:"Whether the card is complete, which reveals its prizes. A prize that requires all stamps may still be hidden: each prize's revealed says."`
 }
 
 // StampSubmitInput is a password entered at a stall.
@@ -475,7 +481,8 @@ func (h handlers) registerStampRallies(api huma.API) {
 		OperationID: "get-stamp-card", Method: http.MethodGet, Path: "/stamp-cards/{token}",
 		Summary: "A participant's card",
 		Description: "Anyone holding the token. Without the stamps' passwords, and with each prize shown only once the card " +
-			"is complete. A card found complete here is recorded as complete.",
+			"is complete, or, for a prize that requires all stamps, once it holds every stamp. A card found complete here " +
+			"is recorded as complete.",
 		Tags: stampRallyTags, Errors: []int{http.StatusNotFound},
 	}, h.getStampCard)
 	huma.Register(api, huma.Operation{
@@ -516,7 +523,7 @@ func toRallyStamp(s *db.GetRallyStampRow) StampRallyStamp {
 
 func toRallyPrize(p *db.StampRallyPrize) StampRallyPrize {
 	return StampRallyPrize{
-		ID: p.ID, Name: p.Name, Image: p.Image, SortOrder: p.SortOrder,
+		ID: p.ID, Name: p.Name, Image: p.Image, SortOrder: p.SortOrder, RequiresAllStamps: p.RequiresAllStamps != 0,
 		Placement: Placement{X: p.PosX, Y: p.PosY, Width: p.Width, Height: p.Height, Rotation: p.Rotation},
 	}
 }
@@ -686,6 +693,7 @@ func (h handlers) rallyColumns(ctx context.Context, in StampRallyInput) (rallySa
 		out.prizes = append(out.prizes, db.InsertStampRallyPrizeParams{
 			Name: strings.TrimSpace(pr.Name), Image: strings.TrimSpace(pr.Image),
 			PosX: p.X, PosY: p.Y, Width: p.Width, Height: p.Height, Rotation: p.Rotation, SortOrder: int64(i),
+			RequiresAllStamps: boolInt(pr.RequiresAllStamps),
 		})
 	}
 
@@ -1240,7 +1248,8 @@ func completeCard(ctx context.Context, q *db.Queries, v *cardView, now time.Time
 }
 
 // publicCard is the card a participant sees: no passwords, availability and collection
-// worked out against now, and each prize named only once the card is complete.
+// worked out against now, and each prize named only once the card is complete (and, for
+// one that requires all stamps, holds every stamp).
 func (h handlers) publicCard(ctx context.Context, v cardView, now time.Time) PublicStampCard {
 	r := v.rally
 	rule := r.rule()
@@ -1273,9 +1282,10 @@ func (h handlers) publicCard(ctx context.Context, v cardView, now time.Time) Pub
 		}
 		out.Stamps = append(out.Stamps, ps)
 	}
+	holdsEvery := festival.HoldsEveryStamp(r.stampRules(), v.collected)
 	for _, p := range r.Prizes {
-		pp := PublicPrize{ID: p.ID, Placement: p.Placement}
-		if complete {
+		pp := PublicPrize{ID: p.ID, Placement: p.Placement, RequiresAllStamps: p.RequiresAllStamps}
+		if pp.Revealed = festival.PrizeRevealed(complete, p.RequiresAllStamps, holdsEvery); pp.Revealed {
 			pp.Name, pp.Image = p.Name, p.Image
 		}
 		out.Prizes = append(out.Prizes, pp)

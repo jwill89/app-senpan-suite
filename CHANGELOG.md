@@ -10,6 +10,12 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-11-29
+
+### Added
+
+- Stamp Rally: a prize can be marked Requires all stamps. On a rally that asks for a number of food and game stamps, a card that meets the count shows its other prizes, and this one stays hidden until every stamp on the card is collected. The participant's card says how to reveal it.
+
 ## [5.12.0] - 2026-11-29
 
 ### Added
@@ -753,7 +759,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...HEAD
+[5.13.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...v5.13.0
 [5.12.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...v5.10.0

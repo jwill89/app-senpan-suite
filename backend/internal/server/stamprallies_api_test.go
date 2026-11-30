@@ -452,6 +452,64 @@ func TestStampCardTypedCompletion(t *testing.T) {
 	}
 }
 
+// A prize that requires all stamps stays hidden on a counts card complete with fewer,
+// while the other prizes show, and is revealed once the card holds every stamp.
+func TestStampCardPrizeRequiringAllStamps(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id := env.createRally(t, "Festival", map[string]any{
+		"completionMode": "counts", "requiredFood": 1, "requiredGame": 1,
+		"stamps": []map[string]any{
+			stampBody("food1", nil), stampBody("food2", nil), stampBody("game1", map[string]any{"stampType": "game"}),
+		},
+		"prizes": []map[string]any{
+			{"name": "Fan", "image": "images/stamp_prizes/f.png", "placement": placement(70, 20, 20, 20)},
+			{"name": "Lantern", "image": "images/stamp_prizes/l.png", "placement": placement(70, 50, 20, 20), "requiresAllStamps": true},
+		},
+	})
+	rally, _ := env.rallyDetail(t, id)
+	saved := rally["prizes"].([]any)
+	if saved[0].(map[string]any)["requiresAllStamps"] != false || saved[1].(map[string]any)["requiresAllStamps"] != true {
+		t.Errorf("the saved prizes: %v", saved)
+	}
+
+	token := env.issueCard(t, id, "Tataru")
+	anon := newClient(t, env)
+	collect := func(password string) map[string]any {
+		t.Helper()
+		var r struct {
+			Card map[string]any `json:"card"`
+		}
+		decodeInto(t, env.collect(t, anon, token, password), http.StatusOK, &r)
+		return r.Card
+	}
+	prize := func(card map[string]any, i int) map[string]any {
+		return card["prizes"].([]any)[i].(map[string]any)
+	}
+
+	collect("food1")
+	card := collect("game1")
+	if card["completed"] != true || card["prizesRevealed"] != true {
+		t.Fatalf("after one of each: completed %v, revealed %v", card["completed"], card["prizesRevealed"])
+	}
+	if fan := prize(card, 0); fan["revealed"] != true || fan["name"] != "Fan" {
+		t.Errorf("the prize the count wins: %v", fan)
+	}
+	lantern := prize(card, 1)
+	if lantern["revealed"] != false || lantern["requiresAllStamps"] != true || lantern["name"] != "" || lantern["image"] != "" {
+		t.Errorf("the prize that requires all stamps, with one left: %v", lantern)
+	}
+
+	card = collect("food2")
+	if lantern := prize(card, 1); lantern["revealed"] != true || lantern["name"] != "Lantern" {
+		t.Errorf("the prize that requires all stamps, with every stamp: %v", lantern)
+	}
+	decodeInto(t, getAs(t, anon, env, cardPath(token, "")), http.StatusOK, &card)
+	if lantern := prize(card, 1); lantern["revealed"] != true {
+		t.Errorf("read again: %v", lantern)
+	}
+}
+
 // A stamp that is paused, or whose rally is closed, can't be collected.
 func TestStampCardClosedStall(t *testing.T) {
 	env := newTestEnv(t)
