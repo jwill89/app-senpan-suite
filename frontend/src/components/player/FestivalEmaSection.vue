@@ -34,18 +34,35 @@ const store = useFestivalDashboardStore()
 // The designer pulls in its canvas library, so it loads only when someone opens it.
 const EmaDesigner = defineAsyncComponent(() => import('@/components/player/ema/EmaDesigner.vue'))
 
-/** Status wording for the visitor's own plaques. */
+/**
+ * Status wording for the visitor's own plaques. A plaque staff turned down isn't
+ * listed: "not approved" read as "not approved yet", so the warning bar says it.
+ */
 const STATUS: Record<string, { text: string; badge: string }> = {
   pending: { text: 'Waiting for staff', badge: 'badge--warning' },
   posting: { text: 'Being posted', badge: 'badge--warning' },
   posted: { text: 'Posted to Discord', badge: 'badge--success' },
-  rejected: { text: 'Not approved', badge: 'badge--muted' },
   requested: { text: 'With the artist', badge: 'badge--accent' },
   complete: { text: 'The artist finished it', badge: 'badge--success' },
 }
 
+const listedPlaques = computed(() => props.ema.plaques.filter((p) => p.status !== 'rejected'))
+
 const currentWindow = computed(
   () => props.ema.windows.find((w) => w.id === props.ema.currentWindowId) ?? null,
+)
+/**
+ * Whether staff turned down the visitor's plaque for the day open now and nothing has
+ * taken its place, so they may design another. A day already over has nothing left to
+ * do about it, so its plaque just leaves the list.
+ */
+const rejectedToday = computed(
+  () =>
+    !props.ema.hasPlaqueThisWindow &&
+    props.ema.currentWindowId != null &&
+    props.ema.plaques.some(
+      (p) => p.status === 'rejected' && p.windowId === props.ema.currentWindowId,
+    ),
 )
 /** The next window to open, when none is open now. */
 const nextWindow = computed(() =>
@@ -173,8 +190,8 @@ async function sendRequest(): Promise<void> {
     <p v-else class="festival-ema-day text-muted">The plaque days for this festival are over.</p>
 
     <!-- The visitor's own plaques -->
-    <ul v-if="ema.plaques.length" class="list-stack mb-16">
-      <li v-for="p in ema.plaques" :key="p.id" class="festival-ema-mine">
+    <ul v-if="listedPlaques.length" class="list-stack mb-16">
+      <li v-for="p in listedPlaques" :key="p.id" class="festival-ema-mine">
         <img v-if="p.image" :src="assetUrl(p.image)" class="festival-ema-thumb" alt="" />
         <span>
           <strong>{{ p.windowLabel }}</strong> -
@@ -189,6 +206,10 @@ async function sendRequest(): Promise<void> {
     <p v-if="ema.hasPlaqueThisWindow" class="callout">
       <font-awesome-icon :icon="['fad', 'torii-gate']" /> You've hung your plaque for
       {{ currentWindow?.label ?? 'today' }}. You can write another on the next plaque day.
+    </p>
+    <p v-else-if="rejectedToday" class="form-alert form-alert-warning" role="status">
+      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
+      <span>Your plaque was not approved by staff. Please design another one.</span>
     </p>
     <p v-else-if="currentWindow && !store.visitorName" class="form-alert form-alert-info">
       <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />

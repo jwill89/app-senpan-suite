@@ -1898,6 +1898,37 @@
         ],
         "type": "object"
       },
+      "EmaPlaqueEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "When it happened, RFC 3339 in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "gameId": {
+            "description": "The bingo game the event is about; null for an event about no game.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "id": {
+            "description": "The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EmaPlaquePayload",
+            "description": "The plaque."
+          },
+          "type": {
+            "description": "What happened: the same as the SSE event name.",
+            "enum": ["ema_plaque"],
+            "type": "string"
+          }
+        },
+        "required": ["payload", "id", "type", "gameId", "at"],
+        "type": "object"
+      },
       "EmaPlaqueList": {
         "additionalProperties": false,
         "properties": {
@@ -1910,6 +1941,23 @@
           }
         },
         "required": ["plaques"],
+        "type": "object"
+      },
+      "EmaPlaquePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The plaque's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Where it stands now: posted or rejected once staff review a site plaque, complete once the artist finishes a request, requested again once one is reopened.",
+            "enum": ["pending", "posting", "posted", "rejected", "requested", "complete"],
+            "type": "string"
+          }
+        },
+        "required": ["id", "status"],
         "type": "object"
       },
       "EmaRequestInput": {
@@ -10487,7 +10535,7 @@
   "info": {
     "description": "The Senpan App Suite's API, used by the SPA and the Senpan Admin Companion plugin. Errors are RFC 9457 problem details; fields are camelCase; times are RFC 3339 in UTC.",
     "title": "Senpan App Suite",
-    "version": "5.10.0"
+    "version": "5.11.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -19513,7 +19561,7 @@
     },
     "/festivals/{idOrSlug}/events": {
       "get": {
-        "description": "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.",
+        "description": "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.",
         "operationId": "stream-festival-events",
         "parameters": [
           {
@@ -19545,6 +19593,36 @@
                   "description": "Each oneOf object in the array represents one possible Server Sent Events (SSE) message, serialized as UTF-8 text according to the SSE specification.",
                   "items": {
                     "oneOf": [
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/EmaPlaqueEvent"
+                          },
+                          "event": {
+                            "const": "ema_plaque",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event ema_plaque",
+                        "type": "object"
+                      },
                       {
                         "properties": {
                           "data": {

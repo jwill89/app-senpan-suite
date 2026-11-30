@@ -176,6 +176,15 @@ const logoUrl = '/images/logo.png'
         </div>
         <button type="button" class="btn-view" @click="goCardRequests">Request a Card</button>
       </div>
+      <!-- Festival Maps (only when one is published). Ahead of the raffles: a
+           festival's map leads to everything filed under it, its raffles included. -->
+      <div v-if="festivalMaps.publicMaps.length" class="home-card home-card--dest">
+        <div class="home-dest-body">
+          <h2><font-awesome-icon :icon="['fad', 'map-location-dot']" /> Festival Map</h2>
+          <p>Explore the festival grounds and find out what every stall is offering.</p>
+        </div>
+        <button type="button" class="btn-view" @click="viewFestivalMaps">View Festival Maps</button>
+      </div>
       <!-- Raffles (only if open raffles exist) -->
       <div v-if="raffles.homeRaffles.length" class="home-card home-card--dest">
         <div class="home-dest-body">
@@ -183,14 +192,6 @@ const logoUrl = '/images/logo.png'
           <p>View currently open raffles and enter for a chance to win!</p>
         </div>
         <button type="button" class="btn-view" @click="viewRaffles">View Raffles</button>
-      </div>
-      <!-- Festival Maps (only when one is published) -->
-      <div v-if="festivalMaps.publicMaps.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'map-location-dot']" /> Festival Map</h2>
-          <p>Explore the festival grounds and find out what every stall is offering.</p>
-        </div>
-        <button type="button" class="btn-view" @click="viewFestivalMaps">View Festival Maps</button>
       </div>
       <!-- Stamp Rallies (only when one is open to public sign-up) -->
       <div v-if="stampRallies.signupRallies.length" class="home-card home-card--dest">

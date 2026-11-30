@@ -62,6 +62,7 @@ import { festivalConnectState, useFestivalDashboardStore } from '@/stores/festiv
 import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
 import { useGaraponsStore } from '@/stores/garapons'
 import { useStampRalliesStore } from '@/stores/stampRallies'
+import { useUiStore } from '@/stores/ui'
 import {
   saveFestivalVisit,
   saveRallySignup,
@@ -414,5 +415,81 @@ describe('the gil lotteries', () => {
     const again = await openWithLottery()
     await again.applyGilLottery({ id: 4, lottery: null })
     expect(again.gilLotteries).toEqual([])
+  })
+})
+
+describe("the visitor's plaques", () => {
+  /** A board taking plaques today (day 2), with the visitor's plaque waiting for review. */
+  async function openWithPlaque() {
+    ep.dashboard.mockResolvedValue(
+      dashboard({
+        participantName: 'Aria',
+        world: 'Gilgamesh',
+        ema: {
+          id: 1,
+          title: 'Wishing Wall',
+          templateImage: 'images/ema/template.png',
+          instructions: '',
+          discordLink: '',
+          allowSelf: false,
+          allowSite: true,
+          allowArtist: true,
+          artistName: 'Tara',
+          windows: [],
+          currentWindowId: 2,
+          hasPlaqueThisWindow: true,
+          plaques: [
+            {
+              id: 5,
+              windowId: 2,
+              windowLabel: 'Day 2',
+              kind: 'site',
+              status: 'pending',
+              description: '',
+              image: 'images/ema_plaques/1-abc.png',
+              createdAt: '2026-11-29T18:00:00Z',
+            },
+          ],
+        },
+      }),
+    )
+    const store = useFestivalDashboardStore()
+    await store.open('obon')
+    return store
+  }
+
+  it('takes a rejection from the stream, frees the day and says so', async () => {
+    const store = await openWithPlaque()
+    store.applyEmaPlaque({ id: 5, status: 'rejected' })
+    const ema = store.dashboard!.ema!
+    expect(ema.plaques[0]).toMatchObject({ status: 'rejected', image: '' })
+    expect(ema.hasPlaqueThisWindow).toBe(false)
+    expect(useUiStore().toast).toMatchObject({
+      show: true,
+      type: 'info',
+      message: 'Your plaque for Day 2 was not approved by staff. Please design another one.',
+    })
+  })
+
+  it('takes an approval from the stream and says it was posted', async () => {
+    const store = await openWithPlaque()
+    store.applyEmaPlaque({ id: 5, status: 'posted' })
+    const ema = store.dashboard!.ema!
+    expect(ema.plaques[0]).toMatchObject({ status: 'posted', image: '' })
+    expect(ema.hasPlaqueThisWindow).toBe(true)
+    expect(useUiStore().toast).toMatchObject({
+      show: true,
+      type: 'success',
+      message: 'Your plaque for Day 2 was approved and posted to Discord!',
+    })
+  })
+
+  it("leaves someone else's plaque alone, and says nothing of a status it already shows", async () => {
+    const store = await openWithPlaque()
+    const before = store.dashboard
+    store.applyEmaPlaque({ id: 99, status: 'rejected' })
+    store.applyEmaPlaque({ id: 5, status: 'pending' })
+    expect(store.dashboard).toBe(before)
+    expect(useUiStore().toast.show).toBe(false)
   })
 })

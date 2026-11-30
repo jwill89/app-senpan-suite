@@ -43,7 +43,10 @@ func TestResourceAudience(t *testing.T) {
 // generated client tells them apart.
 func TestEventsAreTypedInTheDocument(t *testing.T) {
 	doc := Document()
-	for path, events := range map[string][]live.Message{"/events": staffEvents(), "/board/{id}/events": boardEvents()} {
+	for path, events := range map[string][]live.Message{
+		"/events": staffEvents(), "/board/{id}/events": boardEvents(),
+		"/festivals/{idOrSlug}/events": festivalEvents(), "/gil-lotteries/{id}/events": gilLotteryEvents(),
+	} {
 		if len(eventMap(events)) != len(events) {
 			t.Errorf("%s: two events share a name", path)
 		}
@@ -72,9 +75,18 @@ func TestEventsAreTypedInTheDocument(t *testing.T) {
 }
 
 // TestStreamsCarryTheirOwnEvents checks that only the staff hear the cards, patterns,
-// resources, tea rooms and the log, and that a board hears its card deleted.
+// resources, tea rooms and the log, that a board hears its card deleted, and that a
+// festival's dashboard alone hears its plaques.
 func TestStreamsCarryTheirOwnEvents(t *testing.T) {
 	staff, board := eventMap(staffEvents()), eventMap(boardEvents())
+	if _, on := eventMap(festivalEvents())["ema_plaque"]; !on {
+		t.Error("a festival's dashboard doesn't hear ema_plaque")
+	}
+	for path, events := range map[string]map[string]any{"staff": staff, "board": board, "gil lottery": eventMap(gilLotteryEvents())} {
+		if _, on := events["ema_plaque"]; on {
+			t.Errorf("the %s stream hears ema_plaque", path)
+		}
+	}
 	for _, name := range []string{"cards_changed", "patterns_changed", "resource_changed", "tea_room_unlocked", "log",
 		"halftime_prompt", "halftime_resolved", "auto_draw", "draw_delay"} {
 		if _, on := board[name]; on {

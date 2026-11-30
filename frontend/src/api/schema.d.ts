@@ -1296,7 +1296,7 @@ export interface paths {
     }
     /**
      * A festival dashboard's live events
-     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
+     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
      */
     get: operations['stream-festival-events']
     put?: never
@@ -4754,9 +4754,45 @@ export interface components {
       /** @description Their home world. */
       world: string
     }
+    EmaPlaqueEvent: {
+      /**
+       * Format: date-time
+       * @description When it happened, RFC 3339 in UTC.
+       */
+      at: string
+      /**
+       * Format: int64
+       * @description The bingo game the event is about; null for an event about no game.
+       */
+      gameId: number | null
+      /**
+       * Format: int64
+       * @description The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+       */
+      id: number
+      /** @description The plaque. */
+      payload: components['schemas']['EmaPlaquePayload']
+      /**
+       * @description What happened: the same as the SSE event name.
+       * @enum {string}
+       */
+      type: 'ema_plaque'
+    }
     EmaPlaqueList: {
       /** @description Newest first. */
       plaques: components['schemas']['EmaPlaque'][]
+    }
+    EmaPlaquePayload: {
+      /**
+       * Format: int64
+       * @description The plaque's id.
+       */
+      id: number
+      /**
+       * @description Where it stands now: posted or rejected once staff review a site plaque, complete once the artist finishes a request, requested again once one is reopened.
+       * @enum {string}
+       */
+      status: 'pending' | 'posting' | 'posted' | 'rejected' | 'requested' | 'complete'
     }
     EmaRequestInput: {
       /** @description Their character. */
@@ -15599,6 +15635,18 @@ export interface operations {
         }
         content: {
           'text/event-stream': (
+            | {
+                data: components['schemas']['EmaPlaqueEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'ema_plaque'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
             | {
                 data: components['schemas']['GilLotteryEvent']
                 /**

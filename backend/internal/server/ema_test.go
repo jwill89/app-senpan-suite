@@ -793,6 +793,48 @@ func TestEma_SubmissionsTellTheirQueues(t *testing.T) {
 	}
 }
 
+// Each review, and each artist request finished or reopened, reaches the festival's
+// dashboards with the plaque's id and status alone, and no other festival's.
+func TestEma_ReviewsReachTheFestivalsDashboards(t *testing.T) {
+	f := newEmaFestival(t)
+	other := f.env.createMap(t, "Tanabata 2026")
+	f.env.publishMap(t, other)
+	hook := &approvalHook{}
+	f.env.srv.SetWebhookPolicy(hook.serve(t, http.StatusOK, nil).URL, false)
+
+	dash := openStream(t, f.env, newClient(t, f.env), fmt.Sprintf("/api/v1/festivals/%d/events", f.mapID), "")
+	elsewhere := openStream(t, f.env, newClient(t, f.env), fmt.Sprintf("/api/v1/festivals/%d/events", other), "")
+
+	heard := func(id int, status string) {
+		t.Helper()
+		e := dash.expect("ema_plaque", 3*time.Second)
+		if num(e.Payload["id"]) != id || e.str("status") != status || len(e.Payload) != 2 {
+			t.Errorf("heard %v; want plaque %d %s, and nothing more", e.Payload, id, status)
+		}
+	}
+
+	// Sending one tells only the staff: the visitor's own page has it already.
+	rejected := num(f.submitted(t, "Aria Ashwood")["id"])
+	dash.expectNone("ema_plaque", 300*time.Millisecond)
+
+	decodeInto(t, f.env.postJSON(t, boardPath(f.boardID, fmt.Sprintf("/plaques/%d/reject", rejected)), nil), http.StatusOK, nil)
+	heard(rejected, "rejected")
+
+	approved := num(f.submitted(t, "Aria Ashwood")["id"])
+	decodeInto(t, f.env.postJSON(t, boardPath(f.boardID, fmt.Sprintf("/plaques/%d/approve", approved)), nil), http.StatusOK, nil)
+	heard(approved, "posted")
+
+	req := num(decodeBody(t, f.requestPlaque(t, "Bea Bright", "A koi"))["id"])
+	decodeInto(t, f.env.postJSON(t, fmt.Sprintf("/api/v1/ema-requests/%d/complete", req), nil), http.StatusOK, nil)
+	heard(req, "complete")
+	decodeInto(t, f.env.postJSON(t, fmt.Sprintf("/api/v1/ema-requests/%d/reopen", req), nil), http.StatusOK, nil)
+	heard(req, "requested")
+	decodeInto(t, f.postFinished(t, f.env.client, req, plaquePNG(t)), http.StatusOK, nil)
+	heard(req, "complete")
+
+	elsewhere.expectNone("ema_plaque", 300*time.Millisecond)
+}
+
 func TestGoogleFonts_EmptyWithoutAKey(t *testing.T) {
 	env := newTestEnv(t)
 	var body map[string]any

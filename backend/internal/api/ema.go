@@ -22,6 +22,7 @@ import (
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
 	"app-suite/internal/festival"
+	"app-suite/internal/live"
 	"app-suite/internal/model"
 	"app-suite/internal/permissions"
 	"app-suite/internal/uploads"
@@ -819,6 +820,7 @@ func (h handlers) approveEmaPlaque(ctx context.Context, in *emaPlaqueIDInput) (*
 	if err != nil {
 		return nil, err
 	}
+	h.emaPlaqueChanged(ctx, out)
 	return &emaPlaqueOutput{Body: out}, nil
 }
 
@@ -842,6 +844,7 @@ func (h handlers) rejectEmaPlaque(ctx context.Context, in *emaPlaqueIDInput) (*e
 	if err != nil {
 		return nil, err
 	}
+	h.emaPlaqueChanged(ctx, out)
 	return &emaPlaqueOutput{Body: out}, nil
 }
 
@@ -875,6 +878,7 @@ func (h handlers) completeEmaRequest(ctx context.Context, in *emaRequestIDInput)
 	if err != nil {
 		return nil, err
 	}
+	h.emaPlaqueChanged(ctx, out)
 	return &emaPlaqueOutput{Body: out}, nil
 }
 
@@ -894,6 +898,7 @@ func (h handlers) reopenEmaRequest(ctx context.Context, in *emaRequestIDInput) (
 	if err != nil {
 		return nil, err
 	}
+	h.emaPlaqueChanged(ctx, out)
 	return &emaPlaqueOutput{Body: out}, nil
 }
 
@@ -989,6 +994,7 @@ func (h handlers) postEmaRequest(ctx context.Context, in *emaRequestPostInput) (
 	if err != nil {
 		return nil, err
 	}
+	h.emaPlaqueChanged(ctx, out)
 	return &emaPlaqueOutput{Body: out}, nil
 }
 
@@ -1253,6 +1259,41 @@ func (h handlers) buildFestivalEma(ctx context.Context, q *db.Queries, mapID int
 		}
 	}
 	return out, nil
+}
+
+// -- Live ----------------------------------------------------------------------------
+
+// EmaPlaquePayload is a plaque whose review or request moved on.
+type EmaPlaquePayload struct {
+	ID     int64  `json:"id" doc:"The plaque's id."`
+	Status string `json:"status" enum:"pending,posting,posted,rejected,requested,complete" doc:"Where it stands now: posted or rejected once staff review a site plaque, complete once the artist finishes a request, requested again once one is reopened."`
+}
+
+// EmaPlaqueEvent says staff approved or rejected a plaque designed on the site, or the
+// artist finished or reopened a request. The stream is public, so it names the plaque
+// and never whose it is: the dashboard showing that plaque is its visitor's, and takes
+// the status in place, since nothing else a visitor sees changes with it.
+type EmaPlaqueEvent struct {
+	live.Envelope
+	Payload EmaPlaquePayload `json:"payload" doc:"The plaque."`
+}
+
+// Name is the event's type.
+func (EmaPlaqueEvent) Name() string { return "ema_plaque" }
+
+// emaPlaqueChanged tells the dashboards of the plaque's festival where it stands now.
+// A board that can't be read leaves the visitor's page to catch up on its next read.
+func (h handlers) emaPlaqueChanged(ctx context.Context, p EmaPlaque) {
+	if h.Live == nil {
+		return
+	}
+	b, err := h.read().GetEmaBoard(ctx, p.BoardID)
+	if err != nil {
+		h.Logger.Warn("read a plaque's board to tell its festival", "plaqueId", p.ID, "boardId", p.BoardID, "error", err)
+		return
+	}
+	h.publish(&EmaPlaqueEvent{Payload: EmaPlaquePayload{ID: p.ID, Status: p.Status}},
+		live.Audience{Topics: []string{festivalTopic(b.FestivalMapID)}})
 }
 
 // -- Files ---------------------------------------------------------------------------

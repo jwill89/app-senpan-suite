@@ -10,6 +10,17 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.11.0] - 2026-11-29
+
+### Added
+
+- Ema Plaques: the festival dashboard updates as soon as staff approve or reject your plaque, or the artist finishes your request, and a message says what happened.
+
+### Changed
+
+- The home page lists the Festival Map above the Raffles.
+- Ema Plaques: a plaque staff didn't approve no longer shows as "Not approved", which read like it was still waiting. A yellow bar says "Your plaque was not approved by staff. Please design another one." instead, while that day is still taking plaques.
+
 ## [5.10.0] - 2026-11-29
 
 ### Added
@@ -730,7 +741,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...HEAD
+[5.11.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.9.0...v5.10.0
 [5.9.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.1...v5.9.0
 [5.8.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.8.0...v5.8.1

@@ -2,7 +2,9 @@
  * Follows a public page's live stream while the page is open: a gil lottery's
  * (stream-gil-lottery-events) or a festival dashboard's (stream-festival-events).
  * Each `gil_lottery` event carries the lottery as the public sees it now, so it is
- * handed straight to `onLottery`; nobody is sent back to the server for it.
+ * handed straight to `onLottery`; nobody is sent back to the server for it. A
+ * festival's stream also carries `ema_plaque`, a plaque's new status once staff
+ * review it, for `onEmaPlaque`.
  *
  * A stream that reopens after a drop, or answers `resync`, may have missed events,
  * so `onMissed` reads the page again then. The first open needs no read: the page
@@ -10,11 +12,13 @@
  */
 import { onBeforeUnmount, watch } from 'vue'
 import { Feed, type TopicEvent } from '@/lib/feed'
-import type { GilLotteryPayload } from '@/api/client'
+import type { EmaPlaquePayload, GilLotteryPayload } from '@/api/client'
 
 export interface TopicFeedOptions {
   /** A lottery changed where the public can see it. */
   onLottery: (payload: GilLotteryPayload) => void
+  /** A plaque of the festival's board was reviewed, or its artist request finished or reopened. */
+  onEmaPlaque?: (payload: EmaPlaquePayload) => void
   /** Events may have been missed: read the page again. */
   onMissed?: () => void
 }
@@ -42,6 +46,7 @@ export function useTopicFeed(url: () => string | null, opts: TopicFeedOptions): 
         url: next,
         handlers: {
           gil_lottery: (e) => opts.onLottery(e.payload),
+          ema_plaque: (e) => opts.onEmaPlaque?.(e.payload),
           resync: () => opts.onMissed?.(),
           // The heartbeat: hearing it is what keeps the Feed from calling the line dead.
           ping: () => undefined,

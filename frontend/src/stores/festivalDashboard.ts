@@ -20,6 +20,7 @@ import type { HistoryState } from 'vue-router'
 import {
   api,
   unwrap,
+  type EmaPlaquePayload,
   type FestivalDashboard,
   type FestivalGilLottery,
   type FestivalGposeBooth,
@@ -601,6 +602,45 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
   }
 
   /**
+   * A plaque's new status, from the festival's stream: staff approved or rejected it,
+   * or the artist finished or reopened a request. The event names the plaque and not
+   * whose it is, so one that isn't among the visitor's own is left alone. Theirs takes
+   * the status in place - a review changes nothing else the section shows - and the
+   * visitor is told what happened.
+   */
+  function applyEmaPlaque(payload: EmaPlaquePayload): void {
+    const d = dashboard.value
+    const ema = d?.ema
+    const mine = ema?.plaques.find((p) => p.id === payload.id)
+    if (!d || !ema || !mine || mine.status === payload.status) {
+      return
+    }
+    const { status } = payload
+    const plaques = ema.plaques.map((p) =>
+      p.id === mine.id
+        ? // The upload is shown back only while it waits; the server drops it after.
+          { ...p, status, image: status === 'pending' || status === 'posting' ? p.image : '' }
+        : p,
+    )
+    // One plaque a day, a rejected one not counting: the server's rule.
+    const today = ema.currentWindowId
+    const hasPlaqueThisWindow =
+      today != null && plaques.some((p) => p.windowId === today && p.status !== 'rejected')
+    dashboard.value = { ...d, ema: { ...ema, plaques, hasPlaqueThisWindow } }
+
+    const day = mine.windowLabel
+    if (status === 'posted') {
+      ui.notify(`Your plaque for ${day} was approved and posted to Discord!`, 'success')
+    } else if (status === 'complete') {
+      ui.notify(`${ema.artistName} finished your plaque for ${day}!`, 'success')
+    } else if (status === 'rejected') {
+      const again =
+        mine.windowId != null && mine.windowId === today ? ' Please design another one.' : ''
+      ui.notify(`Your plaque for ${day} was not approved by staff.${again}`, 'info')
+    }
+  }
+
+  /**
    * A 409 from a plaque submit means the page is out of date - the visitor already
    * has a plaque for the day, or the artist's requests filled up while they typed -
    * so read it again and let the section show why.
@@ -649,5 +689,6 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     loadGoogleFonts,
     submitEmaPlaque,
     requestEmaPlaque,
+    applyEmaPlaque,
   }
 })

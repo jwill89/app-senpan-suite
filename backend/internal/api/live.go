@@ -175,9 +175,13 @@ func boardEvents() []live.Message {
 	}
 }
 
-// topicEvents are the events on a public page's stream: a festival dashboard's or a
-// gil lottery page's.
-func topicEvents() []live.Message {
+// festivalEvents are the events on a festival dashboard's stream.
+func festivalEvents() []live.Message {
+	return []live.Message{&GilLotteryEvent{}, &EmaPlaqueEvent{}, &ResyncEvent{}, &PingEvent{}}
+}
+
+// gilLotteryEvents are the events on a gil lottery page's stream.
+func gilLotteryEvents() []live.Message {
 	return []live.Message{&GilLotteryEvent{}, &ResyncEvent{}, &PingEvent{}}
 }
 
@@ -324,7 +328,7 @@ type boardStreamInput struct {
 var cardIDPattern = regexp.MustCompile(`^[A-Za-z0-9]{6}$`)
 
 func (h handlers) registerLive(api huma.API) {
-	staff, board, topic := staffEvents(), boardEvents(), topicEvents()
+	staff, board, fest, lottery := staffEvents(), boardEvents(), festivalEvents(), gilLotteryEvents()
 	sse.Register(api, huma.Operation{
 		OperationID: "stream-staff-events", Method: http.MethodGet, Path: "/events",
 		Summary: "The staff's live events",
@@ -355,13 +359,14 @@ func (h handlers) registerLive(api huma.API) {
 		OperationID: "stream-festival-events", Method: http.MethodGet, Path: "/festivals/{idOrSlug}/events",
 		Summary: "A festival dashboard's live events",
 		Description: "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public " +
-			"sees it whenever its pot, details or winner change. A festival that isn't published is not found; past " +
-			"500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening " +
-			"to resume; read the dashboard again on every open.",
+			"sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or " +
+			"the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public " +
+			"streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read " +
+			"the dashboard again on every open.",
 		Tags:        liveTags,
 		Middlewares: huma.Middlewares{h.topicFeed(api, h.festivalStreamTopic)},
 		Errors:      []int{http.StatusNotFound, http.StatusServiceUnavailable},
-	}, eventMap(topic), h.streamFestival)
+	}, eventMap(fest), h.streamFestival)
 	sse.Register(api, huma.Operation{
 		OperationID: "stream-gil-lottery-events", Method: http.MethodGet, Path: "/gil-lotteries/{id}/events",
 		Summary: "A gil lottery's live events",
@@ -372,8 +377,8 @@ func (h handlers) registerLive(api huma.API) {
 		Tags:        liveTags,
 		Middlewares: huma.Middlewares{h.topicFeed(api, h.gilLotteryStreamTopic)},
 		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
-	}, eventMap(topic), h.streamGilLottery)
-	typeEvents(api.OpenAPI().Components.Schemas, slices.Concat(staff, board, topic))
+	}, eventMap(lottery), h.streamGilLottery)
+	typeEvents(api.OpenAPI().Components.Schemas, slices.Concat(staff, board, fest, lottery))
 }
 
 // feedKey carries an opened stream from its middleware to its handler.

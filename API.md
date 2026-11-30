@@ -120,7 +120,7 @@ Streams of server-sent events replace the WebSocket: the staff's, a board's, and
 
 ### The envelope
 
-Every event is `{ id, type, gameId, at, payload }`: `id` is the event's number (also the SSE `id:`; 0, with none, for a `ping` or a `log`), `type` its name (also the SSE `event:`), `gameId` the game it belongs to or `null`, `at` an RFC 3339 time in UTC. The `payload` is the event's own. An event names what changed and the client reads it again over REST. Three kinds carry their data instead: a draw carries the number called, an event with nothing to read again carries what it reports (a log line, a reaction, who answered half-time), and `gil_lottery`, for public pages that would otherwise all read the lottery again at once, carries the lottery as the public sees it.
+Every event is `{ id, type, gameId, at, payload }`: `id` is the event's number (also the SSE `id:`; 0, with none, for a `ping` or a `log`), `type` its name (also the SSE `event:`), `gameId` the game it belongs to or `null`, `at` an RFC 3339 time in UTC. The `payload` is the event's own. An event names what changed and the client reads it again over REST. Some carry their data instead: a draw carries the number called, an event with nothing to read again carries what it reports (a log line, a reaction, who answered half-time), and the public pages' events, which would otherwise send every visitor back to the server at once, carry what changed: `gil_lottery` the lottery as the public sees it, `ema_plaque` a plaque's new status.
 
 ### Events and who hears them
 
@@ -147,6 +147,7 @@ The hub filters every event by viewer. Admins hold every permission.
 | `theme_changed` | `{ styleId }`, `null` when the site went back to the default look | everyone |
 | `tea_room_unlocked` | `{ id, name, roomNumber }` | Tea Rooms staff |
 | `gil_lottery` | `{ id, lottery }`: the lottery as `get-public-gil-lottery` answers it, `null` once nobody may see it (deleted, or out of its window) | that lottery's page and its festival's dashboard (and the one it was filed under before a save moved it), whenever its pot, details, status or confirmed winner change; a pick before it is confirmed, and an unpaid sign-up, send nothing |
+| `ema_plaque` | `{ id, status }`: a plaque's id and where it stands now, never whose it is | its festival's dashboard, when staff approve or reject a site plaque and when the artist completes or reopens a request; sending one sends nothing here |
 | `log` | `{ entry }` | admins only; lossy, never replayed |
 | `resync`, `ping` | none | every stream |
 

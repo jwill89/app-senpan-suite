@@ -12,7 +12,8 @@
  */
 import type { paths } from '@/api/schema'
 
-type StreamPath = '/events' | '/board/{id}/events' | '/gil-lotteries/{id}/events'
+type StreamPath =
+  '/events' | '/board/{id}/events' | '/festivals/{idOrSlug}/events' | '/gil-lotteries/{id}/events'
 
 type Stream<P extends StreamPath> =
   paths[P]['get']['responses'][200]['content']['text/event-stream'][number]['data']
@@ -22,11 +23,12 @@ export type StaffEvent = Stream<'/events'>
 /** An event on a board's stream (GET /api/v1/board/{id}/events). */
 export type BoardEvent = Stream<'/board/{id}/events'>
 /**
- * An event on a public page's stream: a gil lottery's (GET
- * /api/v1/gil-lotteries/{id}/events) or a festival dashboard's (GET
- * /api/v1/festivals/{idOrSlug}/events), which carry the same events.
+ * An event on a public page's stream: a festival dashboard's (GET
+ * /api/v1/festivals/{idOrSlug}/events) or a gil lottery's (GET
+ * /api/v1/gil-lotteries/{id}/events), which carries the same events less the plaques.
  */
-export type TopicEvent = Stream<'/gil-lotteries/{id}/events'>
+export type TopicEvent =
+  Stream<'/festivals/{idOrSlug}/events'> | Stream<'/gil-lotteries/{id}/events'>
 
 /** Where the stream is, for a "Live" badge. */
 export type FeedStatus = 'closed' | 'connecting' | 'open' | 'reconnecting'

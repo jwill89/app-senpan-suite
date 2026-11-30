@@ -8977,6 +8977,43 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaPlaqueEvent
+    {
+
+        /// <summary>
+        /// When it happened, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        public System.DateTimeOffset At { get; set; } = default!;
+
+        /// <summary>
+        /// The bingo game the event is about; null for an event about no game.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gameId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? GameId { get; set; } = default!;
+
+        /// <summary>
+        /// The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The plaque.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payload", Required = Newtonsoft.Json.Required.Always)]
+        public EmaPlaquePayload Payload { get; set; } = new EmaPlaquePayload();
+
+        /// <summary>
+        /// What happened: the same as the SSE event name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public EmaPlaqueEventType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class EmaPlaqueList
     {
 
@@ -8985,6 +9022,25 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("plaques", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<EmaPlaque> Plaques { get; set; } = new System.Collections.Generic.List<EmaPlaque>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaPlaquePayload
+    {
+
+        /// <summary>
+        /// The plaque's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// Where it stands now: posted or rejected once staff review a site plaque, complete once the artist finishes a request, requested again once one is reopened.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public EmaPlaquePayloadStatus Status { get; set; } = default!;
 
     }
 
@@ -17911,6 +17967,39 @@ namespace SenpanCompanion.Api
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum EmaPlaqueStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        Pending = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"posting")]
+        Posting = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"posted")]
+        Posted = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rejected")]
+        Rejected = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"requested")]
+        Requested = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"complete")]
+        Complete = 5,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EmaPlaqueEventType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ema_plaque")]
+        Ema_plaque = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EmaPlaquePayloadStatus
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
