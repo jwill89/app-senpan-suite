@@ -172,14 +172,14 @@ describe('sound preference', () => {
 })
 
 describe('secondary stamp', () => {
-  it('is off by default with its own default colour', () => {
+  it('is off by default with its own default color', () => {
     const player = usePlayerStore()
     expect(player.secondaryStampEnabled).toBe(false)
     // Distinct from the primary stamp default.
     expect(player.currentSecondaryStampBg).not.toBe(player.currentStampBg)
   })
 
-  it('persists the enabled flag and colour across a fresh store', () => {
+  it('persists the enabled flag and color across a fresh store', () => {
     const player = usePlayerStore()
     player.setSecondaryStampEnabled(true)
     player.setSecondaryStampColor('rgba(1,2,3,0.5)')

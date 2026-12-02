@@ -77,7 +77,7 @@ describe('clampFontMetrics', () => {
     expect(o).not.toBeNull()
     // Total is scaled down to the 1.25 target...
     expect(o!.ascent + o!.descent).toBeCloseTo(1.25, 5)
-    // ...while preserving the original ascent:descent ratio (centring is kept).
+    // ...while preserving the original ascent:descent ratio (centering is kept).
     expect(o!.ascent / o!.descent).toBeCloseTo(1.5 / 0.8, 5)
   })
 

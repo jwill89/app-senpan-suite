@@ -18,7 +18,7 @@ namespace SenpanCompanion.Windows;
 /// </summary>
 internal sealed class BingoCardsTab : TabBase
 {
-    // Muted grey for the "pending approval" star (vs. gold for an approved custom card).
+    // Muted gray for the "pending approval" star (vs. gold for an approved custom card).
     private static readonly Vector4 PendingColor = new(0.62f, 0.62f, 0.62f, 1f);
 
     private readonly SenpanApi api;

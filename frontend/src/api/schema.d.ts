@@ -3214,7 +3214,7 @@ export interface paths {
     put?: never
     /**
      * Collect a stamp with its password
-     * @description The stamp whose password matches. A stall that is closed, paused, outside its hours or in a closed rally, or a stamp already collected, is a 409. A password matching no stamp is a 422 and counts against ten wrong passwords from one address in ten minutes (429, with Retry-After), checked first.
+     * @description The stamp whose password matches, ignoring case. A stall that is closed, paused, outside its hours or in a closed rally, or a stamp already collected, is a 409. A password matching no stamp is a 422 and counts against ten wrong passwords from one address in ten minutes (429, with Retry-After), checked first.
      */
     post: operations['stamp-stamp-card']
     delete?: never
@@ -4227,7 +4227,7 @@ export interface components {
       url: string
     }
     Card: {
-      /** @description Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the centre is 0, the free space. */
+      /** @description Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the center is 0, the free space. */
       boardData: number[][]
       /** @description When it was made, RFC 3339 in UTC; null when no time was recorded for it. */
       createdAt: string | null
@@ -4306,7 +4306,7 @@ export interface components {
       protected: boolean
     }
     CardRequestInput: {
-      /** @description The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the centre is 0, the free space. Numbers another card has, in the same cells, are refused (409). */
+      /** @description The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the center is 0, the free space. Numbers another card has, in the same cells, are refused (409). */
       boardData: number[][]
       /** @description The id they chose: six letters or digits, stored upper-case. One another card has is refused (409). */
       cardId: string
@@ -5411,7 +5411,7 @@ export interface components {
       id: number
       /** @description The pattern's name when the game started. */
       name: string
-      /** @description Its 5x5 grid, row by row from the top: true marks a cell the win needs. The centre is the free space. */
+      /** @description Its 5x5 grid, row by row from the top: true marks a cell the win needs. The center is the free space. */
       patternData: boolean[][]
     }
     GamePreset: {
@@ -8636,7 +8636,7 @@ export interface components {
        * @description The stall of the rally's festival that holds it. With no festival it is cleared; one that isn't on the festival is dropped, and the stamp falls back to its affiliate.
        */
       occupantId?: number | null
-      /** @description The word a participant enters to collect it. An empty one can't be matched. */
+      /** @description The word a participant enters to collect it, in upper or lower case. An empty one can't be matched. */
       password: string
       /** @description Whether it is paused. */
       paused: boolean
@@ -8680,7 +8680,7 @@ export interface components {
       world: string
     }
     StampSubmitInput: {
-      /** @description The word read out at the stall. */
+      /** @description The word read out at the stall, in upper or lower case. */
       password: string
     }
     Style: {

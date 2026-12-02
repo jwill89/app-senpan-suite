@@ -92,7 +92,7 @@ const PAIRS: Pair[] = [
     fg: 'text-muted',
     bg: 'input-bg',
     label: 'Placeholder text in a field',
-    where: 'The greyed prompt inside empty inputs',
+    where: 'The grayed prompt inside empty inputs',
   },
   {
     id: 'link-panel',
@@ -202,7 +202,7 @@ const PAIRS: Pair[] = [
     fg: 'text-on-accent',
     bg: 'board-free-bg',
     label: 'FREE cell number',
-    where: 'The centre FREE cell',
+    where: 'The center FREE cell',
     large: true,
     sample: 'FREE',
   },
@@ -279,7 +279,7 @@ function relLuminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
-/** WCAG contrast ratio between two CSS colours, or null if either won't parse. */
+/** WCAG contrast ratio between two CSS colors, or null if either won't parse. */
 export function contrastRatio(fg: string, bg: string): number | null {
   const a = parseRgb(fg)
   const b = parseRgb(bg)
@@ -303,9 +303,9 @@ export interface PairResult {
   fg: string
   /** Background token name. */
   bg: string
-  /** Resolved CSS colour the foreground actually renders as. */
+  /** Resolved CSS color the foreground actually renders as. */
   fgColor: string
-  /** Resolved CSS colour the background actually renders as. */
+  /** Resolved CSS color the background actually renders as. */
   bgColor: string
   /** Glyph for the live contrast chip. */
   sample: string

@@ -416,14 +416,14 @@ onMounted(() => void logs.load())
 
 /* -- Diagnostic palette -----------------------------------------------------
    A log tailer needs severity and method to be scannable by hue, and the theme
-   tokens can't supply that: --danger/--success are dark FILL colours meant to be
+   tokens can't supply that: --danger/--success are dark FILL colors meant to be
    paired with --text-on-fill, so using them as text would be near-invisible, and
    there is no blue/violet token at all. So the hue SEEDS below stay literal, the
    way syntax highlighting does.
 
    What they must not do is assume a dark background - themes are light or dark.
    Since themes are pure token swaps with no light/dark signal in CSS, every ink is
-   anchored to `--text`: 38% of the final colour is whatever the theme guarantees
+   anchored to `--text`: 38% of the final color is whatever the theme guarantees
    is readable on this surface, and the remaining 62% carries the hue. Readable on
    any ground, still obviously red/amber/green. */
 .logs-tab {

@@ -310,7 +310,7 @@ describe("a booth's detail toolbar", () => {
     expect(wrapper.find('.booth-form-stub').exists()).toBe(true)
     expect(useGposeStore().boothForm).toMatchObject({ id: 0, title: 'Lantern Gpose (Copy)' })
 
-    // Saving or cancelling the copy lands on the list, not the original's detail.
+    // Saving or canceling the copy lands on the list, not the original's detail.
     wrapper.getComponent({ name: 'GposeBoothFormTab' }).vm.$emit('cancel')
     await flushPromises()
     expect(wrapper.find('.card-grid').exists()).toBe(true)

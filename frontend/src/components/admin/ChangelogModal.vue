@@ -2,7 +2,7 @@
 /**
  * Changelog viewer, opened from the admin sidebar version readout. A version list
  * (left) navigates a detail pane (right) that renders one release at a time with
- * proper typography - intro paragraph plus labelled change-groups (Added / Fixed /
+ * proper typography - intro paragraph plus labeled change-groups (Added / Fixed /
  * ...) as badge + bullet list. The plugin additionally gets a first-class "How to
  * install" view (Dalamud steps + the copyable repo URL), kept separate from the
  * changelog rather than mixed into it.
@@ -34,7 +34,7 @@ const selected = ref<string>(hasInstall.value ? 'install' : (entries.value[0]?.v
 const showInstall = computed(() => selected.value === 'install')
 const currentEntry = computed(() => entries.value.find((e) => e.version === selected.value) ?? null)
 
-/** Category class for a change-group label (colours the badge). */
+/** Category class for a change-group label (colors the badge). */
 function badgeClass(label: string): string {
   const key = label.trim().toLowerCase().split(/\s+/)[0] ?? ''
   const known = ['added', 'fixed', 'changed', 'security', 'removed', 'deprecated']

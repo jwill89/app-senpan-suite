@@ -2,7 +2,7 @@
 /**
  * Read-only Stamp Rally card: the fully-designed card background image with the
  * earned stamp/prize art overlaid at each slot's %-based {@link Placement} (rotated
- * about its centre). Used by the public participant view and the admin detail preview.
+ * about its center). Used by the public participant view and the admin detail preview.
  *
  * The card image is the complete design - decorative frame, the "?"/empty slot
  * placeholders, the stall labels, and any prize panel are all part of it. This

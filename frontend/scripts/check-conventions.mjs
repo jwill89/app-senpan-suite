@@ -54,7 +54,7 @@ const THIRD_PARTY = /^(vc-|ProseMirror|v3-|cm-|fa-|svg-inline)/
 // goes stale when the token behind it changes: `.text-gold` over `--highlight` would
 // lie about itself.
 const APPEARANCE =
-  /(^|-)(gold|silver|bronze|red|green|blue|yellow|amber|orange|purple|pink|grey|gray|white|black|dim|bright)(-|$)/
+  /(^|-)(gold|silver|bronze|red|green|blue|yellow|amber|orange|purple|pink|gray|white|black|dim|bright)(-|$)/
 
 // ---------------------------------------------------------------- rule 2
 // Separators. `-` joins a name to its part, `--` marks a modifier, and `is-` marks
@@ -103,7 +103,7 @@ for (const f of srcFiles) {
       if (APPEARANCE.test(cls))
         fail(
           'appearance-named class',
-          `.${cls} in ${rel(f)} - name the role or the token, not the colour`,
+          `.${cls} in ${rel(f)} - name the role or the token, not the color`,
         )
       const element = cls.indexOf('__')
       if (element !== -1 && !BEM_BLOCKS.has(cls.slice(0, element)))

@@ -98,7 +98,7 @@ async function dropBall(color: string): Promise<void> {
     vibrate(40)
   }, 380)
   await anim.finished.catch(() => {
-    // A cancelled drop (the next draw clears it above) rejects; that is not an error.
+    // A canceled drop (the next draw clears it above) rejects; that is not an error.
   })
 }
 </script>

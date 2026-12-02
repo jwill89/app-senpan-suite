@@ -25,7 +25,7 @@ namespace SenpanCompanion.Services;
 /// A single message may deliver as two or three sequential parts if it's too long for
 /// one in-game chat message.
 ///
-/// Every send - regardless of which feature enqueued it - is funnelled through one
+/// Every send - regardless of which feature enqueued it - is funneled through one
 /// global, serialized send path (<see cref="SendSpaced"/>) that spaces consecutive
 /// messages <see cref="MessageSpacingMs"/> apart, so concurrent features can't gang up
 /// and defeat the game's outgoing-chat throttle.

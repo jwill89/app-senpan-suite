@@ -339,7 +339,7 @@
   justify-content: center;
 }
 
-/* Centred max-width wrapper. Frames page content on wide viewports so it isn't
+/* Centered max-width wrapper. Frames page content on wide viewports so it isn't
    pinned hard to the left edge (admin tabs via AdminView, public pages directly).
    1200px keeps forms/tables a comfortable measure without feeling cramped. */
 .content-container {
@@ -388,7 +388,7 @@
    by construction. All use theme tokens so custom themes restyle them.
    ---------------------------------------------------------------- */
 
-/* FormField: a labelled control. Default vertical rhythm between fields
+/* FormField: a labeled control. Default vertical rhythm between fields
    (flex-row field contexts such as .home-card/.pattern-editor set their own). */
 .field {
   margin-bottom: 14px;
@@ -996,7 +996,7 @@
    A vertical run of sibling rows sharing one rhythm: a field's repeated inputs
    (the announcement's Discord buttons, a raffle's per-entry cost ladder) or a
    short read-only list of the same shape. `.stack-row` is one row - controls laid
-   out horizontally and vertically centred, each child sizing itself, so the
+   out horizontally and vertically centered, each child sizing itself, so the
    object owns only the rhythm and never a column width. Put it on a <ul> and the
    markers go too, so a list that reads as rows needn't fight `list-style`. */
 .stack {
@@ -1023,7 +1023,7 @@
 }
 
 /* -- Object: captioned figure ----------------------------------------------
-   A labelled reference screenshot: <figure class="captioned-figure"> with a
+   A labeled reference screenshot: <figure class="captioned-figure"> with a
    <figcaption> heading and one <img>. Used for the "where to go and do this"
    pictures - a stamp rally's Where to Redeem, a raffle's Where to Pay - which sit
    under the instructions they illustrate. The border keeps a screenshot with pale
@@ -1155,7 +1155,7 @@
    wrapping a single `<span class="switch-knob">`. Fills with `--accent` and
    slides the knob right when on; `:disabled` dims it. Used by the player's
    secondary-stamp toggle. (Distinct from
-   `.toggle-btn`, which is a labelled segment - this one carries no text.) */
+   `.toggle-btn`, which is a labeled segment - this one carries no text.) */
 .switch {
   position: relative;
   width: 40px;
@@ -1205,7 +1205,7 @@
 
 /* -- Object: badge ---------------------------------------------------------
    A small uppercase pill. The shared chrome lives here; the specific badge
-   classes (and a `.badge` used directly) only set colours/margins/states. */
+   classes (and a `.badge` used directly) only set colors/margins/states. */
 .badge,
 .status-badge,
 .live-badge,
@@ -1231,7 +1231,7 @@
   white-space: nowrap;
 }
 
-/* Shared badge state modifiers (colours only; chrome from `.badge`). The
+/* Shared badge state modifiers (colors only; chrome from `.badge`). The
    announcement + book-club status pills draw from this one vocabulary instead
    of per-page classes. Tints are theme-aware via color-mix so custom themes
    restyle them. */
@@ -1311,7 +1311,7 @@
 
 /* Cover/preview image - shared chrome; a size modifier sets the dimensions so
    every announcement/book-club cover matches. Pairs with `.media-empty` for the
-   no-image placeholder (which keeps its own centred flex display - base sets no
+   no-image placeholder (which keeps its own centered flex display - base sets no
    `display`, so the inline imgs and the flex placeholder both render correctly). */
 .media-cover {
   object-fit: cover;
@@ -1543,8 +1543,8 @@
 }
 
 /* Neither a danger nor a warning: a statement of something already true and in the
-   reader's favour (e.g. "we filled your name in from your last entry"). Built on
-   --highlight rather than a new semantic colour, since nothing is wrong. */
+   reader's favor (e.g. "we filled your name in from your last entry"). Built on
+   --highlight rather than a new semantic color, since nothing is wrong. */
 .form-alert-info {
   background: color-mix(in srgb, var(--highlight) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--highlight) 60%, transparent);
@@ -1711,7 +1711,7 @@
 }
 
 /* Object: highlight sub-section heading - level 3 of the heading scale. No separator
-   rule (the colour carries it) and the body face, because the display face is not
+   rule (the color carries it) and the body face, because the display face is not
    readable at this size (see base.css section 1). Uppercase + letter-spacing is what
    makes a small label read AS a label, and the explicit size keeps the `h3` and `h4`
    spellings identical, which would otherwise inherit two different browser

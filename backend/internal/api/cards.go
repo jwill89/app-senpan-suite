@@ -27,7 +27,7 @@ import (
 var cardTags = []string{"Cards"}
 
 // CardBoard is a card's numbers, row by row from the top: column B holds 1-15, I
-// 16-30, N 31-45, G 46-60 and O 61-75, and the centre is 0, the free space.
+// 16-30, N 31-45, G 46-60 and O 61-75, and the center is 0, the free space.
 type CardBoard [][]int
 
 // Schema is exactly five rows of exactly five integers from 0 to 75.
@@ -56,7 +56,7 @@ type CardSummary struct {
 // Card is a card with its numbers.
 type Card struct {
 	CardSummary
-	BoardData CardBoard `json:"boardData" doc:"Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the centre is 0, the free space."`
+	BoardData CardBoard `json:"boardData" doc:"Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the center is 0, the free space."`
 }
 
 // CardList is every card.
@@ -97,7 +97,7 @@ type CardRequestInput struct {
 	CharacterName  string    `json:"characterName" minLength:"1" maxLength:"60" pattern:"[\\p{L}\\p{N}\\p{P}\\p{S}]" patternDescription:"more than spaces" doc:"The name of the character asking for it."`
 	World          string    `json:"world" minLength:"1" maxLength:"60" pattern:"[\\p{L}\\p{N}\\p{P}\\p{S}]" patternDescription:"more than spaces" doc:"The character's home world."`
 	CardID         string    `json:"cardId" pattern:"^[A-Za-z0-9]{6}$" patternDescription:"six letters or digits" doc:"The id they chose: six letters or digits, stored upper-case. One another card has is refused (409)."`
-	BoardData      CardBoard `json:"boardData" doc:"The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the centre is 0, the free space. Numbers another card has, in the same cells, are refused (409)."`
+	BoardData      CardBoard `json:"boardData" doc:"The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the center is 0, the free space. Numbers another card has, in the same cells, are refused (409)."`
 	TurnstileToken string    `json:"turnstileToken,omitempty" maxLength:"2048" doc:"The Cloudflare Turnstile response, when the check is on (GET /config gives its site key)."`
 }
 

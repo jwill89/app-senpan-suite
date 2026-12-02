@@ -9,11 +9,3 @@
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-02-07
 reason = "Dev tooling only (ESLint through lint/web); the fix, minimatch 11.0.1, is outside ESLint's ^10.2 range."
-
-# deepmerge 4.3.1: mergeObject() can pollute the merged object's prototype. It comes with
-# Workbox's build (@rollup/plugin-node-resolve), merging our own build options; no fixed
-# version exists yet.
-[[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2027-02-07
-reason = "Build tooling only (workbox-build through @rollup/plugin-node-resolve), merging our own options; no fixed release yet."

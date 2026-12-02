@@ -475,7 +475,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A 500 whose client had already gone is not a failure of ours: the handler's
-	// queries were cancelled with the request, and the operation said so at
+	// queries were canceled with the request, and the operation said so at
 	// debug. The line still records the request, at Info and marked as canceled,
 	// so a dropped phone connection doesn't read as an outage.
 	canceled := rw.status >= 500 && r.Context().Err() != nil

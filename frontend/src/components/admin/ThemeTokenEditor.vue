@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Structured theme editor: one row per design token (a colour swatch + value
+ * Structured theme editor: one row per design token (a color swatch + value
  * field), grouped by role, with a collapsible live preview that exercises every
  * token (surfaces, text, buttons, status, the bingo board, and a modal/shadow).
  * A theme is just a set of token overrides - there is no free-form CSS - so this
@@ -37,12 +37,12 @@ function setToken(name: string, value: string): void {
   emit('update:modelValue', { ...props.modelValue, [name]: value })
 }
 
-/** Parses any CSS colour (hex, rgb/rgba, modern slash form, named) to RGBA via
+/** Parses any CSS color (hex, rgb/rgba, modern slash form, named) to RGBA via
  *  the browser, so the swatch + opacity slider can read existing values in any
  *  format an admin may have saved.
  *
  *  Memoized by input string: `swatchHex` runs this per token in the template, so
- *  without a cache each re-render (every keystroke/colour-drag) would force ~one
+ *  without a cache each re-render (every keystroke/color-drag) would force ~one
  *  layout reflow per token. Re-renders reuse the same value strings, so the cache
  *  makes them free; only a newly-typed value touches the DOM. */
 const colorCache = new Map<string, Rgba>()
@@ -67,23 +67,23 @@ function parseColor(input: string): Rgba {
   return result
 }
 
-/** Opaque #rrggbb of a solid token's value, for its native colour input. */
+/** Opaque #rrggbb of a solid token's value, for its native color input. */
 function swatchHex(t: ThemeTokenMeta): string {
   return toHex(parseColor(valueOf(t)))
 }
 
-// Alpha tokens (modal backdrop, shadow, glow) need a colour picker with an alpha
+// Alpha tokens (modal backdrop, shadow, glow) need a color picker with an alpha
 // channel. The native <input type="color" alpha> is too new to rely on (Firefox
 // / older mobile lack it), so they open the cross-browser Chrome picker instead.
 const pickerToken = ref<ThemeTokenMeta | null>(null)
 
-/** Seed value for the Chrome picker: 8-digit #rrggbbaa carries colour + alpha. */
+/** Seed value for the Chrome picker: 8-digit #rrggbbaa carries color + alpha. */
 function pickerSeed(t: ThemeTokenMeta): string {
   return toHex8(parseColor(valueOf(t)))
 }
 
 /** Apply a Chrome-picker change, storing modern rgb(r g b / a%) (the picker
- *  emits a legacy rgba() string, which we normalise). */
+ *  emits a legacy rgba() string, which we normalize). */
 function onPickerChange(t: ThemeTokenMeta | null, payload: { rgba: string }): void {
   if (t) {
     setToken(t.name, toRgb(parseColor(payload.rgba)))
@@ -104,7 +104,7 @@ const showReport = ref(false)
 /** When true, the report lists every check, not just the problems. */
 const showAllChecks = ref(false)
 /** Live audit of the edited theme (tokens merged over the defaults). Recomputes
- *  on every token edit, so the verdict + findings update as colours change. */
+ *  on every token edit, so the verdict + findings update as colors change. */
 const report = computed(() => auditTheme(withTokenDefaults(props.modelValue)))
 const verdictLabel = computed(() =>
   report.value.level === 'AAA' ? 'WCAG AAA' : report.value.level === 'AA' ? 'WCAG AA' : 'Below AA',
@@ -149,7 +149,7 @@ async function revealInPreview(id: string): Promise<void> {
         />
         <span>Live preview</span>
         <span class="token-preview-hint"
-          >- hover the buttons &amp; board cells to see hover colours</span
+          >- hover the buttons &amp; board cells to see hover colors</span
         >
       </button>
 
@@ -449,7 +449,7 @@ async function revealInPreview(id: string): Promise<void> {
 
         <p class="wcag-count">
           {{ report.passes.length }} of {{ report.results.length }} pairings meet AAA - updates live
-          as you edit colours.
+          as you edit colors.
         </p>
       </div>
     </div>
@@ -468,7 +468,7 @@ async function revealInPreview(id: string): Promise<void> {
               type="color"
               class="token-row-color"
               :value="swatchHex(t)"
-              :aria-label="`${t.label} colour`"
+              :aria-label="`${t.label} color`"
               @input="setToken(t.name, ($event.target as HTMLInputElement).value)"
             />
             <button
@@ -476,7 +476,7 @@ async function revealInPreview(id: string): Promise<void> {
               type="button"
               class="token-row-color token-row-color--btn"
               :style="{ background: valueOf(t) }"
-              :aria-label="`Choose ${t.label} colour and opacity`"
+              :aria-label="`Choose ${t.label} color and opacity`"
               @click="pickerToken = t"
             />
             <input
@@ -494,11 +494,11 @@ async function revealInPreview(id: string): Promise<void> {
       </div>
     </div>
 
-    <!-- Alpha-token colour picker (cross-browser alpha via the Chrome picker). -->
+    <!-- Alpha-token color picker (cross-browser alpha via the Chrome picker). -->
     <ModalOverlay
       v-if="pickerToken"
       centered
-      aria-label="Theme colour picker"
+      aria-label="Theme color picker"
       :box-style="{ maxWidth: '340px' }"
       @close="pickerToken = null"
     >
@@ -551,15 +551,15 @@ async function revealInPreview(id: string): Promise<void> {
   align-items: start;
 }
 
-/* Containment only. Everything below sets GEOMETRY - never colour. The preview
+/* Containment only. Everything below sets GEOMETRY - never color. The preview
    is built from the app's own objects (.admin-panel, .btn-*, .badge, .bingo-board,
    .called-numbers, .modal-overlay__box) so what an editor sees IS what the app renders;
-   re-declaring a colour here would build a replica that drifts from the app.
+   re-declaring a color here would build a replica that drifts from the app.
    The stage's `color` is the one exception and is load-bearing: an inherited
-   colour is an already-resolved value, so a bare <p> inheriting from the real
+   color is an already-resolved value, so a bare <p> inheriting from the real
    <body> would paint the SAVED theme's --text. Declared here it resolves against
    the stage's own inline custom properties (previewStyle) and every descendant -
-   including .subpanel and .modal-overlay__box, which declare no colour - inherits the
+   including .subpanel and .modal-overlay__box, which declare no color - inherits the
    EDITED token. */
 .theme-preview-panel {
   padding: 14px;
@@ -675,7 +675,7 @@ async function revealInPreview(id: string): Promise<void> {
   flex: 0 0 auto;
 }
 
-/* Alpha-token swatch button: the chosen colour (incl. transparency) fills it. */
+/* Alpha-token swatch button: the chosen color (incl. transparency) fills it. */
 .token-row-color--btn {
   padding: 0;
 }

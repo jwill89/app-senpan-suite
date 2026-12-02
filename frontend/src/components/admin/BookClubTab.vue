@@ -55,7 +55,7 @@ async function submitWebhook(): Promise<void> {
 }
 
 /** Hidden <input type="file"> behind the cover Upload button. A bare file input
- *  renders the browser's own grey "Choose File" control, which cannot be themed
+ *  renders the browser's own gray "Choose File" control, which cannot be themed
  *  (only ::file-selector-button can, and not consistently) - so every upload in
  *  the app hides the input and triggers it from a real button instead. */
 const coverInput = useTemplateRef<HTMLInputElement>('coverInput')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Editable 5x5 bingo card grid for the public Personal Card Requests page. Each
- * column accepts only its own number range (B 1-15 ... O 61-75); the centre cell is
+ * column accepts only its own number range (B 1-15 ... O 61-75); the center cell is
  * the fixed FREE space. Out-of-range or duplicated cells are highlighted so the
  * player can see exactly what to fix. "Generate Random" fills a valid random card
  * (still fully editable afterwards). v-model is the 5x5 number grid (0 = blank/FREE).
@@ -32,7 +32,7 @@ function isFree(row: number, col: number): boolean {
 }
 
 // Cells that are out of their column range or duplicated within the column, so the
-// grid can flag exactly what needs fixing. Blanks (0) and the FREE centre are skipped.
+// grid can flag exactly what needs fixing. Blanks (0) and the FREE center are skipped.
 const invalidCells = computed(() => {
   const bad = new Set<string>()
   for (let col = 0; col < 5; col++) {
@@ -103,8 +103,8 @@ const invalidCells = computed(() => {
 </template>
 
 <style scoped>
-/* Centre the whole editor: the grids centre via margin-auto, and text-align
-   centres the inline "Generate Random" button under them. */
+/* Center the whole editor: the grids center via margin-auto, and text-align
+   centers the inline "Generate Random" button under them. */
 .bingo-card-editor {
   text-align: center;
 }

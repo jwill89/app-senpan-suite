@@ -37,7 +37,7 @@ import { withLoading } from '@/lib/withLoading'
 import { useUiStore } from './ui'
 
 /**
- * A fresh placement for a new stall: centred, modest size, no rotation. A CIRCLE
+ * A fresh placement for a new stall: centered, modest size, no rotation. A CIRCLE
  * starts narrower because its height follows its width on screen (see
  * `stallStyle`), so an 8%-wide disc on a wide floor plan is already about as tall
  * as a 13%-tall rectangle - at the rectangle's 14% it would dominate the map.
@@ -79,7 +79,7 @@ function blankStall(type: StallType): FestivalStallForm {
     // literal wouldn't.
     color: '',
     // Also empty: the selection halo falls back to the app's highlight until an
-    // admin picks a colour that reads against this pitch's fill.
+    // admin picks a color that reads against this pitch's fill.
     selectionColor: '',
     // Empty means white, which reads on most fills; an admin picks another where
     // it does not.
@@ -191,7 +191,7 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
 
   // -- Admin: form ----------------------------------------------------------
   function newMapForm(): void {
-    // A brand-new map has nothing behind it, so nothing stays selected: cancelling
+    // A brand-new map has nothing behind it, so nothing stays selected: canceling
     // it must fall back to the list rather than to whichever map was last open.
     selectedMap.value = null
     mapForm.value = {
@@ -324,7 +324,7 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
 
   /**
    * Removes one occupant from a pitch. The last one is kept: a pitch with nobody
-   * in it is a coloured box the server drops on save, so the form never lets you
+   * in it is a colored box the server drops on save, so the form never lets you
    * arrive there by accident.
    */
   function removeOccupant(stallIndex: number, occupantIndex: number): void {

@@ -18,7 +18,7 @@ export const HALFTIME_RATIO = 35 / 75
 
 /**
  * Counts the active bingo columns for a set of patterns - a column is active if
- * any pattern requires a non-FREE cell in it (the FREE centre never needs a
+ * any pattern requires a non-FREE cell in it (the FREE center never needs a
  * draw). With no marked cells (or no patterns) all five columns are active, so
  * the game can still draw. Mirrors the backend `bingo.PatternColumns`.
  */

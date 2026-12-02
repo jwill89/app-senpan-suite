@@ -48,7 +48,7 @@ const DEFAULT_STAMP_COLOR = 'rgba(229,49,112,0.55)'
 const DEFAULT_SECONDARY_STAMP_COLOR = 'rgba(56,128,255,0.55)'
 
 /**
- * Resolves the persisted stamp colour: a full CSS color string, or a preset id
+ * Resolves the persisted stamp color: a full CSS color string, or a preset id
  * (e.g. `"pink"`) that maps to the matching preset value.
  */
 function resolveStoredColor(stored: string | null): string {
@@ -119,8 +119,8 @@ export const usePlayerStore = defineStore('player', () => {
   const customStampImage = ref<string | null>(localStorage.getItem('bingo_custom_stamp'))
 
   /**
-   * Optional secondary stamp: a plain coloured circle (no emoji/custom image)
-   * with its own colour. When enabled, it auto-marks cells that are NOT part of
+   * Optional secondary stamp: a plain colored circle (no emoji/custom image)
+   * with its own color. When enabled, it auto-marks cells that are NOT part of
    * any active win pattern, while the primary stamp marks the pattern cells -
    * giving players an at-a-glance view of which cells matter for the win. Shares
    * the single `stampOpacity` slider. Off by default.
@@ -211,7 +211,7 @@ export const usePlayerStore = defineStore('player', () => {
     opacity: stampOpacity.value,
   }))
 
-  /** Background tint of the secondary stamp (its own colour, shared opacity). */
+  /** Background tint of the secondary stamp (its own color, shared opacity). */
   const currentSecondaryStampBg = computed(
     () => secondaryStampColor.value || DEFAULT_SECONDARY_STAMP_COLOR,
   )
@@ -505,7 +505,7 @@ export const usePlayerStore = defineStore('player', () => {
     localStorage.setItem('bingo_secondary_stamp_enabled', on ? '1' : '0')
   }
 
-  /** Sets the secondary stamp colour (full CSS color string) and persists it. */
+  /** Sets the secondary stamp color (full CSS color string) and persists it. */
   function setSecondaryStampColor(value: string): void {
     secondaryStampColor.value = value
     localStorage.setItem('bingo_secondary_stamp_color', value)

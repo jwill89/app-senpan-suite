@@ -37,7 +37,7 @@ import { stampTypeForStall } from '@/lib/festivalmap'
 import { withLoading } from '@/lib/withLoading'
 import { useUiStore } from './ui'
 
-/** A fresh placement for a new stamp/prize: centred, modest size, no rotation. */
+/** A fresh placement for a new stamp/prize: centered, modest size, no rotation. */
 function defaultPlacement(): Placement {
   return { x: 42, y: 42, width: 16, height: 16, rotation: 0 }
 }
@@ -58,7 +58,7 @@ function blankStamp(type: StampType): StampRallyStampForm {
 }
 
 function blankPrize(): StampRallyPrizeForm {
-  return { id: 0, name: '', image: '', placement: defaultPlacement(), requiresAllStamps: false }
+  return { name: '', image: '', placement: defaultPlacement(), requiresAllStamps: false }
 }
 
 /**
@@ -394,7 +394,6 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         paused: s.paused,
       })),
       prizes: r.prizes.map((p) => ({
-        id: p.id,
         name: p.name,
         image: p.image,
         placement: { ...p.placement },
@@ -438,9 +437,6 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       stamp.activeFrom = ''
       stamp.activeTo = ''
       stamp.paused = false
-    }
-    for (const prize of f.prizes) {
-      prize.id = 0
     }
     return true
   }

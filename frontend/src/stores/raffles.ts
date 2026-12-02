@@ -50,7 +50,7 @@ export interface RaffleForm extends Omit<RaffleInput, 'availableFrom' | 'availab
  * never disagree.
  *
  * The public `GET /api/v1/raffles` already applies the same window for normal
- * visitors, so this is a second line of defence for the two cases the list
+ * visitors, so this is a second line of defense for the two cases the list
  * can't cover: a raffle reached by a direct link to its detail page, and an
  * admin browsing the public pages (the list returns every raffle to staff). A
  * raffle keeps its `open` status outside its window, so checking `status` alone
@@ -155,7 +155,7 @@ const LADDER_LABEL_LIMIT = 4
  * player sees what a second and third entry actually cost. Empty when the raffle
  * charges nothing.
  *
- * A long ladder is summarised instead of spelled out - this lands in a card and
+ * A long ladder is summarized instead of spelled out - this lands in a card and
  * in an admin badge, and a raffle may carry up to 100 rungs, which would run off
  * the tile. The full ladder is always on the raffle's own page.
  */
@@ -624,7 +624,7 @@ export const useRafflesStore = defineStore('raffles', () => {
    * `numEntries` can be out of range or non-integer (typed value, stepper, or a
    * cleared field), so both the live cost preview and the submitted request go
    * through this - the displayed total can never disagree with what's sent, and
-   * the server's own bound is never the first line of defence.
+   * the server's own bound is never the first line of defense.
    */
   function clampedEntries(): number {
     if (!selectedRaffle.value) {

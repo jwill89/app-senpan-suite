@@ -169,7 +169,7 @@ func run() error {
 	// COPY OF THE LIVE DATABASE, whose announcement types, book clubs, affiliates and
 	// tea rooms all carry real webhook URLs - so without one of these, simply starting
 	// the process lets the announcement scheduler post to production channels. Both
-	// are off unless asked for, so production behaviour is unchanged; both are logged
+	// are off unless asked for, so production behavior is unchanged; both are logged
 	// loudly at startup, because "did that actually post?" must never be a guess.
 	hookOverride := *webhookOverride
 	if hookOverride == "" {
@@ -225,7 +225,7 @@ func run() error {
 	}()
 
 	// Automatic bingo-draw scheduler: draws a number on the admin-chosen interval
-	// while a game has "auto" switched on. Shares the shutdown-cancelled context so
+	// while a game has "auto" switched on. Shares the shutdown-canceled context so
 	// it stops drawing before the database closes.
 	autoDone := make(chan struct{})
 	go func() {

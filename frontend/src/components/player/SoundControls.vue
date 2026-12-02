@@ -27,7 +27,7 @@ function selectMode(mode: SoundMode): void {
   }
 }
 
-/** Gold-fill length ending at the thumb centre (thumb is 16px on the track). */
+/** Gold-fill length ending at the thumb center (thumb is 16px on the track). */
 const fillPct = computed(() => `calc((100% - 16px) * ${player.soundVolume} + 8px)`)
 
 function onVolume(e: Event): void {

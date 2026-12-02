@@ -378,7 +378,7 @@ watch(
   padding: 16px 18px;
 }
 
-/* The shared .section-heading object sets colour + bottom margin; just clear the
+/* The shared .section-heading object sets color + bottom margin; just clear the
    default heading top margin so it sits flush with the card top. */
 .settings-section > .section-heading {
   margin-top: 0;

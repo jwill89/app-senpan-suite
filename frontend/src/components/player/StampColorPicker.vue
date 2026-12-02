@@ -3,7 +3,7 @@
  * Stamp color picker - a single swatch button that opens a modal color picker.
  *
  * The modal hosts the Chrome picker (`@ckpack/vue-color`) so the player can dial
- * in any colour via the spectrum/hue interface, a HEX field, *and* an alpha
+ * in any color via the spectrum/hue interface, a HEX field, *and* an alpha
  * channel. The picked value is stored as a full CSS `rgba()` string (including
  * its alpha) and used directly as the stamp tint.
  *
@@ -21,10 +21,10 @@ const player = usePlayerStore()
 
 const open = ref(false)
 
-/** The picker's current value - bound to the live stamp colour. */
+/** The picker's current value - bound to the live stamp color. */
 const pickerValue = computed(() => player.stampColor)
 
-/** Persists the chosen colour as a full CSS rgba() string (alpha included). */
+/** Persists the chosen color as a full CSS rgba() string (alpha included). */
 function onColorChange(c: { rgba: string }): void {
   player.setStampColor(c.rgba)
 }

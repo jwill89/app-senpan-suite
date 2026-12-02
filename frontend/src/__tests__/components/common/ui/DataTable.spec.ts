@@ -100,7 +100,7 @@ describe('DataTable', () => {
     expect(view.total).toBe(1)
   })
 
-  it('honours a custom filterFn over the default all-column match', () => {
+  it('honors a custom filterFn over the default all-column match', () => {
     const wrapper = mount(DataTable, {
       props: {
         columns,

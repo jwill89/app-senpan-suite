@@ -43,7 +43,7 @@ func (s *Server) teaRoomPreflight(w http.ResponseWriter, r *http.Request) {
 const teaRoomLockSchedulerInterval = 15 * time.Second
 
 // RunTeaRoomLockScheduler lifts tea-room locks whose set expiry has passed, until
-// ctx is cancelled. Safe to call in a goroutine.
+// ctx is canceled. Safe to call in a goroutine.
 func (s *Server) RunTeaRoomLockScheduler(ctx context.Context) {
 	runScheduler(ctx, "tea-room-locks", teaRoomLockSchedulerInterval, func() { s.expireDueTeaRoomLocks(ctx) })
 }

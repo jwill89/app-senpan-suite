@@ -7920,7 +7920,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the centre is 0, the free space.
+        /// Its numbers, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, and the center is 0, the free space.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("boardData", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<int>> BoardData { get; set; } = new System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<int>>();
@@ -8096,7 +8096,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the centre is 0, the free space. Numbers another card has, in the same cells, are refused (409).
+        /// The numbers they chose, row by row from the top: column B holds 1-15, I 16-30, N 31-45, G 46-60 and O 61-75, none twice in a column, and the center is 0, the free space. Numbers another card has, in the same cells, are refused (409).
         /// </summary>
         [Newtonsoft.Json.JsonProperty("boardData", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<int>> BoardData { get; set; } = new System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<int>>();
@@ -10468,7 +10468,7 @@ namespace SenpanCompanion.Api
         public string Name { get; set; } = default!;
 
         /// <summary>
-        /// Its 5x5 grid, row by row from the top: true marks a cell the win needs. The centre is the free space.
+        /// Its 5x5 grid, row by row from the top: true marks a cell the win needs. The center is the free space.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("patternData", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<bool>> PatternData { get; set; } = new System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<bool>>();
@@ -16810,7 +16810,7 @@ namespace SenpanCompanion.Api
         public long? OccupantId { get; set; } = default!;
 
         /// <summary>
-        /// The word a participant enters to collect it. An empty one can't be matched.
+        /// The word a participant enters to collect it, in upper or lower case. An empty one can't be matched.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Always)]
         public string Password { get; set; } = default!;
@@ -16925,7 +16925,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// The word read out at the stall.
+        /// The word read out at the stall, in upper or lower case.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Always)]
         public string Password { get; set; } = default!;

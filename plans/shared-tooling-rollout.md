@@ -22,7 +22,7 @@ Decided 2026-11-07, where the projects' own docs disagreed (55 questions, now ru
 
 - **Accessibility:** the target is WCAG 2.2 AAA, as Kindred Nights, Home Library and Senpan's themes already state it, falling back to AA only where AAA can't be met, with each such place a dated line in the project's decision log. axe in the end-to-end suites enforces the AA floor; AAA contrast is held by each project's own contrast test. (Corrected 2026-11-07: v2.1.0's guide named AA as the target.)
 
-- **Interface:** layout with Tailwind or with a stylesheet of object classes is each project's choice. Tints use `color-mix()`; CSS never names `black` or `white`. Each animation honours reduced motion itself. Touch targets are at least 44 by 44 px. A new record is made in a dialog. A service worker never caches an API answer; it may cache content-hashed files and thumbnails, and only an installable app precaches its shell (revised the same day, for the Gallery's thumbnails and Senpan's installable app). A list's state lives in the URL, with identity in the path. A dropped live feed shows a banner. A wide table may scroll inside its panel.
+- **Interface:** layout with Tailwind or with a stylesheet of object classes is each project's choice. Tints use `color-mix()`; CSS never names `black` or `white`. Each animation honors reduced motion itself. Touch targets are at least 44 by 44 px. A new record is made in a dialog. A service worker never caches an API answer; it may cache content-hashed files and thumbnails, and only an installable app precaches its shell (revised the same day, for the Gallery's thumbnails and Senpan's installable app). A list's state lives in the URL, with identity in the path. A dropped live feed shows a banner. A wide table may scroll inside its panel.
 
 ## Project by project
 
@@ -87,7 +87,7 @@ Do what's urgent first, settle the decisions, build the tooling, and only then m
 
 3. **Gather the standards into `standards/` in this repo** (github.com/jwill89/shared-tooling, public). Claude Code sorts each rule as shared, project-only or conflicting and brings you the conflicts. It comes after the rollouts of Senpan, Marxbot and TarotGen.io (decided 2026-11-06), which take their CLAUDE.md pointer then.
    - Where a decision changes how an existing project works, the change is that project's own follow-up:
-     - **Senpan**, with its move to huma: the backend reorganised from layers (`server` handlers, `bingo`, `store`, `model`) into domain packages with thin handlers, `server` alone being 97 files; RFC 9457 errors, 422 for validation, camelCase JSON, openapi-typescript in place of tygo, goose (with `user_version`) in place of its own migration blocks, a write pool and a read pool, the front end embedded in the binary, one app version, Vitest specs in `src/__tests__/` with the config in `vite.config.ts`, and the shared `vue/no-static-inline-styles` rule back on.
+     - **Senpan**, with its move to huma: the backend reorganized from layers (`server` handlers, `bingo`, `store`, `model`) into domain packages with thin handlers, `server` alone being 97 files; RFC 9457 errors, 422 for validation, camelCase JSON, openapi-typescript in place of tygo, goose (with `user_version`) in place of its own migration blocks, a write pool and a read pool, the front end embedded in the binary, one app version, Vitest specs in `src/__tests__/` with the config in `vite.config.ts`, and the shared `vue/no-static-inline-styles` rule back on.
 
 <!-- -->
 

@@ -3,14 +3,14 @@
  * Thin wrapper around the `@ckpack/vue-color` Chrome picker: lazy-loads it (so
  * its weight only lands when a picker actually opens), applies the shared
  * `.color-picker` theme skin (admin.css), and normalizes the change payload to a
- * CSS `rgba()` string plus a `#rrggbb(aa)` hex. Used by the stamp-colour modal
+ * CSS `rgba()` string plus a `#rrggbb(aa)` hex. Used by the stamp-color modal
  * (StampColorPicker), the theme editor's alpha tokens and the Ema designer's
  * brush.
  */
 import { defineAsyncComponent } from 'vue'
 
 defineProps<{
-  /** Seed colour bound into the picker (hex or rgba). */
+  /** Seed color bound into the picker (hex or rgba). */
   value: string
 }>()
 

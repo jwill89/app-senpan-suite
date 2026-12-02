@@ -372,7 +372,7 @@ onBeforeUnmount(() => {
 
           <!-- Collapsible per-feature settings: auto-draw, "It's Yoever", and the
                winner-sound alert. Collapsed by default so the primary controls stay
-               front-and-centre. -->
+               front-and-center. -->
           <details class="game-settings">
             <summary class="game-settings-summary">
               <font-awesome-icon :icon="['fad', 'gear']" class="game-settings-icon" />
@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
 }
 
 /* -- Collapsible per-feature settings (native <details>) ---------------------
-   Holds the auto-draw, "It's Yoever", and winner-sound controls in labelled
+   Holds the auto-draw, "It's Yoever", and winner-sound controls in labeled
    sections; collapsed by default so the primary controls stay prominent. */
 .game-settings {
   max-width: 720px;

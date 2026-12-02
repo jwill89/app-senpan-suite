@@ -53,8 +53,8 @@
 }
 
 /* Form fields (FormField) carry their own label + spacing; left-align them
-   within the otherwise centred login/register box so labels sit above their
-   inputs rather than centred. */
+   within the otherwise centered login/register box so labels sit above their
+   inputs rather than centered. */
 .admin-login .login-form {
   text-align: left;
   margin-bottom: 4px;
@@ -68,9 +68,9 @@
   margin-top: 4px;
 }
 
-/* Inline error message (wrong password, etc.). --danger is a FILL colour, so the
+/* Inline error message (wrong password, etc.). --danger is a FILL color, so the
    signal rides on a tint plus a leading edge and the text stays --text; as a bare
-   text colour it scores 1.80:1 (see tokens.css). */
+   text color it scores 1.80:1 (see tokens.css). */
 .error-msg {
   margin-top: 8px;
   padding: 6px 10px;
@@ -181,7 +181,7 @@
   overflow-y: auto;
 }
 
-/* Centred max-width wrapper inside the content column (the `.content-container`
+/* Centered max-width wrapper inside the content column (the `.content-container`
    companion) - keeps admin tabs a comfortable measure on wide monitors. */
 .admin-content-inner {
   width: 100%;
@@ -775,7 +775,7 @@
   white-space: nowrap;
 }
 
-/* "Active" badge on the currently applied theme - `.badge` object chrome + colours. */
+/* "Active" badge on the currently applied theme - `.badge` object chrome + colors. */
 .style-active-badge {
   background: var(--success);
   color: var(--text-on-fill);
@@ -872,7 +872,7 @@
   gap: 16px;
 }
 
-/* Public raffle list: centre the cards so a single/few raffles sit in the middle
+/* Public raffle list: center the cards so a single/few raffles sit in the middle
    of the page rather than marooned in the top-left corner. */
 .card-grid--center {
   justify-content: center;
@@ -892,7 +892,7 @@
   overflow: hidden;
 }
 
-/* Hover: border colour + the 2px nudge carry the feedback (no drop shadow). */
+/* Hover: border color + the 2px nudge carry the feedback (no drop shadow). */
 .media-card:hover {
   border-color: var(--accent-2);
   transform: translateY(-2px);

@@ -6,14 +6,14 @@
  * native `accent-color` slider, whose thumb is inset from the track ends - that
  * inset makes 0% / 100% look reachable "past" the visible track. Here the thumb
  * travels flush to both edges, and `--fill` positions the highlight fill to end at
- * the thumb centre (accounting for the 16px thumb width) so the two stay aligned.
+ * the thumb center (accounting for the 16px thumb width) so the two stay aligned.
  */
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 
 const player = usePlayerStore()
 
-/** Gold-fill length ending at the thumb centre (thumb is 16px on the track). */
+/** Gold-fill length ending at the thumb center (thumb is 16px on the track). */
 const fillPct = computed(() => `calc((100% - 16px) * ${player.stampOpacity} + 8px)`)
 
 function onInput(e: Event): void {

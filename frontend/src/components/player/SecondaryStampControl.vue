@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * Secondary-stamp control: an on/off toggle for an optional second stamp (a plain
- * coloured circle, no emoji/image) plus its own colour picker. When enabled, the
+ * colored circle, no emoji/image) plus its own color picker. When enabled, the
  * secondary stamp auto-marks board cells that are NOT part of a win pattern,
  * while the primary stamp marks the pattern cells. It shares the single opacity
- * slider. The toggle + colour swatch fill the row like the Stamp/Color row above;
- * the colour picker mirrors the primary StampColorPicker (Chrome picker + alpha in
- * a modal, quick-pick presets), bound to the secondary colour.
+ * slider. The toggle + color swatch fill the row like the Stamp/Color row above;
+ * the color picker mirrors the primary StampColorPicker (Chrome picker + alpha in
+ * a modal, quick-pick presets), bound to the secondary color.
  */
 import { computed, ref } from 'vue'
 import ModalOverlay from '@/components/common/ModalOverlay.vue'
@@ -17,7 +17,7 @@ const player = usePlayerStore()
 
 const open = ref(false)
 
-/** The picker's current value - bound to the live secondary stamp colour. */
+/** The picker's current value - bound to the live secondary stamp color. */
 const pickerValue = computed(() => player.secondaryStampColor)
 
 function onColorChange(c: { rgba: string }): void {
@@ -35,7 +35,7 @@ function onColorChange(c: { rgba: string }): void {
         role="switch"
         :class="{ 'is-on': player.secondaryStampEnabled }"
         :aria-checked="player.secondaryStampEnabled"
-        title="Mark cells outside the win pattern with a second colour"
+        title="Mark cells outside the win pattern with a second color"
         @click="player.setSecondaryStampEnabled(!player.secondaryStampEnabled)"
       >
         <span class="switch-knob"></span>
@@ -68,7 +68,7 @@ function onColorChange(c: { rgba: string }): void {
     >
       <h3 class="mb-8"><font-awesome-icon :icon="['fad', 'palette']" /> Secondary Stamp Color</h3>
       <p class="text-muted mb-16 color-picker-help">
-        The colour used on cells that aren't part of a winning pattern.
+        The color used on cells that aren't part of a winning pattern.
       </p>
 
       <ColorPicker :value="pickerValue" @change="onColorChange" />

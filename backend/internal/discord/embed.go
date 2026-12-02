@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// AccentColor is the brand accent (pink), an embed's colour unless it sets its own.
+// AccentColor is the brand accent (pink), an embed's color unless it sets its own.
 const AccentColor = 0xE53170
 
 // Discord's per-field length caps; TruncateRunes enforces them so callers can pass
@@ -196,7 +196,7 @@ type EmbedBuilder struct {
 	dropped bool
 }
 
-// NewEmbed starts a builder with the brand accent colour.
+// NewEmbed starts a builder with the brand accent color.
 func NewEmbed() *EmbedBuilder {
 	return &EmbedBuilder{embed: Embed{Color: AccentColor}}
 }
@@ -213,7 +213,7 @@ func (b *EmbedBuilder) Description(s string) *EmbedBuilder {
 	return b
 }
 
-// ColorHex sets the colour from "#rrggbb" or "rrggbb", the brand accent when empty
+// ColorHex sets the color from "#rrggbb" or "rrggbb", the brand accent when empty
 // or invalid.
 func (b *EmbedBuilder) ColorHex(hex string) *EmbedBuilder {
 	b.embed.Color = ColorFromHex(hex, AccentColor)
@@ -291,7 +291,7 @@ func (b *EmbedBuilder) Build() Embed {
 	return b.embed
 }
 
-// ColorFromHex parses "#rrggbb" or "rrggbb" into Discord's integer colour, def when
+// ColorFromHex parses "#rrggbb" or "rrggbb" into Discord's integer color, def when
 // the input is empty or not a 24-bit hex.
 func ColorFromHex(hex string, def int) int {
 	hex = strings.TrimPrefix(strings.TrimSpace(hex), "#")

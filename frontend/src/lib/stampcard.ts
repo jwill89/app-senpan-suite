@@ -10,7 +10,7 @@ import type { CSSProperties } from 'vue'
 import type { StampType } from '@/types/api'
 import type { Placement } from '@/api/client'
 
-/** Absolute-position style for an item at the given placement (rotated about its centre). */
+/** Absolute-position style for an item at the given placement (rotated about its center). */
 export function placementStyle(p: Placement): CSSProperties {
   return {
     left: `${p.x}%`,

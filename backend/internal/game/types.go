@@ -37,7 +37,7 @@ type Game struct {
 type GamePattern struct {
 	ID          int64  `json:"id" doc:"The pattern's id when the game started; it may have been deleted since."`
 	Name        string `json:"name" doc:"The pattern's name when the game started."`
-	PatternData Grid   `json:"patternData" doc:"Its 5x5 grid, row by row from the top: true marks a cell the win needs. The centre is the free space."`
+	PatternData Grid   `json:"patternData" doc:"Its 5x5 grid, row by row from the top: true marks a cell the win needs. The center is the free space."`
 }
 
 // Grid is a pattern's 5x5 grid, row by row from the top.

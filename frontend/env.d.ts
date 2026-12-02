@@ -15,7 +15,7 @@ declare module 'vue3-emoji-picker/css'
 // The parsed CHANGELOG.md files, provided at build/dev time by config/changelog-plugin.ts
 // (registered in vite.config.ts, which the specs use too). Read them via lib/changelog.ts.
 declare module 'virtual:changelog' {
-  /** One labelled change-group (Added / Fixed / ...); `body` is its bullet markdown. */
+  /** One labeled change-group (Added / Fixed / ...); `body` is its bullet markdown. */
   export interface ChangelogGroup {
     label: string
     body: string

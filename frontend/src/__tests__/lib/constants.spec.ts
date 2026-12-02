@@ -110,7 +110,7 @@ describe('patternColumns', () => {
     ])
   })
 
-  it('ignores the FREE centre - a free-only pattern is treated as all-active', () => {
+  it('ignores the FREE center - a free-only pattern is treated as all-active', () => {
     const freeOnly = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => false))
     freeOnly[2]![2] = true
     expect(patternColumns([{ patternData: freeOnly }])).toEqual([true, true, true, true, true])
@@ -142,7 +142,7 @@ describe('bingo card helpers', () => {
     expect(b.every((r) => r.length === 5 && r.every((n) => n === 0))).toBe(true)
   })
 
-  it('randomBoard produces a valid card with a FREE centre and in-range distinct columns', () => {
+  it('randomBoard produces a valid card with a FREE center and in-range distinct columns', () => {
     for (let i = 0; i < 20; i++) {
       const b = randomBoard()
       expect(b[2]![2]).toBe(0)
@@ -158,7 +158,7 @@ describe('bingo card helpers', () => {
     expect(validateBoard([[1, 2, 3]])).toMatch(/5x5/)
   })
 
-  it('validateBoard requires the FREE centre', () => {
+  it('validateBoard requires the FREE center', () => {
     const b = validBoard()
     b[2]![2] = 33
     expect(validateBoard(b)).toMatch(/FREE/)

@@ -122,7 +122,7 @@ type StampRallyStampInput struct {
 	OccupantID  *int64    `json:"occupantId,omitempty" nullable:"true" minimum:"1" doc:"The stall of the rally's festival that holds it. With no festival it is cleared; one that isn't on the festival is dropped, and the stamp falls back to its affiliate."`
 	AffiliateID *int64    `json:"affiliateId,omitempty" nullable:"true" minimum:"1" doc:"The affiliate that runs the stall; null for the Tea House itself. A stamp on a festival stall takes it from the stall."`
 	Image       string    `json:"image" maxLength:"500" doc:"The stamp's picture: a path from the image library."`
-	Password    string    `json:"password" maxLength:"200" doc:"The word a participant enters to collect it. An empty one can't be matched."`
+	Password    string    `json:"password" maxLength:"200" doc:"The word a participant enters to collect it, in upper or lower case. An empty one can't be matched."`
 	StampType   string    `json:"stampType" enum:"food,game" doc:"The kind of stall."`
 	Placement   Placement `json:"placement" doc:"Where it sits on the card; clamped into the card."`
 	ActiveFrom  *string   `json:"activeFrom,omitempty" nullable:"true" format:"date-time" doc:"When it can first be collected, RFC 3339; null or left out for the whole rally."`
@@ -302,7 +302,7 @@ type PublicStampCard struct {
 
 // StampSubmitInput is a password entered at a stall.
 type StampSubmitInput struct {
-	Password string `json:"password" minLength:"1" maxLength:"200" pattern:"\\S" patternDescription:"more than spaces" doc:"The word read out at the stall."`
+	Password string `json:"password" minLength:"1" maxLength:"200" pattern:"\\S" patternDescription:"more than spaces" doc:"The word read out at the stall, in upper or lower case."`
 }
 
 // StampResult is the card after a stamp was collected.
@@ -488,7 +488,7 @@ func (h handlers) registerStampRallies(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "stamp-stamp-card", Method: http.MethodPost, Path: "/stamp-cards/{token}/stamp",
 		Summary: "Collect a stamp with its password",
-		Description: "The stamp whose password matches. A stall that is closed, paused, outside its hours or in a closed rally, " +
+		Description: "The stamp whose password matches, ignoring case. A stall that is closed, paused, outside its hours or in a closed rally, " +
 			"or a stamp already collected, is a 409. A password matching no stamp is a 422 and counts against ten " +
 			"wrong passwords from one address in ten minutes (429, with Retry-After), checked first.",
 		Tags: stampRallyTags, Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity,
@@ -1330,7 +1330,7 @@ func (h handlers) stampStampCard(ctx context.Context, in *stampCardStampInput) (
 	password := strings.TrimSpace(in.Body.Password)
 	var match *StampRallyStamp
 	for i := range v.rally.Stamps {
-		if s := &v.rally.Stamps[i]; s.Password != "" && s.Password == password {
+		if s := &v.rally.Stamps[i]; s.Password != "" && strings.EqualFold(s.Password, password) {
 			match = s
 			break
 		}

@@ -183,7 +183,7 @@
    a circular ring), sits outside the box without changing layout, and takes an
    offset, which is exactly the gap. A box-shadow spread would hug the shape with
    no gap, and a border would resize it.
-   The colour is per pitch: --stall-selection is set inline by stallStyle, and
+   The color is per pitch: --stall-selection is set inline by stallStyle, and
    falls back to the app highlight when the admin has not chosen one. */
 .map-stall.is-selected {
   border-color: var(--stall-selection, var(--highlight));
@@ -209,7 +209,7 @@
   letter-spacing: 0.02em;
 
   /* Per pitch, set inline by stallStyle; white when the admin has not chosen one.
-     A single fixed colour cannot serve every fill an admin might pick. */
+     A single fixed color cannot serve every fill an admin might pick. */
   color: var(--stall-text, #fff);
   pointer-events: none;
 
@@ -288,7 +288,7 @@
 .map-stall-caption {
   display: block;
 
-  /* Bold: drawn small, over a coloured fill, at whatever size the plan's scale
+  /* Bold: drawn small, over a colored fill, at whatever size the plan's scale
      works out to, a lighter weight is hard to read. */
   font-weight: 700;
   font-size: 0.82em;
@@ -312,7 +312,7 @@
 /* Room for the stamp-rally mark (.festival-map-canvas__stamp), so it never sits on
    the name. The mark is a square of min(19%, 15px) in the pitch's top-right
    corner; the label keeps clear of it by the same amount on BOTH sides, so it stays
-   centred, and takes that room from the pitch's longer side, where it costs the
+   centered, and takes that room from the pitch's longer side, where it costs the
    name least: the width of a wide pitch, the height of a tall one. The fit
    (useStallLabelFit) then sizes the name to what is left. `cqw` here is the
    pitch's own width: the label's nearest size container is the .map-stall. */
@@ -358,14 +358,14 @@
 
   /* ...and the same cap stated on the width, which is what that height allows AT
      THIS SHAPE. `aspect-ratio` already transfers a max-height back through the
-     ratio, so this is belt and braces on a subtle behaviour rather than the thing
+     ratio, so this is belt and braces on a subtle behavior rather than the thing
      that shapes the frame - but the frame narrowing is exactly what the auto
      margins below are for, and it should not be left implicit.
      The dead space such a narrowed frame leaves is dealt with one level up: see
      .festival-map-widget. */
   max-width: calc(var(--map-frame-height, 80vh) * var(--map-aspect, 1.6));
 
-  /* Centred, because a frame narrowed by that cap is narrower than what contains
+  /* Centered, because a frame narrowed by that cap is narrower than what contains
      it. Left alone it would hug the left edge with the dead space all on one
      side, as the bare canvas (the admin map screen, with no widget around it)
      would. */
@@ -425,7 +425,7 @@
    A mark only has to be noticed, not recognized as a picture, so it is small:
    about the height of the stall's own label text, so it reads as another of the
    stall's markings rather than as a thing dropped on top of it - which is also
-   why it takes the pitch's own label colour. */
+   why it takes the pitch's own label color. */
 .festival-map-canvas__stamp {
   position: absolute;
   top: 2px;
@@ -445,7 +445,7 @@
 /* A circle has no top-right corner to pin a badge to: the corner of its box is
    outside the disc, so the badge would either float beside the stall or, pulled
    far enough in to land on it, sit on top of the name. It goes to the top of the
-   disc instead, centred, in the band the label leaves clear - the label is centred
+   disc instead, centered, in the band the label leaves clear - the label is centered
    vertically and capped at 70% of the height (see .map-stall--round
    .map-stall-label), so nothing else is up there. */
 .map-stall--round .festival-map-canvas__stamp {
@@ -482,7 +482,7 @@
      and the stage around it would stay the full width of the page, leaving the
      plan off to one side under a bar far wider than itself, with dead page beside
      it that no amount of fitting could reach, because the plan is already as large
-     as it can be. Capping the widget to the same width, and centring it, makes the
+     as it can be. Capping the widget to the same width, and centering it, makes the
      bar and the plan one object.
      --map-aspect is set inline by the widget from the loaded plan. */
   max-width: calc(var(--map-frame-height) * var(--map-aspect, 1.6));
@@ -499,7 +499,7 @@
   min-height: 0;
   max-width: none;
 
-  /* The auto side margins that centre a narrowed widget on our own page have to
+  /* The auto side margins that center a narrowed widget on our own page have to
      go here. A flex item with an auto margin on the cross axis does not stretch -
      the margin absorbs the free space instead - so the widget would shrink to the
      width of its own toolbar and sit in the middle of the frame with the plan tiny
@@ -599,9 +599,9 @@ body.is-embedded {
    clears itself a moment later, so the cost is a few seconds rather than a corner
    of the map forever.
 
-   The wash is the page's own ground, not a new grey: the text over it is --text,
+   The wash is the page's own ground, not a new gray: the text over it is --text,
    and those two are a designed pair, so the sentence reads at close to its intended
-   contrast whatever the plan underneath happens to be coloured. It is laid on thick
+   contrast whatever the plan underneath happens to be colored. It is laid on thick
    (92%) for that reason - thin enough to still show the plan through it, but not so
    thin that a busy photographic floor plan comes up through the words.
 

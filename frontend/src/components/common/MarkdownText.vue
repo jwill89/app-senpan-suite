@@ -7,7 +7,7 @@ import { useMarkdown, useMarkdownFlow } from '@/lib/markdown'
 // trusted-HTML (v-html) boundary in one reviewed place instead of scattering it
 // across views. Renders '' until the parser lazy-loads, then updates reactively.
 //
-// `flow` switches off the single-newline-><br> behaviour (standard markdown, where
+// `flow` switches off the single-newline-><br> behavior (standard markdown, where
 // soft newlines are spaces) - use it for source that's soft-wrapped as prose,
 // e.g. the changelog. Default (off) keeps each newline as a <br>, which the
 // game-details and raffle text rely on.

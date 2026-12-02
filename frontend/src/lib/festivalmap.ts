@@ -96,7 +96,7 @@ export function isCircle(shape: string): boolean {
 
 /**
  * Absolute-position style for a stall at the given placement (rotated about its
- * centre).
+ * center).
  *
  * A CIRCLE takes its height from its own rendered width (`aspect-ratio: 1`)
  * rather than from `placement.height`: the map box is almost never square, so a
@@ -122,12 +122,12 @@ export function stallStyle(
     transformOrigin: 'center center',
     borderRadius: round ? '50%' : 'var(--radius)',
     background: color,
-    // The selection halo is drawn in CSS but coloured per pitch, so the colour is
+    // The selection halo is drawn in CSS but colored per pitch, so the color is
     // handed over as a variable rather than as a second background. Falls back to
     // the app highlight when the admin has not picked one.
     '--stall-selection': selectionColor || 'var(--highlight)',
-    // The label's colour, likewise per pitch. White by default: a label fixed to a
-    // dark colour only reads on a pale fill, and a pitch tinted anything deep would
+    // The label's color, likewise per pitch. White by default: a label fixed to a
+    // dark color only reads on a pale fill, and a pitch tinted anything deep would
     // leave its own name barely legible.
     '--stall-text': textColor || '#ffffff',
     // How many tenants share this pitch. The label's size ceiling is written for
@@ -211,7 +211,7 @@ export function formatEventRange(start: string | null | undefined, end?: string 
 }
 
 /**
- * One labelled festival range as a single line. An unlabeled one drops the prefix
+ * One labeled festival range as a single line. An unlabeled one drops the prefix
  * rather than showing a stray dash.
  */
 export function formatEventTime(time: EventTime): string {
@@ -326,7 +326,7 @@ export function fitZoom(canvas: Size, viewport: Size): number {
  * Keeps the scaled canvas covering the viewport, so panning can never leave the
  * visitor looking at empty background.
  *
- * An axis where the scaled canvas is SMALLER than the viewport is centred rather
+ * An axis where the scaled canvas is SMALLER than the viewport is centered rather
  * than pinned to 0 - otherwise a plan narrower than its viewport hugs the left edge
  * with dead space beside it. Where it is larger, the offset is bounded so the
  * leading edge cannot come past 0 and the trailing edge cannot come inside the
@@ -375,7 +375,7 @@ export function splitTitleNote(title: string): { title: string; note: string } {
  * What the map draws as a pitch occupant's label: the affiliate, always.
  *
  * The affiliate is who a visitor is looking for, and a stall title is optional -
- * so labelling by title would leave untitled pitches blank. An occupant with no
+ * so labeling by title would leave untitled pitches blank. An occupant with no
  * affiliate is named by its own title, and so is one set to hide its affiliate,
  * which the server sends without one.
  */
@@ -407,7 +407,7 @@ export function occupantMapLabel(occupant: {
  * What is still caught is the ribbon: a 1:20 plan capped to 80vh would be a column
  * around 40px wide, which is not a map anyone can read however faithfully it is
  * proportioned. Those are letterboxed inside the nearest allowed shape instead,
- * which the fit and the centring already handle.
+ * which the fit and the centering already handle.
  */
 export const MIN_VIEWPORT_ASPECT = 0.4 // 2:5, a tall poster
 export const MAX_VIEWPORT_ASPECT = 5 // 5:1, a long banner
@@ -419,7 +419,7 @@ export const MAX_VIEWPORT_ASPECT = 5 // 5:1, a long banner
  * fit, letterboxed between empty margins. Taking the shape from the plan means it
  * fills the frame at the size it was drawn. A plan outside the bounds is
  * letterboxed inside the nearest allowed shape instead, which the fit and the
- * centring already handle.
+ * centering already handle.
  *
  * Returns 0 for a plan whose size is not known yet, meaning "leave the CSS default".
  */
@@ -572,7 +572,7 @@ export function occupantDayNote(
   // Then the names of the REFERENCE days this occupant actually overlaps. This is
   // the case that matters in practice: a festival names its days ("Day 1", "Day 2")
   // and its vendors just carry hours, so the vendor's own ranges are often
-  // unlabelled - so reading the name off the vendor alone finds nothing to say.
+  // unlabeled - so reading the name off the vendor alone finds nothing to say.
   const overlapped = occupantDays(occupant, reference)
     .map((day) => day.label.trim())
     .filter(Boolean)

@@ -37,7 +37,7 @@ export async function addPasskey(name: string, password?: string): Promise<Passk
     publicKey,
   })) as PublicKeyCredential | null
   if (!credential) {
-    throw new Error('Passkey creation was cancelled.')
+    throw new Error('Passkey creation was canceled.')
   }
   return await unwrap(api.POST('/me/passkeys', { body: { name, credential: credential.toJSON() } }))
 }
@@ -53,7 +53,7 @@ export async function signInWithPasskey(): Promise<Account> {
   )
   const assertion = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential | null
   if (!assertion) {
-    throw new Error('Passkey sign-in was cancelled.')
+    throw new Error('Passkey sign-in was canceled.')
   }
   const me = await unwrap(
     api.POST('/auth/passkey/finish', { body: { credential: assertion.toJSON() } }),

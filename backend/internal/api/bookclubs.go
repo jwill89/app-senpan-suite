@@ -605,7 +605,7 @@ func (h handlers) publishReadingList(ctx context.Context, in *readingListInput) 
 	published := 0
 	for i, it := range list.Items {
 		if err := ctx.Err(); err != nil {
-			return nil, huma.Error408RequestTimeout("Publishing was cancelled after " + strconv.Itoa(published) + " of " + strconv.Itoa(total) + " items.")
+			return nil, huma.Error408RequestTimeout("Publishing was canceled after " + strconv.Itoa(published) + " of " + strconv.Itoa(total) + " items.")
 		}
 		target := discord.Target{Kind: "bookclub_item", Name: it.Title}
 		if err := h.Discord.PostEmbed(ctx, target, webhook, bookclubs.ItemEmbed(it.item(), in.Club)); err != nil {
@@ -616,7 +616,7 @@ func (h handlers) publishReadingList(ctx context.Context, in *readingListInput) 
 		if i < total-1 {
 			select {
 			case <-ctx.Done():
-				return nil, huma.Error408RequestTimeout("Publishing was cancelled after " + strconv.Itoa(published) + " of " + strconv.Itoa(total) + " items.")
+				return nil, huma.Error408RequestTimeout("Publishing was canceled after " + strconv.Itoa(published) + " of " + strconv.Itoa(total) + " items.")
 			case <-time.After(publishPause):
 			}
 		}

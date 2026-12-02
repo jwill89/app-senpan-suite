@@ -7,7 +7,7 @@
    8. HOME VIEW - masthead, the primary task, and two destinations
    ================================================================ */
 
-/* Left-aligned editorial column rather than a viewport-centred stack. */
+/* Left-aligned editorial column rather than a viewport-centered stack. */
 .home {
   display: flex;
   flex-direction: column;
@@ -17,10 +17,10 @@
   padding-block: 32px;
 }
 
-/* Masthead band. The 2px --highlight rule is what lets a centred logo sit above
+/* Masthead band. The 2px --highlight rule is what lets a centered logo sit above
    left-aligned content without the composition coming apart: above the line is a
    nameplate, below it a left-aligned grid, and the eye reads them as two systems
-   instead of one inconsistent one. Remove the rule and the centring looks like a
+   instead of one inconsistent one. Remove the rule and the centering looks like a
    mistake. */
 .home-mast {
   display: flex;
@@ -144,7 +144,7 @@
 /* Fixed top navigation bar with title and action buttons */
 
 /* The topbar IS the page-level heading on every public view and on the admin
-   shell - its centre slot holds the page title, so its bottom border is the
+   shell - its center slot holds the page title, so its bottom border is the
    page-level rule: 2px `--highlight`, the same weight `.manager-header` and
    `.sub-page-header` take in utilities.css section 3. A panel title one level down keeps
    the quiet 1px muted hairline. */
@@ -187,7 +187,7 @@
   content: '.';
 }
 
-/* Board id + player name stacked in the centre of the player topbar. */
+/* Board id + player name stacked in the center of the player topbar. */
 .topbar-id {
   display: flex;
   flex-direction: column;
@@ -547,7 +547,7 @@
 
 /* Custom-styled range: thumb travels flush to both edges (native accent-color
    insets it, making 0%/100% look reachable past the track). `--fill` (set per
-   value in the component) draws the highlight fill ending at the thumb centre. */
+   value in the component) draws the highlight fill ending at the thumb center. */
 .opacity-slider input[type='range'] {
   appearance: none;
   width: 140px;
@@ -953,7 +953,7 @@
    gap: with `1fr` inside a .pattern-card (width: 100px) the tracks would grow to
    18.4px around 16px cells, turning the 2px gap into 4.4px. Sizing the grid to
    its cells makes every pattern preview identical. `margin-inline: auto` keeps
-   the shrunken box centred in its container. */
+   the shrunken box centered in its container. */
 .pattern-mini {
   display: grid;
   grid-template-columns: repeat(5, auto);
@@ -1189,9 +1189,9 @@ span.pattern-mini {
 
 /* Connection status pill in the player topbar. Each state gets a theme-aware
    tinted background (color-mix, so custom themes restyle it) plus a solid
-   coloured dot, so the status reads at a glance: green = Live, amber = first
+   colored dot, so the status reads at a glance: green = Live, amber = first
    connect, red = lost/reconnecting. Text stays --text for legibility on the
-   tint; the dot carries the status colour. */
+   tint; the dot carries the status color. */
 .conn-badge {
   background: var(--panel-bg);
   color: var(--text);
@@ -1488,8 +1488,8 @@ span.pattern-mini {
   margin: 0;
 }
 
-/* Set apart from the credits around them by weight as well as colour: --highlight
-   and --text-muted are too close in lightness (1.2:1) for colour alone to mark a
+/* Set apart from the credits around them by weight as well as color: --highlight
+   and --text-muted are too close in lightness (1.2:1) for color alone to mark a
    link, and the underline only comes on hover. */
 .app-footer a {
   color: var(--highlight);

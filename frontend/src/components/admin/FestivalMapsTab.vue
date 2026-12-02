@@ -193,7 +193,7 @@ async function copyMap(m: FestivalMap): Promise<void> {
  * turned out, is the usual next step. A save leaves the map selected (see
  * saveMap), so it lands on that map's own page.
  *
- * Cancelling goes wherever it came FROM: back to the map when editing one, back to
+ * Canceling goes wherever it came FROM: back to the map when editing one, back to
  * the list when the form was a brand-new map with nothing behind it.
  */
 function onFormDone(): void {

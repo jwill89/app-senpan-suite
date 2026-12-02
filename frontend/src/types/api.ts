@@ -9,7 +9,7 @@ import type { Placement } from '@/api/client'
 
 /**
  * Recurrence builder kinds for the schedule UI.
- *   '' = unscheduled (manual only); 'once'|'daily'|'weekly'|'monthly' as labelled.
+ *   '' = unscheduled (manual only); 'once'|'daily'|'weekly'|'monthly' as labeled.
  */
 export type ScheduleKind = '' | 'once' | 'daily' | 'weekly' | 'monthly'
 
@@ -128,8 +128,8 @@ export interface StampRallyStampForm {
   activeTo: string
   paused: boolean
 }
+/** A save replaces a rally's prizes whole, so the form's carry no id and the API takes none. */
 export interface StampRallyPrizeForm {
-  id: number
   name: string
   image: string
   placement: Placement
@@ -215,7 +215,7 @@ export interface FestivalStallForm {
   color: string
   /** Halo drawn when a visitor selects this pitch ('' = the app highlight). */
   selectionColor: string
-  /** Colour of this pitch's label ('' = white). */
+  /** Color of this pitch's label ('' = white). */
   textColor: string
   placement: Placement
   occupants: FestivalStallOccupantForm[]

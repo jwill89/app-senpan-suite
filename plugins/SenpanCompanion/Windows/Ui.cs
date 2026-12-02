@@ -69,7 +69,7 @@ internal static class Ui
 
     // -- icons ------------------------------------------------------------------
 
-    /// <summary>Render a FontAwesome glyph inline (default text colour).</summary>
+    /// <summary>Render a FontAwesome glyph inline (default text color).</summary>
     public static void Icon(FontAwesomeIcon icon)
     {
         using (ImRaii.PushFont(UiBuilder.IconFont))

@@ -191,7 +191,7 @@ describe('festival map canvas: the stamp rally mark', () => {
    * color. The stylesheet reads it as `color: var(--stall-text)`; what is asserted
    * here is that the variable the badge reads carries this stall's setting.
    */
-  it("carries the stall's own label colour for the mark to take", () => {
+  it("carries the stall's own label color for the mark to take", () => {
     const wrapper = mount(FestivalMapCanvas, {
       props: { mapImage: '/images/plan.png', stalls: [stall({ inStampRally: true })] },
     })

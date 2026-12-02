@@ -87,7 +87,7 @@ describe('app theme preference', () => {
     expect(injectedThemeCss()).toBe(':root{--t:active}')
   })
 
-  it('initialises from a persisted preference', () => {
+  it('initializes from a persisted preference', () => {
     localStorage.setItem('bingo_theme', '7')
     const app = useAppStore()
     expect(app.themePreference).toBe('7')

@@ -74,7 +74,7 @@ func TestAccessLog_CanceledRequestIsNotAnError(t *testing.T) {
 	env.srv.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d; want 500 from the cancelled query", rec.Code)
+		t.Fatalf("status = %d; want 500 from the canceled query", rec.Code)
 	}
 	out := buf.String()
 	if strings.Contains(out, `"level":"ERROR"`) {

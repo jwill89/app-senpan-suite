@@ -272,7 +272,7 @@ internal sealed class TimedMacrosTab
 
         if (shown)
         {
-            // Full text, wrapped to the card and '%'-safe (TextUnformatted honours the
+            // Full text, wrapped to the card and '%'-safe (TextUnformatted honors the
             // card's wrap position pushed by Ui.Box).
             ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
             ImGui.TextUnformatted(macro.Text ?? string.Empty);

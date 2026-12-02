@@ -89,14 +89,14 @@ export function columnRange(colIndex: number): [number, number] {
   return [start, start + 14]
 }
 
-/** An empty 5x5 number board (all 0; centre [2][2] is the FREE space). */
+/** An empty 5x5 number board (all 0; center [2][2] is the FREE space). */
 export function emptyNumberBoard(): number[][] {
   return Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => 0))
 }
 
 /**
  * Generates a random valid 5x5 bingo board (each column shuffled from its range;
- * centre [2][2] = 0 = FREE). Mirrors the backend `bingo.GenerateBoard`.
+ * center [2][2] = 0 = FREE). Mirrors the backend `bingo.GenerateBoard`.
  */
 export function randomBoard(): number[][] {
   const columns = Array.from({ length: 5 }, (_, col) => {
@@ -114,7 +114,7 @@ export function randomBoard(): number[][] {
     return pool
   })
   // Row r takes the r-th number of each shuffled column (a column's range holds 15,
-  // so there is always one); the centre is FREE.
+  // so there is always one); the center is FREE.
   return Array.from({ length: 5 }, (_, row) =>
     columns.map((pool, col) => (row === 2 && col === 2 ? 0 : (pool[row] ?? 0))),
   )
@@ -122,7 +122,7 @@ export function randomBoard(): number[][] {
 
 /**
  * Validates a hand-built board client-side (mirrors the backend
- * `bingo.ValidateBoard`): 5x5, FREE centre, each column within its range with no
+ * `bingo.ValidateBoard`): 5x5, FREE center, each column within its range with no
  * repeats. Returns a human-readable error message, or '' when the card is valid.
  */
 export function validateBoard(board: number[][]): string {
@@ -130,14 +130,14 @@ export function validateBoard(board: number[][]): string {
     return 'Card must be a 5x5 grid.'
   }
   if (board[2]?.[2] !== 0) {
-    return 'The centre cell must be left as the FREE space.'
+    return 'The center cell must be left as the FREE space.'
   }
   for (let col = 0; col < 5; col++) {
     const [lo, hi] = columnRange(col)
     const seen = new Set<number>()
     for (let row = 0; row < 5; row++) {
       if (col === 2 && row === 2) {
-        continue // FREE centre
+        continue // FREE center
       }
       const n = board[row]?.[col]
       if (n === undefined || !Number.isInteger(n) || n < lo || n > hi) {

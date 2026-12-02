@@ -181,10 +181,10 @@ func TestGame_DisablingAutoCancelsPendingDraw(t *testing.T) {
 	env.patchJSON(t, "/api/v1/game", map[string]any{"autoEnabled": false}).Body.Close()
 	n := calledCount(t, env)
 
-	// Wait past the 5s interval - the cancelled timer must not draw again.
+	// Wait past the 5s interval - the canceled timer must not draw again.
 	time.Sleep(6 * time.Second)
 	if got := calledCount(t, env); got != n {
-		t.Errorf("auto drew after being disabled (%d -> %d); the pending timer was not cancelled", n, got)
+		t.Errorf("auto drew after being disabled (%d -> %d); the pending timer was not canceled", n, got)
 	}
 }
 

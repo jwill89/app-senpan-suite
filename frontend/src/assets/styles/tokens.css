@@ -5,9 +5,9 @@
 /* Dark theme design tokens - all colors, radii, and effect values */
 :root {
   /* -- Theme tokens ----------------------------------------------------------
-     Every colour below is a theme token: saved themes override these in
-     their own :root, and the runtime theme editor + colour-picker tool target
-     them by name. Names are role-descriptive (what the colour is *for*), not
+     Every color below is a theme token: saved themes override these in
+     their own :root, and the runtime theme editor + color-picker tool target
+     them by name. Names are role-descriptive (what the color is *for*), not
      palette names.
 
      The exceptions - present here but NOT themeable, and absent from
@@ -42,8 +42,8 @@
   --warning: #e0a82e; /* Warning / caution state (skip badges, alerts);
      caution buttons use --text-on-accent */
 
-  /* NOTE: --success and --danger are FILL colours - dark, meant to be paired with
-     --text-on-fill on a badge, button or border. They are NOT text colours: on the
+  /* NOTE: --success and --danger are FILL colors - dark, meant to be paired with
+     --text-on-fill on a badge, button or border. They are NOT text colors: on the
      default theme --success as text scores 1.53:1 on --panel-bg and --danger 1.80:1,
      against a 4.5:1 AA minimum. To show a success/danger state in text, tint a
      surface with it (the `.badge--success` / `.badge--danger` idiom in
@@ -52,16 +52,16 @@
   /* Bingo board */
   --board-cell-bg: #f0ebe3; /* Board cell background */
   --board-cell-hover-bg: #e5ded4; /* Board cell hover */
-  --board-free-bg: #d6bdae; /* FREE (centre) cell background */
+  --board-free-bg: #d6bdae; /* FREE (center) cell background */
   --board-gradient-start: #2f3328; /* Board wrapper gradient (top) */
   --board-gradient-end: #272a22; /* Board wrapper gradient (bottom) */
 
   /* Effects */
   --modal-overlay: rgb(0 0 0 / 70%); /* Full-screen modal backdrop */
-  --shadow: rgb(0 0 0 / 50%); /* Box-shadow colour */
+  --shadow: rgb(0 0 0 / 50%); /* Box-shadow color */
   --highlight-glow: rgb(214 189 174 / 50%); /* Glow around --highlight elements */
 
-  /* Non-colour, and none of these are themeable.
+  /* Non-color, and none of these are themeable.
 
      --radius-media is deliberately not 0. A photo needs one soft edge to read as a
      picture rather than as a hole punched in the panel, and in a manager row it is

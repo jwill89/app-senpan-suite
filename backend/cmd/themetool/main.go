@@ -188,7 +188,7 @@ func checkTheme(name string, tok map[string]string) (aaFail, aaaFail int) {
 	for _, p := range pairs {
 		fgVal := m[p.fg]
 		if strings.HasPrefix(p.fg, "#") {
-			fgVal = p.fg // literal colour (e.g. the fixed caution-button ink)
+			fgVal = p.fg // literal color (e.g. the fixed caution-button ink)
 		}
 		ratio, ok := contrast(fgVal, m[p.bg])
 		if !ok {

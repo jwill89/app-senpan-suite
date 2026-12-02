@@ -23,7 +23,7 @@ const announcementSchedulerInterval = 30 * time.Second
 const maxAnnouncementPostRetries = 5
 
 // RunAnnouncementScheduler posts due announcements to their type's webhook on a
-// fixed interval until ctx is cancelled. Safe to call in a goroutine.
+// fixed interval until ctx is canceled. Safe to call in a goroutine.
 func (s *Server) RunAnnouncementScheduler(ctx context.Context) {
 	runScheduler(ctx, "announcements", announcementSchedulerInterval, func() { s.postDueAnnouncements(ctx) })
 }

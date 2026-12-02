@@ -173,7 +173,7 @@ func (g *Service) autoDrawOnce(ctx context.Context) {
 
 // Run makes the automatic draws until ctx ends: the first the moment they are
 // switched on, then one every interval. It parks while they are off. The server
-// starts it once, with a context cancelled on shutdown, so it stops before the
+// starts it once, with a context canceled on shutdown, so it stops before the
 // database closes.
 func (g *Service) Run(ctx context.Context) {
 	defer recoverPanic("auto draw scheduler")

@@ -7,7 +7,7 @@ import "strings"
 // Four systems record people - custom cards, raffle entries, stamp rally cards and
 // garapon drawing links - and each stores the character name and the home world as
 // two separate fields. This file is where those two become one string and back, so
-// a person written by one system is recognisable to the others.
+// a person written by one system is recognizable to the others.
 //
 // The separator is " @ ", the format FFXIV players use and the sign-up forms
 // suggest. A world never contains it, which is what makes the split unambiguous.

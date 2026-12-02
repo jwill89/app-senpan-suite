@@ -32,7 +32,7 @@ const props = defineProps<{
   /** Player mode: custom stamp image data URL. */
   customStampImage?: string | null
   /**
-   * Player mode: optional secondary-stamp style (a plain coloured circle). When
+   * Player mode: optional secondary-stamp style (a plain colored circle). When
    * provided, stamped cells that are NOT part of a win pattern render this
    * instead of the primary stamp (no emoji/image). Omit to use the primary stamp
    * everywhere.
@@ -45,7 +45,7 @@ const props = defineProps<{
 const emit = defineEmits<{ cellClick: [ri: number, ci: number, cell: number] }>()
 
 /**
- * Whether the secondary stamp (plain coloured circle) applies to a stamped cell:
+ * Whether the secondary stamp (plain colored circle) applies to a stamped cell:
  * only when a secondary style is supplied and the cell falls outside every active
  * win pattern.
  */
@@ -103,7 +103,7 @@ function usesSecondaryStamp(ri: number, ci: number): boolean {
                   : {}
               "
             >
-              <!-- Secondary stamp is a plain coloured circle (no icon). -->
+              <!-- Secondary stamp is a plain colored circle (no icon). -->
               <template v-if="isStamped && isStamped(ri, ci) && !usesSecondaryStamp(ri, ci)">
                 <img
                   v-if="stampShape === 'custom' && customStampImage"

@@ -155,7 +155,7 @@ describe('cards status actions', () => {
     expect(cards.cards.map((c) => c.id)).toEqual(['KEEP01'])
   })
 
-  it('deleteAllCards does nothing when the confirm is cancelled', async () => {
+  it('deleteAllCards does nothing when the confirm is canceled', async () => {
     const cards = useCardsStore()
     useUiStore().confirm = vi.fn(async () => false)
     await cards.deleteAllCards()
@@ -222,7 +222,7 @@ describe('the card preview', () => {
     expect(cards.previewCard!.details).toBe('Changed elsewhere')
   })
 
-  it('an edit cancelled with Escape is not saved by the blur that follows', async () => {
+  it('an edit canceled with Escape is not saved by the blur that follows', async () => {
     const cards = await openPreview()
     cards.startPreviewCardEdit('playerName')
     cards.previewCardEditValue = 'Discarded'

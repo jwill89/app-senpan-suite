@@ -25,7 +25,7 @@ func TestValidateBoard(t *testing.T) {
 		mutate   func(b [][]int)
 		row, col int
 	}{
-		{"free centre not 0", func(b [][]int) { b[2][2] = 33 }, 2, 2},
+		{"free center not 0", func(b [][]int) { b[2][2] = 33 }, 2, 2},
 		{"out of column range", func(b [][]int) { b[0][0] = 99 }, 0, 0}, // 99 not in B (1-15)
 		{"wrong column band", func(b [][]int) { b[3][0] = 20 }, 3, 0},   // 20 belongs in I, not B
 		{"duplicate in column", func(b [][]int) { b[1][4] = b[0][4] }, 1, 4},

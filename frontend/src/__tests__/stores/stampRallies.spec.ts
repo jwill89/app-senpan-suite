@@ -279,6 +279,26 @@ describe('admin', () => {
     expect(s.rallyForm).toBeNull()
   })
 
+  it('saveRally sends each prize as the API takes one, which has no id', async () => {
+    api.POST.mockResolvedValueOnce(ok(rally(), 201))
+    api.GET.mockResolvedValueOnce(ok({ stampRallies: [] }))
+    const s = useStampRalliesStore()
+    s.newRallyForm()
+    s.rallyForm!.title = 'Summer'
+    s.addPrize()
+    s.rallyForm!.prizes[0]!.name = 'Lantern'
+    expect(await s.saveRally()).toBe(true)
+    // Exactly these: the server refuses a property it doesn't know.
+    expect(callTo('POST', '/stamp-rallies')![1].body.prizes).toEqual([
+      {
+        name: 'Lantern',
+        image: '',
+        placement: { x: 42, y: 42, width: 16, height: 16, rotation: 0 },
+        requiresAllStamps: false,
+      },
+    ])
+  })
+
   it('saveRally replaces an existing rally by its id', async () => {
     api.PUT.mockResolvedValueOnce(ok(rally({ id: 4 })))
     api.GET.mockResolvedValueOnce(ok({ stampRallies: [] }))
@@ -706,7 +726,7 @@ describe('copyRallyForm', () => {
 
     expect(f.id).toBe(0)
     expect(f.stamps[0]!.id).toBe(0)
-    expect(f.prizes[0]!.id).toBe(0)
+    expect(f.prizes[0]).not.toHaveProperty('id')
   })
 
   it('clears the dates and paused flags tied to the run that already happened', async () => {

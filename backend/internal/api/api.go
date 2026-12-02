@@ -331,7 +331,7 @@ func (h handlers) begin(ctx context.Context) (*sql.Tx, *db.Queries, error) {
 
 // fail logs an unexpected error once, here, and answers a generic 500: its message
 // never reaches the client, so it can't leak a query, a path or a stack. A query
-// cancelled because its client went away is not a fault of the server's, so it is
+// canceled because its client went away is not a fault of the server's, so it is
 // logged at Debug.
 func (h handlers) fail(where string, err error) error {
 	level := slog.LevelError

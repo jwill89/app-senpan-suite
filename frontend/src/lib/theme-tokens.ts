@@ -14,7 +14,7 @@ export interface ThemeTokenMeta {
   name: string
   /** Human-readable label shown in the editor. */
   label: string
-  /** Where the colour is used - shown as help text under the editor row (sourced
+  /** Where the color is used - shown as help text under the editor row (sourced
    *  from the tokens.css :root comments). */
   desc: string
   /** Default value, mirroring tokens.css :root. */
@@ -77,7 +77,7 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
       {
         name: 'accent-hover',
         label: 'Primary accent (hover)',
-        desc: 'Hover colour for primary buttons and links.',
+        desc: 'Hover color for primary buttons and links.',
         default: '#c4a999',
       },
       {
@@ -89,7 +89,7 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
       {
         name: 'accent-2-hover',
         label: 'Secondary accent (hover)',
-        desc: 'Hover colour for secondary buttons.',
+        desc: 'Hover color for secondary buttons.',
         default: '#3a3d30',
       },
       {
@@ -170,19 +170,19 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
       {
         name: 'board-free-bg',
         label: 'FREE cell',
-        desc: 'Background of the centre FREE space.',
+        desc: 'Background of the center FREE space.',
         default: '#d6bdae',
       },
       {
         name: 'board-gradient-start',
         label: 'Board gradient (top)',
-        desc: 'Top colour of the board wrapper’s background gradient.',
+        desc: 'Top color of the board wrapper’s background gradient.',
         default: '#2f3328',
       },
       {
         name: 'board-gradient-end',
         label: 'Board gradient (bottom)',
-        desc: 'Bottom colour of the board wrapper’s background gradient.',
+        desc: 'Bottom color of the board wrapper’s background gradient.',
         default: '#272a22',
       },
     ],
@@ -200,7 +200,7 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
       {
         name: 'shadow',
         label: 'Shadow',
-        desc: 'Drop-shadow colour for panels and modals. Set its opacity with the slider.',
+        desc: 'Drop-shadow color for panels and modals. Set its opacity with the slider.',
         default: 'rgb(0 0 0 / 50%)',
         alpha: true,
       },
@@ -246,7 +246,7 @@ export function withDefaults(tokens: Record<string, string> | undefined): Record
   return out
 }
 
-/** An RGBA colour with 0-255 channels and a 0-1 alpha. */
+/** An RGBA color with 0-255 channels and a 0-1 alpha. */
 export interface Rgba {
   r: number
   g: number
@@ -259,13 +259,13 @@ function channel(n: number): number {
   return Math.max(0, Math.min(255, Math.round(n)))
 }
 
-/** Opaque `#rrggbb` for a colour (drops alpha) - for the native colour input. */
+/** Opaque `#rrggbb` for a color (drops alpha) - for the native color input. */
 export function toHex(c: Rgba): string {
   const p = (n: number) => channel(n).toString(16).padStart(2, '0')
   return '#' + p(c.r) + p(c.g) + p(c.b)
 }
 
-/** 8-digit `#rrggbbaa` for a colour - the value an alpha-enabled `<input
+/** 8-digit `#rrggbbaa` for a color - the value an alpha-enabled `<input
  *  type="color" alpha>` accepts/serializes. */
 export function toHex8(c: Rgba): string {
   const p = (n: number) => channel(n).toString(16).padStart(2, '0')
@@ -274,7 +274,7 @@ export function toHex8(c: Rgba): string {
 }
 
 /**
- * Renders a colour as a modern CSS `rgb()` string - `rgb(r g b / a%)` when it has
+ * Renders a color as a modern CSS `rgb()` string - `rgb(r g b / a%)` when it has
  * alpha, or `rgb(r g b)` when fully opaque. (CSS Color 4 makes `rgba()` a legacy
  * alias; the slash-separated form is the current standard.)
  */
@@ -304,7 +304,7 @@ function tokenValueSafe(v: string): boolean {
   if (/url\s*\(/i.test(v)) {
     return false // no external resource loads from the preview
   }
-  // Reject control characters (a colour/length token never contains one). Checked
+  // Reject control characters (a color/length token never contains one). Checked
   // via char codes so no control byte has to live in this source file.
   for (const ch of v) {
     const code = ch.charCodeAt(0)

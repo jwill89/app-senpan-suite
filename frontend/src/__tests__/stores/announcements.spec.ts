@@ -313,7 +313,7 @@ describe('editAnnouncement round-trip', () => {
     expect(s.form.id).toBe(7)
     expect(s.form.timeLocal).toBe('19:30')
     expect(s.form.weekdays).toEqual([1, 3, 5]) // parsed + sorted
-    expect(s.form.color).toBe('#ff3131') // blank colour falls back to brand default
+    expect(s.form.color).toBe('#ff3131') // blank color falls back to brand default
     expect(s.form.thumbnail).toBe('') // absent thumbnail -> empty
     expect(s.form.dynamicDates).toBe(false)
     expect(s.form.startFormat).toBe('F') // blank start format -> default

@@ -84,7 +84,7 @@ func TestPatternColumns(t *testing.T) {
 		want     [5]bool
 	}{
 		{"postage stamps skip N", [][][]bool{postageStamps()}, [5]bool{true, true, false, true, true}},
-		{"the free centre alone falls back to all", [][][]bool{grid([2]int{2, 2})}, [5]bool{true, true, true, true, true}},
+		{"the free center alone falls back to all", [][][]bool{grid([2]int{2, 2})}, [5]bool{true, true, true, true, true}},
 		{"no patterns", nil, [5]bool{true, true, true, true, true}},
 		{"the union of the patterns", [][][]bool{grid([2]int{0, 0}), grid([2]int{0, 4})}, [5]bool{true, false, false, false, true}},
 	} {

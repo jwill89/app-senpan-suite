@@ -404,7 +404,10 @@ function cancel(): void {
                 </option>
               </select>
             </FormField>
-            <FormField label="Password" help="Participants enter this to collect the stamp.">
+            <FormField
+              label="Password"
+              help="Participants enter this to collect the stamp, in upper or lower case."
+            >
               <input
                 v-model="selected.stamp.password"
                 placeholder="Stamp password"

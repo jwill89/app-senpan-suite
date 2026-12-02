@@ -26,7 +26,7 @@ h4 .svg-inline--fa {
 /* Buttons whose direct child is an FA icon lay the icon (and its label, if any)
    out with inline-flex + `gap` - the same idiom as `.player-actions .btn-sm`.
    The spacing then falls only BETWEEN the icon and a following label, so an
-   icon-only button has nothing to space against and the glyph stays centred. A
+   icon-only button has nothing to space against and the glyph stays centered. A
    bare `margin-right` can't tell the two apart, because the label is a text
    node, not an element (so `:only-child`/`:last-child` match the icon either
    way). The full-width sidebar nav items are excluded: they keep their block
@@ -65,7 +65,7 @@ body {
 
 /* Links use --accent (the high-contrast accent paired with --text-on-accent),
    not --accent-2: --accent-2 doubles as a light-text button fill, so it can't
-   also be a readable link colour on dark surfaces. */
+   also be a readable link color on dark surfaces. */
 a {
   color: var(--accent);
 }
@@ -121,7 +121,7 @@ textarea {
   line-height: 1.4;
 }
 
-/* Placeholder text - an explicit, theme-aware colour so it clears WCAG AA
+/* Placeholder text - an explicit, theme-aware color so it clears WCAG AA
    contrast (the browser default ~#757575 fails on --input-bg). --text-muted is
    the established "secondary text" token (~6:1 on the input fill) and stays a
    clear step below entered text (--text). opacity:1 overrides Firefox's default
@@ -147,7 +147,7 @@ textarea::placeholder {
    readable rather than ornamental.
 
    Weight stays 700 for both: the display face may ship a single weight, but the
-   synthesised bold holds up. The
+   synthesized bold holds up. The
    separator rule under a heading is NOT set here - it belongs to the heading's
    level (utilities.css section 3 for page-level, admin.css for panel-level). */
 h1,
@@ -186,13 +186,13 @@ h1,
 }
 
 /* -- Button system --
-   ONE solid shape for every button: intent is carried by the FILL colour only,
+   ONE solid shape for every button: intent is carried by the FILL color only,
    never by size or border style (a bordered button reads as heavier than its
    solid siblings - a misleading hierarchy). Each intent sets --btn-fill +
    --btn-text; the shared rule applies them. Hover is derived by darkening the fill via color-mix, EXCEPT where the theme owns a
-   hover colour of its own: `action` and `view` also set --btn-fill-hover from
+   hover color of its own: `action` and `view` also set --btn-fill-hover from
    --accent-hover / --accent-2-hover, so a theme keeps authority over the hovered
-   state. The five semantic colours + the raised surface cover all six intents.
+   state. The five semantic colors + the raised surface cover all six intents.
 
    Intent = consequence, not verb:
      confirm  save / add / edit / create / apply      -> --success (green)
@@ -256,14 +256,14 @@ h1,
 }
 
 /* One hover language: darken the fill ~15%. Neutral is a dark surface, so it
-   lightens toward the text colour instead to keep the feedback visible. */
+   lightens toward the text color instead to keep the feedback visible. */
 .btn-confirm:hover,
 .btn-action:hover,
 .btn-view:hover,
 .btn-caution:hover,
 .btn-danger:hover {
   /* An intent with its own hover TOKEN uses it, so a theme keeps authority over
-     the hovered colour; the rest derive a darkening from their fill. */
+     the hovered color; the rest derive a darkening from their fill. */
   background: var(--btn-fill-hover, color-mix(in srgb, var(--btn-fill) 85%, #000));
 }
 

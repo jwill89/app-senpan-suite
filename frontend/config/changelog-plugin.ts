@@ -17,7 +17,7 @@ const CHANGELOG_PATHS = {
 
 // A structured view of a changelog so the UI can render it with proper typography +
 // navigation instead of dumping raw markdown. Each file becomes an ordered list of
-// version entries; each entry has an intro paragraph and labelled change-groups
+// version entries; each entry has an intro paragraph and labeled change-groups
 // (Added / Fixed / ...) whose `body` is the markdown of that group's bullet list
 // (rendered with markdown-it in the modal).
 interface ChangelogGroup {

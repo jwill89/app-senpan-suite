@@ -543,6 +543,21 @@ func TestStampCardUnknownToken(t *testing.T) {
 	}
 }
 
+// A password matches in any case, since it is read out at a stall and typed on a phone.
+func TestStampCardPasswordIgnoresCase(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	stamps := []map[string]any{stampBody("Moon Rabbit", nil), stampBody("ÉTOILE", nil)}
+	token := env.issueCard(t, env.createRally(t, "R", map[string]any{"stamps": stamps}), "Tataru")
+	anon := newClient(t, env)
+
+	for _, typed := range []string{"mOON rabbit", "étoile"} {
+		if got := status(env.collect(t, anon, token, typed)); got != http.StatusOK {
+			t.Errorf("%q: %d, want 200", typed, got)
+		}
+	}
+}
+
 // A blank password is refused by the schema before any guess is counted.
 func TestStampCardBlankPassword(t *testing.T) {
 	env := newTestEnv(t)

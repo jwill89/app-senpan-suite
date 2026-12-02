@@ -334,7 +334,7 @@ What only the live site can show, checked after every deploy in a fresh browser 
 
 **Who made each request.** Every request line names its actor in an `auth` field (`session`, `token`, `bot` or `anon`), with `user` (the account) and `bot` (a crawler) when they apply. Admin requests resolve through the session and the plugin's through its personal access token, with nothing to configure; the System -> Logs page shows them in a User column. Capability tokens in paths, queries and the `Referer` are cut to a short correlation hash before logging, so draw, stamp and font links never appear in the log.
 
-**Naming verified crawlers.** An anonymous request is labelled `bot` only when Cloudflare tells the origin it is a verified good bot (Googlebot, Bingbot, GPTBot and the like). Cloudflare sends no such signal by default; turn it on one of two ways:
+**Naming verified crawlers.** An anonymous request is labeled `bot` only when Cloudflare tells the origin it is a verified good bot (Googlebot, Bingbot, GPTBot and the like). Cloudflare sends no such signal by default; turn it on one of two ways:
 
 - **Any plan:** a Request Header Transform Rule (the zone's Rules -> Transform Rules -> Modify Request Header -> Create rule), filtered on the `cf.client.bot` field (Verified Bot equals True), setting the static header `X-Verified-Bot` to `true`. The app then names the bot from its User-Agent.
 - **Enterprise with Bot Management:** the "Add bot protection headers" managed transform; the app also reads its `cf-verified-bot` and `cf-verified-bot-category` headers.

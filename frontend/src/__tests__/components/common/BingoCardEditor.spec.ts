@@ -5,7 +5,7 @@ import { emptyNumberBoard } from '@/lib/constants'
 import { axeFindings } from '@/__tests__/axe'
 
 describe('BingoCardEditor', () => {
-  it('renders 24 number inputs and a FREE centre', () => {
+  it('renders 24 number inputs and a FREE center', () => {
     const w = mount(BingoCardEditor, { props: { modelValue: emptyNumberBoard() } })
     expect(w.findAll('.bingo-card-editor__grid input')).toHaveLength(24)
     expect(w.find('.bingo-card-editor__cell--free').text()).toBe('FREE')
@@ -20,7 +20,7 @@ describe('BingoCardEditor', () => {
     expect(board[0]![0]).toBe(7)
   })
 
-  it('Generate Random emits a fully-filled board with a FREE centre', async () => {
+  it('Generate Random emits a fully-filled board with a FREE center', async () => {
     const w = mount(BingoCardEditor, { props: { modelValue: emptyNumberBoard() } })
     await w.find('button').trigger('click')
     const board = w.emitted('update:modelValue')!.at(-1)![0] as number[][]

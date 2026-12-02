@@ -148,7 +148,7 @@ function back(): void {
             <span class="field-label">Your Card</span>
             <p class="text-muted text-sm mb-8">
               Enter a number in each cell (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75), or use
-              “Generate Random” and tweak from there. The centre is a free space.
+              “Generate Random” and tweak from there. The center is a free space.
             </p>
             <div class="card-editor-wrap">
               <BingoCardEditor v-model="cr.board" />
@@ -219,7 +219,7 @@ function back(): void {
   width: 100%;
 }
 
-/* Group + centre the bingo card editor in a raised sub-panel. */
+/* Group + center the bingo card editor in a raised sub-panel. */
 .card-editor-wrap {
   background: var(--panel-raised-bg);
   border-radius: var(--radius, 8px);

@@ -151,11 +151,11 @@ export function apiUpload<T = unknown>(
     }
     xhr.onerror = () => fail('Network error during upload. Please try again.', 0)
     xhr.ontimeout = () => fail('Upload timed out. Please try again.', 0)
-    xhr.onabort = () => fail('Upload cancelled', 0)
+    xhr.onabort = () => fail('Upload canceled', 0)
 
     if (options.signal) {
       if (options.signal.aborted) {
-        fail('Upload cancelled', 0)
+        fail('Upload canceled', 0)
         return
       }
       options.signal.addEventListener('abort', () => xhr.abort(), { once: true })

@@ -10,6 +10,15 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+### Changed
+
+- Adopted the shared American English standard: the app's text now reads color, canceled, center (the upload canceled message, the Discord sign-in canceled message, the free center cell's hint and the theme editor's color descriptions).
+- Stamp Rally: a stamp's password works in upper or lower case, however staff wrote it.
+
+### Fixed
+
+- Stamp Rally (admin): a rally with a prize saves again. Every save with one failed with "validation failed".
+
 ## [5.13.0] - 2026-11-29
 
 ### Added

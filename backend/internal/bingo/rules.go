@@ -3,7 +3,7 @@ package bingo
 import "math"
 
 // A pattern grid is 5x5, row by row from the top: true marks a cell the win needs.
-// The centre [2][2] is the free space, which never needs a number called.
+// The center [2][2] is the free space, which never needs a number called.
 
 // MatchesPattern reports whether board wins pattern with the numbers in called: every
 // cell the pattern marks holds a called number, or is the free space.
@@ -32,7 +32,7 @@ func MatchesPattern(board [][]int, pattern [][]bool, called map[int]bool) bool {
 }
 
 // PatternColumns reports which of the five columns (B, I, N, G, O as 0-4) hold a cell
-// one of the patterns needs, leaving out the free centre. A game draws only from
+// one of the patterns needs, leaving out the free center. A game draws only from
 // these: a column no pattern uses (N, for postage stamps) can't help anyone win. A
 // column any pattern uses is in, so every pattern stays winnable. When no pattern
 // marks a real cell (or there are none), every column is in, so the game can still
@@ -42,8 +42,8 @@ func PatternColumns(patterns [][][]bool) [5]bool {
 	for _, p := range patterns {
 		for r := 0; r < 5 && r < len(p); r++ {
 			for c := 0; c < 5 && c < len(p[r]); c++ {
-				centre := r == 2 && c == 2
-				if p[r][c] && !centre {
+				center := r == 2 && c == 2
+				if p[r][c] && !center {
 					cols[c] = true
 				}
 			}

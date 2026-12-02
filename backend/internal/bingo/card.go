@@ -73,7 +73,7 @@ type BoardError struct {
 func (e *BoardError) Error() string { return e.Reason }
 
 // ValidateBoard checks that board is a structurally valid 75-ball bingo card: a 5x5
-// grid, the FREE (0) space at centre [2][2], and every other cell within its
+// grid, the FREE (0) space at center [2][2], and every other cell within its
 // column's range (B 1-15 ... O 61-75) with no repeats inside a column. It returns the
 // first problem found, or nil when the card is valid. Used to check hand-built
 // personal cards before they are stored.
@@ -87,14 +87,14 @@ func ValidateBoard(board [][]int) *BoardError {
 		}
 	}
 	if board[2][2] != 0 {
-		return &BoardError{Row: 2, Col: 2, Reason: "The centre cell is the FREE space: leave it as 0."}
+		return &BoardError{Row: 2, Col: 2, Reason: "The center cell is the FREE space: leave it as 0."}
 	}
 	for col := range 5 {
 		lo, hi := columnRanges[col][0], columnRanges[col][1]
 		seen := make(map[int]bool, 5)
 		for row := range 5 {
 			if col == 2 && row == 2 {
-				continue // FREE centre
+				continue // FREE center
 			}
 			n := board[row][col]
 			if n < lo || n > hi {

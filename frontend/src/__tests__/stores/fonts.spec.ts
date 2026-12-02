@@ -155,7 +155,7 @@ describe('updateFamily', () => {
 })
 
 describe('deleteFont', () => {
-  it('skips when the confirm is cancelled', async () => {
+  it('skips when the confirm is canceled', async () => {
     useUiStore().confirm = vi.fn(async () => false)
     const s = useFontsStore()
     await s.deleteFont(jasper)

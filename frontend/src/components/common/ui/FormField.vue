@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One labelled form control. Wraps the control (default slot) with a label and
+ * One labeled form control. Wraps the control (default slot) with a label and
  * optional help text, giving every admin form the same field rhythm. Controls
  * placed in the default slot stretch full-width automatically (see the `.field`
  * rule in utilities.css).

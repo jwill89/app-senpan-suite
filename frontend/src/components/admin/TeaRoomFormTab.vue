@@ -3,7 +3,7 @@
  * Admin Tea Room create/edit form. Name, room number, per-half-hour gil cost,
  * hashtags, markdown description, the seasonal/open/lockable/discounted flags, the
  * lock and its optional unlock time, an image picker (stored as an absolute URL
- * for the Discord embed), and an embed accent colour.
+ * for the Discord embed), and an embed accent color.
  *
  * Hosted as a Back sub-page of the Tea Rooms manager (TeaRoomsTab): emits `saved`
  * on a successful save and `cancel` to return to the list.

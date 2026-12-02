@@ -16,7 +16,7 @@ export function discordStartUrl(next?: string): string {
 
 /** What the sign-in page says for each reason a Discord sign-in didn't finish. */
 const DISCORD_ERRORS: Record<string, string> = {
-  discord_denied: 'Discord sign-in was cancelled.',
+  discord_denied: 'Discord sign-in was canceled.',
   discord_failed: "Signing in with Discord didn't work. Try again.",
   discord_busy: 'Too many tries from here. Try again in a few minutes.',
   discord_unavailable: "Discord sign-in isn't set up on this server.",

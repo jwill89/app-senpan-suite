@@ -20,7 +20,7 @@ func TestGenerateBoard_Dimensions(t *testing.T) {
 func TestGenerateBoard_FreeSpace(t *testing.T) {
 	board := GenerateBoard()
 	if board[2][2] != 0 {
-		t.Errorf("centre cell should be 0 (FREE), got %d", board[2][2])
+		t.Errorf("center cell should be 0 (FREE), got %d", board[2][2])
 	}
 }
 

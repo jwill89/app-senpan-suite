@@ -18,7 +18,7 @@ describe('defaultTokens', () => {
   })
 })
 
-describe('colour helpers', () => {
+describe('color helpers', () => {
   it('toHex renders opaque #rrggbb (alpha dropped)', () => {
     expect(toHex({ r: 26, g: 28, b: 23, a: 0.5 })).toBe('#1a1c17')
   })

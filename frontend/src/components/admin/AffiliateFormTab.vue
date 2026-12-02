@@ -147,7 +147,7 @@ function cancel(): void {
         />
       </FormField>
 
-      <!-- Discord embed presentation: accent colour + the two links shown in the embed. -->
+      <!-- Discord embed presentation: accent color + the two links shown in the embed. -->
       <FormField label="Embed color" help="Accent stripe on the Discord embed.">
         <div class="color-field">
           <input

@@ -106,10 +106,10 @@ export function isUploadedFamily(family: string): boolean {
 // Some fonts bake oversized vertical metrics (ascent / descent / line-gap) into
 // the file, so the browser reserves a huge empty box above and below the
 // glyphs. On the bingo board and in the settings preview this shows up as
-// fonts that look tiny / mis-centred or get clipped by their container.
+// fonts that look tiny / mis-centered or get clipped by their container.
 //
 // We detect the offenders by measuring each loaded font's bounding box with the
-// Canvas TextMetrics API, then normalise them via the CSS @font-face metric
+// Canvas TextMetrics API, then normalize them via the CSS @font-face metric
 // override descriptors (ascent-override / descent-override / line-gap-override),
 // which change the metrics used for layout WITHOUT scaling the glyphs. Fonts
 // with sane metrics are left untouched.
@@ -129,7 +129,7 @@ const METRIC_CLAMP_TARGET = 1.25
  * Given a font's measured ascent and descent (as fractions of the em), returns
  * clamped override metrics when the font's box is oversized, or null when the
  * font is already well-proportioned and should be left as-is. The clamp scales
- * ascent and descent proportionally so the glyphs stay vertically centred.
+ * ascent and descent proportionally so the glyphs stay vertically centered.
  */
 export function clampFontMetrics(
   ascentRatio: number,

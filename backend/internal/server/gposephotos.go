@@ -17,7 +17,7 @@ import (
 // over: the longest a file can stay on disk past it. The read is one indexed query.
 const gposePhotoSchedulerInterval = time.Minute
 
-// RunGposePhotoScheduler deletes the gposes whose day is over, until ctx is cancelled.
+// RunGposePhotoScheduler deletes the gposes whose day is over, until ctx is canceled.
 // Safe to call in a goroutine.
 func (s *Server) RunGposePhotoScheduler(ctx context.Context) {
 	runScheduler(ctx, "gpose-photos", gposePhotoSchedulerInterval, func() { s.expireGposePhotos(ctx, time.Now()) })

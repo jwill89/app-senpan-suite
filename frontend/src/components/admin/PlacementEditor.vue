@@ -115,7 +115,7 @@ function onCanvasPointerDown(e: PointerEvent): void {
                rotation fields do the same from the keyboard. They are hidden from
                assistive technology and are not buttons, since a control inside the
                item's own button can't be reached. -->
-          <!-- Rotate handle (above, top-centre) -->
+          <!-- Rotate handle (above, top-center) -->
           <span
             class="placement-handle placement-rotate"
             aria-hidden="true"

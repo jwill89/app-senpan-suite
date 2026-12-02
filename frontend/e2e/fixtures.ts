@@ -27,7 +27,7 @@ export interface GposeBooth {
 }
 
 /**
- * The pattern the run's games are played for: the middle row. Its centre is the free
+ * The pattern the run's games are played for: the middle row. Its center is the free
  * space, so the game calls from B, I, G and O only.
  */
 const MIDDLE_ROW = [0, 1, 2, 3, 4].map((row) => [0, 1, 2, 3, 4].map(() => row === 2))

@@ -81,7 +81,7 @@ describe('ThemeTokenEditor', () => {
     expect(first.find('.wcag-tokens').text()).toContain('--')
   })
 
-  it('uses a native colour input for solid tokens and a picker button for alpha tokens', () => {
+  it('uses a native color input for solid tokens and a picker button for alpha tokens', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: defaultTokens() } })
     const solid = THEME_TOKENS.filter((t) => !t.alpha).length
     const alpha = THEME_TOKENS.filter((t) => t.alpha).length

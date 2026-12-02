@@ -352,9 +352,9 @@ button:disabled:active {
   color: var(--text-muted);
 }
 
-/* Empty-state (no rows/cards to show): centred stack of a large muted glyph,
+/* Empty-state (no rows/cards to show): centered stack of a large muted glyph,
    the message, an optional hint line, and an optional action button. Plain
-   `text`-only usages still render just the centred message. */
+   `text`-only usages still render just the centered message. */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -450,7 +450,7 @@ kbd {
 }
 
 /* "Live" badge - shown next to the admin Game heading while a game is active.
-   Pill chrome from the `.badge` object; only colours + margin here. Styled to
+   Pill chrome from the `.badge` object; only colors + margin here. Styled to
    match the player site's connected/"Live" indicator (.conn-badge.is-open): a
    soft SUCCESS-tinted pill + a glowing green dot, so a live game reads as a
    positive, connected state rather than an alarming red. */
@@ -530,7 +530,7 @@ kbd {
    ================================================================ */
 
 /* Framed like any other form control: the input fill, the control outline, and
-   the focus colour of a text field. */
+   the focus color of a text field. */
 .markdown-editor {
   border: 2px solid var(--control-border);
   border-radius: var(--radius);

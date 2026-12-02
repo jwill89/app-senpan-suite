@@ -26,11 +26,11 @@ describe('changelog pipeline', () => {
     }
   })
 
-  it('parses labelled change-groups with bullet bodies', () => {
+  it('parses labeled change-groups with bullet bodies', () => {
     expect(changelog.app.entries[0]!.groups.length).toBeGreaterThan(0)
     // Find any app entry with an "Added" group rather than assuming the newest one has
     // it (newer entries may be Changed/Fixed only) - the point is that the parser
-    // produces labelled groups whose bodies are markdown bullet lists.
+    // produces labeled groups whose bodies are markdown bullet lists.
     const added = changelog.app.entries
       .flatMap((e) => e.groups)
       .find((g) => g.label.toLowerCase() === 'added')

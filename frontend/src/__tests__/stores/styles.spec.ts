@@ -152,7 +152,7 @@ describe('saveStyle', () => {
 })
 
 describe('deleteStyle', () => {
-  it('skips when cancelled', async () => {
+  it('skips when canceled', async () => {
     useUiStore().confirm = vi.fn(async () => false)
     const s = useStylesStore()
     await s.deleteStyle(1)

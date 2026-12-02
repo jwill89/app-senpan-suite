@@ -7,7 +7,7 @@ describe('contrastRatio', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 0)
   })
 
-  it('returns 1:1 for identical colours', () => {
+  it('returns 1:1 for identical colors', () => {
     expect(contrastRatio('#777777', '#777777')).toBeCloseTo(1, 5)
   })
 
@@ -16,8 +16,8 @@ describe('contrastRatio', () => {
     expect(a).toBeCloseTo(21, 0)
   })
 
-  it('returns null for an unparseable colour', () => {
-    expect(contrastRatio('not-a-colour', '#fff')).toBeNull()
+  it('returns null for an unparseable color', () => {
+    expect(contrastRatio('not-a-color', '#fff')).toBeNull()
   })
 })
 
@@ -73,12 +73,12 @@ describe('auditTheme', () => {
     expect(report.errors.some((r) => r.id === 'bingo-top')).toBe(true)
   })
 
-  it('returns resolved colours, token names, and dual AA/AAA flags per pairing', () => {
+  it('returns resolved colors, token names, and dual AA/AAA flags per pairing', () => {
     const report = auditTheme(defaultTokens())
     const board = report.results.find((r) => r.id === 'board-num')!
     expect(board.fg).toBe('text-on-accent')
     expect(board.bg).toBe('board-cell-bg')
-    // Resolved colours are the actual token values, ready for a live swatch.
+    // Resolved colors are the actual token values, ready for a live swatch.
     expect(board.fgColor).toBe(defaultTokens()['text-on-accent'])
     expect(board.bgColor).toBe(defaultTokens()['board-cell-bg'])
     // status === 'aaa' implies both flags true; every result exposes both.

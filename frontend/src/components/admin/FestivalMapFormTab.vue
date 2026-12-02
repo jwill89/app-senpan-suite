@@ -119,8 +119,8 @@ function clearColor(): void {
 
 /**
  * The halo drawn around this pitch when a visitor selects it on the public map.
- * Its own colour rather than the fill's, so it can be made to contrast: a ring in
- * the same colour as the shape it surrounds is the one thing that would not read
+ * Its own color rather than the fill's, so it can be made to contrast: a ring in
+ * the same color as the shape it surrounds is the one thing that would not read
  * as a selection. '' follows the app highlight.
  */
 const selectedRingColor = computed(() => selected.value?.stall.selectionColor || '#d6bdae')
@@ -138,7 +138,7 @@ function clearRingColor(): void {
 }
 
 /**
- * The colour this pitch's label is drawn in. Its own setting beside the fill,
+ * The color this pitch's label is drawn in. Its own setting beside the fill,
  * because a label that reads on a pale fill disappears on a deep one. '' = white.
  */
 const selectedTextColor = computed(() => selected.value?.stall.textColor || '#ffffff')

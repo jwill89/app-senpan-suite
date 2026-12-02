@@ -9,7 +9,7 @@ import { axeFindings } from '@/__tests__/axe'
 // not asserted here; the rail, badges, and install steps render synchronously.
 
 describe('ChangelogModal', () => {
-  it('lists every version and shows the latest release with labelled groups', () => {
+  it('lists every version and shows the latest release with labeled groups', () => {
     const wrapper = mount(ChangelogModal, { props: { component: 'app' } })
     const versions = changelog.app.entries
 

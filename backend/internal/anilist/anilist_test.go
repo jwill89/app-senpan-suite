@@ -162,7 +162,7 @@ func TestAnAbandonedLookupStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := c.Search(ctx, endpoint, "x"); err == nil {
-		t.Error("a cancelled lookup should fail")
+		t.Error("a canceled lookup should fail")
 	}
 }
 

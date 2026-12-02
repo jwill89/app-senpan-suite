@@ -59,7 +59,7 @@ func TestEmbed(t *testing.T) {
 	if !strings.Contains(hours.Name, "Open Times") || hours.Inline {
 		t.Fatalf("field[1] should be full-width Open Times: %+v", hours)
 	}
-	// Local-time (t) tokens, both labelled days present, in order.
+	// Local-time (t) tokens, both labeled days present, in order.
 	for _, want := range []string{"**Mon-Fri**", "**Sat**", "<t:", ":t>"} {
 		if !strings.Contains(hours.Value, want) {
 			t.Errorf("open-times value missing %q: %q", want, hours.Value)

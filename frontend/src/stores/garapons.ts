@@ -197,7 +197,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
 
   /**
    * Seed a brand-new garapon form from an existing one - the same drum run again,
-   * with its prize table, ball colours, rates and artwork already in place.
+   * with its prize table, ball colors, rates and artwork already in place.
    *
    * The stamp-rally link is deliberately dropped: it points at the rally the
    * ORIGINAL drum served, and carrying it over would quietly leave two garapons

@@ -173,7 +173,7 @@ export const useAppStore = defineStore('app', () => {
   // -- Per-browser theme preference (public theme picker) ----------------------
   // Players may pick any Public theme for themselves; the choice is persisted per
   // browser as 'default' | '<style id>'. 'default' follows whatever theme the admin
-  // has activated (see loadActiveCSS) and is always labelled "Default" in the picker
+  // has activated (see loadActiveCSS) and is always labeled "Default" in the picker
   // - the admin theme's real name is never shown, since the active-CSS endpoint
   // carries CSS only. A theme_changed event has a page wearing the site's theme, or
   // the theme written, read it again (useLiveEvents).

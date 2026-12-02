@@ -436,7 +436,7 @@ describe('raffle entry modes', () => {
     expect(raffleCostLabel(raffle(3, 0))).toBe('')
   })
 
-  it('summarises a long ladder instead of spelling it out', () => {
+  it('summarizes a long ladder instead of spelling it out', () => {
     // This label lands in a card and an admin badge; a raffle may carry up to 100
     // rungs, which would run off the tile.
     const long = tiered(...Array.from({ length: 12 }, (_, i) => (i + 1) * 1_000))

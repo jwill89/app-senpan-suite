@@ -309,7 +309,7 @@ describe('festival map pan and zoom', () => {
     expect(clampPan({ x: 0, y: -300 }, canvas, viewport, 1).y).toBe(-300)
   })
 
-  it('centres an axis where the plan is smaller than the viewport', () => {
+  it('centers an axis where the plan is smaller than the viewport', () => {
     // A tall plan zoomed to fit is narrower than the viewport; hugging the left
     // edge would leave dead space beside it.
     const canvas = { width: 1150, height: 2013 }
@@ -326,7 +326,7 @@ describe('festival map pan and zoom', () => {
   })
 })
 
-describe('map labelling', () => {
+describe('map labeling', () => {
   /**
    * The map labels a pitch by its AFFILIATE. A stall title is optional, so
    * labeling by title would leave untitled pitches blank - and the affiliate is who a
@@ -538,8 +538,8 @@ describe('festival datetime formatting', () => {
   })
 
   it('keeps a label prefix, and drops the dash when there is none', () => {
-    const labelled = formatEventTime({ label: 'Day 1', start: '2026-08-30T20:00:00Z', end: '' })
-    expect(labelled.startsWith('Day 1 - ')).toBe(true)
+    const labeled = formatEventTime({ label: 'Day 1', start: '2026-08-30T20:00:00Z', end: '' })
+    expect(labeled.startsWith('Day 1 - ')).toBe(true)
     const bare = formatEventTime({ label: '  ', start: '2026-08-30T20:00:00Z', end: '' })
     expect(bare.startsWith('-')).toBe(false)
   })
@@ -615,14 +615,14 @@ describe('the day named under a pitch label', () => {
    * finds nothing to say. The day a vendor OVERLAPS is what names it.
    */
   it('names the day from the festival when the vendor labels no hours of its own', () => {
-    const unlabelled = (start: string, end: string) => ({ label: '', start, end })
+    const unlabeled = (start: string, end: string) => ({ label: '', start, end })
     const saturday = {
       title: 'Tea Bar',
-      times: [unlabelled('2026-08-30T19:00:00Z', '2026-08-31T01:00:00Z')],
+      times: [unlabeled('2026-08-30T19:00:00Z', '2026-08-31T01:00:00Z')],
     }
     const sunday = {
       title: 'Craft Table',
-      times: [unlabelled('2026-08-31T19:00:00Z', '2026-09-01T01:00:00Z')],
+      times: [unlabeled('2026-08-31T19:00:00Z', '2026-09-01T01:00:00Z')],
     }
     expect(occupantDayNote(saturday, [day1, day2])).toBe('Day 1')
     expect(occupantDayNote(sunday, [day1, day2])).toBe('Day 2')

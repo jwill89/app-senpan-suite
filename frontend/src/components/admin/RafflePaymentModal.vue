@@ -39,7 +39,7 @@ const waived = ref(0)
 
 /**
  * How many of the entry's tickets this payment covers. Starts at all of them -
- * paying up in full is the common counter case - and can be dialled back to
+ * paying up in full is the common counter case - and can be dialed back to
  * record a part payment ("gil for two now, the third later").
  */
 const ticketsPaid = ref(props.entry.numEntries)

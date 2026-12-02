@@ -15,7 +15,7 @@ import (
 	"app-suite/internal/db"
 )
 
-// srvValidBoard returns a fresh structurally valid 5x5 bingo board (centre = FREE).
+// srvValidBoard returns a fresh structurally valid 5x5 bingo board (center = FREE).
 func srvValidBoard() [][]int {
 	return [][]int{
 		{1, 16, 31, 46, 61},

@@ -109,9 +109,9 @@ export function usePlacementDrag<K>(
         }
       }
     } else {
-      // Rotate: angle from the item's centre to the pointer; the handle sits
+      // Rotate: angle from the item's center to the pointer; the handle sits
       // above the item, so add 90 degrees to map "pointer straight up" -> 0.
-      // The centre uses the RENDERED height, or a circle would pivot about a
+      // The center uses the RENDERED height, or a circle would pivot about a
       // point that isn't its middle.
       const cx = rect.left + ((start.x + start.width / 2) / 100) * rect.width
       const cy = rect.top + ((start.y + heightPct / 2) / 100) * rect.height

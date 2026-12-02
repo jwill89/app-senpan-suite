@@ -255,7 +255,7 @@ function goLookup(): void {
             <!--
               The world is picked, not typed. It is stored in its own field here,
               in the raffle, and on a custom card request, so the same person is
-              recognisable across all three - which a typed world cannot promise.
+              recognizable across all three - which a typed world cannot promise.
             -->
             <WorldPicker v-model="world" :disabled="store.submitting" />
 

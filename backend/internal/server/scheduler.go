@@ -10,7 +10,7 @@ import (
 // runScheduler is the shared engine behind the background schedulers
 // (announcements, tea-room locks). It calls sweep once immediately
 // - to catch up on anything that came due while the process was down - and then
-// on every tick of interval, until ctx is cancelled. The schedulers differ only
+// on every tick of interval, until ctx is canceled. The schedulers differ only
 // in their name, interval and sweep function, so each is a one-line wrapper
 // around this. Safe to call in a goroutine; it returns when ctx is done.
 //

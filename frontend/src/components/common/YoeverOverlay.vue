@@ -141,7 +141,7 @@ const durationMs = YOEVER_DURATION_MS
   }
 }
 
-/* Reduced motion: don't fly or bounce - fade in and out, centred. */
+/* Reduced motion: don't fly or bounce - fade in and out, centered. */
 @media (prefers-reduced-motion: reduce) {
   .yoever-overlay__fly {
     left: 50%;

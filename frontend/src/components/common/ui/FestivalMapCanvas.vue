@@ -121,7 +121,7 @@ const imageAspect = ref(0)
  * cap the WIDTH as well: the frame's height is capped so a tall plan cannot push
  * the page down, and the width it may take at that height follows from this aspect.
  * As a variable the framed embed can also override the shape in plain CSS - which
- * an inline `aspect-ratio` would have outranked - and the widget can be centred at
+ * an inline `aspect-ratio` would have outranked - and the widget can be centered at
  * the same width, which is what stops a narrowed plan opening beside a full-width
  * toolbar with dead page next to it.
  */
@@ -159,7 +159,7 @@ function clamp(value: number, lo: number, hi: number): number {
  * visitor looking at empty background.
  *
  * Measured against the canvas's real size, not the viewport's. An axis where the
- * scaled canvas is SMALLER than the viewport is centred instead of pinned to 0 -
+ * scaled canvas is SMALLER than the viewport is centered instead of pinned to 0 -
  * otherwise a plan narrower than the viewport hugs the left edge with dead space
  * beside it.
  */
@@ -176,7 +176,7 @@ function clampPan(): void {
 /**
  * Zooms by a factor, keeping the point under (clientX, clientY) fixed - so a
  * wheel over a stall zooms into that stall rather than the middle of the plan.
- * Without a point, zooms about the viewport's centre.
+ * Without a point, zooms about the viewport's center.
  */
 function zoomBy(factor: number, clientX?: number, clientY?: number): void {
   const box = viewportRef.value?.getBoundingClientRect()
@@ -198,7 +198,7 @@ function zoomBy(factor: number, clientX?: number, clientY?: number): void {
 }
 
 /**
- * Back to the whole plan, centred - which is what "Fit" has to mean for a plan
+ * Back to the whole plan, centered - which is what "Fit" has to mean for a plan
  * taller than the viewport. Setting zoom to 1 would simply restore the crop.
  */
 function reset(): void {

@@ -5,7 +5,7 @@
  *
  * Entries merge per character and world, so one entry grows as a person buys more
  * tickets or tops their gil up. The payment box starts at all of it - paying in full
- * is the usual case at the booth - and can be dialled back for a part payment: so many
+ * is the usual case at the booth - and can be dialed back for a part payment: so many
  * tickets, or so much gil, paid in all. A payment only moves forward; clearing it is
  * the undo.
  *

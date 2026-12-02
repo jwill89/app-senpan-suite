@@ -194,7 +194,7 @@ function markAdminOnlyOutput(): Plugin {
 // Proves the exclusion above actually reached the generated service worker.
 //
 // It rests on two things that are not ours: that `generateBundle` runs before
-// vite-plugin-pwa's `closeBundle`, and that workbox still honours
+// vite-plugin-pwa's `closeBundle`, and that workbox still honors
 // `manifestTransforms`. If either stops holding, the precache silently returns to
 // carrying every admin bundle - no error, no visible symptom, just the admin
 // views and the editor back on every first visit. Registered AFTER VitePWA so sw.js exists by the time this

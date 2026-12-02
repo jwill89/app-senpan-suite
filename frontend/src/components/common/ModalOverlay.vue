@@ -81,7 +81,7 @@ function inertBackground(overlay: HTMLElement): () => void {
 /**
  * Accessible modal overlay + centered dialog box.
  *
- * Behaviour:
+ * Behavior:
  *  - Clicking the backdrop or pressing Escape emits `close`.
  *  - `role="dialog"` + `aria-modal` mark it as a modal for assistive tech.
  *  - Focus is moved into the dialog on open, trapped within it while open

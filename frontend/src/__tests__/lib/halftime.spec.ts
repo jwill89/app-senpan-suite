@@ -30,8 +30,8 @@ describe('activeColumnCount', () => {
     ).toBe(3)
   })
 
-  it('ignores the FREE centre cell', () => {
-    // Only the FREE centre [2][2] is marked -> no real column -> all five active.
+  it('ignores the FREE center cell', () => {
+    // Only the FREE center [2][2] is marked -> no real column -> all five active.
     expect(activeColumnCount([pattern([[2, 2]])])).toBe(5)
   })
 

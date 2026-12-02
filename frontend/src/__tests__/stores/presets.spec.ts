@@ -147,7 +147,7 @@ describe('savePreset', () => {
 })
 
 describe('deletePreset', () => {
-  it('skips when the confirm is cancelled', async () => {
+  it('skips when the confirm is canceled', async () => {
     useUiStore().confirm = vi.fn(async () => false)
     const s = usePresetsStore()
     await s.deletePreset(1)

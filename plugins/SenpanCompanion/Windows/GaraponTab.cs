@@ -352,7 +352,7 @@ internal sealed class GaraponTab : TabBase
 
     private static string StatusWord(GaraponStatus status) => status == GaraponStatus.Open ? "open" : "closed";
 
-    /// <summary>Parses a "#rrggbb" ball colour to a Vector4; white on any failure.</summary>
+    /// <summary>Parses a "#rrggbb" ball color to a Vector4; white on any failure.</summary>
     private static Vector4 ParseColor(string hex)
     {
         var s = hex.Trim().TrimStart('#');

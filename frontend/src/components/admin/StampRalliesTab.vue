@@ -720,7 +720,7 @@ async function deleteSelected(): Promise<void> {
   justify-content: flex-end;
 }
 
-/* "X/Y active" turns to the caution colour when any stall is paused. */
+/* "X/Y active" turns to the caution color when any stall is paused. */
 .has-paused {
   color: var(--warning);
 }
