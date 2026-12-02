@@ -274,7 +274,7 @@ func (b *EmbedBuilder) Image(rawURL string) *EmbedBuilder {
 }
 
 // Footer sets the footer line, skipping it when blank.
-func (b *EmbedBuilder) Footer(text string) *EmbedBuilder { //nolint:unparam // returns the builder like every other step, so a chain can carry on past it
+func (b *EmbedBuilder) Footer(text string) *EmbedBuilder {
 	if strings.TrimSpace(text) != "" {
 		b.embed.Footer = &EmbedFooter{Text: text}
 	}

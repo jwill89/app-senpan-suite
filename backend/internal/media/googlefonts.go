@@ -407,7 +407,7 @@ func (g *GoogleFonts) get(ctx context.Context, address string) (*http.Response, 
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
-	return client.Do(req) //nolint:gosec // the CSS API, or a source checked to be on the font host
+	return client.Do(req)
 }
 
 // writeNew writes data to dir/name through a temporary file, unless the file is there

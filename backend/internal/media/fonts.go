@@ -657,7 +657,7 @@ func (f *Fonts) Add(name string, data []byte) (warning string, err error) {
 		return "", err
 	}
 	dst := filepath.Join(f.Dir(), name)
-	if _, err := os.Stat(dst); err == nil { //nolint:gosec // name passed fonts.SafeName
+	if _, err := os.Stat(dst); err == nil {
 		return "", ErrExists
 	}
 	if err := os.WriteFile(dst, data, 0o644); err != nil { //nolint:gosec // name passed fonts.SafeName
@@ -672,7 +672,7 @@ func (f *Fonts) Add(name string, data []byte) (warning string, err error) {
 // DeleteFile removes one font file, reconciling its font's converted copy and, when it
 // was the last file, dropping the font's metadata. The name must be a safe font name.
 func (f *Fonts) DeleteFile(ctx context.Context, name string) error {
-	if err := os.Remove(filepath.Join(f.Dir(), name)); err != nil { //nolint:gosec // name passed fonts.SafeName
+	if err := os.Remove(filepath.Join(f.Dir(), name)); err != nil {
 		if os.IsNotExist(err) {
 			return notFound("There is no such font file.")
 		}
@@ -697,11 +697,11 @@ func (f *Fonts) RenameFile(ctx context.Context, name, newName string) error {
 	if newName == name {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Join(f.Dir(), name)); err != nil { //nolint:gosec // name passed fonts.SafeName
+	if _, err := os.Stat(filepath.Join(f.Dir(), name)); err != nil {
 		return notFound("There is no such font file.")
 	}
 	dst := filepath.Join(f.Dir(), newName)
-	if _, err := os.Stat(dst); err == nil { //nolint:gosec // newName passed fonts.SafeName
+	if _, err := os.Stat(dst); err == nil {
 		return conflict("A font file named \"" + newName + "\" already exists")
 	}
 	// The reads below answer "nothing stored" on any error, and the rename can't be
@@ -714,7 +714,7 @@ func (f *Fonts) RenameFile(ctx context.Context, name, newName string) error {
 		f.familyTakenBy(ctx, newFamily, newKey) {
 		return conflict("Another font is already named \"" + newFamily + "\"")
 	}
-	if err := os.Rename(filepath.Join(f.Dir(), name), dst); err != nil { //nolint:gosec // both names passed fonts.SafeName
+	if err := os.Rename(filepath.Join(f.Dir(), name), dst); err != nil {
 		return err
 	}
 	oldKey := fonts.GroupKey(name)

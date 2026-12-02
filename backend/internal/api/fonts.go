@@ -390,7 +390,7 @@ func (h handlers) getFontFile(ctx context.Context, in *fontPublicInput) (*fontSt
 		return nil, huma.ErrorWithHeaders(huma.Error403Forbidden("This font may only be used by approved sites"),
 			http.Header{"Vary": {"Origin"}})
 	}
-	f, err := os.Open(file.Path) //nolint:gosec // resolved from a token to a file the fonts folder holds
+	f, err := os.Open(file.Path)
 	if err != nil {
 		return nil, huma.Error404NotFound("Unknown or expired font link")
 	}

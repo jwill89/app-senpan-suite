@@ -84,7 +84,7 @@ func fetchGoogleFonts(ctx context.Context, key string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req) //nolint:gosec // a fixed Google API host; only the key varies
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

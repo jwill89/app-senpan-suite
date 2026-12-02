@@ -29,7 +29,7 @@ var migratedForTest = sync.OnceValues(func() ([]byte, error) {
 		if err := errors.Join(err, st.Close()); err != nil {
 			return nil, err
 		}
-		return os.ReadFile(built) //nolint:gosec // the file VACUUM INTO wrote
+		return os.ReadFile(built)
 	}()
 	return built, errors.Join(err, os.RemoveAll(dir))
 })

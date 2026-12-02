@@ -26,7 +26,7 @@ func (m *Images) MigrateGposeExamples() {
 	if err != nil || !info.IsDir() {
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(m.dir(), manifestFile)) //nolint:gosec // the manifest's fixed name under the images root
+	data, err := os.ReadFile(filepath.Join(m.dir(), manifestFile))
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			slog.Error("image category manifest unreadable; not adding Gpose Examples", "error", err)

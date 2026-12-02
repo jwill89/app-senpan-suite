@@ -10,6 +10,8 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.14.0] - 2026-12-02
+
 ### Changed
 
 - Adopted the shared American English standard: the app's text now reads color, canceled, center (the upload canceled message, the Discord sign-in canceled message, the free center cell's hint and the theme editor's color descriptions).
@@ -768,7 +770,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...HEAD
+[5.14.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...v5.13.0
 [5.12.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.10.0...v5.11.0

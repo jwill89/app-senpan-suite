@@ -686,7 +686,7 @@ func TestEma_ArtistPostsTheFinishedPlaqueWithoutKeepingIt(t *testing.T) {
 	// Posted and dropped: no copy of it anywhere under the data folder.
 	_ = filepath.WalkDir(f.dataDir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			if data, _ := os.ReadFile(p); bytes.Equal(data, img) { //nolint:gosec // a test walking its own temp dir
+			if data, _ := os.ReadFile(p); bytes.Equal(data, img) {
 				t.Errorf("the finished plaque was kept on the server at %s", p)
 			}
 		}

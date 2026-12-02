@@ -73,9 +73,7 @@ export function parseChangelogFile(md: string): ChangelogSection {
       const v = /^##\s+\[([^\]]+)\]\s*(?:[-–—]\s*(.+?))?\s*$/.exec(line)
       const version = v?.[1]?.trim() ?? ''
       if (v && version.toLowerCase() !== 'unreleased') {
-        // .at() is typed `string | undefined` (the date group is optional), unlike
-        // v[2] which the RegExpExecArray type widens to `string`.
-        cur = { version, date: (v.at(2) ?? '').trim(), intro: [], groups: [] }
+        cur = { version, date: (v[2] ?? '').trim(), intro: [], groups: [] }
       }
       continue
     }
@@ -87,9 +85,9 @@ export function parseChangelogFile(md: string): ChangelogSection {
       continue
     }
     // `### Added` / `### Fixed` / ... starts a change-group within the entry.
-    const g = /^###\s+(.+?)\s*$/.exec(line)
-    if (g) {
-      group = { label: g[1].trim(), body: '' }
+    const label = /^###\s+(.+?)\s*$/.exec(line)?.[1]
+    if (label) {
+      group = { label: label.trim(), body: '' }
       cur.groups.push(group)
       continue
     }

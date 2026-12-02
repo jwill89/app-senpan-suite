@@ -3,9 +3,19 @@
 # by its ignoreUntil date.
 
 # minimatch 7.0.0 to 11.0.0: denial of service from a crafted glob pattern. It comes with
-# ESLint 10, @eslint/config-array, typescript-eslint and eslint-plugin-jsx-a11y-x (lint/web),
-# which all require ^10.2, and the fix is 11.0.1. Our own lint config writes every pattern.
+# eslint-plugin-jsx-a11y-x 0.2.0 (lint/web), which requires ^10.2.5, and editorconfig 3.0.2
+# (js-beautify, through @vue/test-utils), which requires ~10.2.4, and the fix is 11.0.1. The
+# shared lint configs write every pattern it matches.
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-02-07
-reason = "Dev tooling only (ESLint through lint/web); the fix, minimatch 11.0.1, is outside ESLint's ^10.2 range."
+reason = "Dev tooling only (eslint-plugin-jsx-a11y-x through lint/web, editorconfig through js-beautify); the fix, minimatch 11.0.1, is outside their ^10.2.5 and ~10.2.4 ranges."
+
+# minimatch 7.4.0 to 11.0.7: minimatch.escape() returns a pattern that matches more or less
+# than the text it was given. The same copy as above: the plugin never calls escape(), and
+# editorconfig, which does, is loaded by js-beautify's command line alone, which nothing
+# here runs. No 10.x carries the fix, 11.0.8.
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-01
+reason = "Dev tooling only (eslint-plugin-jsx-a11y-x through lint/web, editorconfig through js-beautify's command line, which nothing runs); the fix, minimatch 11.0.8, is outside their ^10.2.5 and ~10.2.4 ranges."

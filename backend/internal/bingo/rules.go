@@ -13,7 +13,7 @@ func MatchesPattern(board [][]int, pattern [][]bool, called map[int]bool) bool {
 			return false
 		}
 		for c := range 5 {
-			if c >= len(board[r]) || c >= len(pattern[r]) { //nolint:gosec // r is checked against both slices just above
+			if c >= len(board[r]) || c >= len(pattern[r]) {
 				return false
 			}
 			if !pattern[r][c] {
@@ -23,7 +23,7 @@ func MatchesPattern(board [][]int, pattern [][]bool, called map[int]bool) bool {
 			if r == 2 && c == 2 {
 				continue
 			}
-			if !called[board[r][c]] { //nolint:gosec // r and c are checked against both slices above
+			if !called[board[r][c]] {
 				return false
 			}
 		}

@@ -106,7 +106,7 @@ func defaultCategories() []Category {
 
 // read is the manifest's categories, none when it is missing or unreadable.
 func (m *Images) read() []Category {
-	data, err := os.ReadFile(filepath.Join(m.dir(), manifestFile)) //nolint:gosec // the manifest's fixed name under the images root
+	data, err := os.ReadFile(filepath.Join(m.dir(), manifestFile))
 	if err != nil {
 		return []Category{}
 	}
@@ -379,8 +379,8 @@ func (m *Images) UpdateCategory(dir string, reqName, reqNewDir *string) (Categor
 	if newDir != dir {
 		src, dst := filepath.Join(m.dir(), dir), filepath.Join(m.dir(), newDir)
 		// The folder may not exist yet when nothing was uploaded; it moves only if there.
-		if info, err := os.Stat(src); err == nil && info.IsDir() { //nolint:gosec // dir passed ValidDir and newDir is Slugify's output
-			if err := os.Rename(src, dst); err != nil { //nolint:gosec // as above
+		if info, err := os.Stat(src); err == nil && info.IsDir() {
+			if err := os.Rename(src, dst); err != nil {
 				if os.IsExist(err) {
 					return Category{}, conflict("A directory named \"" + newDir + "\" already exists")
 				}
@@ -417,7 +417,7 @@ func (m *Images) DeleteCategory(dir string) error {
 	if idx == -1 {
 		return notFound(msgNoSuchCategory)
 	}
-	if err := os.RemoveAll(filepath.Join(m.dir(), dir)); err != nil { //nolint:gosec // dir passed ValidDir
+	if err := os.RemoveAll(filepath.Join(m.dir(), dir)); err != nil {
 		return err
 	}
 	return m.write(append(cats[:idx], cats[idx+1:]...))
@@ -429,7 +429,7 @@ func (m *Images) List(dir string) ([]Image, error) {
 	if !m.Known(dir) {
 		return nil, notFound(msgNoSuchCategory)
 	}
-	entries, err := os.ReadDir(filepath.Join(m.dir(), dir)) //nolint:gosec // dir is a recorded category
+	entries, err := os.ReadDir(filepath.Join(m.dir(), dir))
 	if err != nil {
 		return []Image{}, nil //nolint:nilerr // a folder not made yet is an empty category
 	}
@@ -470,7 +470,7 @@ func (m *Images) Delete(dir, reqName string) error {
 	if !ok {
 		return notFound("There is no such image.")
 	}
-	if err := os.Remove(filepath.Join(m.dir(), dir, name)); err != nil { //nolint:gosec // dir is a recorded category and name passed SafeName
+	if err := os.Remove(filepath.Join(m.dir(), dir, name)); err != nil {
 		if os.IsNotExist(err) {
 			return notFound("There is no such image.")
 		}

@@ -67,10 +67,9 @@ function ogImageCacheBust(): Plugin {
 
 // Heavy, rarely-changing vendor libs each get their own chunk so they cache
 // independently of app code (FontAwesome is only needed in the admin views; the
-// Markdown editor + the emoji picker are lazy-loaded). Vite 8 / Rolldown takes no
-// object form of `manualChunks`, so the grouping is a function that maps a module's
-// node_modules package to its chunk. Purely a caching/loading win - no behavioral
-// change.
+// Markdown editor + the emoji picker are lazy-loaded). The grouping is a
+// function that maps a module's node_modules package to its chunk. Purely a
+// caching/loading win - no behavioral change.
 const vendorChunkGroups: readonly (readonly [string, readonly string[]])[] = [
   ['vue', ['vue', '@vue', 'pinia', 'vue-router']],
   ['fontawesome', ['@fortawesome']],
@@ -93,7 +92,7 @@ const vendorChunkGroups: readonly (readonly [string, readonly string[]])[] = [
   ['emojipicker', ['vue3-emoji-picker']],
 ]
 
-function manualChunks(id: string): string | undefined {
+function vendorChunk(id: string): string | undefined {
   for (const [chunk, packages] of vendorChunkGroups) {
     // A token ending in `-` is a package-name prefix (e.g. `prosemirror-*`);
     // otherwise it's a whole package/scope name (trailing slash anchors it).
@@ -420,11 +419,11 @@ export default defineConfig({
     // initial player/home load. The advisory warning sits at 650 kB: above the
     // vendor chunks, but still low enough to flag genuinely new bloat.
     chunkSizeWarningLimit: 650,
-    rollupOptions: {
-      // Vendor-chunk grouping lives in `manualChunks` above (the editor and the
+    rolldownOptions: {
+      // Vendor-chunk grouping lives in `vendorChunk` above (the editor and the
       // emoji picker are additionally lazy-loaded by MarkdownEditor.vue /
       // StampShapePicker.vue, so they're fetched only when those views open).
-      output: { manualChunks },
+      output: { codeSplitting: { groups: [{ name: vendorChunk }] } },
     },
   },
 })

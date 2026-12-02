@@ -98,12 +98,12 @@ func (s *Sender) send(ctx context.Context, target Target, webhookURL string, pay
 	start := time.Now()
 	// Every stored webhook passed IsWebhookURL when it was saved, and the override is
 	// the operator's own flag or environment value.
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body)) //nolint:gosec // a checked Discord webhook URL (see above)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
 	if err != nil {
 		return &Error{Kind: Unreachable, Message: sanitize(err, s.client()), Err: err}
 	}
 	req.Header.Set("Content-Type", contentType)
-	resp, err := s.client().Do(req) //nolint:gosec // a checked Discord webhook URL (see above)
+	resp, err := s.client().Do(req)
 	if err != nil {
 		// The error is not wrapped: http.Client bakes the webhook URL, whose path
 		// is its token, into the *url.Error it returns.

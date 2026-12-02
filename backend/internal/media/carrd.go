@@ -120,7 +120,7 @@ func readTitle(folderPath, folder string) string {
 // stats walks a project and counts, across its whole tree, the sub-folders, the media
 // files and their size. Dotfiles are ignored.
 func stats(folderPath string) (subfolders, files int, total int64) {
-	_ = filepath.WalkDir(folderPath, func(path string, d fs.DirEntry, err error) error { //nolint:gosec // a project folder under the carrd root: a listed entry or a checked name
+	_ = filepath.WalkDir(folderPath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil //nolint:nilerr // an unreadable entry is skipped: the stats are a best-effort summary
 		}
@@ -145,7 +145,7 @@ func (c *Carrd) project(folder string) Project {
 	path := filepath.Join(c.dir(), folder)
 	p := Project{Title: readTitle(path, folder), Folder: folder}
 	p.SubfolderCount, p.FileCount, p.TotalSize = stats(path)
-	if info, err := os.Stat(path); err == nil { //nolint:gosec // a folder under the carrd root named by a checked name
+	if info, err := os.Stat(path); err == nil {
 		p.Modified = info.ModTime()
 	}
 	return p
@@ -236,7 +236,7 @@ func (c *Carrd) UpdateProject(folder string, reqTitle, reqNewFolder *string) (Pr
 		return Project{}, notFound(msgNoSuchProject)
 	}
 	src := filepath.Join(c.dir(), folder)
-	if info, err := os.Stat(src); err != nil || !info.IsDir() { //nolint:gosec // folder passed ValidFolder
+	if info, err := os.Stat(src); err != nil || !info.IsDir() {
 		return Project{}, notFound(msgNoSuchProject)
 	}
 	title := readTitle(src, folder)
@@ -255,7 +255,7 @@ func (c *Carrd) UpdateProject(folder string, reqTitle, reqNewFolder *string) (Pr
 	dest := src
 	if newFolder != folder {
 		dest = filepath.Join(c.dir(), newFolder)
-		if err := os.Rename(src, dest); err != nil { //nolint:gosec // folder passed ValidFolder and newFolder is Slugify's output
+		if err := os.Rename(src, dest); err != nil {
 			if os.IsExist(err) {
 				return Project{}, conflict("A project folder \"" + newFolder + "\" already exists")
 			}
@@ -274,10 +274,10 @@ func (c *Carrd) DeleteProject(folder string) error {
 		return notFound(msgNoSuchProject)
 	}
 	path := filepath.Join(c.dir(), folder)
-	if info, err := os.Stat(path); err != nil || !info.IsDir() { //nolint:gosec // folder passed ValidFolder
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
 		return notFound(msgNoSuchProject)
 	}
-	return os.RemoveAll(path) //nolint:gosec // folder passed ValidFolder
+	return os.RemoveAll(path)
 }
 
 // Folder lists a folder of a project, its root when rel is "".
@@ -324,7 +324,7 @@ func (c *Carrd) Dest(folder, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() { //nolint:gosec // dir comes from resolve
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", notFound(msgNoSuchFolder)
 	}
 	return dir, nil
@@ -346,7 +346,7 @@ func (c *Carrd) DeleteFile(folder, rel, reqName string) error {
 	if !ok {
 		return notFound("There is no such file.")
 	}
-	if err := os.Remove(filepath.Join(dir, name)); err != nil { //nolint:gosec // dir is from resolve and name from SafeName
+	if err := os.Remove(filepath.Join(dir, name)); err != nil {
 		if os.IsNotExist(err) {
 			return notFound("There is no such file.")
 		}
@@ -366,7 +366,7 @@ func (c *Carrd) CreateFolder(folder, rel, reqName string) (string, error) {
 	if name == "" {
 		return "", invalid("name", "Folder name must contain letters or numbers")
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() { //nolint:gosec // dir comes from resolve
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", notFound("There is no such parent folder.")
 	}
 	if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil { //nolint:gosec // dir is from resolve and name is Slugify's output
@@ -388,8 +388,8 @@ func (c *Carrd) DeleteFolder(folder, rel string) error {
 	if clean == "" {
 		return invalid("path", "Use the projects endpoint to delete a whole project")
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() { //nolint:gosec // dir comes from resolve
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return notFound(msgNoSuchFolder)
 	}
-	return os.RemoveAll(dir) //nolint:gosec // dir comes from resolve
+	return os.RemoveAll(dir)
 }
