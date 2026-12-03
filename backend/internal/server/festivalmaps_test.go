@@ -954,6 +954,55 @@ func TestFestivalMap_ClosedOrOutOfWindowRaffleIsNotLinked(t *testing.T) {
 	}
 }
 
+// A pitch links the raffle running now: a newer one that hasn't opened, has closed or
+// was left without dates doesn't hide an older one whose dates include today.
+func TestFestivalMap_StallLinksTheRaffleRunningNow(t *testing.T) {
+	today := map[string]any{
+		"availableFrom": time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339),
+		"availableTo":   time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
+	}
+	cases := map[string]struct {
+		running map[string]any // the older raffle's dates; nil for none
+		newer   func(t *testing.T, env *testEnv, mapID, occupantID int)
+	}{
+		"newer not yet open": {nil, func(t *testing.T, env *testEnv, mapID, occupantID int) {
+			env.assignRaffle(t, "Tomorrow's Raffle", mapID, occupantID,
+				map[string]any{"availableFrom": "2099-01-01T00:00:00Z"})
+		}},
+		"newer closed": {nil, func(t *testing.T, env *testEnv, mapID, occupantID int) {
+			closed := env.assignRaffle(t, "Earlier Raffle", mapID, occupantID, nil)
+			resp := env.postJSON(t, fmt.Sprintf("/api/v1/raffles/%d/close", closed), nil)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("close raffle status = %d; want 200", resp.StatusCode)
+			}
+			resp.Body.Close()
+		}},
+		"newer without dates": {today, func(t *testing.T, env *testEnv, mapID, occupantID int) {
+			env.assignRaffle(t, "Undated Raffle", mapID, occupantID, nil)
+		}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t)
+			env.loginAdmin(t)
+
+			mapID := env.createMap(t, "Obon Matsuri 2026")
+			env.publishMap(t, mapID)
+			occupantID := int(firstOccupant(stallsOf(env.mapDetail(t, mapID))[0])["id"].(float64))
+			running := env.assignRaffle(t, "Today's Raffle", mapID, occupantID, c.running)
+			c.newer(t, env, mapID, occupantID)
+
+			raffle := env.stallRaffle(t, mapID, 0)
+			if raffle == nil {
+				t.Fatal("the stall links no raffle; want the one running")
+			}
+			if int(raffle["id"].(float64)) != running {
+				t.Errorf("raffle id = %v; want the running %d", raffle["id"], running)
+			}
+		})
+	}
+}
+
 func TestFestivalMap_ClosingARaffleDropsItsStallLink(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAdmin(t)

@@ -10,6 +10,14 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.14.1] - 2026-12-03
+
+### Fixed
+
+- Festival dashboard: a festival with more than one open stamp rally shows the one running now, as the Stamp Rally page does, so visitors can sign up for it. It showed the newest one even when that one's dates hadn't started or had already passed. The festival map badges the running rally's stalls again in that case.
+- Festival map: a stall with more than one raffle links the one running now. A newer raffle that hadn't opened yet, or had closed, left the stall with no raffle link.
+- Both prefer a rally or raffle whose dates are set and include today over a newer one with no dates.
+
 ## [5.14.0] - 2026-12-02
 
 ### Changed
@@ -770,7 +778,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...HEAD
+[5.14.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...v5.13.0
 [5.12.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.11.0...v5.12.0

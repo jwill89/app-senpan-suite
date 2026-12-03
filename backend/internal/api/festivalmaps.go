@@ -960,15 +960,18 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 	}
 	now := time.Now().UTC()
 
-	// The stamps an open linked rally placed on this map's pitches, so each can be badged
-	// without a second round trip. Not closed isn't running: the window is judged here
-	// against the clock, as the raffles' are below.
+	// The stamps the festival's rally placed on this map's pitches, so each can be badged
+	// without a second round trip. The festival's rally may not be running: the map
+	// names it only inside its window, as the raffles' are judged below.
 	var rallyStamps map[int64]string
 	var rallyID int64
 	var rallyTitle string
 	var rallySignup bool
-	switch rally, err := q.GetOpenRallyForMap(ctx, sql.NullInt64{Int64: row.ID, Valid: true}); {
-	case err == nil && festival.WithinWindow(deref(rally.AvailableFrom), deref(rally.AvailableTo), now):
+	rally, err := h.festivalRally(ctx, q, row.ID, now)
+	if err != nil {
+		return nil, err
+	}
+	if rally != nil && festival.WithinWindow(deref(rally.AvailableFrom), deref(rally.AvailableTo), now) {
 		rallyID, rallyTitle, rallySignup = rally.ID, rally.Title, rally.PublicSignup != 0
 		stamps, err := q.ListRallyStampImagesForMap(ctx, rally.ID)
 		if err != nil {
@@ -978,18 +981,30 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 		for _, s := range stamps {
 			rallyStamps[s.OccupantID.Int64] = s.Image
 		}
-	case err != nil && !errors.Is(err, sql.ErrNoRows):
-		return nil, h.fail("read a festival map's rally", err)
 	}
 
-	// Raffles pinned to this map's pitches, oldest first so the newest of a pitch wins.
+	// Raffles pinned to this map's pitches, newest first. A pitch links one while it runs:
+	// of its running raffles, the one festival.PickCurrent picks, so neither a newer one
+	// that isn't running nor a newer one left without dates hides the one set for today.
 	rows, err := q.ListStallRaffles(ctx, row.ID)
 	if err != nil {
 		return nil, h.fail("list a festival map's raffles", err)
 	}
-	stallRaffles := make(map[int64]*db.ListStallRafflesRow, len(rows))
+	runningAt := make(map[int64][]*db.ListStallRafflesRow)
 	for _, r := range rows {
-		stallRaffles[r.OccupantID.Int64] = r
+		if raffles.Running(r.Status, deref(r.AvailableFrom), deref(r.AvailableTo), now) {
+			runningAt[r.OccupantID.Int64] = append(runningAt[r.OccupantID.Int64], r)
+		}
+	}
+	stallRaffles := make(map[int64]*PublicStallRaffle, len(runningAt))
+	for occupant, list := range runningAt {
+		windows := make([]festival.Window, len(list))
+		for i, r := range list {
+			windows[i] = windowOf(r.AvailableFrom, r.AvailableTo)
+		}
+		// Every one runs, so the pick is one of them.
+		r := list[festival.PickCurrent(windows, now)]
+		stallRaffles[occupant] = &PublicStallRaffle{ID: r.ID, Title: r.Title, PrizeImage: r.PrizeImage}
 	}
 	booths, err := q.ListStallGposeBooths(ctx, row.ID)
 	if err != nil {
@@ -1058,9 +1073,7 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 				id := rallyID
 				po.InStampRally, po.RallyID, po.RallyTitle, po.StampImage = true, &id, rallyTitle, image
 			}
-			if r, found := stallRaffles[o.ID]; found && raffles.Running(r.Status, deref(r.AvailableFrom), deref(r.AvailableTo), now) {
-				po.Raffle = &PublicStallRaffle{ID: r.ID, Title: r.Title, PrizeImage: r.PrizeImage}
-			}
+			po.Raffle = stallRaffles[o.ID]
 			po.GposeBooth = stallBooths[o.ID]
 			po.GilLottery = stallLotteries[o.ID]
 			ps.Occupants = append(ps.Occupants, po)

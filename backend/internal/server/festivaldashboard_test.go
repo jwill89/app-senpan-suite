@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // -- Festival dashboard -------------------------------------------------------
@@ -112,6 +113,63 @@ func TestFestivalDashboard_AnonymousSeesTheFestivalOnly(t *testing.T) {
 	r := raffles[0].(map[string]any)
 	if r["running"] != true || r["entry"] != nil {
 		t.Errorf("raffle = %v; want running with no entry for nobody in particular", r)
+	}
+}
+
+// A festival with a newer rally that isn't closed but is outside its dates shows the
+// rally running now, on the dashboard and the public map alike, as the stamp rally
+// page lists only the running one.
+func TestFestivalDashboard_ShowsTheRallyRunningNow(t *testing.T) {
+	for name, window := range map[string]map[string]any{
+		"not yet open": {"availableFrom": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)},
+		"already over": {"availableTo": time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t)
+			env.loginAdmin(t)
+			f := env.createFestival(t)
+			window["festivalMapId"] = f.mapID
+			window["publicSignup"] = true
+			other := env.createRally(t, "Another Stamp Rally", window)
+
+			rally := env.dashboard(t, f.mapID, map[string]any{})["rally"].(map[string]any)
+			if got := int(rally["id"].(float64)); got != f.rallyID {
+				t.Errorf("dashboard rally = %d; want the running %d, not %d", got, f.rallyID, other)
+			}
+			if rally["signupOpen"] != true {
+				t.Errorf("signupOpen = %v; want the running rally open for sign-up", rally["signupOpen"])
+			}
+
+			public := decodeBody(t, env.get(t, fmt.Sprintf("/api/v1/festival-maps/public/%d", f.mapID)))
+			if id, _ := public["stampRallyId"].(float64); int(id) != f.rallyID {
+				t.Errorf("map stampRallyId = %v; want the running %d", public["stampRallyId"], f.rallyID)
+			}
+		})
+	}
+}
+
+// A rally whose dates are set and include today wins over a newer one left without
+// dates, which would otherwise count as running too.
+func TestFestivalDashboard_PrefersTheRallyDatedForToday(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	f := env.createFestival(t)
+	env.setRallyStatus(t, f.rallyID, "closed") // the fixture's own rally has no dates
+
+	dated := env.createRally(t, "Today's Stamp Rally", map[string]any{
+		"festivalMapId": f.mapID, "publicSignup": true,
+		"availableFrom": time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339),
+		"availableTo":   time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
+	})
+	undated := env.createRally(t, "Undated Stamp Rally", map[string]any{"festivalMapId": f.mapID, "publicSignup": true})
+
+	rally := env.dashboard(t, f.mapID, map[string]any{})["rally"].(map[string]any)
+	if got := int(rally["id"].(float64)); got != dated {
+		t.Errorf("dashboard rally = %d; want the dated %d, not the newer undated %d", got, dated, undated)
+	}
+	public := decodeBody(t, env.get(t, fmt.Sprintf("/api/v1/festival-maps/public/%d", f.mapID)))
+	if id, _ := public["stampRallyId"].(float64); int(id) != dated {
+		t.Errorf("map stampRallyId = %v; want the dated %d", public["stampRallyId"], dated)
 	}
 }
 

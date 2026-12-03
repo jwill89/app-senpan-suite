@@ -125,25 +125,25 @@ SELECT m.id, m.slug FROM stamp_rallies r
 JOIN festival_maps m ON m.id = r.festival_map_id
 WHERE r.id = ? AND m.status = 'published';
 
--- name: GetOpenRallyForMap :one
--- The newest stamp rally of a map that isn't closed. Whether it is running now is the
--- caller's question, against the clock.
+-- name: ListOpenRalliesForMap :many
+-- A map's stamp rallies that aren't closed, newest first. Which of them the festival
+-- shows depends on their windows against the clock: festival.PickRally decides.
 SELECT id, title, public_signup, available_from, available_to
-FROM stamp_rallies WHERE festival_map_id = ? AND status != 'closed' ORDER BY id DESC LIMIT 1;
+FROM stamp_rallies WHERE festival_map_id = ? AND status != 'closed' ORDER BY id DESC;
 
 -- name: ListRallyStampImagesForMap :many
 -- The stamps a rally placed on pitch occupants; one that names no occupant is left out.
 SELECT occupant_id, image FROM stamp_rally_stamps WHERE rally_id = ? AND occupant_id IS NOT NULL;
 
 -- name: ListStallRaffles :many
--- The raffles assigned to a map's occupants, oldest first, so a pitch with more than
--- one keeps the newest (the stall panel links to one).
+-- The raffles assigned to a map's occupants, newest first. A pitch's stall panel links
+-- one: of those running, the one festival.PickCurrent picks.
 SELECT r.occupant_id, r.id, r.title, r.prize_image, r.status, r.available_from, r.available_to
 FROM raffles r
 JOIN festival_stall_occupants o ON o.id = r.occupant_id
 JOIN festival_stalls st ON st.id = o.stall_id
 WHERE st.map_id = ? AND r.occupant_id IS NOT NULL
-ORDER BY r.created_at ASC, r.id ASC;
+ORDER BY r.created_at DESC, r.id DESC;
 
 -- name: ListFestivalRaffles :many
 -- Every raffle filed under a festival, newest first.

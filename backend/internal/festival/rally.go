@@ -78,6 +78,50 @@ func RallyOpen(r Rally, now time.Time) bool {
 	return WithinWindow(r.AvailableFrom, r.AvailableTo, now)
 }
 
+// Window is when something runs, RFC 3339; an empty or unreadable bound is no bound.
+type Window struct {
+	From, To string
+}
+
+// PickCurrent chooses which of several items the festival dashboard shows, from their
+// windows, newest first: of a festival's stamp rallies that aren't closed, or of one
+// pitch's running raffles. It returns the index of the newest one whose dates are set
+// and include now; else of the newest with no dates at all, which runs whenever it
+// isn't closed; else of the one opening soonest, whose card can say when it starts;
+// else of the one that ended last. It returns -1 when there are none.
+//
+// Taking the newest whatever its window would show a festival's next rally, or its
+// last one, while another is running; and dates set for today are a more deliberate
+// choice than none, so a newer item left without them doesn't hide the one set.
+func PickCurrent(items []Window, now time.Time) int {
+	undated, upcoming, ended := -1, -1, -1
+	var opens, closed time.Time
+	for i, w := range items {
+		from, hasFrom := raffles.ParseTime(w.From)
+		to, hasTo := raffles.ParseTime(w.To)
+		switch {
+		case hasFrom && now.Before(from):
+			if upcoming < 0 || from.Before(opens) {
+				upcoming, opens = i, from
+			}
+		case hasTo && now.After(to):
+			if ended < 0 || to.After(closed) {
+				ended, closed = i, to
+			}
+		case hasFrom || hasTo:
+			return i // dated, and now is inside its dates
+		case undated < 0:
+			undated = i
+		}
+	}
+	for _, i := range []int{undated, upcoming, ended} {
+		if i >= 0 {
+			return i
+		}
+	}
+	return -1
+}
+
 // StampAvailable reports whether a stamp can be collected now: the rally is open,
 // the stamp is inside its own window and it isn't paused.
 func StampAvailable(r Rally, s Stamp, now time.Time) bool {

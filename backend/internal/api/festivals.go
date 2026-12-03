@@ -146,7 +146,7 @@ func (h handlers) readFestivalDashboard(ctx context.Context, in *festivalDashboa
 	var rally *StampRally
 	if view != nil {
 		rally = &view.rally
-	} else if rally, err = h.dashboardOpenRally(ctx, q, m.ID); err != nil {
+	} else if rally, err = h.dashboardOpenRally(ctx, q, m.ID, now); err != nil {
 		return nil, err
 	}
 
@@ -265,23 +265,43 @@ func (h handlers) dashboardCard(ctx context.Context, q *db.Queries, token string
 	return &cardView{card: card, rally: rally, collected: collected}, nil
 }
 
-// dashboardOpenRally returns the festival's rally that isn't closed, with its stamps
-// and prizes. Unlike the public map, which badges stalls only while the rally is
-// inside its window, the dashboard keeps one that hasn't opened yet: its card says
-// when it starts, and that beats saying nothing.
-func (h handlers) dashboardOpenRally(ctx context.Context, q *db.Queries, mapID int64) (*StampRally, error) {
-	row, err := q.GetOpenRallyForMap(ctx, sql.NullInt64{Int64: mapID, Valid: true})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, h.fail("read a festival's rally", err)
+// dashboardOpenRally returns the festival's rally, with its stamps and prizes: of those
+// that aren't closed, the one festival.PickCurrent picks. Unlike the public map, which
+// badges stalls only while the rally is inside its window, the dashboard keeps one
+// that hasn't opened yet: its card says when it starts, and that beats saying nothing.
+func (h handlers) dashboardOpenRally(ctx context.Context, q *db.Queries, mapID int64, now time.Time) (*StampRally, error) {
+	row, err := h.festivalRally(ctx, q, mapID, now)
+	if err != nil || row == nil {
+		return nil, err
 	}
 	r, err := h.loadRally(ctx, q, row.ID)
 	if err != nil {
 		return nil, err
 	}
 	return &r, nil
+}
+
+// festivalRally is the rally a festival shows, the dashboard and its map alike: of the
+// map's rallies that aren't closed, the one festival.PickCurrent picks. Nil when it has
+// none.
+func (h handlers) festivalRally(ctx context.Context, q *db.Queries, mapID int64, now time.Time) (*db.ListOpenRalliesForMapRow, error) {
+	rows, err := q.ListOpenRalliesForMap(ctx, sql.NullInt64{Int64: mapID, Valid: true})
+	if err != nil {
+		return nil, h.fail("read a festival's rallies", err)
+	}
+	windows := make([]festival.Window, len(rows))
+	for i, r := range rows {
+		windows[i] = windowOf(r.AvailableFrom, r.AvailableTo)
+	}
+	if i := festival.PickCurrent(windows, now); i >= 0 {
+		return rows[i], nil
+	}
+	return nil, nil
+}
+
+// windowOf is a stored window as festival.PickCurrent reads it.
+func windowOf(from, to *string) festival.Window {
+	return festival.Window{From: deref(from), To: deref(to)}
 }
 
 // dashboardOpenGarapon returns the open drum linked to a rally, with its prizes.

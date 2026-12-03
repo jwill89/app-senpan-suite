@@ -249,34 +249,6 @@ func (q *Queries) GetGaraponPlayerByCard(ctx context.Context, stampCardID sql.Nu
 	return &i, err
 }
 
-const getOpenRallyForMap = `-- name: GetOpenRallyForMap :one
-SELECT id, title, public_signup, available_from, available_to
-FROM stamp_rallies WHERE festival_map_id = ? AND status != 'closed' ORDER BY id DESC LIMIT 1
-`
-
-type GetOpenRallyForMapRow struct {
-	ID            int64
-	Title         string
-	PublicSignup  int64
-	AvailableFrom *string
-	AvailableTo   *string
-}
-
-// The newest stamp rally of a map that isn't closed. Whether it is running now is the
-// caller's question, against the clock.
-func (q *Queries) GetOpenRallyForMap(ctx context.Context, festivalMapID sql.NullInt64) (*GetOpenRallyForMapRow, error) {
-	row := q.db.QueryRowContext(ctx, getOpenRallyForMap, festivalMapID)
-	var i GetOpenRallyForMapRow
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.PublicSignup,
-		&i.AvailableFrom,
-		&i.AvailableTo,
-	)
-	return &i, err
-}
-
 const getRallyFestival = `-- name: GetRallyFestival :one
 SELECT m.id, m.slug FROM stamp_rallies r
 JOIN festival_maps m ON m.id = r.festival_map_id
@@ -739,6 +711,50 @@ func (q *Queries) ListMapStallIDs(ctx context.Context, mapID int64) ([]int64, er
 	return items, nil
 }
 
+const listOpenRalliesForMap = `-- name: ListOpenRalliesForMap :many
+SELECT id, title, public_signup, available_from, available_to
+FROM stamp_rallies WHERE festival_map_id = ? AND status != 'closed' ORDER BY id DESC
+`
+
+type ListOpenRalliesForMapRow struct {
+	ID            int64
+	Title         string
+	PublicSignup  int64
+	AvailableFrom *string
+	AvailableTo   *string
+}
+
+// A map's stamp rallies that aren't closed, newest first. Which of them the festival
+// shows depends on their windows against the clock: festival.PickRally decides.
+func (q *Queries) ListOpenRalliesForMap(ctx context.Context, festivalMapID sql.NullInt64) ([]*ListOpenRalliesForMapRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenRalliesForMap, festivalMapID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListOpenRalliesForMapRow{}
+	for rows.Next() {
+		var i ListOpenRalliesForMapRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.PublicSignup,
+			&i.AvailableFrom,
+			&i.AvailableTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublishedFestivalMaps = `-- name: ListPublishedFestivalMaps :many
 SELECT m.id, m.title, m.slug, m.description, m.times, m.map_image, m.status, m.created_at,
        CAST((SELECT COUNT(*) FROM festival_stalls st WHERE st.map_id = m.id) AS INTEGER) AS stall_count
@@ -856,7 +872,7 @@ FROM raffles r
 JOIN festival_stall_occupants o ON o.id = r.occupant_id
 JOIN festival_stalls st ON st.id = o.stall_id
 WHERE st.map_id = ? AND r.occupant_id IS NOT NULL
-ORDER BY r.created_at ASC, r.id ASC
+ORDER BY r.created_at DESC, r.id DESC
 `
 
 type ListStallRafflesRow struct {
@@ -869,8 +885,8 @@ type ListStallRafflesRow struct {
 	AvailableTo   *string
 }
 
-// The raffles assigned to a map's occupants, oldest first, so a pitch with more than
-// one keeps the newest (the stall panel links to one).
+// The raffles assigned to a map's occupants, newest first. A pitch's stall panel links
+// one: of those running, the one festival.PickCurrent picks.
 func (q *Queries) ListStallRaffles(ctx context.Context, mapID int64) ([]*ListStallRafflesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStallRaffles, mapID)
 	if err != nil {

@@ -43,6 +43,42 @@ func TestWithinWindow(t *testing.T) {
 	}
 }
 
+func TestPickCurrent(t *testing.T) {
+	const (
+		longAgo = "2026-06-01T00:00:00Z"
+		later   = "2026-06-25T00:00:00Z"
+	)
+	running := Window{From: past, To: future}
+	cases := []struct {
+		name  string
+		items []Window // newest first, as the queries return them
+		want  int
+	}{
+		{"none", nil, -1},
+		{"one running", []Window{running}, 0},
+		{"one without dates", []Window{{}}, 0},
+		{"the running one over a newer upcoming one", []Window{{From: future}, running}, 1},
+		{"the running one over a newer ended one", []Window{{To: past}, running}, 1},
+		{"the newest of two running", []Window{running, {From: longAgo}}, 0},
+		{"dated over a newer one without dates", []Window{{}, running}, 1},
+		{"a start alone counts as dated", []Window{{}, {From: past}}, 1},
+		{"an end alone counts as dated", []Window{{}, {To: future}}, 1},
+		{"unreadable dates count as none", []Window{{From: "soon"}, {}}, 0},
+		{"the newest of two without dates", []Window{{}, {}}, 0},
+		{"without dates over upcoming", []Window{{From: future}, {}}, 1},
+		{"without dates over ended", []Window{{To: past}, {}}, 1},
+		{"the soonest of two upcoming", []Window{{From: later}, {From: future}}, 1},
+		{"upcoming over ended", []Window{{To: past}, {From: later}}, 1},
+		{"the last to end", []Window{{To: longAgo}, {From: longAgo, To: past}}, 1},
+		{"one ended, as before", []Window{{To: past}}, 0},
+	}
+	for _, c := range cases {
+		if got := PickCurrent(c.items, now); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 func TestRallyOpenAndStampAvailable(t *testing.T) {
 	open := Rally{Status: "open"}
 	if !RallyOpen(open, now) {
