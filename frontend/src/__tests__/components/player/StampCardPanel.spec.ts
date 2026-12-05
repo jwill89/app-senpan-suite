@@ -8,6 +8,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 }))
 
 import StampCardPanel from '@/components/player/StampCardPanel.vue'
+import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { axeFindings } from '@/__tests__/axe'
 import type { PublicPrize, PublicStamp, PublicStampCard } from '@/api/client'
@@ -53,6 +54,7 @@ function countsCard(over: Partial<PublicStampCard> = {}): PublicStampCard {
       title: 'Obon Rally',
       cardImage: '',
       notStampedImage: '',
+      placeholderSize: 0,
       details: '',
       redeemInstructions: '',
       redeemImage: '',
@@ -130,5 +132,19 @@ describe('StampCardPanel', () => {
     expect(banner).not.toContain('revealed below')
     expect(banner).toContain('Collect every stamp to reveal one more prize.')
     expect(wrapper.findAll('.stamp-prize')).toHaveLength(0)
+  })
+
+  it("draws the not-stamped overlay as one-size placeholders, at the rally's size", () => {
+    const card = countsCard()
+    card.rally.notStampedImage = 'images/not-stamped.png'
+    card.rally.placeholderSize = 14
+    const canvas = mountPanel(card).getComponent(StampCardCanvas)
+    expect(canvas.props('placeholderSize')).toBe(14)
+    expect(canvas.props('items').map((i: CanvasItem) => [i.key, i.image, i.placeholder])).toEqual([
+      ['s1', 'images/stamp1.png', false],
+      ['s2', 'images/not-stamped.png', true],
+      ['p10', '', false],
+      ['p11', 'images/not-stamped.png', true],
+    ])
   })
 })

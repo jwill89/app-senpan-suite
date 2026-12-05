@@ -1,23 +1,31 @@
 <script setup lang="ts">
 /**
- * Admin Festival -> Ema Plaques: one plaque board per festival.
+ * Admin Festival -> Ema Plaques: one plaque board per festival, in the manager model
+ * the Raffles page uses:
  *
- * The list shows every board with how many plaques wait for review and how many
- * wait on the artist. A board's page is where staff work: the review queue of
- * plaques designed on the site - each opens larger for a closer look, each
- * approved one is posted to its day's Discord webhook and its stored image
- * deleted, each rejected one just deleted - the
- * artist's requests, a table by day, and the board's whole plaque record. The
- * board's setup is a Back sub-page (EmaBoardFormTab).
+ *   - list: "Current Boards" (every open one) as cards with what waits on staff and
+ *     the artist, then a searchable, paginated "Closed Boards" table with a Copy
+ *     action that seeds a new board from a past one.
+ *   - detail: one board, under Edit, Duplicate, Copy Dashboard Link, Close (or
+ *     Reopen) and Delete, with the switch that marks its artist away. Below, the
+ *     review queue of plaques designed on the site - each opens larger for a closer
+ *     look, each approved one is posted to its day's Discord webhook and its stored
+ *     image deleted, each rejected one just deleted - the artist's requests, a table
+ *     by day, and the board's whole plaque record.
+ *   - form: the create/edit/copy form (EmaBoardFormTab).
  */
 import { computed, ref, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
-import ListRow from '@/components/common/ui/ListRow.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
+import SearchInput from '@/components/common/ui/SearchInput.vue'
+import DataTable, {
+  type DataColumn,
+  type DataTableView,
+} from '@/components/common/ui/DataTable.vue'
 import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
+import PaginationBar from '@/components/common/ui/PaginationBar.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
 import ImageLightbox from '@/components/common/ImageLightbox.vue'
 import EmaBoardFormTab from './EmaBoardFormTab.vue'
@@ -35,6 +43,11 @@ const ui = useUiStore()
 
 type Screen = 'list' | 'detail' | 'form'
 const screen = ref<Screen>('list')
+/** Where the form goes back to: the board's detail (Edit), or the list (New, Copy). */
+const formFrom = ref<'list' | 'detail'>('detail')
+
+const board = computed(() => ema.selectedBoard)
+const isOpen = computed(() => board.value?.status === 'open')
 
 /** Status wording + badge tint for the plaque record. */
 const STATUS: Record<string, { text: string; badge: string }> = {
@@ -45,6 +58,34 @@ const STATUS: Record<string, { text: string; badge: string }> = {
   requested: { text: 'With the artist', badge: 'badge--accent' },
   complete: { text: 'Artist finished', badge: 'badge--success' },
 }
+
+// -- Closed-board table ------------------------------------------------------------
+
+const closedColumns: DataColumn[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'festival', label: 'Festival' },
+  { key: 'waiting', label: 'Waiting' },
+  { key: 'actions', label: '', align: 'right' },
+]
+const closedSearch = ref('')
+const closedPage = ref(1)
+const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
+const closedMatches = (b: EmaBoard, q: string): boolean =>
+  [b.title, b.festivalMapName].some((s) => s.toLowerCase().includes(q))
+
+/** What waits on staff and the artist on a board, as the list shows it; '' for nothing. */
+function waitingLabel(b: EmaBoard): string {
+  const parts: string[] = []
+  if (b.pendingCount) {
+    parts.push(`${b.pendingCount} to review`)
+  }
+  if (b.requestedCount) {
+    parts.push(`${b.requestedCount} with the artist`)
+  }
+  return parts.join(' - ')
+}
+
+// -- A board's plaques ---------------------------------------------------------------
 
 const recordColumns: DataColumn[] = [
   { key: 'characterName', label: 'Character', sortable: true },
@@ -107,6 +148,8 @@ function when(ts: string): string {
   return ts ? formatServerTimestamp(ts) : ''
 }
 
+// -- Navigation ---------------------------------------------------------------------
+
 async function openBoard(b: EmaBoard): Promise<void> {
   screen.value = 'detail'
   await ema.openBoard(b.id)
@@ -114,24 +157,48 @@ async function openBoard(b: EmaBoard): Promise<void> {
 
 function openNew(): void {
   ema.newBoardForm()
+  formFrom.value = 'list'
   screen.value = 'form'
 }
 
-function editBoard(): void {
-  if (!ema.selectedBoard) {
+function editSelected(): void {
+  if (!board.value) {
     return
   }
-  ema.editBoardForm(ema.selectedBoard)
+  ema.editBoardForm(board.value)
+  formFrom.value = 'detail'
   screen.value = 'form'
+}
+
+/**
+ * Opens the create form seeded from a board (see copyEmaBoardForm), from the detail
+ * screen or a closed table row. The whole board is read first, since a list row
+ * carries no days. The copy is a new board, so the form goes back to the list.
+ */
+async function copyBoard(b: EmaBoard): Promise<void> {
+  if (await ema.copyBoardForm(b.id)) {
+    formFrom.value = 'list'
+    screen.value = 'form'
+  }
 }
 
 async function onSaved(id: number): Promise<void> {
+  if (formFrom.value === 'list' || !board.value) {
+    onFormDone()
+    return
+  }
   screen.value = 'detail'
   await ema.openBoard(id)
 }
 
-function onFormCancel(): void {
-  screen.value = ema.selectedBoard ? 'detail' : 'list'
+function onFormDone(): void {
+  if (formFrom.value === 'list' || !board.value) {
+    ema.selectedBoard = null
+    formFrom.value = 'detail'
+    screen.value = 'list'
+    return
+  }
+  screen.value = 'detail'
 }
 
 function backToList(): void {
@@ -139,46 +206,48 @@ function backToList(): void {
   screen.value = 'list'
 }
 
-async function deleteBoard(): Promise<void> {
-  if (ema.selectedBoard && (await ema.deleteBoard(ema.selectedBoard))) {
+async function deleteSelected(): Promise<void> {
+  if (board.value && (await ema.deleteBoard(board.value))) {
     screen.value = 'list'
   }
 }
 
 /** The festival dashboard the board appears on, for posting in Discord. */
 function copyDashboardLink(): void {
-  if (!ema.selectedBoard) {
+  if (!board.value) {
     return
   }
   ui.copyToClipboard(
-    `${window.location.origin}/festival/${ema.selectedBoard.festivalMapId}`,
+    `${window.location.origin}/festival/${board.value.festivalMapId}`,
     'Dashboard link copied',
   )
 }
 </script>
 
 <template>
-  <div>
-    <EmaBoardFormTab v-if="screen === 'form'" @saved="onSaved" @cancel="onFormCancel" />
+  <div class="tab-body">
+    <!-- -- Form -------------------------------------------------------------------- -->
+    <EmaBoardFormTab v-if="screen === 'form'" @saved="onSaved" @cancel="onFormDone" />
 
-    <!-- -- A board ------------------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'detail' && ema.selectedBoard">
+    <!-- -- A board ----------------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'detail' && board">
       <SubPageHeader @back="backToList">
-        <font-awesome-icon :icon="['fad', 'torii-gate']" />
-        {{ ema.selectedBoard.title || 'Ema Plaques' }}
-        <span class="text-muted text-sm">- {{ ema.selectedBoard.festivalMapName }}</span>
+        {{ board.title || 'Ema Plaques' }}
+        <span :class="['status-badge', 'status-badge-' + board.status]">{{ board.status }}</span>
+        <span class="text-muted text-sm">- {{ board.festivalMapName }}</span>
       </SubPageHeader>
 
-      <div class="flex-toolbar mb-16">
-        <span
-          :class="[
-            'status-badge',
-            ema.selectedBoard.status === 'open' ? 'status-badge-open' : 'status-badge-closed',
-          ]"
-          >{{ ema.selectedBoard.status === 'open' ? 'taking plaques' : 'closed' }}</span
-        >
-        <button type="button" class="btn-confirm btn-sm" @click="editBoard">
+      <div class="flex-toolbar flex-end mb-16">
+        <button type="button" class="btn-confirm btn-sm" @click="editSelected">
           <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
+        </button>
+        <button
+          type="button"
+          class="btn-view btn-sm"
+          title="Start a new board pre-filled from this one"
+          @click="copyBoard(board)"
+        >
+          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
         <button type="button" class="btn-view btn-sm" @click="copyDashboardLink">
           <font-awesome-icon :icon="['fas', 'link']" /> Copy Dashboard Link
@@ -186,18 +255,40 @@ function copyDashboardLink(): void {
         <button
           type="button"
           class="btn-caution btn-sm"
-          @click="
-            ema.setBoardStatus(
-              ema.selectedBoard,
-              ema.selectedBoard.status === 'open' ? 'closed' : 'open',
-            )
-          "
+          :disabled="ema.changing"
+          @click="ema.setBoardStatus(board, isOpen ? 'closed' : 'open')"
         >
-          {{ ema.selectedBoard.status === 'open' ? 'Close' : 'Reopen' }}
+          <font-awesome-icon :icon="['fas', isOpen ? 'lock' : 'rotate']" />
+          {{ isOpen ? 'Close' : 'Reopen' }}
         </button>
-        <button type="button" class="btn-danger btn-sm push-right" @click="deleteBoard">
+        <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
           <font-awesome-icon :icon="['fas', 'trash']" /> Delete
         </button>
+      </div>
+
+      <!-- Whether the artist is taking requests right now -->
+      <div v-if="board.allowArtist" class="flex-toolbar flex-toolbar--tight mb-16">
+        <button
+          type="button"
+          class="switch"
+          role="switch"
+          :class="{ 'is-on': board.artistAway }"
+          :aria-checked="board.artistAway"
+          aria-labelledby="ema-artist-away-label"
+          aria-describedby="ema-artist-away-help"
+          :disabled="ema.changing"
+          @click="ema.setArtistAway(board, !board.artistAway)"
+        >
+          <span class="switch-knob"></span>
+        </button>
+        <strong id="ema-artist-away-label">{{ board.artistName }} is away</strong>
+        <span id="ema-artist-away-help" class="text-muted text-sm">
+          {{
+            board.artistAway
+              ? `Requests are paused: the festival page tells visitors ${board.artistName} will be back later.`
+              : `Turn this on to pause requests while ${board.artistName} is out.`
+          }}
+        </span>
       </div>
 
       <!-- Review queue -->
@@ -263,10 +354,9 @@ function copyDashboardLink(): void {
         <span class="text-muted text-sm">({{ requestsToMake }} to make)</span>
       </h4>
       <p class="text-muted text-sm mb-12">
-        Plaques visitors asked {{ ema.selectedBoard.artistName }} to make, each for one of the
-        board's days. When one is done, post it here - it goes to that day's Discord channel with
-        their name and the artist's, and leaves the list. Posted it yourself? Mark it complete
-        instead.
+        Plaques visitors asked {{ board.artistName }} to make, each for one of the board's days.
+        When one is done, post it here - it goes to that day's Discord channel with their name and
+        the artist's, and leaves the list. Posted it yourself? Mark it complete instead.
       </p>
       <template v-if="ema.artistRequests.length">
         <DataTableToolbar
@@ -277,7 +367,7 @@ function copyDashboardLink(): void {
           <template #filters>
             <select v-model="requestDay" aria-label="Show the requests for a day">
               <option value="">All days</option>
-              <option v-for="w in ema.selectedBoard.windows" :key="w.id" :value="w.id">
+              <option v-for="w in board.windows" :key="w.id" :value="w.id">
                 {{ w.label }} ({{ w.artistCount }}{{ w.artistLimit ? ` of ${w.artistLimit}` : '' }})
               </option>
             </select>
@@ -372,7 +462,7 @@ function copyDashboardLink(): void {
       <EmaRequestPostModal v-if="posting" :request="posting" @close="posting = null" />
     </AdminPanel>
 
-    <!-- -- The boards ---------------------------------------------------------- -->
+    <!-- -- The boards -------------------------------------------------------------- -->
     <ManagerView v-else title="Ema Plaques" :icon="['fad', 'torii-gate']">
       <template #actions>
         <button type="button" class="btn-confirm btn-sm" @click="openNew">
@@ -385,38 +475,132 @@ function copyDashboardLink(): void {
         block
         label="Loading plaque boards..."
       />
-      <div v-else-if="ema.boards.length" class="list-rows">
-        <ListRow v-for="b in ema.boards" :key="b.id">
-          <template #media>
+      <template v-else>
+        <!-- Boards taking plaques -->
+        <h4 class="section-heading">
+          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Current Boards
+        </h4>
+        <div v-if="ema.openBoards.length" class="card-grid">
+          <div
+            v-for="b in ema.openBoards"
+            :key="b.id"
+            class="media-card"
+            role="button"
+            tabindex="0"
+            @click="openBoard(b)"
+            @keydown.enter="openBoard(b)"
+            @keydown.space.prevent="openBoard(b)"
+          >
             <img
               v-if="b.templateImage"
               :src="assetUrl(b.templateImage)"
-              class="ema-board-thumb"
+              class="media-card-image"
               alt=""
             />
-          </template>
-          <div class="list-row__title">{{ b.title || 'Ema Plaques' }}</div>
-          <div class="list-row__meta">
-            {{ b.festivalMapName }}
-            <span v-if="b.status !== 'open'" class="badge badge--muted">closed</span>
-            <span v-if="b.pendingCount" class="badge badge--warning">
-              {{ b.pendingCount }} to review
-            </span>
-            <span v-if="b.requestedCount" class="badge badge--accent">
-              {{ b.requestedCount }} with the artist
-            </span>
+            <div class="media-card-body">
+              <span v-if="b.allowArtist && b.artistAway" class="badge badge--warning mb-8">
+                <font-awesome-icon :icon="['fas', 'moon']" /> {{ b.artistName }} away
+              </span>
+              <h3>{{ b.title || 'Ema Plaques' }}</h3>
+              <p class="text-sm text-muted">
+                <font-awesome-icon :icon="['fad', 'store']" /> {{ b.festivalMapName }}
+              </p>
+              <p v-if="b.pendingCount || b.requestedCount" class="m-0">
+                <span v-if="b.pendingCount" class="badge badge--warning">
+                  {{ b.pendingCount }} to review
+                </span>
+                <span v-if="b.requestedCount" class="badge badge--accent">
+                  {{ b.requestedCount }} with the artist
+                </span>
+              </p>
+            </div>
           </div>
-          <template #actions>
-            <button type="button" class="btn-view btn-sm" @click="openBoard(b)">Open</button>
-          </template>
-        </ListRow>
-      </div>
-      <EmptyState
-        v-else
-        :icon="['fad', 'torii-gate']"
-        text="No plaque boards yet."
-        hint="Make one for a festival and its plaques show on that festival's dashboard."
-      />
+        </div>
+        <EmptyState
+          v-else
+          :icon="['fad', 'torii-gate']"
+          text="No current plaque boards."
+          hint="Make one for a festival and its plaques show on that festival's dashboard."
+        />
+
+        <!-- Closed boards -->
+        <h4 class="section-heading mt-20">
+          <font-awesome-icon :icon="['fad', 'lock']" /> Closed Boards
+        </h4>
+        <template v-if="ema.closedBoards.length">
+          <DataTableToolbar
+            :count="closedView.total"
+            :total="ema.closedBoards.length"
+            noun="closed board"
+          >
+            <template #search>
+              <SearchInput
+                v-model="closedSearch"
+                placeholder="Search closed boards..."
+                aria-label="Search closed boards"
+              />
+            </template>
+          </DataTableToolbar>
+          <DataTable
+            v-model:page="closedPage"
+            :columns="closedColumns"
+            :rows="ema.closedBoards"
+            row-key="id"
+            :filter="closedSearch"
+            :filter-fn="closedMatches"
+            :page-size="10"
+            @update:view="closedView = $event"
+          >
+            <template #cell-title="{ row }">{{ row.title || 'Ema Plaques' }}</template>
+            <template #cell-festival="{ row }">{{ row.festivalMapName || '-' }}</template>
+            <template #cell-waiting="{ row }">
+              <span class="text-sm">{{ waitingLabel(row) || '-' }}</span>
+            </template>
+            <template #cell-actions="{ row }">
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="btn-view btn-sm"
+                  :aria-label="`View ${row.title || 'Ema Plaques'}`"
+                  title="View"
+                  @click="openBoard(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'eye']" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-view btn-sm"
+                  :aria-label="`Copy ${row.title || 'Ema Plaques'} to a new board`"
+                  title="Copy to new board"
+                  @click="copyBoard(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'copy']" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-danger btn-sm"
+                  :aria-label="`Delete ${row.title || 'Ema Plaques'}`"
+                  title="Delete"
+                  @click="ema.deleteBoard(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'trash']" />
+                </button>
+              </div>
+            </template>
+            <template #empty>
+              <EmptyState text="No closed boards match your search." />
+            </template>
+          </DataTable>
+          <PaginationBar
+            v-if="closedView.totalPages > 1"
+            class="mt-12"
+            :page="closedPage"
+            :total-pages="closedView.totalPages"
+            @go="(p: number) => (closedPage = p)"
+          />
+        </template>
+        <EmptyState v-else text="No closed boards yet." />
+      </template>
     </ManagerView>
   </div>
 </template>

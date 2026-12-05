@@ -4,7 +4,7 @@
 -- participant's and the stall's names as they were so it outlives both.
 
 -- name: ListStampRallies :many
-SELECT r.id, r.title, r.card_image, r.not_stamped_image, r.available_from, r.available_to, r.details,
+SELECT r.id, r.title, r.card_image, r.not_stamped_image, r.placeholder_size, r.available_from, r.available_to, r.details,
        r.redeem_instructions, r.redeem_image, r.status, r.public_signup, r.completion_mode, r.required_food,
        r.required_game, r.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name, r.created_at,
        CAST((SELECT COUNT(*) FROM stamp_rally_cards c WHERE c.rally_id = r.id) AS INTEGER) AS card_count,
@@ -16,7 +16,7 @@ LEFT JOIN festival_maps fm ON fm.id = r.festival_map_id
 ORDER BY r.created_at DESC, r.id DESC;
 
 -- name: GetStampRally :one
-SELECT r.id, r.title, r.card_image, r.not_stamped_image, r.available_from, r.available_to, r.details,
+SELECT r.id, r.title, r.card_image, r.not_stamped_image, r.placeholder_size, r.available_from, r.available_to, r.details,
        r.redeem_instructions, r.redeem_image, r.status, r.public_signup, r.completion_mode, r.required_food,
        r.required_game, r.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name, r.created_at,
        CAST((SELECT COUNT(*) FROM stamp_rally_cards c WHERE c.rally_id = r.id) AS INTEGER) AS card_count,
@@ -28,16 +28,16 @@ LEFT JOIN festival_maps fm ON fm.id = r.festival_map_id
 WHERE r.id = ?;
 
 -- name: CreateStampRally :one
-INSERT INTO stamp_rallies (title, card_image, not_stamped_image, available_from, available_to, details,
-                           redeem_instructions, redeem_image, public_signup, completion_mode, required_food,
-                           required_game, festival_map_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO stamp_rallies (title, card_image, not_stamped_image, placeholder_size, available_from, available_to,
+                           details, redeem_instructions, redeem_image, public_signup, completion_mode,
+                           required_food, required_game, festival_map_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateStampRally :execrows
 -- Everything a rally's form edits; its status is not.
 UPDATE stamp_rallies
-SET title = ?, card_image = ?, not_stamped_image = ?, available_from = ?, available_to = ?, details = ?,
+SET title = ?, card_image = ?, not_stamped_image = ?, placeholder_size = ?, available_from = ?, available_to = ?, details = ?,
     redeem_instructions = ?, redeem_image = ?, public_signup = ?, completion_mode = ?, required_food = ?,
     required_game = ?, festival_map_id = ?
 WHERE id = ?;

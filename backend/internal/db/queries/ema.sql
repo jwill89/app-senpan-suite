@@ -4,7 +4,8 @@
 
 -- name: ListEmaBoards :many
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -12,7 +13,8 @@ ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: GetEmaBoard :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -20,7 +22,8 @@ WHERE b.id = ?;
 
 -- name: GetEmaBoardForMap :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -44,6 +47,10 @@ WHERE id = ?;
 
 -- name: SetEmaBoardStatus :execrows
 UPDATE ema_boards SET status = ? WHERE id = ?;
+
+-- name: SetEmaArtistAway :execrows
+-- Whether the board's artist is away, which holds back visitors' requests until they return.
+UPDATE ema_boards SET artist_away = ? WHERE id = ?;
 
 -- name: DeleteEmaBoard :execrows
 DELETE FROM ema_boards WHERE id = ?;

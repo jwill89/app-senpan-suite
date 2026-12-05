@@ -76,15 +76,17 @@ func TestEventsAreTypedInTheDocument(t *testing.T) {
 
 // TestStreamsCarryTheirOwnEvents checks that only the staff hear the cards, patterns,
 // resources, tea rooms and the log, that a board hears its card deleted, and that a
-// festival's dashboard alone hears its plaques.
+// festival's dashboard alone hears its plaques and its artist.
 func TestStreamsCarryTheirOwnEvents(t *testing.T) {
 	staff, board := eventMap(staffEvents()), eventMap(boardEvents())
-	if _, on := eventMap(festivalEvents())["ema_plaque"]; !on {
-		t.Error("a festival's dashboard doesn't hear ema_plaque")
-	}
-	for path, events := range map[string]map[string]any{"staff": staff, "board": board, "gil lottery": eventMap(gilLotteryEvents())} {
-		if _, on := events["ema_plaque"]; on {
-			t.Errorf("the %s stream hears ema_plaque", path)
+	for _, name := range []string{"ema_plaque", "ema_artist"} {
+		if _, on := eventMap(festivalEvents())[name]; !on {
+			t.Errorf("a festival's dashboard doesn't hear %s", name)
+		}
+		for path, events := range map[string]map[string]any{"staff": staff, "board": board, "gil lottery": eventMap(gilLotteryEvents())} {
+			if _, on := events[name]; on {
+				t.Errorf("the %s stream hears %s", path, name)
+			}
 		}
 	}
 	for _, name := range []string{"cards_changed", "patterns_changed", "resource_changed", "tea_room_unlocked", "log",

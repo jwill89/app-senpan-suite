@@ -9,11 +9,18 @@
  * component therefore only draws an item when it has an image to show (a collected
  * stamp, or a revealed prize): an item with no image renders nothing, letting the
  * card's own slot art show through. That turns the "empty" card into the "full" one
- * slot by slot. (An optional not-stamped overlay can still be supplied per item for
- * cards whose slots aren't pre-marked.)
+ * slot by slot.
+ *
+ * Cards whose slots aren't pre-marked supply the rally's not-stamped overlay for an
+ * empty slot instead, marked `placeholder`. Every placeholder is drawn the same size,
+ * a square centered on its slot and upright, whatever the slot's own shape: the
+ * rally's placeholder size when it sets one, otherwise the largest square that fits
+ * the smallest slot (see placeholderSide). Measuring that takes the card image's
+ * proportions, so the placeholders appear once it has loaded.
  */
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { assetUrl } from '@/lib/assets'
-import { placementStyle } from '@/lib/stampcard'
+import { placementStyle, placeholderSide, placeholderStyle } from '@/lib/stampcard'
 import type { Placement } from '@/api/client'
 
 export interface CanvasItem {
@@ -21,22 +28,68 @@ export interface CanvasItem {
   /** Image to overlay; '' draws nothing (the card's own slot art shows through). */
   image: string
   placement: Placement
+  /** The not-stamped overlay of an empty slot, drawn at the card's one placeholder size. */
+  placeholder?: boolean
 }
 
-defineProps<{
+const props = defineProps<{
   /** Card background image path/URL ('' shows a neutral placeholder box). */
   cardImage: string
   items: CanvasItem[]
+  /** The rally's placeholder size, % of the card's width; 0 or left out = fit the smallest slot. */
+  placeholderSize?: number
 }>()
+
+/** The neutral box shown without a card image is 16:10. */
+const EMPTY_ASPECT = 10 / 16
+
+const bg = useTemplateRef<HTMLImageElement>('bg')
+/** The card image's height over its width, once it has loaded; 0 before. */
+const aspect = ref(0)
+
+function measure(): void {
+  const img = bg.value
+  aspect.value = img?.naturalWidth ? img.naturalHeight / img.naturalWidth : 0
+}
+
+// A cached image may have loaded before the listener could hear it.
+onMounted(() => {
+  if (bg.value?.complete) {
+    measure()
+  }
+})
+watch(
+  () => props.cardImage,
+  () => {
+    aspect.value = 0
+  },
+)
+
+/** One side for every placeholder, from every slot, so it holds as stamps are collected. */
+const side = computed(() =>
+  placeholderSide(
+    props.items.map((i) => i.placement),
+    props.cardImage ? aspect.value : EMPTY_ASPECT,
+    props.placeholderSize,
+  ),
+)
+
+function itemStyle(item: CanvasItem) {
+  return item.placeholder
+    ? placeholderStyle(item.placement, side.value)
+    : placementStyle(item.placement)
+}
 </script>
 
 <template>
   <div class="stamp-card-canvas">
     <img
       v-if="cardImage"
+      ref="bg"
       :src="assetUrl(cardImage)"
       class="stamp-card-canvas__bg"
       alt="Stamp card"
+      @load="measure"
     />
     <div v-else class="stamp-card-canvas__bg stamp-card-canvas__bg--empty">
       <font-awesome-icon :icon="['fad', 'image']" />
@@ -44,10 +97,10 @@ defineProps<{
     <!-- Only items with art are drawn; empty slots fall through to the card design. -->
     <div
       v-for="item in items"
-      v-show="item.image"
+      v-show="item.image && (!item.placeholder || side > 0)"
       :key="item.key"
       class="stamp-card-canvas__item"
-      :style="placementStyle(item.placement)"
+      :style="itemStyle(item)"
     >
       <img v-if="item.image" :src="assetUrl(item.image)" alt="" />
     </div>

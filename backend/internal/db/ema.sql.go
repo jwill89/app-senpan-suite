@@ -116,7 +116,8 @@ func (q *Queries) FinishEmaPlaque(ctx context.Context, arg FinishEmaPlaqueParams
 
 const getEmaBoard = `-- name: GetEmaBoard :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -135,6 +136,7 @@ type GetEmaBoardRow struct {
 	AllowSite       int64
 	AllowArtist     int64
 	ArtistName      string
+	ArtistAway      int64
 	Status          string
 	CreatedAt       string
 	PendingCount    int64
@@ -156,6 +158,7 @@ func (q *Queries) GetEmaBoard(ctx context.Context, id int64) (*GetEmaBoardRow, e
 		&i.AllowSite,
 		&i.AllowArtist,
 		&i.ArtistName,
+		&i.ArtistAway,
 		&i.Status,
 		&i.CreatedAt,
 		&i.PendingCount,
@@ -166,7 +169,8 @@ func (q *Queries) GetEmaBoard(ctx context.Context, id int64) (*GetEmaBoardRow, e
 
 const getEmaBoardForMap = `-- name: GetEmaBoardForMap :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -185,6 +189,7 @@ type GetEmaBoardForMapRow struct {
 	AllowSite       int64
 	AllowArtist     int64
 	ArtistName      string
+	ArtistAway      int64
 	Status          string
 	CreatedAt       string
 	PendingCount    int64
@@ -206,6 +211,7 @@ func (q *Queries) GetEmaBoardForMap(ctx context.Context, festivalMapID int64) (*
 		&i.AllowSite,
 		&i.AllowArtist,
 		&i.ArtistName,
+		&i.ArtistAway,
 		&i.Status,
 		&i.CreatedAt,
 		&i.PendingCount,
@@ -375,7 +381,8 @@ func (q *Queries) ListEmaBoardImages(ctx context.Context, boardID int64) ([]stri
 const listEmaBoards = `-- name: ListEmaBoards :many
 
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
-       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.status, b.created_at,
+       b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
+       b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
@@ -394,6 +401,7 @@ type ListEmaBoardsRow struct {
 	AllowSite       int64
 	AllowArtist     int64
 	ArtistName      string
+	ArtistAway      int64
 	Status          string
 	CreatedAt       string
 	PendingCount    int64
@@ -424,6 +432,7 @@ func (q *Queries) ListEmaBoards(ctx context.Context) ([]*ListEmaBoardsRow, error
 			&i.AllowSite,
 			&i.AllowArtist,
 			&i.ArtistName,
+			&i.ArtistAway,
 			&i.Status,
 			&i.CreatedAt,
 			&i.PendingCount,
@@ -715,6 +724,24 @@ WHERE id = ? AND kind = 'artist' AND status = 'complete'
 
 func (q *Queries) ReopenEmaRequest(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, reopenEmaRequest, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setEmaArtistAway = `-- name: SetEmaArtistAway :execrows
+UPDATE ema_boards SET artist_away = ? WHERE id = ?
+`
+
+type SetEmaArtistAwayParams struct {
+	ArtistAway int64
+	ID         int64
+}
+
+// Whether the board's artist is away, which holds back visitors' requests until they return.
+func (q *Queries) SetEmaArtistAway(ctx context.Context, arg SetEmaArtistAwayParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setEmaArtistAway, arg.ArtistAway, arg.ID)
 	if err != nil {
 		return 0, err
 	}

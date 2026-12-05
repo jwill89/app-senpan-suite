@@ -8704,6 +8704,61 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaArtistEvent
+    {
+
+        /// <summary>
+        /// When it happened, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        public System.DateTimeOffset At { get; set; } = default!;
+
+        /// <summary>
+        /// The bingo game the event is about; null for an event about no game.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gameId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? GameId { get; set; } = default!;
+
+        /// <summary>
+        /// The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The board and whether its artist is away.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payload", Required = Newtonsoft.Json.Required.Always)]
+        public EmaArtistPayload Payload { get; set; } = new EmaArtistPayload();
+
+        /// <summary>
+        /// What happened: the same as the SSE event name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public EmaArtistEventType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaArtistPayload
+    {
+
+        /// <summary>
+        /// Whether the artist is away for now, so visitors can't ask them for a plaque until they're back.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("away", Required = Newtonsoft.Json.Required.Always)]
+        public bool Away { get; set; } = default!;
+
+        /// <summary>
+        /// The board's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("boardId", Required = Newtonsoft.Json.Required.Always)]
+        public long BoardId { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class EmaBoard
     {
 
@@ -8724,6 +8779,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("allowSite", Required = Newtonsoft.Json.Required.Always)]
         public bool AllowSite { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the artist is away for now: visitors can't ask them for a plaque until they're back, and the festival page says so.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("artistAway", Required = Newtonsoft.Json.Required.Always)]
+        public bool ArtistAway { get; set; } = default!;
 
         /// <summary>
         /// The artist's name.
@@ -8803,6 +8864,18 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("windows", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<EmaWindow> Windows { get; set; } = new System.Collections.Generic.List<EmaWindow>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaBoardChange
+    {
+
+        /// <summary>
+        /// Whether the artist is away for now. While they are, visitors can't ask them for a plaque and the festival page says they'll be back later; the requests already made stay in the list.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("artistAway", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? ArtistAway { get; set; } = default!;
 
     }
 
@@ -9503,6 +9576,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("allowSite", Required = Newtonsoft.Json.Required.Always)]
         public bool AllowSite { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the artist is away for now, so requests wait until they're back.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("artistAway", Required = Newtonsoft.Json.Required.Always)]
+        public bool ArtistAway { get; set; } = default!;
 
         /// <summary>
         /// The artist's name.
@@ -14655,6 +14734,12 @@ namespace SenpanCompanion.Api
         public string NotStampedImage { get; set; } = default!;
 
         /// <summary>
+        /// The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("placeholderSize", Required = Newtonsoft.Json.Required.Always)]
+        public double PlaceholderSize { get; set; } = default!;
+
+        /// <summary>
         /// A screenshot of where to redeem.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("redeemImage", Required = Newtonsoft.Json.Required.Always)]
@@ -16284,6 +16369,12 @@ namespace SenpanCompanion.Api
         public string NotStampedImage { get; set; } = default!;
 
         /// <summary>
+        /// The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("placeholderSize", Required = Newtonsoft.Json.Required.Always)]
+        public double PlaceholderSize { get; set; } = default!;
+
+        /// <summary>
         /// Its prizes in order. Empty in a list.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("prizes", Required = Newtonsoft.Json.Required.Always)]
@@ -16482,6 +16573,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("notStampedImage", Required = Newtonsoft.Json.Required.Always)]
         public string NotStampedImage { get; set; } = default!;
+
+        /// <summary>
+        /// The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot. Left out, 0.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("placeholderSize", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlaceholderSize { get; set; } = default!;
 
         /// <summary>
         /// The rally's whole set of prizes; those it had are replaced. An empty list clears them.
@@ -17992,6 +18089,15 @@ namespace SenpanCompanion.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"O")]
         O = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EmaArtistEventType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ema_artist")]
+        Ema_artist = 0,
 
     }
 

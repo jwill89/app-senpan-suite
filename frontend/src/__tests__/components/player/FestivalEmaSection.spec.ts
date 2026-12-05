@@ -31,6 +31,7 @@ function ema(over: Partial<FestivalEma> = {}): FestivalEma {
     allowSelf: false,
     allowSite: true,
     allowArtist: false,
+    artistAway: false,
     artistName: 'Tara',
     windows: [
       {
@@ -111,5 +112,41 @@ describe('FestivalEmaSection', () => {
     )
     expect(wrapper.find('.form-alert-warning').exists()).toBe(false)
     expect(wrapper.findAll('.festival-ema-mine')).toHaveLength(0)
+  })
+
+  describe('with the artist away', () => {
+    /** The request option's own card. */
+    const askCard = (wrapper: ReturnType<typeof mountSection>) =>
+      wrapper.findAll('.festival-ema-option').find((s) => s.text().includes('Ask Tara'))!
+
+    it('says the artist will be back later, and takes no request meanwhile', async () => {
+      const wrapper = mountSection(ema({ allowArtist: true, artistAway: true }))
+      const card = askCard(wrapper)
+      expect(card.get('.form-alert-info').text()).toBe(
+        'Tara has stepped away for now and will be back to take requests later. Please check back in a little while!',
+      )
+      expect(card.get('textarea').attributes('disabled')).toBeDefined()
+      const send = card.findAll('button').find((b) => b.text() === 'Send to Tara')!
+      expect(send.attributes('disabled')).toBeDefined()
+      // Designing on the site is the artist's business only when asked of them.
+      const design = wrapper.findAll('button').find((b) => b.text().includes('Open the Designer'))
+      expect(design?.attributes('disabled')).toBeUndefined()
+      expect(await axeFindings(wrapper.element)).toEqual([])
+    })
+
+    it('says away rather than full when both hold', () => {
+      const board = ema({ allowArtist: true, artistAway: true })
+      board.windows[1]!.artistLimit = 3
+      board.windows[1]!.artistLeft = 0
+      const card = askCard(mountSection(board))
+      expect(card.find('.form-alert-warning').exists()).toBe(false)
+      expect(card.text()).toContain('stepped away')
+    })
+
+    it('takes requests again once the artist is back', () => {
+      const card = askCard(mountSection(ema({ allowArtist: true, artistAway: false })))
+      expect(card.find('.form-alert-info').exists()).toBe(false)
+      expect(card.get('textarea').attributes('disabled')).toBeUndefined()
+    })
   })
 })

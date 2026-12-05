@@ -147,6 +147,7 @@ func TestEma_Guards(t *testing.T) {
 		{http.MethodPost, "/api/v1/ema-boards"},
 		{http.MethodGet, boardPath(f.boardID, "")},
 		{http.MethodPut, boardPath(f.boardID, "")},
+		{http.MethodPatch, boardPath(f.boardID, "")},
 		{http.MethodPost, boardPath(f.boardID, "/close")},
 		{http.MethodPost, boardPath(f.boardID, "/reopen")},
 		{http.MethodDelete, boardPath(f.boardID, "")},
@@ -633,6 +634,79 @@ func TestEma_ArtistRequestsStopAtTheDaysLimit(t *testing.T) {
 	f.setArtistLimit(t, 3)
 	if r := f.requestPlaque(t, "Dee Dunn", "A koi"); r.StatusCode != http.StatusCreated {
 		t.Errorf("request after raising the limit = %d; want 201", r.StatusCode)
+	}
+}
+
+// setArtistAway marks the board's artist away or back (200) and answers the board.
+func (f emaFestival) setArtistAway(t *testing.T, away bool) map[string]any {
+	t.Helper()
+	var board map[string]any
+	decodeInto(t, f.env.patchJSON(t, boardPath(f.boardID, ""), map[string]any{"artistAway": away}), http.StatusOK, &board)
+	return board
+}
+
+// While the artist is away, a request is refused and the dashboard says so; designing a
+// plaque on the site carries on, and the requests already made stay theirs.
+func TestEma_ArtistAwayHoldsRequestsBack(t *testing.T) {
+	f := newEmaFestival(t)
+	other := f.env.createMap(t, "Tanabata 2026")
+	f.env.publishMap(t, other)
+	dash := openStream(t, f.env, newClient(t, f.env), fmt.Sprintf("/api/v1/festivals/%d/events", f.mapID), "")
+	elsewhere := openStream(t, f.env, newClient(t, f.env), fmt.Sprintf("/api/v1/festivals/%d/events", other), "")
+	heard := func(away bool) {
+		t.Helper()
+		e := dash.expect("ema_artist", 3*time.Second)
+		if num(e.Payload["boardId"]) != f.boardID || e.Payload["away"] != away || len(e.Payload) != 2 {
+			t.Errorf("heard %v; want board %d away %v, and nothing more", e.Payload, f.boardID, away)
+		}
+	}
+
+	if board := f.setArtistAway(t, true); board["artistAway"] != true {
+		t.Fatalf("the board after marking the artist away = %v", board["artistAway"])
+	}
+	heard(true)
+	elsewhere.expectNone("ema_artist", 300*time.Millisecond)
+
+	r := f.requestPlaque(t, "Aria Ashwood", "A koi")
+	if r.StatusCode != http.StatusConflict {
+		t.Fatalf("a request while the artist is away = %d; want 409", r.StatusCode)
+	}
+	if msg, _ := problemOf(t, r)["detail"].(string); !strings.HasPrefix(msg, "Tara is away right now") {
+		t.Errorf("detail = %q; want it to say Tara is away", msg)
+	}
+	if r := f.submitPlaque(t, "Aria Ashwood", plaquePNG(t)); r.StatusCode != http.StatusCreated {
+		t.Errorf("a site plaque while the artist is away = %d; want 201", r.StatusCode)
+	}
+	ema := f.env.dashboard(t, f.mapID, map[string]any{})["ema"].(map[string]any)
+	if ema["artistAway"] != true {
+		t.Errorf("the dashboard's artistAway = %v; want true", ema["artistAway"])
+	}
+	var list map[string]any
+	decodeInto(t, f.env.get(t, "/api/v1/ema-boards"), http.StatusOK, &list)
+	if row := list["boards"].([]any)[0].(map[string]any); row["artistAway"] != true {
+		t.Errorf("the list's artistAway = %v; want true", row["artistAway"])
+	}
+
+	// A PATCH that sends nothing changes nothing, and tells nobody.
+	var same map[string]any
+	decodeInto(t, f.env.patchJSON(t, boardPath(f.boardID, ""), map[string]any{}), http.StatusOK, &same)
+	if same["artistAway"] != true {
+		t.Errorf("an empty PATCH left artistAway %v; want true", same["artistAway"])
+	}
+	dash.expectNone("ema_artist", 300*time.Millisecond)
+
+	if board := f.setArtistAway(t, false); board["artistAway"] != false {
+		t.Fatalf("the board after the artist is back = %v", board["artistAway"])
+	}
+	heard(false)
+	if r := f.requestPlaque(t, "Bea Bright", "A koi"); r.StatusCode != http.StatusCreated {
+		t.Errorf("a request once the artist is back = %d; want 201", r.StatusCode)
+	}
+
+	resp := f.env.patchJSON(t, boardPath(9999, ""), map[string]any{"artistAway": true})
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("PATCH of a board that isn't there = %d; want 404", resp.StatusCode)
 	}
 }
 

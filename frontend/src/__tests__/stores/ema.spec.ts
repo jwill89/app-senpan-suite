@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
   PUT: vi.fn(),
+  PATCH: vi.fn(),
   DELETE: vi.fn(),
 }))
 const apiUpload = vi.hoisted(() => vi.fn())
@@ -26,12 +27,12 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   apiUpload,
 }))
 
-import { useEmaStore } from '@/stores/ema'
+import { copyEmaBoardForm, useEmaStore } from '@/stores/ema'
 import { useUiStore } from '@/stores/ui'
 import { utcToDatetimeLocal } from '@/lib/datetime'
 
 /** The call to `path` among a method's calls, as `[path, init]`. */
-function callTo(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string) {
+function callTo(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string) {
   return api[method].mock.calls.find(([p]) => p === path) as
     | [string, { params: { path: Record<string, number> }; body: Record<string, unknown> }]
     | undefined
@@ -49,6 +50,7 @@ function board(over: Partial<EmaBoard> = {}): EmaBoard {
     allowSelf: true,
     allowSite: true,
     allowArtist: true,
+    artistAway: false,
     artistName: 'Tara',
     status: 'open',
     createdAt: '2026-07-01T00:00:00Z',
@@ -139,6 +141,110 @@ describe('the board form', () => {
     api.POST.mockResolvedValue(problem('Day 1 and Day 2 overlap', 422))
     expect(await ema.saveBoard()).toBeNull()
     expect(ema.boardForm).not.toBeNull()
+  })
+})
+
+describe('copying a board', () => {
+  it("keeps what a festival's board reuses and drops this festival and its dates", () => {
+    const f = copyEmaBoardForm(board({ instructions: 'Hang it high', artistAway: true }))
+    expect(f.id).toBe(0)
+    expect(f.title).toBe('Wishes (Copy)')
+    expect(f.festivalMapId).toBeNull()
+    expect(f.templateImage).toBe('images/ema/t.png')
+    expect(f.instructions).toBe('Hang it high')
+    expect(f.artistName).toBe('Tara')
+    expect(f.windows).toHaveLength(1)
+    expect(f.windows[0]).toMatchObject({
+      id: 0,
+      label: 'Day 1',
+      startAt: '',
+      endAt: '',
+      webhookUrl: 'https://discord.com/api/webhooks/1/x',
+      artistLimit: 5,
+    })
+  })
+
+  it('names an untitled copy, and gives a board with no days a blank one', () => {
+    const f = copyEmaBoardForm(board({ title: '', windows: [] }))
+    expect(f.title).toBe('Ema Plaques (Copy)')
+    expect(f.windows).toHaveLength(1)
+    expect(f.windows[0]).toMatchObject({ id: 0, startAt: '', endAt: '' })
+  })
+
+  it('reads the whole board before seeding the form', async () => {
+    api.GET.mockImplementation(async (path: string) =>
+      ok(path === '/ema-boards/{id}' ? board() : { maps: [] }),
+    )
+    const ema = useEmaStore()
+    expect(await ema.copyBoardForm(4)).toBe(true)
+    expect(callTo('GET', '/ema-boards/{id}')![1].params.path.id).toBe(4)
+    expect(ema.boardForm?.title).toBe('Wishes (Copy)')
+  })
+
+  it('leaves the form shut when the board cannot be read', async () => {
+    api.GET.mockImplementation(async (path: string) =>
+      path === '/ema-boards/{id}' ? problem('Not found', 404) : ok({ maps: [] }),
+    )
+    const ema = useEmaStore()
+    expect(await ema.copyBoardForm(4)).toBe(false)
+    expect(ema.boardForm).toBeNull()
+  })
+})
+
+describe("a board's state", () => {
+  it('splits the boards into the open ones and the closed ones', async () => {
+    api.GET.mockImplementation(async () =>
+      ok({ boards: [board(), board({ id: 5, status: 'closed' })] }),
+    )
+    const ema = useEmaStore()
+    await ema.loadBoards()
+    expect(ema.openBoards.map((b) => b.id)).toEqual([4])
+    expect(ema.closedBoards.map((b) => b.id)).toEqual([5])
+  })
+
+  it('closes a board and takes the answer, list and page alike', async () => {
+    api.GET.mockImplementation(async () => ok({ boards: [board({ windows: [] })] }))
+    const ema = useEmaStore()
+    await ema.loadBoards()
+    ema.selectedBoard = board()
+    api.POST.mockResolvedValue(ok(board({ status: 'closed' })))
+    await ema.setBoardStatus(board(), 'closed')
+    expect(callTo('POST', '/ema-boards/{id}/close')![1].params.path.id).toBe(4)
+    expect(ema.selectedBoard).toMatchObject({ status: 'closed' })
+    expect(ema.closedBoards.map((b) => b.id)).toEqual([4])
+    // The list's rows carry no days.
+    expect(ema.boards[0]!.windows).toEqual([])
+  })
+
+  it('marks the artist away and back, saying so', async () => {
+    const ema = useEmaStore()
+    const ui = useUiStore()
+    const notify = vi.spyOn(ui, 'notify')
+    ema.selectedBoard = board()
+    api.PATCH.mockResolvedValueOnce(ok(board({ artistAway: true })))
+    await ema.setArtistAway(board(), true)
+    expect(callTo('PATCH', '/ema-boards/{id}')![1]).toEqual({
+      params: { path: { id: 4 } },
+      body: { artistAway: true },
+    })
+    expect(ema.selectedBoard).toMatchObject({ artistAway: true })
+    expect(notify).toHaveBeenLastCalledWith('Tara is marked away: requests are paused', 'success')
+
+    api.PATCH.mockResolvedValueOnce(ok(board({ artistAway: false })))
+    await ema.setArtistAway(board({ artistAway: true }), false)
+    expect(ema.selectedBoard).toMatchObject({ artistAway: false })
+    expect(notify).toHaveBeenLastCalledWith('Tara is back: requests are open', 'success')
+  })
+
+  it('keeps the switch where it was when the server refuses', async () => {
+    const ema = useEmaStore()
+    const notify = vi.spyOn(useUiStore(), 'notify')
+    ema.selectedBoard = board()
+    api.PATCH.mockResolvedValueOnce(problem('No plaque board 4', 404))
+    await ema.setArtistAway(board(), true)
+    expect(ema.selectedBoard).toMatchObject({ artistAway: false })
+    expect(notify).toHaveBeenLastCalledWith('No plaque board 4', 'error')
+    expect(ema.changing).toBe(false)
   })
 })
 

@@ -434,6 +434,7 @@ describe("the visitor's plaques", () => {
           allowSelf: false,
           allowSite: true,
           allowArtist: true,
+          artistAway: false,
           artistName: 'Tara',
           windows: [],
           currentWindowId: 2,
@@ -491,5 +492,19 @@ describe("the visitor's plaques", () => {
     store.applyEmaPlaque({ id: 5, status: 'pending' })
     expect(store.dashboard).toBe(before)
     expect(useUiStore().toast.show).toBe(false)
+  })
+
+  it("takes the artist going away and coming back from the stream, on this festival's board", async () => {
+    const store = await openWithPlaque()
+    store.applyEmaArtist({ boardId: 1, away: true })
+    expect(store.dashboard!.ema!.artistAway).toBe(true)
+    store.applyEmaArtist({ boardId: 1, away: false })
+    expect(store.dashboard!.ema!.artistAway).toBe(false)
+
+    // Another board's artist, or what the page already shows, changes nothing.
+    const before = store.dashboard
+    store.applyEmaArtist({ boardId: 2, away: true })
+    store.applyEmaArtist({ boardId: 1, away: false })
+    expect(store.dashboard).toBe(before)
   })
 })

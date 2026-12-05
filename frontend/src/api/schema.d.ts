@@ -957,7 +957,11 @@ export interface paths {
     delete: operations['delete-ema-board']
     options?: never
     head?: never
-    patch?: never
+    /**
+     * Change part of a plaque board
+     * @description Sets whether the artist is away. Only the fields sent change; the festival's dashboard hears the change.
+     */
+    patch: operations['change-ema-board']
     trace?: never
   }
   '/ema-boards/{id}/close': {
@@ -1278,7 +1282,7 @@ export interface paths {
     put?: never
     /**
      * Ask the artist for a plaque
-     * @description One per person per day, within the day's limit. Ten tries from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).
+     * @description One per person per day, within the day's limit, and not while the artist is away (409). Ten tries from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).
      */
     post: operations['request-ema-plaque']
     delete?: never
@@ -1296,7 +1300,7 @@ export interface paths {
     }
     /**
      * A festival dashboard's live events
-     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
+     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, each plaque of its board once staff review it or the artist finishes or reopens it, and its artist going away or coming back. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
      */
     get: operations['stream-festival-events']
     put?: never
@@ -4588,6 +4592,39 @@ export interface components {
        */
       number: number
     }
+    EmaArtistEvent: {
+      /**
+       * Format: date-time
+       * @description When it happened, RFC 3339 in UTC.
+       */
+      at: string
+      /**
+       * Format: int64
+       * @description The bingo game the event is about; null for an event about no game.
+       */
+      gameId: number | null
+      /**
+       * Format: int64
+       * @description The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+       */
+      id: number
+      /** @description The board and whether its artist is away. */
+      payload: components['schemas']['EmaArtistPayload']
+      /**
+       * @description What happened: the same as the SSE event name.
+       * @enum {string}
+       */
+      type: 'ema_artist'
+    }
+    EmaArtistPayload: {
+      /** @description Whether the artist is away for now, so visitors can't ask them for a plaque until they're back. */
+      away: boolean
+      /**
+       * Format: int64
+       * @description The board's id.
+       */
+      boardId: number
+    }
     EmaBoard: {
       /** @description Whether visitors may ask the artist for a plaque. */
       allowArtist: boolean
@@ -4595,6 +4632,8 @@ export interface components {
       allowSelf: boolean
       /** @description Whether visitors may design a plaque on the site, for staff to review. */
       allowSite: boolean
+      /** @description Whether the artist is away for now: visitors can't ask them for a plaque until they're back, and the festival page says so. */
+      artistAway: boolean
       /** @description The artist's name. */
       artistName: string
       /**
@@ -4639,6 +4678,10 @@ export interface components {
       title: string
       /** @description Its days in order. Empty in a list. */
       windows: components['schemas']['EmaWindow'][]
+    }
+    EmaBoardChange: {
+      /** @description Whether the artist is away for now. While they are, visitors can't ask them for a plaque and the festival page says they'll be back later; the requests already made stay in the list. */
+      artistAway?: boolean
     }
     EmaBoardInput: {
       /** @description Whether visitors may ask the artist for a plaque. At least one of the three ways is needed. */
@@ -4973,6 +5016,8 @@ export interface components {
       allowSelf: boolean
       /** @description Whether visitors may design a plaque on the site. */
       allowSite: boolean
+      /** @description Whether the artist is away for now, so requests wait until they're back. */
+      artistAway: boolean
       /** @description The artist's name. */
       artistName: string
       /**
@@ -7601,6 +7646,11 @@ export interface components {
       isActive: boolean
       /** @description The picture shown where a stamp isn't collected and where a prize isn't won yet. */
       notStampedImage: string
+      /**
+       * Format: double
+       * @description The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.
+       */
+      placeholderSize: number
       /** @description A screenshot of where to redeem. */
       redeemImage: string
       /** @description How to redeem a finished card (Markdown). */
@@ -8381,6 +8431,11 @@ export interface components {
       id: number
       /** @description The picture shown where a stamp isn't collected and where a prize isn't won yet. */
       notStampedImage: string
+      /**
+       * Format: double
+       * @description The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.
+       */
+      placeholderSize: number
       /** @description Its prizes in order. Empty in a list. */
       prizes: components['schemas']['StampRallyPrize'][]
       /** @description Whether anyone may sign up for a card; off, only staff issue cards. */
@@ -8477,6 +8532,11 @@ export interface components {
       festivalMapId?: number | null
       /** @description The picture shown where a stamp isn't collected and where a prize isn't won yet. */
       notStampedImage: string
+      /**
+       * Format: double
+       * @description The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot. Left out, 0.
+       */
+      placeholderSize?: number
       /** @description The rally's whole set of prizes; those it had are replaced. An empty list clears them. */
       prizes: components['schemas']['StampRallyPrizeInput'][]
       /** @description Whether anyone may sign up for a card. */
@@ -13927,6 +13987,78 @@ export interface operations {
       }
     }
   }
+  'change-ema-board': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The board's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmaBoardChange']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['EmaBoard']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'close-ema-board': {
     parameters: {
       query?: never
@@ -15631,6 +15763,18 @@ export interface operations {
         }
         content: {
           'text/event-stream': (
+            | {
+                data: components['schemas']['EmaArtistEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'ema_artist'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
             | {
                 data: components['schemas']['EmaPlaqueEvent']
                 /**

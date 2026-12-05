@@ -69,6 +69,7 @@ function publicCard(over: Partial<PublicStampCard> = {}): PublicStampCard {
       title: 'R',
       cardImage: '',
       notStampedImage: '',
+      placeholderSize: 0,
       details: '',
       redeemInstructions: '',
       redeemImage: '',
@@ -115,6 +116,7 @@ function rally(over: Partial<StampRally> = {}): StampRally {
     title: 'R',
     cardImage: '',
     notStampedImage: '',
+    placeholderSize: 0,
     redeemImage: '',
     availableFrom: null,
     availableTo: null,
@@ -263,6 +265,26 @@ describe('admin', () => {
     expect(callTo('POST', '/stamp-rallies')?.[1].body).toEqual(
       expect.objectContaining({ requiredFood: 2, requiredGame: 0 }),
     )
+  })
+
+  it('saveRally settles the placeholder size into what the API takes', async () => {
+    const s = useStampRalliesStore()
+    for (const [typed, sent] of [
+      [12.34, 12.3],
+      ['' as unknown as number, 0],
+      [-4, 0],
+      [250, 100],
+    ] as const) {
+      api.POST.mockResolvedValueOnce(ok(rally(), 201))
+      api.GET.mockResolvedValueOnce(ok({ stampRallies: [] }))
+      s.newRallyForm()
+      s.rallyForm!.title = 'Festival'
+      s.rallyForm!.placeholderSize = typed
+      expect(await s.saveRally()).toBe(true)
+      expect(api.POST.mock.lastCall?.[1].body).toEqual(
+        expect.objectContaining({ placeholderSize: sent }),
+      )
+    }
   })
 
   it('saveRally creates, sends null for an empty window, and clears the form', async () => {
@@ -625,6 +647,7 @@ describe('copyRallyForm', () => {
       title: 'Obon Rally',
       cardImage: 'images/rally/card.png',
       notStampedImage: 'images/rally/blank.png',
+      placeholderSize: 12.5,
       availableFrom: '2026-08-01T00:00:00.000Z',
       availableTo: '2026-08-07T00:00:00.000Z',
       details: 'Collect them all',
@@ -680,6 +703,7 @@ describe('copyRallyForm', () => {
 
     expect(f.title).toBe('Obon Rally (Copy)')
     expect(f.cardImage).toBe('images/rally/card.png')
+    expect(f.placeholderSize).toBe(12.5)
     expect(f.redeemInstructions).toBe('See staff')
     expect(f.publicSignup).toBe(true)
     expect(f.stamps).toHaveLength(1)

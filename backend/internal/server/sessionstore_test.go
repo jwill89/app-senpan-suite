@@ -62,6 +62,9 @@ func TestSessionsOutliveARestartAndAreStoredHashed(t *testing.T) {
 		}
 		stored = append(stored, s)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}

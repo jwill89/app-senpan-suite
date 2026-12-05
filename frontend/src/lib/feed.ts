@@ -25,7 +25,8 @@ export type BoardEvent = Stream<'/board/{id}/events'>
 /**
  * An event on a public page's stream: a festival dashboard's (GET
  * /api/v1/festivals/{idOrSlug}/events) or a gil lottery's (GET
- * /api/v1/gil-lotteries/{id}/events), which carries the same events less the plaques.
+ * /api/v1/gil-lotteries/{id}/events), which carries the same events less the plaques'
+ * and the artist's.
  */
 export type TopicEvent =
   Stream<'/festivals/{idOrSlug}/events'> | Stream<'/gil-lotteries/{id}/events'>

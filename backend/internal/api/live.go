@@ -177,7 +177,7 @@ func boardEvents() []live.Message {
 
 // festivalEvents are the events on a festival dashboard's stream.
 func festivalEvents() []live.Message {
-	return []live.Message{&GilLotteryEvent{}, &EmaPlaqueEvent{}, &ResyncEvent{}, &PingEvent{}}
+	return []live.Message{&GilLotteryEvent{}, &EmaPlaqueEvent{}, &EmaArtistEvent{}, &ResyncEvent{}, &PingEvent{}}
 }
 
 // gilLotteryEvents are the events on a gil lottery page's stream.
@@ -359,8 +359,8 @@ func (h handlers) registerLive(api huma.API) {
 		OperationID: "stream-festival-events", Method: http.MethodGet, Path: "/festivals/{idOrSlug}/events",
 		Summary: "A festival dashboard's live events",
 		Description: "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public " +
-			"sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or " +
-			"the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public " +
+			"sees it whenever its pot, details or winner change, each plaque of its board once staff review it or " +
+			"the artist finishes or reopens it, and its artist going away or coming back. A festival that isn't published is not found; past 500 open public " +
 			"streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read " +
 			"the dashboard again on every open.",
 		Tags:        liveTags,

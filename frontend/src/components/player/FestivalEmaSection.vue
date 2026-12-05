@@ -11,7 +11,8 @@
  *
  * Options 2 and 3 share the one-plaque-per-day rule, which the server enforces;
  * the section mirrors it so nobody designs a plaque they can't send. Option 3 can
- * also close for the day when the artist's request limit is reached.
+ * also close for the day when the artist's request limit is reached, and pauses
+ * while staff mark the artist away, saying they'll be back later.
  */
 import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -84,8 +85,8 @@ const artistLeft = computed(() =>
     : null,
 )
 const artistFull = computed(() => artistLeft.value === 0)
-/** Whether the visitor may ask the artist right now. */
-const canAsk = computed(() => canSend.value && !artistFull.value)
+/** Whether the visitor may ask the artist right now: not while the artist is away. */
+const canAsk = computed(() => canSend.value && !artistFull.value && !props.ema.artistAway)
 
 // -- Design on the site -----------------------------------------------------------
 
@@ -283,7 +284,18 @@ async function sendRequest(): Promise<void> {
         <p class="text-sm m-0">
           Describe the plaque you'd like and {{ ema.artistName }} will make it and post it for you.
         </p>
-        <p v-if="currentWindow && artistFull" class="form-alert form-alert-warning" role="status">
+        <p v-if="ema.artistAway" class="form-alert form-alert-info" role="status">
+          <font-awesome-icon :icon="['fas', 'moon']" class="form-alert-icon" />
+          <span>
+            {{ ema.artistName }} has stepped away for now and will be back to take requests later.
+            Please check back in a little while!
+          </span>
+        </p>
+        <p
+          v-else-if="currentWindow && artistFull"
+          class="form-alert form-alert-warning"
+          role="status"
+        >
           <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
           <span>{{ ema.artistName }}'s requests for {{ currentWindow.label }} are full.</span>
         </p>

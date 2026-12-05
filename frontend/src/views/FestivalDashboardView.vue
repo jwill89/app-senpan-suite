@@ -130,13 +130,15 @@ function onGposeSignedUp(_signup: unknown, name: string, world: string): void {
 
 // -- Live: the gil lotteries' pots, and the visitor's plaques ---------------------------
 
-// The festival's stream carries each lottery's pot as it moves, and each plaque once
-// staff review it; opened once the festival has loaded, by its own id.
+// The festival's stream carries each lottery's pot as it moves, each plaque once staff
+// review it, and the artist going away or coming back; opened once the festival has
+// loaded, by its own id.
 useTopicFeed(
   () => (store.map ? `/api/v1/festivals/${encodeURIComponent(String(store.map.id))}/events` : null),
   {
     onLottery: (payload) => void store.applyGilLottery(payload),
     onEmaPlaque: (payload) => store.applyEmaPlaque(payload),
+    onEmaArtist: (payload) => store.applyEmaArtist(payload),
     onMissed: () => void store.refresh(),
   },
 )

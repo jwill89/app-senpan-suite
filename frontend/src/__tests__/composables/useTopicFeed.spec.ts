@@ -31,16 +31,17 @@ type Handlers = Record<string, (e: unknown) => void>
 function host(url: () => string | null) {
   const onLottery = vi.fn()
   const onEmaPlaque = vi.fn()
+  const onEmaArtist = vi.fn()
   const onMissed = vi.fn()
   const wrapper = mount(
     defineComponent({
       setup() {
-        useTopicFeed(url, { onLottery, onEmaPlaque, onMissed })
+        useTopicFeed(url, { onLottery, onEmaPlaque, onEmaArtist, onMissed })
         return () => render('div')
       },
     }),
   )
-  return { wrapper, onLottery, onEmaPlaque, onMissed }
+  return { wrapper, onLottery, onEmaPlaque, onEmaArtist, onMissed }
 }
 
 describe('useTopicFeed', () => {
@@ -63,6 +64,13 @@ describe('useTopicFeed', () => {
     const payload = { id: 5, status: 'rejected' }
     ;(h.feeds[0]!.opts.handlers as Handlers).ema_plaque!({ type: 'ema_plaque', payload })
     expect(onEmaPlaque).toHaveBeenCalledWith(payload)
+  })
+
+  it("hands on the festival's artist going away or coming back", () => {
+    const { onEmaArtist } = host(() => '/api/v1/festivals/7/events')
+    const payload = { boardId: 1, away: true }
+    ;(h.feeds[0]!.opts.handlers as Handlers).ema_artist!({ type: 'ema_artist', payload })
+    expect(onEmaArtist).toHaveBeenCalledWith(payload)
   })
 
   it('reads the page again after a drop or a resync, not on the first open', () => {

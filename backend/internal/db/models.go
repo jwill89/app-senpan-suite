@@ -112,6 +112,7 @@ type EmaBoard struct {
 	ArtistName    string
 	Status        string
 	CreatedAt     string
+	ArtistAway    int64
 }
 
 type EmaPlaque struct {
@@ -448,6 +449,7 @@ type StampRally struct {
 	RequiredGame       int64
 	CreatedAt          *string
 	FestivalMapID      sql.NullInt64
+	PlaceholderSize    float64
 }
 
 type StampRallyCard struct {

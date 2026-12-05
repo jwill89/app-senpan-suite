@@ -10,6 +10,19 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.15.0] - 2026-12-05
+
+### Added
+
+- Ema Plaques (admin): a board can be duplicated, from its page or from the closed boards table, to start next festival's board with its days, webhooks and wording already in place.
+- Ema Plaques: a switch on a board's page marks the artist away. While it is on, visitors can't send the artist a request, and the festival dashboard says the artist has stepped away and will be back later. Open dashboards update as soon as it is flipped.
+- Stamp Rally (admin): a Placeholder Size setting sets how large every not-stamped overlay is drawn, and the card preview can show the card empty as well as stamped.
+
+### Changed
+
+- Ema Plaques (admin): the page now looks like the Raffles page: open boards as cards, closed boards in a searchable table, and Edit, Duplicate, Close and Delete on a board's page.
+- Stamp Rally: every not-stamped overlay on a card is drawn the same size, centered on its slot, however large or rotated the slot is. By default it fits the smallest stamp or prize slot, so it no longer spills out of the prize slots.
+
 ## [5.14.1] - 2026-12-03
 
 ### Fixed
@@ -778,7 +791,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...HEAD
+[5.15.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...v5.15.0
 [5.14.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.12.0...v5.13.0

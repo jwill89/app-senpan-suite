@@ -72,6 +72,15 @@ export function toStampCount(value: number): number {
 }
 
 /**
+ * Settles the placeholder size a number input left into what the API takes: 0 (fit
+ * the smallest slot) for an emptied field or anything not above 0, at most 100% of
+ * the card's width, to a tenth of a percent.
+ */
+export function toPlaceholderSize(value: number): number {
+  return Number.isFinite(value) && value > 0 ? Math.min(100, Math.round(value * 10) / 10) : 0
+}
+
+/**
  * Reorders a flat (already search+sorted) log so every participant's rows are
  * contiguous: groups by participant name (the snapshot, which survives card
  * deletion), ordering the groups by first appearance and keeping each group's rows in
@@ -332,6 +341,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       title: '',
       cardImage: '',
       notStampedImage: '',
+      placeholderSize: 0,
       availableFrom: '',
       availableTo: '',
       details: '',
@@ -370,6 +380,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       title: r.title,
       cardImage: r.cardImage,
       notStampedImage: r.notStampedImage,
+      placeholderSize: r.placeholderSize,
       // Stored UTC -> this admin's local wall-clock for the datetime-local inputs.
       availableFrom: utcToDatetimeLocal(r.availableFrom),
       availableTo: utcToDatetimeLocal(r.availableTo),
@@ -493,6 +504,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         availableTo: datetimeLocalToUtc(f.availableTo) || null,
         requiredFood,
         requiredGame,
+        placeholderSize: toPlaceholderSize(f.placeholderSize),
         stamps: f.stamps.map((s) => ({
           ...s,
           activeFrom: datetimeLocalToUtc(s.activeFrom) || null,

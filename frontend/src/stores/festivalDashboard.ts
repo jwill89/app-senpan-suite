@@ -20,6 +20,7 @@ import type { HistoryState } from 'vue-router'
 import {
   api,
   unwrap,
+  type EmaArtistPayload,
   type EmaPlaquePayload,
   type FestivalDashboard,
   type FestivalGilLottery,
@@ -641,9 +642,22 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
   }
 
   /**
+   * The board's artist went away or came back, from the festival's stream. The section
+   * shows the notice and closes (or opens) the request option on its own; the server
+   * refuses a request while the artist is away either way.
+   */
+  function applyEmaArtist(payload: EmaArtistPayload): void {
+    const d = dashboard.value
+    if (d?.ema?.id !== payload.boardId || d.ema.artistAway === payload.away) {
+      return
+    }
+    dashboard.value = { ...d, ema: { ...d.ema, artistAway: payload.away } }
+  }
+
+  /**
    * A 409 from a plaque submit means the page is out of date - the visitor already
-   * has a plaque for the day, or the artist's requests filled up while they typed -
-   * so read it again and let the section show why.
+   * has a plaque for the day, or the artist's requests filled up or the artist went
+   * away while they typed - so read it again and let the section show why.
    */
   async function refreshOnConflict(e: unknown): Promise<void> {
     if (e instanceof ApiError && e.status === 409) {
@@ -690,5 +704,6 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     submitEmaPlaque,
     requestEmaPlaque,
     applyEmaPlaque,
+    applyEmaArtist,
   }
 })

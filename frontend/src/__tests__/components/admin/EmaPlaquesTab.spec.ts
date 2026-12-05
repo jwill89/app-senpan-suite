@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
   PUT: vi.fn(),
+  PATCH: vi.fn(),
   DELETE: vi.fn(),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -18,6 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import EmaPlaquesTab from '@/components/admin/EmaPlaquesTab.vue'
 import EmaRequestPostModal from '@/components/admin/EmaRequestPostModal.vue'
+import EmaBoardFormTab from '@/components/admin/EmaBoardFormTab.vue'
 import { useEmaStore } from '@/stores/ema'
 import { axeFindings } from '@/__tests__/axe'
 
@@ -45,6 +47,7 @@ const board: EmaBoard = {
   allowSelf: true,
   allowSite: true,
   allowArtist: true,
+  artistAway: false,
   artistName: 'Tara',
   status: 'open',
   createdAt: '2026-07-01T00:00:00Z',
@@ -101,15 +104,37 @@ const plaques: EmaPlaque[] = [
   }),
 ]
 
-/** Opens the board from the list, the way staff do. */
-async function openBoard(): Promise<VueWrapper> {
+/** A board that is over, for the closed table. */
+const closedBoard: EmaBoard = {
+  ...board,
+  id: 5,
+  festivalMapId: 8,
+  festivalMapName: 'Tanabata',
+  title: 'Last Year',
+  status: 'closed',
+  requestedCount: 0,
+}
+
+/** The tab with the boards loaded, as the admin shell leaves it. */
+async function mountTab(): Promise<VueWrapper> {
   // The admin shell loads the boards when the tab opens; the tab only shows them.
   await useEmaStore().loadBoards()
-  const wrapper = mount(EmaPlaquesTab)
-  await flushPromises()
-  await wrapper.find('.list-row button.btn-view').trigger('click')
+  const wrapper = mount(EmaPlaquesTab, { attachTo: document.body })
   await flushPromises()
   return wrapper
+}
+
+/** Opens the board from the list, the way staff do. */
+async function openBoard(): Promise<VueWrapper> {
+  const wrapper = await mountTab()
+  await wrapper.get('.media-card').trigger('click')
+  await flushPromises()
+  return wrapper
+}
+
+/** The detail toolbar's button reading `text`. */
+function toolbarButton(wrapper: VueWrapper, text: string) {
+  return wrapper.findAll('.flex-toolbar button').find((b) => b.text() === text)!
 }
 
 /** What the artist-requests table lists, as one string per row. */
@@ -120,17 +145,128 @@ function requestRows(wrapper: VueWrapper): string[] {
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.values(api).forEach((fn) => fn.mockReset())
-  api.GET.mockImplementation(async (path: string) =>
+  api.GET.mockImplementation(async (path: string, init?: { params?: { path?: { id?: number } } }) =>
     ok(
       path === '/ema-boards'
-        ? { boards: [board] }
+        ? { boards: [board, closedBoard] }
         : path === '/ema-boards/{id}'
-          ? board
+          ? init?.params?.path?.id === closedBoard.id
+            ? closedBoard
+            : board
           : path === '/ema-boards/{id}/plaques'
             ? { plaques }
-            : { maps: [] },
+            : // The form's image picker reads the library's categories.
+              { maps: [], categories: [] },
     ),
   )
+})
+
+describe('the list of boards', () => {
+  it('shows the open boards as cards and the closed ones in a table', async () => {
+    const wrapper = await mountTab()
+    const cards = wrapper.findAll('.media-card')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]!.text()).toContain('Wishes')
+    expect(cards[0]!.text()).toContain('2 with the artist')
+    const rows = wrapper.findAll('table tbody tr')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.text()).toContain('Last Year')
+    expect(rows[0]!.text()).toContain('Tanabata')
+  })
+
+  it('marks a board whose artist is away', async () => {
+    api.GET.mockImplementation(async (path: string) =>
+      ok(path === '/ema-boards' ? { boards: [{ ...board, artistAway: true }] } : { maps: [] }),
+    )
+    const wrapper = await mountTab()
+    expect(wrapper.get('.media-card').text()).toContain('Tara away')
+  })
+
+  it('copies a closed board into a new one, read whole first', async () => {
+    const wrapper = await mountTab()
+    await wrapper.get('button[aria-label="Copy Last Year to a new board"]').trigger('click')
+    await flushPromises()
+    expect(api.GET).toHaveBeenCalledWith('/ema-boards/{id}', { params: { path: { id: 5 } } })
+    expect(wrapper.findComponent(EmaBoardFormTab).exists()).toBe(true)
+    const form = useEmaStore().boardForm!
+    expect(form.id).toBe(0)
+    expect(form.title).toBe('Last Year (Copy)')
+    expect(form.festivalMapId).toBeNull()
+    expect(form.windows.map((w) => [w.id, w.label, w.startAt])).toEqual([
+      [0, 'Day 1', ''],
+      [0, 'Day 2', ''],
+    ])
+
+    // A copy is a new board, so cancelling it goes back to the list.
+    useEmaStore().cancelBoardForm()
+    wrapper.findComponent(EmaBoardFormTab).vm.$emit('cancel')
+    await flushPromises()
+    expect(wrapper.findAll('.media-card')).toHaveLength(1)
+  })
+})
+
+describe("a board's toolbar", () => {
+  it('edits the board, and comes back to it', async () => {
+    const wrapper = await openBoard()
+    await toolbarButton(wrapper, 'Edit').trigger('click')
+    expect(useEmaStore().boardForm?.id).toBe(4)
+    wrapper.findComponent(EmaBoardFormTab).vm.$emit('cancel')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Waiting for Review')
+  })
+
+  it('duplicates the board into a new one', async () => {
+    const wrapper = await openBoard()
+    await toolbarButton(wrapper, 'Duplicate').trigger('click')
+    await flushPromises()
+    const form = useEmaStore().boardForm!
+    expect(form.id).toBe(0)
+    expect(form.title).toBe('Wishes (Copy)')
+    expect(wrapper.findComponent(EmaBoardFormTab).exists()).toBe(true)
+  })
+
+  it('switches the artist away and back, from a switch that says where it stands', async () => {
+    const wrapper = await openBoard()
+    const toggle = wrapper.get('button[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(wrapper.get('#ema-artist-away-label').text()).toBe('Tara is away')
+
+    api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: true }))
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(api.PATCH).toHaveBeenCalledWith('/ema-boards/{id}', {
+      params: { path: { id: 4 } },
+      body: { artistAway: true },
+    })
+    expect(wrapper.get('button[role="switch"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.text()).toContain('Requests are paused')
+    expect(await axeFindings(wrapper.element)).toEqual([])
+
+    api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: false }))
+    await wrapper.get('button[role="switch"]').trigger('click')
+    await flushPromises()
+    expect(api.PATCH).toHaveBeenLastCalledWith('/ema-boards/{id}', {
+      params: { path: { id: 4 } },
+      body: { artistAway: false },
+    })
+    expect(wrapper.get('button[role="switch"]').attributes('aria-checked')).toBe('false')
+  })
+
+  it('has no away switch on a board that takes no requests', async () => {
+    api.GET.mockImplementation(async (path: string) =>
+      ok(
+        path === '/ema-boards'
+          ? { boards: [{ ...board, allowArtist: false }] }
+          : path === '/ema-boards/{id}'
+            ? { ...board, allowArtist: false }
+            : path === '/ema-boards/{id}/plaques'
+              ? { plaques: [] }
+              : { maps: [] },
+      ),
+    )
+    const wrapper = await openBoard()
+    expect(wrapper.find('button[role="switch"]').exists()).toBe(false)
+  })
 })
 
 describe("a board's artist requests", () => {
@@ -236,9 +372,7 @@ describe('the review queue', () => {
 
 describe('the Ema Plaques tab', () => {
   it('has nothing axe flags on the list of boards', async () => {
-    await useEmaStore().loadBoards()
-    const wrapper = mount(EmaPlaquesTab)
-    await flushPromises()
+    const wrapper = await mountTab()
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 

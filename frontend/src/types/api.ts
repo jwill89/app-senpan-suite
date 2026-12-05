@@ -141,6 +141,8 @@ export interface StampRallyForm {
   title: string
   cardImage: string
   notStampedImage: string
+  /** The side every not-stamped placeholder is drawn at, % of the card's width; 0 = fit the smallest slot. */
+  placeholderSize: number
   availableFrom: string
   availableTo: string
   details: string

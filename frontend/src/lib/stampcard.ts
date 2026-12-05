@@ -23,6 +23,41 @@ export function placementStyle(p: Placement): CSSProperties {
 }
 
 /**
+ * The side of the square every placeholder on a card is drawn at, as a share of the
+ * card's width. A rally that sets a placeholder size uses it (`size`, % of the width);
+ * otherwise it is the largest square that fits inside the smallest slot, stamps and
+ * prizes alike, so every placeholder is the same size and none spills out of its slot.
+ *
+ * `aspect` is the card's height over its width, which turns a slot's height (a share
+ * of the card's height) into a share of its width. 0, before the card has loaded,
+ * gives 0: nothing is drawn until the card is there to measure.
+ */
+export function placeholderSide(placements: Placement[], aspect: number, size = 0): number {
+  if (size > 0) {
+    return size
+  }
+  if (!(aspect > 0) || !placements.length) {
+    return 0
+  }
+  return Math.max(0, Math.min(...placements.map((p) => Math.min(p.width, p.height * aspect))))
+}
+
+/**
+ * Style for a placeholder: a square of the given side (see {@link placeholderSide}),
+ * centered on its slot and upright, so a row of them lines up whatever each slot's
+ * own shape and angle.
+ */
+export function placeholderStyle(p: Placement, side: number): CSSProperties {
+  return {
+    left: `${p.x + p.width / 2}%`,
+    top: `${p.y + p.height / 2}%`,
+    width: `${side}%`,
+    aspectRatio: '1',
+    transform: 'translate(-50%, -50%)',
+  }
+}
+
+/**
  * Display name for a stamp's stall, matching the server's `StampRallyStamp.stall`:
  * the first non-blank of the map occupant's stall name, then the affiliate, then
  * the venue's own default.

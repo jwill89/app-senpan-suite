@@ -1633,6 +1633,53 @@
         "required": ["number", "letter", "callOrder"],
         "type": "object"
       },
+      "EmaArtistEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "When it happened, RFC 3339 in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "gameId": {
+            "description": "The bingo game the event is about; null for an event about no game.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "id": {
+            "description": "The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EmaArtistPayload",
+            "description": "The board and whether its artist is away."
+          },
+          "type": {
+            "description": "What happened: the same as the SSE event name.",
+            "enum": ["ema_artist"],
+            "type": "string"
+          }
+        },
+        "required": ["payload", "id", "type", "gameId", "at"],
+        "type": "object"
+      },
+      "EmaArtistPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "description": "Whether the artist is away for now, so visitors can't ask them for a plaque until they're back.",
+            "type": "boolean"
+          },
+          "boardId": {
+            "description": "The board's id.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": ["boardId", "away"],
+        "type": "object"
+      },
       "EmaBoard": {
         "additionalProperties": false,
         "properties": {
@@ -1646,6 +1693,10 @@
           },
           "allowSite": {
             "description": "Whether visitors may design a plaque on the site, for staff to review.",
+            "type": "boolean"
+          },
+          "artistAway": {
+            "description": "Whether the artist is away for now: visitors can't ask them for a plaque until they're back, and the festival page says so.",
             "type": "boolean"
           },
           "artistName": {
@@ -1722,12 +1773,23 @@
           "allowSite",
           "allowArtist",
           "artistName",
+          "artistAway",
           "status",
           "createdAt",
           "windows",
           "pendingCount",
           "requestedCount"
         ],
+        "type": "object"
+      },
+      "EmaBoardChange": {
+        "additionalProperties": false,
+        "properties": {
+          "artistAway": {
+            "description": "Whether the artist is away for now. While they are, visitors can't ask them for a plaque and the festival page says they'll be back later; the requests already made stay in the list.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "EmaBoardInput": {
@@ -2414,6 +2476,10 @@
             "description": "Whether visitors may design a plaque on the site.",
             "type": "boolean"
           },
+          "artistAway": {
+            "description": "Whether the artist is away for now, so requests wait until they're back.",
+            "type": "boolean"
+          },
           "artistName": {
             "description": "The artist's name.",
             "type": "string"
@@ -2473,6 +2539,7 @@
           "allowSite",
           "allowArtist",
           "artistName",
+          "artistAway",
           "windows",
           "currentWindowId",
           "hasPlaqueThisWindow",
@@ -7462,6 +7529,11 @@
             "description": "The picture shown where a stamp isn't collected and where a prize isn't won yet.",
             "type": "string"
           },
+          "placeholderSize": {
+            "description": "The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.",
+            "format": "double",
+            "type": "number"
+          },
           "redeemImage": {
             "description": "A screenshot of where to redeem.",
             "type": "string"
@@ -7490,6 +7562,7 @@
           "title",
           "cardImage",
           "notStampedImage",
+          "placeholderSize",
           "details",
           "redeemInstructions",
           "redeemImage",
@@ -9074,6 +9147,11 @@
             "description": "The picture shown where a stamp isn't collected and where a prize isn't won yet.",
             "type": "string"
           },
+          "placeholderSize": {
+            "description": "The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot.",
+            "format": "double",
+            "type": "number"
+          },
           "prizes": {
             "description": "Its prizes in order. Empty in a list.",
             "items": {
@@ -9130,6 +9208,7 @@
           "title",
           "cardImage",
           "notStampedImage",
+          "placeholderSize",
           "redeemImage",
           "availableFrom",
           "availableTo",
@@ -9278,6 +9357,13 @@
             "description": "The picture shown where a stamp isn't collected and where a prize isn't won yet.",
             "maxLength": 500,
             "type": "string"
+          },
+          "placeholderSize": {
+            "description": "The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot. Left out, 0.",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
           },
           "prizes": {
             "description": "The rally's whole set of prizes; those it had are replaced. An empty list clears them.",
@@ -10583,7 +10669,7 @@
   "info": {
     "description": "The Senpan App Suite's API, used by the SPA and the Senpan Admin Companion plugin. Errors are RFC 9457 problem details; fields are camelCase; times are RFC 3339 in UTC.",
     "title": "Senpan App Suite",
-    "version": "5.13.0"
+    "version": "5.15.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -16996,6 +17082,105 @@
         "summary": "One plaque board with its days",
         "tags": ["Ema"]
       },
+      "patch": {
+        "description": "Sets whether the artist is away. Only the fields sent change; the festival's dashboard hears the change.",
+        "operationId": "change-ema-board",
+        "parameters": [
+          {
+            "description": "The board's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The board's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmaBoardChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmaBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change part of a plaque board",
+        "tags": ["Ema"]
+      },
       "put": {
         "description": "Its status is kept. Its days are reconciled by id, so a plaque stays attached to its day across an edit.",
         "operationId": "update-ema-board",
@@ -19506,7 +19691,7 @@
     },
     "/festivals/{idOrSlug}/ema-requests": {
       "post": {
-        "description": "One per person per day, within the day's limit. Ten tries from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).",
+        "description": "One per person per day, within the day's limit, and not while the artist is away (409). Ten tries from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).",
         "operationId": "request-ema-plaque",
         "parameters": [
           {
@@ -19609,7 +19794,7 @@
     },
     "/festivals/{idOrSlug}/events": {
       "get": {
-        "description": "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, and each plaque of its board once staff review it or the artist finishes or reopens it. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.",
+        "description": "Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, each plaque of its board once staff review it or the artist finishes or reopens it, and its artist going away or coming back. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.",
         "operationId": "stream-festival-events",
         "parameters": [
           {
@@ -19641,6 +19826,36 @@
                   "description": "Each oneOf object in the array represents one possible Server Sent Events (SSE) message, serialized as UTF-8 text according to the SSE specification.",
                   "items": {
                     "oneOf": [
+                      {
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/EmaArtistEvent"
+                          },
+                          "event": {
+                            "const": "ema_artist",
+                            "description": "The event name.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "The event ID.",
+                            "oneOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "retry": {
+                            "description": "The retry time in milliseconds.",
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["data", "event"],
+                        "title": "Event ema_artist",
+                        "type": "object"
+                      },
                       {
                         "properties": {
                           "data": {

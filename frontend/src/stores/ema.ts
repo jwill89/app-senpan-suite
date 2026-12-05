@@ -41,6 +41,61 @@ function blankWindow(after?: EmaWindowForm): EmaWindowForm {
   }
 }
 
+/** The form for editing a board, its days in their local wall-clock times. */
+export function emaBoardForm(b: EmaBoard): EmaBoardForm {
+  return {
+    id: b.id,
+    festivalMapId: b.festivalMapId,
+    title: b.title,
+    templateImage: b.templateImage,
+    instructions: b.instructions,
+    discordLink: b.discordLink,
+    allowSelf: b.allowSelf,
+    allowSite: b.allowSite,
+    allowArtist: b.allowArtist,
+    artistName: b.artistName,
+    windows: b.windows.map((w) => ({
+      id: w.id,
+      label: w.label,
+      startAt: utcToDatetimeLocal(w.startAt),
+      endAt: utcToDatetimeLocal(w.endAt),
+      webhookUrl: w.webhookUrl,
+      artistLimit: w.artistLimit,
+      artistCount: w.artistCount,
+      _uid: nextUid(),
+    })),
+  }
+}
+
+/**
+ * A new board's form seeded from an existing one: its wording, template, the ways it
+ * offers and its artist, and its days with their labels, webhooks and request limits,
+ * with new ids and "(Copy)" on the title. A copy is almost always next festival's, so
+ * the days' dates are dropped, and so is its festival: each festival has one board,
+ * and the finished one already has this one. The board's whole record - its days with
+ * their windows - has to be loaded first; a list row carries no days.
+ */
+export function copyEmaBoardForm(b: EmaBoard): EmaBoardForm {
+  const f = emaBoardForm(b)
+  return {
+    ...f,
+    id: 0,
+    festivalMapId: null,
+    title: `${b.title || 'Ema Plaques'} (Copy)`,
+    windows: f.windows.length
+      ? f.windows.map((w) => ({
+          id: 0,
+          label: w.label,
+          startAt: '',
+          endAt: '',
+          webhookUrl: w.webhookUrl,
+          artistLimit: w.artistLimit,
+          _uid: nextUid(),
+        }))
+      : [blankWindow()],
+  }
+}
+
 function blankForm(): EmaBoardForm {
   return {
     id: 0,
@@ -82,6 +137,12 @@ export const useEmaStore = defineStore('ema', () => {
   const waitingTotal = computed(() =>
     boards.value.reduce((n, b) => n + b.pendingCount + b.requestedCount, 0),
   )
+  /** Boards still taking plaques, and the closed ones, for the list's two halves. */
+  const openBoards = computed(() => boards.value.filter((b) => b.status === 'open'))
+  const closedBoards = computed(() => boards.value.filter((b) => b.status !== 'open'))
+  /** A Close, Reopen or artist switch in flight. */
+  const changing = ref(false)
+
   /** What visitors asked the artist for on the open board, every day of it. */
   const artistRequests = computed(() => plaques.value.filter((p) => p.kind === 'artist'))
 
@@ -109,6 +170,16 @@ export const useEmaStore = defineStore('ema', () => {
       return
     }
     await loadPlaques(id)
+  }
+
+  /** Reads one board with its days, or null (and says why) when it can't be read. */
+  async function fetchBoard(id: number): Promise<EmaBoard | null> {
+    try {
+      return await unwrap(api.GET('/ema-boards/{id}', { params: { path: { id } } }))
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+      return null
+    }
   }
 
   async function loadPlaques(id: number): Promise<void> {
@@ -139,29 +210,22 @@ export const useEmaStore = defineStore('ema', () => {
   }
 
   function editBoardForm(b: EmaBoard): void {
-    boardForm.value = {
-      id: b.id,
-      festivalMapId: b.festivalMapId,
-      title: b.title,
-      templateImage: b.templateImage,
-      instructions: b.instructions,
-      discordLink: b.discordLink,
-      allowSelf: b.allowSelf,
-      allowSite: b.allowSite,
-      allowArtist: b.allowArtist,
-      artistName: b.artistName,
-      windows: b.windows.map((w) => ({
-        id: w.id,
-        label: w.label,
-        startAt: utcToDatetimeLocal(w.startAt),
-        endAt: utcToDatetimeLocal(w.endAt),
-        webhookUrl: w.webhookUrl,
-        artistLimit: w.artistLimit,
-        artistCount: w.artistCount,
-        _uid: nextUid(),
-      })),
-    }
+    boardForm.value = emaBoardForm(b)
     void loadFestivals()
+  }
+
+  /**
+   * Opens the create form seeded from a board (see copyEmaBoardForm). A list row
+   * carries no days, so the whole board is read first. Returns whether the form opened.
+   */
+  async function copyBoardForm(id: number): Promise<boolean> {
+    const b = await fetchBoard(id)
+    if (!b) {
+      return false
+    }
+    boardForm.value = copyEmaBoardForm(b)
+    void loadFestivals()
+    return true
   }
 
   function cancelBoardForm(): void {
@@ -224,20 +288,64 @@ export const useEmaStore = defineStore('ema', () => {
     }
   }
 
+  /** Takes a board the server answered with into the open board and the list. */
+  function takeBoard(changed: EmaBoard): void {
+    if (selectedBoard.value?.id === changed.id) {
+      selectedBoard.value = changed
+    }
+    // The list's rows carry no days; keep it that way.
+    boards.value = boards.value.map((b) => (b.id === changed.id ? { ...changed, windows: [] } : b))
+  }
+
   async function setBoardStatus(b: EmaBoard, status: 'open' | 'closed'): Promise<void> {
+    if (changing.value) {
+      return
+    }
+    changing.value = true
     try {
       const params = { params: { path: { id: b.id } } }
-      const changed = await unwrap(
-        status === 'closed'
-          ? api.POST('/ema-boards/{id}/close', params)
-          : api.POST('/ema-boards/{id}/reopen', params),
+      takeBoard(
+        await unwrap(
+          status === 'closed'
+            ? api.POST('/ema-boards/{id}/close', params)
+            : api.POST('/ema-boards/{id}/reopen', params),
+        ),
       )
-      if (selectedBoard.value?.id === b.id) {
-        selectedBoard.value = changed
-      }
-      await loadBoards()
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+    } finally {
+      changing.value = false
+    }
+  }
+
+  /**
+   * Marks the board's artist away, or back. While away, visitors can't send the artist
+   * a request and the festival page says they'll be back later.
+   */
+  async function setArtistAway(b: EmaBoard, away: boolean): Promise<void> {
+    if (changing.value) {
+      return
+    }
+    changing.value = true
+    try {
+      takeBoard(
+        await unwrap(
+          api.PATCH('/ema-boards/{id}', {
+            params: { path: { id: b.id } },
+            body: { artistAway: away },
+          }),
+        ),
+      )
+      ui.notify(
+        away
+          ? `${b.artistName} is marked away: requests are paused`
+          : `${b.artistName} is back: requests are open`,
+        'success',
+      )
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+    } finally {
+      changing.value = false
     }
   }
 
@@ -366,19 +474,25 @@ export const useEmaStore = defineStore('ema', () => {
     festivals,
     reviewing,
     postingRequest,
+    openBoards,
+    closedBoards,
+    changing,
     waitingTotal,
     artistRequests,
     pendingPlaques,
     loadBoards,
     openBoard,
+    fetchBoard,
     loadPlaques,
     newBoardForm,
     editBoardForm,
+    copyBoardForm,
     cancelBoardForm,
     addWindow,
     removeWindow,
     saveBoard,
     setBoardStatus,
+    setArtistAway,
     deleteBoard,
     review,
     setRequestComplete,

@@ -48,6 +48,7 @@ type StampRally struct {
 	Title              string            `json:"title" doc:"The rally's title."`
 	CardImage          string            `json:"cardImage" doc:"The card's background picture: a path from the image library."`
 	NotStampedImage    string            `json:"notStampedImage" doc:"The picture shown where a stamp isn't collected and where a prize isn't won yet."`
+	PlaceholderSize    float64           `json:"placeholderSize" doc:"The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot."`
 	RedeemImage        string            `json:"redeemImage" doc:"A screenshot of where to redeem a finished card, shown once it is complete."`
 	AvailableFrom      *string           `json:"availableFrom" nullable:"true" doc:"When it opens, RFC 3339 in UTC; null for no start."`
 	AvailableTo        *string           `json:"availableTo" nullable:"true" doc:"When it ends, RFC 3339 in UTC; null for no end."`
@@ -102,6 +103,7 @@ type StampRallyInput struct {
 	Title              string                 `json:"title" minLength:"1" maxLength:"200" pattern:"[\\p{L}\\p{N}\\p{P}\\p{S}]" patternDescription:"more than spaces" doc:"The rally's title."`
 	CardImage          string                 `json:"cardImage" maxLength:"500" doc:"The card's background picture: a path from the image library."`
 	NotStampedImage    string                 `json:"notStampedImage" maxLength:"500" doc:"The picture shown where a stamp isn't collected and where a prize isn't won yet."`
+	PlaceholderSize    float64                `json:"placeholderSize,omitempty" minimum:"0" maximum:"100" doc:"The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot. Left out, 0."`
 	RedeemImage        string                 `json:"redeemImage" maxLength:"500" doc:"A screenshot of where to redeem a finished card."`
 	AvailableFrom      *string                `json:"availableFrom,omitempty" nullable:"true" format:"date-time" doc:"When it opens, RFC 3339; null or left out for no start."`
 	AvailableTo        *string                `json:"availableTo,omitempty" nullable:"true" format:"date-time" doc:"When it ends, RFC 3339; null or left out for no end."`
@@ -251,6 +253,7 @@ type PublicStampRally struct {
 	Title              string  `json:"title" doc:"The rally's title."`
 	CardImage          string  `json:"cardImage" doc:"The card's background picture."`
 	NotStampedImage    string  `json:"notStampedImage" doc:"The picture shown where a stamp isn't collected and where a prize isn't won yet."`
+	PlaceholderSize    float64 `json:"placeholderSize" doc:"The size every not-stamped placeholder is drawn at, centered on its slot and upright, as a percentage of the card's width; 0 sizes them all to the smallest stamp or prize slot."`
 	Details            string  `json:"details" doc:"What it is about (Markdown)."`
 	RedeemInstructions string  `json:"redeemInstructions" doc:"How to redeem a finished card (Markdown)."`
 	RedeemImage        string  `json:"redeemImage" doc:"A screenshot of where to redeem."`
@@ -502,8 +505,8 @@ func noSuchStampCard() error { return huma.Error404NotFound("There is no such st
 
 func toStampRally(r *db.GetStampRallyRow) StampRally {
 	return StampRally{
-		ID: r.ID, Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage, RedeemImage: r.RedeemImage,
-		AvailableFrom: r.AvailableFrom, AvailableTo: r.AvailableTo, Details: r.Details,
+		ID: r.ID, Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage,
+		PlaceholderSize: r.PlaceholderSize, RedeemImage: r.RedeemImage, AvailableFrom: r.AvailableFrom, AvailableTo: r.AvailableTo, Details: r.Details,
 		RedeemInstructions: r.RedeemInstructions, Status: r.Status, PublicSignup: r.PublicSignup != 0,
 		CompletionMode: model.NormalizeRallyCompletion(r.CompletionMode), RequiredFood: r.RequiredFood,
 		RequiredGame: r.RequiredGame, FestivalMapID: intPtr(r.FestivalMapID), FestivalMapName: r.FestivalMapName,
@@ -715,7 +718,8 @@ func (h handlers) rallyColumns(ctx context.Context, in StampRallyInput) (rallySa
 	}
 	out.rally = db.UpdateStampRallyParams{
 		Title: strings.TrimSpace(in.Title), CardImage: strings.TrimSpace(in.CardImage),
-		NotStampedImage: strings.TrimSpace(in.NotStampedImage), AvailableFrom: from, AvailableTo: to, Details: in.Details,
+		NotStampedImage: strings.TrimSpace(in.NotStampedImage), PlaceholderSize: in.PlaceholderSize, AvailableFrom: from,
+		AvailableTo: to, Details: in.Details,
 		RedeemInstructions: in.RedeemInstructions, RedeemImage: strings.TrimSpace(in.RedeemImage),
 		PublicSignup: boolInt(in.PublicSignup), CompletionMode: model.NormalizeRallyCompletion(in.CompletionMode),
 		RequiredFood: requiredFood, RequiredGame: requiredGame, FestivalMapID: nullInt(in.FestivalMapID),
@@ -837,10 +841,11 @@ func (h handlers) createStampRally(ctx context.Context, in *rallyCreateInput) (*
 		r := save.rally
 		var err error
 		id, err = q.CreateStampRally(ctx, db.CreateStampRallyParams{
-			Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage, AvailableFrom: r.AvailableFrom,
-			AvailableTo: r.AvailableTo, Details: r.Details, RedeemInstructions: r.RedeemInstructions, RedeemImage: r.RedeemImage,
-			PublicSignup: r.PublicSignup, CompletionMode: r.CompletionMode, RequiredFood: r.RequiredFood,
-			RequiredGame: r.RequiredGame, FestivalMapID: r.FestivalMapID,
+			Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage, PlaceholderSize: r.PlaceholderSize,
+			AvailableFrom: r.AvailableFrom, AvailableTo: r.AvailableTo, Details: r.Details,
+			RedeemInstructions: r.RedeemInstructions, RedeemImage: r.RedeemImage, PublicSignup: r.PublicSignup,
+			CompletionMode: r.CompletionMode, RequiredFood: r.RequiredFood, RequiredGame: r.RequiredGame,
+			FestivalMapID: r.FestivalMapID,
 		})
 		if err != nil {
 			return err
@@ -1257,7 +1262,8 @@ func (h handlers) publicCard(ctx context.Context, v cardView, now time.Time) Pub
 	complete := card.Completed != 0
 	out := PublicStampCard{
 		Rally: PublicStampRally{
-			ID: r.ID, Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage, Details: r.Details,
+			ID: r.ID, Title: r.Title, CardImage: r.CardImage, NotStampedImage: r.NotStampedImage,
+			PlaceholderSize: r.PlaceholderSize, Details: r.Details,
 			RedeemInstructions: r.RedeemInstructions, RedeemImage: r.RedeemImage, AvailableFrom: r.AvailableFrom,
 			AvailableTo: r.AvailableTo, IsActive: festival.RallyOpen(rule, now), CompletionMode: r.CompletionMode,
 			RequiredFood: r.RequiredFood, RequiredGame: r.RequiredGame, FestivalLink: h.festivalLink(ctx, r.ID),

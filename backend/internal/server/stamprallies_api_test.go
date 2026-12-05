@@ -252,6 +252,34 @@ func TestStampRallyRequiredCountsAreClamped(t *testing.T) {
 	}
 }
 
+// The placeholder size is kept as saved, read by staff and participants alike, 0 when a
+// save leaves it out, and held to a share of the card's width.
+func TestStampRallyPlaceholderSize(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id := env.createRally(t, "Sized", map[string]any{"placeholderSize": 12.5})
+	rally, _ := env.rallyDetail(t, id)
+	if rally["placeholderSize"] != 12.5 {
+		t.Errorf("placeholderSize = %v; want 12.5", rally["placeholderSize"])
+	}
+	var card map[string]any
+	decodeInto(t, getAs(t, newClient(t, env), env, cardPath(env.issueCard(t, id, "Tataru"), "")), http.StatusOK, &card)
+	if got := card["rally"].(map[string]any)["placeholderSize"]; got != 12.5 {
+		t.Errorf("the public card's placeholderSize = %v; want 12.5", got)
+	}
+
+	// Left out of a save, it goes back to sizing to the smallest slot.
+	decodeInto(t, env.putJSON(t, rallyPath(id, ""), rallyBody("Sized", nil)), http.StatusOK, nil)
+	if rally, _ = env.rallyDetail(t, id); rally["placeholderSize"] != float64(0) {
+		t.Errorf("placeholderSize after a save without it = %v; want 0", rally["placeholderSize"])
+	}
+	for _, bad := range []float64{-1, 100.5} {
+		if at := invalid(t, env.postJSON(t, "/api/v1/stamp-rallies", rallyBody("T", map[string]any{"placeholderSize": bad}))); !slices.Contains(at, "body.placeholderSize") {
+			t.Errorf("placeholderSize %v: errors at %v, want body.placeholderSize", bad, at)
+		}
+	}
+}
+
 // A save replaces the stamps and prizes it carries: a stamp with its id keeps what was
 // collected on it, id 0 adds one, one left out is deleted, and an empty list clears them.
 func TestStampRallyUpdateReconcilesStamps(t *testing.T) {

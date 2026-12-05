@@ -60,6 +60,19 @@ const items = computed<PlaceItem[]>(() => {
   return [...stamps, ...prizes]
 })
 
+/** The placeholder size as its field shows it: empty for automatic, which is 0. */
+const placeholderSize = computed({
+  get: () => {
+    const size = store.rallyForm?.placeholderSize ?? 0
+    return size > 0 ? size : ''
+  },
+  set: (value: string | number) => {
+    if (store.rallyForm) {
+      store.rallyForm.placeholderSize = Number(value) || 0
+    }
+  },
+})
+
 /** Apply an editor placement change back onto the matching form item. */
 function applyUpdate(key: string, placement: Placement): void {
   const f = store.rallyForm
@@ -278,6 +291,22 @@ function cancel(): void {
           <ImagePicker v-model="store.rallyForm.notStampedImage" />
         </FormField>
       </FormRow>
+
+      <FormField
+        v-if="store.rallyForm.notStampedImage"
+        label="Placeholder Size"
+        help="Every not-stamped overlay is drawn this size, as a percentage of the card's width, centered on its slot. Leave it empty to fit the smallest stamp or prize slot."
+      >
+        <input
+          v-model="placeholderSize"
+          type="number"
+          min="0"
+          max="100"
+          step="0.5"
+          placeholder="Automatic"
+          class="w-full max-w-160"
+        />
+      </FormField>
 
       <FormField
         label="Festival Map"

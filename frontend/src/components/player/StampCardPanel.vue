@@ -42,7 +42,7 @@ const password = ref('')
 const card = computed<PublicStampCard | null>(() => store.publicCard)
 
 /** Canvas items: collected stamps show their art (others the placeholder); prizes
- * show theirs once revealed. */
+ * show theirs once revealed. Every placeholder is drawn the one size (StampCardCanvas). */
 const items = computed<CanvasItem[]>(() => {
   const c = card.value
   if (!c) {
@@ -54,6 +54,7 @@ const items = computed<CanvasItem[]>(() => {
     // nothing, so a card with its own slot placeholders shows through).
     image: s.collected ? s.image : c.rally.notStampedImage,
     placement: s.placement,
+    placeholder: !s.collected,
   }))
   const prizes = c.prizes.map((p) => ({
     key: `p${p.id}`,
@@ -61,6 +62,7 @@ const items = computed<CanvasItem[]>(() => {
     // holds every one); otherwise the not-stamped overlay.
     image: p.revealed ? p.image : c.rally.notStampedImage,
     placement: p.placement,
+    placeholder: !p.revealed,
   }))
   return [...stamps, ...prizes]
 })
@@ -194,7 +196,11 @@ async function submit(): Promise<void> {
 
         <!-- The card -->
         <div class="stamp-canvas-wrap">
-          <StampCardCanvas :card-image="card.rally.cardImage" :items="items" />
+          <StampCardCanvas
+            :card-image="card.rally.cardImage"
+            :items="items"
+            :placeholder-size="card.rally.placeholderSize"
+          />
         </div>
 
         <!-- Password entry (until complete, or while optional stalls remain) -->

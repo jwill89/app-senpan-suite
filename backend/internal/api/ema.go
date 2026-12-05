@@ -76,6 +76,7 @@ type EmaBoard struct {
 	AllowSite       bool        `json:"allowSite" doc:"Whether visitors may design a plaque on the site, for staff to review."`
 	AllowArtist     bool        `json:"allowArtist" doc:"Whether visitors may ask the artist for a plaque."`
 	ArtistName      string      `json:"artistName" doc:"The artist's name."`
+	ArtistAway      bool        `json:"artistAway" doc:"Whether the artist is away for now: visitors can't ask them for a plaque until they're back, and the festival page says so."`
 	Status          string      `json:"status" enum:"open,closed" doc:"A closed board takes no plaques and leaves the festival page; its queue stays workable."`
 	CreatedAt       string      `json:"createdAt" format:"date-time" doc:"When it was made, RFC 3339 in UTC."`
 	Windows         []EmaWindow `json:"windows" nullable:"false" doc:"Its days in order. Empty in a list."`
@@ -106,6 +107,11 @@ type EmaBoardInput struct {
 	AllowArtist   bool             `json:"allowArtist" doc:"Whether visitors may ask the artist for a plaque. At least one of the three ways is needed."`
 	ArtistName    string           `json:"artistName" maxLength:"100" doc:"The artist's name; empty for Tara."`
 	Windows       []EmaWindowInput `json:"windows" minItems:"1" maxItems:"60" nullable:"false" doc:"The days it takes plaques on, at least one."`
+}
+
+// EmaBoardChange is what a PATCH of a board changes: only the fields it sends.
+type EmaBoardChange struct {
+	ArtistAway *bool `json:"artistAway,omitempty" doc:"Whether the artist is away for now. While they are, visitors can't ask them for a plaque and the festival page says they'll be back later; the requests already made stay in the list."`
 }
 
 // EmaBoardList is every board.
@@ -170,6 +176,7 @@ type FestivalEma struct {
 	AllowSite           bool              `json:"allowSite" doc:"Whether visitors may design a plaque on the site."`
 	AllowArtist         bool              `json:"allowArtist" doc:"Whether visitors may ask the artist for a plaque."`
 	ArtistName          string            `json:"artistName" doc:"The artist's name."`
+	ArtistAway          bool              `json:"artistAway" doc:"Whether the artist is away for now, so requests wait until they're back."`
 	Windows             []PublicEmaWindow `json:"windows" nullable:"false" doc:"Its days in order."`
 	CurrentWindowID     *int64            `json:"currentWindowId" nullable:"true" doc:"The day taking plaques now; null when none."`
 	HasPlaqueThisWindow bool              `json:"hasPlaqueThisWindow" doc:"Whether the visitor already has a plaque for the day open now: one a day."`
@@ -212,6 +219,11 @@ type emaBoardSaveInput struct {
 }
 
 type emaBoardCreateInput struct{ Body EmaBoardInput }
+
+type emaBoardChangeInput struct {
+	ID   int64 `path:"id" doc:"The board's id."`
+	Body EmaBoardChange
+}
 
 type emaPlaqueIDInput struct {
 	ID       int64 `path:"id" doc:"The board's id."`
@@ -286,6 +298,12 @@ func (h handlers) registerEma(api huma.API) {
 		Tags: emaTags, Security: secured, Middlewares: page, Errors: invalid,
 	}, h.updateEmaBoard)
 	huma.Register(api, huma.Operation{
+		OperationID: "change-ema-board", Method: http.MethodPatch, Path: "/ema-boards/{id}",
+		Summary:     "Change part of a plaque board",
+		Description: "Sets whether the artist is away. Only the fields sent change; the festival's dashboard hears the change.",
+		Tags:        emaTags, Security: secured, Middlewares: page, Errors: notFound,
+	}, h.changeEmaBoard)
+	huma.Register(api, huma.Operation{
 		OperationID: "close-ema-board", Method: http.MethodPost, Path: "/ema-boards/{id}/close",
 		Summary:     "Close a plaque board",
 		Description: "It takes no plaques and leaves the festival page; its review queue stays workable.",
@@ -356,8 +374,8 @@ func (h handlers) registerEma(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "request-ema-plaque", Method: http.MethodPost, Path: "/festivals/{idOrSlug}/ema-requests",
 		Summary: "Ask the artist for a plaque",
-		Description: "One per person per day, within the day's limit. Ten tries from one address in ten minutes, made or " +
-			"not, counted before anything else (429, with Retry-After).",
+		Description: "One per person per day, within the day's limit, and not while the artist is away (409). Ten tries " +
+			"from one address in ten minutes, made or not, counted before anything else (429, with Retry-After).",
 		Tags: emaTags, Middlewares: huma.Middlewares{h.emaBudget(api)}, DefaultStatus: http.StatusCreated,
 		Errors: []int{
 			http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity,
@@ -407,7 +425,7 @@ func toEmaBoard(b *db.GetEmaBoardRow) EmaBoard {
 		ID: b.ID, FestivalMapID: b.FestivalMapID, FestivalMapName: b.FestivalMapName, Title: b.Title,
 		TemplateImage: b.TemplateImage, Instructions: b.Instructions, DiscordLink: b.DiscordLink,
 		AllowSelf: b.AllowSelf != 0, AllowSite: b.AllowSite != 0, AllowArtist: b.AllowArtist != 0, ArtistName: b.ArtistName,
-		Status: b.Status, CreatedAt: b.CreatedAt, Windows: []EmaWindow{}, PendingCount: b.PendingCount,
+		ArtistAway: b.ArtistAway != 0, Status: b.Status, CreatedAt: b.CreatedAt, Windows: []EmaWindow{}, PendingCount: b.PendingCount,
 		RequestedCount: b.RequestedCount,
 	}
 }
@@ -651,6 +669,29 @@ func (h handlers) setEmaBoardStatus(ctx context.Context, id int64, status string
 	b, err := h.loadEmaBoard(ctx, h.read(), id)
 	if err != nil {
 		return nil, err
+	}
+	return &emaBoardOutput{Body: b}, nil
+}
+
+func (h handlers) changeEmaBoard(ctx context.Context, in *emaBoardChangeInput) (*emaBoardOutput, error) {
+	ctx = context.WithoutCancel(ctx)
+	if in.Body.ArtistAway != nil {
+		n, err := h.write().SetEmaArtistAway(ctx, db.SetEmaArtistAwayParams{ArtistAway: boolInt(*in.Body.ArtistAway), ID: in.ID})
+		if err != nil {
+			return nil, h.fail("set whether a plaque board's artist is away", err)
+		}
+		if n == 0 {
+			return nil, noSuchEmaBoard()
+		}
+	}
+	b, err := h.loadEmaBoard(ctx, h.read(), in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if in.Body.ArtistAway != nil {
+		h.Logger.Info("ema artist away", "boardId", b.ID, "away", b.ArtistAway, "by", reviewer(ctx))
+		h.publish(&EmaArtistEvent{Payload: EmaArtistPayload{BoardID: b.ID, Away: b.ArtistAway}},
+			live.Audience{Topics: []string{festivalTopic(b.FestivalMapID)}})
 	}
 	return &emaBoardOutput{Body: b}, nil
 }
@@ -1191,6 +1232,10 @@ func (h handlers) requestEmaPlaque(ctx context.Context, in *emaRequestSubmitInpu
 	if err != nil {
 		return nil, err
 	}
+	if board.ArtistAway {
+		return nil, huma.Error409Conflict(board.ArtistName + " is away right now, but will be back to take requests later. " +
+			"Please check back in a little while.")
+	}
 	ctx = context.WithoutCancel(ctx)
 	id, err := h.insertPlaque(ctx, db.InsertEmaPlaqueParams{
 		BoardID: board.ID, WindowID: sql.NullInt64{Int64: win.ID, Valid: true}, WindowLabel: win.Label,
@@ -1222,7 +1267,7 @@ func (h handlers) buildFestivalEma(ctx context.Context, q *db.Queries, mapID int
 	out := &FestivalEma{
 		ID: b.ID, Title: b.Title, TemplateImage: b.TemplateImage, Instructions: b.Instructions, DiscordLink: b.DiscordLink,
 		AllowSelf: b.AllowSelf, AllowSite: b.AllowSite, AllowArtist: b.AllowArtist, ArtistName: b.ArtistName,
-		Windows: make([]PublicEmaWindow, 0, len(b.Windows)), Plaques: []PublicEmaPlaque{},
+		ArtistAway: b.ArtistAway, Windows: make([]PublicEmaWindow, 0, len(b.Windows)), Plaques: []PublicEmaPlaque{},
 	}
 	var current int64
 	if i := festival.CurrentDay(emaDays(b.Windows), now); i >= 0 {
@@ -1280,6 +1325,22 @@ type EmaPlaqueEvent struct {
 
 // Name is the event's type.
 func (EmaPlaqueEvent) Name() string { return "ema_plaque" }
+
+// EmaArtistPayload is whether a board's artist is away.
+type EmaArtistPayload struct {
+	BoardID int64 `json:"boardId" doc:"The board's id."`
+	Away    bool  `json:"away" doc:"Whether the artist is away for now, so visitors can't ask them for a plaque until they're back."`
+}
+
+// EmaArtistEvent says staff marked the festival's plaque artist away, or back. The
+// dashboard takes it in place: it changes only whether the request option is offered.
+type EmaArtistEvent struct {
+	live.Envelope
+	Payload EmaArtistPayload `json:"payload" doc:"The board and whether its artist is away."`
+}
+
+// Name is the event's type.
+func (EmaArtistEvent) Name() string { return "ema_artist" }
 
 // emaPlaqueChanged tells the dashboards of the plaque's festival where it stands now.
 // A board that can't be read leaves the visitor's page to catch up on its next read.

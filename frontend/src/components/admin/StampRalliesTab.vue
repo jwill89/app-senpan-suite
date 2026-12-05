@@ -93,22 +93,25 @@ function toggleManage(r: StampRally): void {
 }
 
 // -- Detail preview (card + stamps + prizes at their placements) --------------
+/**
+ * Whether the preview shows the card full (every stamp and prize, the placeholder
+ * standing in for one with no art) or empty, as a new participant sees it: the
+ * not-stamped placeholder on every slot, each the same size.
+ */
+const previewEmpty = ref(false)
 const previewItems = computed<CanvasItem[]>(() => {
   const r = store.selectedRally
   if (!r) {
     return []
   }
-  const stamps = r.stamps.map((s) => ({
-    key: `s${s.id}`,
-    image: s.image || r.notStampedImage,
-    placement: s.placement,
-  }))
-  const prizes = r.prizes.map((p) => ({
-    key: `p${p.id}`,
-    image: p.image || r.notStampedImage,
-    placement: p.placement,
-  }))
-  return [...stamps, ...prizes]
+  const item = (key: string, image: string, placement: CanvasItem['placement']) => {
+    const placeholder = previewEmpty.value || !image
+    return { key, image: placeholder ? r.notStampedImage : image, placement, placeholder }
+  }
+  return [
+    ...r.stamps.map((s) => item(`s${s.id}`, s.image, s.placement)),
+    ...r.prizes.map((p) => item(`p${p.id}`, p.image, p.placement)),
+  ]
 })
 
 // -- View Logs table (sortable, grouped by participant) -----------------------
@@ -283,7 +286,31 @@ async function deleteSelected(): Promise<void> {
       <template v-else>
         <!-- Read-only card preview -->
         <div class="rally-preview mb-16">
-          <StampCardCanvas :card-image="store.selectedRally.cardImage" :items="previewItems" />
+          <div class="toggle-group mb-8" role="group" aria-label="Preview the card">
+            <button
+              type="button"
+              class="toggle-btn toggle-btn--sm"
+              :class="{ 'is-active': !previewEmpty }"
+              :aria-pressed="!previewEmpty"
+              @click="previewEmpty = false"
+            >
+              Stamped
+            </button>
+            <button
+              type="button"
+              class="toggle-btn toggle-btn--sm"
+              :class="{ 'is-active': previewEmpty }"
+              :aria-pressed="previewEmpty"
+              @click="previewEmpty = true"
+            >
+              Empty
+            </button>
+          </div>
+          <StampCardCanvas
+            :card-image="store.selectedRally.cardImage"
+            :items="previewItems"
+            :placeholder-size="store.selectedRally.placeholderSize"
+          />
         </div>
 
         <!-- Stamps -->
