@@ -41,6 +41,7 @@ import {
 } from '@/stores/gilLotteries'
 import { GIL_LOTTERY_MODES } from '@/types/api'
 import { windowLabel, windowTiming } from '@/lib/datetime'
+import { assetUrl } from '@/lib/assets'
 import { participantLabel } from '@/lib/participant'
 import type { GilLottery, GilLotteryEntry } from '@/api/client'
 
@@ -211,6 +212,10 @@ async function deleteSelected(): Promise<void> {
         <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
           <font-awesome-icon :icon="['fas', 'trash']" /> Delete
         </button>
+      </div>
+
+      <div v-if="lottery.image" class="mb-16">
+        <img :src="assetUrl(lottery.image)" class="prize-img-sm" alt="Lottery" />
       </div>
 
       <!-- The pot and how it splits -->
@@ -436,6 +441,7 @@ async function deleteSelected(): Promise<void> {
             @keydown.enter="openLottery(l)"
             @keydown.space.prevent="openLottery(l)"
           >
+            <img v-if="l.image" :src="assetUrl(l.image)" class="media-card-image" alt="Lottery" />
             <div class="media-card-body">
               <span v-if="lotteryTiming(l) === 'upcoming'" class="badge badge--warning mb-8">
                 <font-awesome-icon :icon="['fad', 'calendar-clock']" /> Scheduled

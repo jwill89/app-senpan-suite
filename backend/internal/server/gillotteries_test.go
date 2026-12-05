@@ -17,7 +17,7 @@ func gilLotteryPath(id int, tail string) string {
 func gilLotteryBody(over map[string]any) map[string]any {
 	body := map[string]any{
 		"title": "Lantern Lottery", "description": "Win the pot.", "signupInstructions": "Trade the gil to Tara.",
-		"payImage": "", "entryMode": "ticket", "seedGil": 100000, "ticketPrice": 10000, "maxTickets": 5,
+		"payImage": "", "image": "", "entryMode": "ticket", "seedGil": 100000, "ticketPrice": 10000, "maxTickets": 5,
 		"minGil": 0, "maxGil": 0, "winnerPercent": 60, "housePercent": 40,
 	}
 	for k, v := range over {
@@ -297,6 +297,40 @@ func TestGilLotterySaves(t *testing.T) {
 	// The rest of it still saves.
 	decodeInto(t, env.putJSON(t, gilLotteryPath(id, ""), gilLotteryBody(map[string]any{"ticketPrice": 20000, "seedGil": 5})),
 		http.StatusOK, nil)
+}
+
+// A lottery's picture, a path from the image library, is in its staff and public answers
+// alike, lists included, since its cards show it; a save replaces it.
+func TestGilLotteryImage(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id := env.createGilLottery(t, map[string]any{"image": " images/raffles/pot.png "})
+	const want = "images/raffles/pot.png"
+	if got := env.gilLottery(t, id)["image"]; got != want {
+		t.Errorf("staff image = %v; want %q", got, want)
+	}
+	var list struct {
+		Lotteries []map[string]any `json:"lotteries"`
+	}
+	decodeInto(t, env.get(t, "/api/v1/gil-lotteries"), http.StatusOK, &list)
+	if len(list.Lotteries) != 1 || list.Lotteries[0]["image"] != want {
+		t.Errorf("staff list = %v; want the lottery with its image", list.Lotteries)
+	}
+	env.signOut(t)
+	decodeInto(t, env.get(t, "/api/v1/gil-lotteries/public"), http.StatusOK, &list)
+	if len(list.Lotteries) != 1 || list.Lotteries[0]["image"] != want {
+		t.Errorf("public list = %v; want the lottery with its image", list.Lotteries)
+	}
+	var public map[string]any
+	decodeInto(t, env.get(t, gilLotteryPath(id, "/public")), http.StatusOK, &public)
+	if public["image"] != want {
+		t.Errorf("public image = %v; want %q", public["image"], want)
+	}
+	env.loginAdmin(t)
+	decodeInto(t, env.putJSON(t, gilLotteryPath(id, ""), gilLotteryBody(nil)), http.StatusOK, nil)
+	if got := env.gilLottery(t, id)["image"]; got != "" {
+		t.Errorf("after a save without one, image = %v; want none", got)
+	}
 }
 
 // Visitors enter only inside the window; staff may add an entry any time it is open.

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
- * Public list of the open gpose booths. Each opens its own sign-up page.
+ * Public list of the open gpose booths, each card showing the booth's first example
+ * gpose when it has one. Each opens its own sign-up page.
  */
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { assetUrl } from '@/lib/assets'
 import { gposePriceLabel, useGposeStore } from '@/stores/gpose'
 import type { PublicGposeBooth } from '@/api/client'
 
@@ -47,6 +49,12 @@ function fromPrice(b: PublicGposeBooth): string {
           @keydown.enter="openBooth(b)"
           @keydown.space.prevent="openBooth(b)"
         >
+          <img
+            v-if="b.examples[0]"
+            :src="assetUrl(b.examples[0])"
+            class="media-card-image"
+            alt="Example gpose"
+          />
           <div class="media-card-body">
             <h3>{{ b.title }}</h3>
             <p class="text-sm text-muted">

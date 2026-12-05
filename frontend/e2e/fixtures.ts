@@ -148,6 +148,7 @@ export const test = base.extend<
           description: 'Add to the pot for your chance to win it.',
           signupInstructions: 'Trade the gil to the host.',
           payImage: '',
+          image: '',
           entryMode: 'ticket',
           seedGil: 100000,
           ticketPrice: 10000,

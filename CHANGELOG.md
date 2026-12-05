@@ -17,6 +17,8 @@ The app's major version rises for a breaking change to the JSON API or the live 
 - Ema Plaques (admin): a board can be duplicated, from its page or from the closed boards table, to start next festival's board with its days, webhooks and wording already in place.
 - Ema Plaques: a switch on a board's page marks the artist away. While it is on, visitors can't send the artist a request, and the festival dashboard says the artist has stepped away and will be back later. Open dashboards update as soon as it is flipped.
 - Stamp Rally (admin): a Placeholder Size setting sets how large every not-stamped overlay is drawn, and the card preview can show the card empty as well as stamped.
+- Gil Lotteries: a lottery can have a Lottery Image, shown as a raffle's prize image is: on its cards, at the top of its page and of its admin page, and beside its title on the festival dashboard.
+- Gpose Booths: a booth's card, on the admin page and on the public list of booths, shows its first example gpose.
 
 ### Changed
 

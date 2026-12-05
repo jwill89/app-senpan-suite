@@ -94,6 +94,17 @@ describe('GilLotteryPanel', () => {
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
+  it("shows the lottery's image beside its title, unless the page shows it itself", async () => {
+    const lottery = publicGilLottery({ image: 'images/raffles/pot.png' })
+    const wrapper = mountPanel({ lottery })
+    expect(wrapper.get('.festival-raffle-head img').attributes('src')).toBe(
+      '/images/raffles/pot.png',
+    )
+    expect(await axeFindings(wrapper.element)).toEqual([])
+    expect(mountPanel({ lottery, thumbnail: false }).find('img').exists()).toBe(false)
+    expect(mountPanel().find('.festival-raffle-head img').exists()).toBe(false)
+  })
+
   it('sets its title at the level the page asks for', () => {
     expect(mountPanel().find('h4').text()).toContain('Lantern Lottery')
     expect(mountPanel({ headingLevel: 3 }).find('h3').text()).toContain('Lantern Lottery')

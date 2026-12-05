@@ -47,6 +47,7 @@ const booth: GposeBooth = {
   bookedCount: 2,
   waitlistCount: 0,
   waitingCount: 0,
+  coverImage: '',
 }
 
 function signup(over: Partial<GposeSignup>): GposeSignup {
@@ -238,6 +239,28 @@ describe('the booth list', () => {
       'Close',
       'Delete',
     ])
+    wrapper.unmount()
+  })
+
+  it("shows a booth's first example on its card, and no picture without one", async () => {
+    booths = [
+      { ...booth, coverImage: 'images/gpose_examples/a.webp' },
+      { ...booth, id: 5, title: 'Plain Gpose' },
+      closedBooth,
+    ]
+    const wrapper = await mountList()
+    const card = (title: string) => {
+      const found = wrapper.findAll('.card-grid .media-card').find((c) => c.text().includes(title))
+      if (!found) {
+        throw new Error(`no card for ${title}`)
+      }
+      return found
+    }
+    expect(card('Lantern Gpose').get('img.media-card-image').attributes('src')).toBe(
+      '/images/gpose_examples/a.webp',
+    )
+    expect(card('Plain Gpose').find('img').exists()).toBe(false)
+    expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
 

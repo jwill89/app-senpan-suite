@@ -40,6 +40,7 @@ type GilLottery struct {
 	Description        string  `json:"description" doc:"What it is about (Markdown)."`
 	SignupInstructions string  `json:"signupInstructions" doc:"How to pay once signed up (Markdown)."`
 	PayImage           string  `json:"payImage" doc:"A screenshot showing where to pay, shown under the instructions: a path from the image library."`
+	Image              string  `json:"image" doc:"The lottery's picture, shown on its cards: a path from the image library; empty for none."`
 	EntryMode          string  `json:"entryMode" enum:"ticket,single" doc:"ticket sells tickets at ticketPrice, one chance each; single takes one entry per person of between minGil and maxGil, every entry one chance."`
 	SeedGil            int64   `json:"seedGil" doc:"The gil the venue starts the pot with."`
 	TicketPrice        int64   `json:"ticketPrice" doc:"What a ticket costs in ticket mode; 0 in single mode."`
@@ -72,6 +73,7 @@ type GilLotteryInput struct {
 	Description        string  `json:"description" maxLength:"20000" doc:"What it is about (Markdown); empty for none."`
 	SignupInstructions string  `json:"signupInstructions" maxLength:"20000" doc:"How to pay once signed up (Markdown); empty for none."`
 	PayImage           string  `json:"payImage" maxLength:"500" doc:"A screenshot showing where to pay: a path from the image library; empty for none."`
+	Image              string  `json:"image" maxLength:"500" doc:"The lottery's picture, shown on its cards: a path from the image library; empty for none."`
 	EntryMode          string  `json:"entryMode" enum:"ticket,single" doc:"ticket or single. It can't change once the lottery has entries."`
 	SeedGil            int64   `json:"seedGil" minimum:"0" maximum:"999999999" doc:"The gil the venue starts the pot with."`
 	TicketPrice        int64   `json:"ticketPrice" minimum:"0" maximum:"999999999" doc:"What a ticket costs in ticket mode, at least 1; ignored in single mode. It can't change once the lottery has entries."`
@@ -150,6 +152,7 @@ type PublicGilLottery struct {
 	Description        string            `json:"description" doc:"What it is about (Markdown)."`
 	SignupInstructions string            `json:"signupInstructions" doc:"How to pay once signed up (Markdown)."`
 	PayImage           string            `json:"payImage" doc:"A screenshot showing where to pay: a path from the image library."`
+	Image              string            `json:"image" doc:"The lottery's picture, shown on its cards: a path from the image library; empty for none."`
 	EntryMode          string            `json:"entryMode" enum:"ticket,single" doc:"ticket or single."`
 	SeedGil            int64             `json:"seedGil" doc:"The gil the venue started the pot with."`
 	TicketPrice        int64             `json:"ticketPrice" doc:"What a ticket costs in ticket mode; 0 in single mode."`
@@ -453,7 +456,7 @@ func toGilLottery(r *db.GetGilLotteryRow) gilLottery {
 	return gilLottery{
 		GilLottery: GilLottery{
 			ID: r.ID, Title: r.Title, Description: r.Description, SignupInstructions: r.SignupInstructions,
-			PayImage: r.PayImage, EntryMode: gillottery.NormalizeMode(r.EntryMode), SeedGil: r.SeedGil,
+			PayImage: r.PayImage, Image: r.Image, EntryMode: gillottery.NormalizeMode(r.EntryMode), SeedGil: r.SeedGil,
 			TicketPrice: r.TicketPrice, MaxTickets: r.MaxTickets, MinGil: r.MinGil, MaxGil: r.MaxGil,
 			WinnerPercent: r.WinnerPercent, HousePercent: r.HousePercent, AvailableFrom: r.AvailableFrom,
 			AvailableTo: r.AvailableTo, Status: r.Status, WinnerEntryID: intPtr(r.WinnerEntryID),
@@ -535,7 +538,7 @@ func (l GilLottery) viewable(now time.Time) bool {
 func (l gilLottery) public(now time.Time) PublicGilLottery {
 	out := PublicGilLottery{
 		ID: l.ID, Title: l.Title, Description: l.Description, SignupInstructions: l.SignupInstructions,
-		PayImage: l.PayImage, EntryMode: l.EntryMode, SeedGil: l.SeedGil, TicketPrice: l.TicketPrice,
+		PayImage: l.PayImage, Image: l.Image, EntryMode: l.EntryMode, SeedGil: l.SeedGil, TicketPrice: l.TicketPrice,
 		MaxTickets: l.MaxTickets, MinGil: l.MinGil, MaxGil: l.MaxGil, WinnerPercent: l.WinnerPercent,
 		HousePercent: l.HousePercent, AvailableFrom: l.AvailableFrom, AvailableTo: l.AvailableTo, Status: l.Status,
 		Running: l.running(now), FestivalMapID: l.FestivalMapID, FestivalName: l.FestivalMapName,
@@ -720,7 +723,7 @@ func gilLotteryColumns(in GilLotteryInput) (db.CreateGilLotteryParams, error) {
 	}
 	p := db.CreateGilLotteryParams{
 		Title: strings.TrimSpace(in.Title), Description: in.Description, SignupInstructions: in.SignupInstructions,
-		PayImage: strings.TrimSpace(in.PayImage), EntryMode: mode, SeedGil: in.SeedGil,
+		PayImage: strings.TrimSpace(in.PayImage), Image: strings.TrimSpace(in.Image), EntryMode: mode, SeedGil: in.SeedGil,
 		WinnerPercent: in.WinnerPercent, HousePercent: in.HousePercent, AvailableFrom: from, AvailableTo: to,
 		FestivalMapID: nullInt(in.FestivalMapID), OccupantID: nullInt(in.OccupantID),
 	}
@@ -776,7 +779,7 @@ func (h handlers) updateGilLottery(ctx context.Context, in *gilLotterySaveInput)
 		}
 		_, err = q.UpdateGilLottery(ctx, db.UpdateGilLotteryParams{
 			Title: p.Title, Description: p.Description, SignupInstructions: p.SignupInstructions, PayImage: p.PayImage,
-			EntryMode: p.EntryMode, SeedGil: p.SeedGil, TicketPrice: p.TicketPrice, MaxTickets: p.MaxTickets,
+			Image: p.Image, EntryMode: p.EntryMode, SeedGil: p.SeedGil, TicketPrice: p.TicketPrice, MaxTickets: p.MaxTickets,
 			MinGil: p.MinGil, MaxGil: p.MaxGil, WinnerPercent: p.WinnerPercent, HousePercent: p.HousePercent,
 			AvailableFrom: p.AvailableFrom, AvailableTo: p.AvailableTo, FestivalMapID: p.FestivalMapID,
 			OccupantID: p.OccupantID, ID: in.ID,

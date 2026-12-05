@@ -102,6 +102,7 @@ type GposeBooth struct {
 	Types           []GposeBoothType `json:"types" nullable:"false" doc:"The types it offers, in order. Empty in a list."`
 	Windows         []GposeWindow    `json:"windows" nullable:"false" doc:"When a timeslot booth is open, in order. Empty in a list and at a basic booth."`
 	Examples        []string         `json:"examples" nullable:"false" doc:"The example gposes it shows the people signing up: paths from the image library, in order. Empty in a list."`
+	CoverImage      string           `json:"coverImage" doc:"The first of its example gposes, which its card shows: an image library path, in a list too; empty for none."`
 	BookedCount     int64            `json:"bookedCount" doc:"Sign-ups holding a place or slot: waiting or completed, off the waitlist."`
 	WaitlistCount   int64            `json:"waitlistCount" doc:"People waiting on the waitlist."`
 	WaitingCount    int64            `json:"waitingCount" doc:"Sign-ups not yet completed, a no-show or canceled, the waitlist included."`
@@ -606,7 +607,7 @@ func toGposeBooth(r *db.GetGposeBoothRow) GposeBooth {
 		MaxWaitlist: r.MaxWaitlist, PerPerson: r.PerPerson, SlotStep: r.SlotStep, AvailableFrom: r.AvailableFrom,
 		AvailableTo: r.AvailableTo, Status: r.Status, FestivalMapID: intPtr(r.FestivalMapID),
 		FestivalMapName: r.FestivalMapName, OccupantID: intPtr(r.OccupantID), StallName: r.StallName,
-		CreatedAt: r.CreatedAt, Types: []GposeBoothType{}, Windows: []GposeWindow{}, Examples: []string{},
+		CreatedAt: r.CreatedAt, Types: []GposeBoothType{}, Windows: []GposeWindow{}, Examples: []string{}, CoverImage: r.CoverImage,
 		BookedCount: r.BookedCount, WaitlistCount: r.WaitlistCount, WaitingCount: r.WaitingCount,
 	}
 }

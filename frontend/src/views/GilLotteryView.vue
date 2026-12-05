@@ -15,6 +15,7 @@ import EmptyState from '@/components/common/ui/EmptyState.vue'
 import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { useTopicFeed } from '@/composables/useTopicFeed'
 import { api, unwrap, type GilLotteryPayload, type GilLotteryStanding } from '@/api/client'
+import { assetUrl } from '@/lib/assets'
 import { savedGilLotterySignup } from '@/lib/signups'
 import { useGilLotteriesStore } from '@/stores/gilLotteries'
 
@@ -102,6 +103,9 @@ async function onEntered(_r: unknown, n: string, w: string): Promise<void> {
         hint="It may not have started yet, or it was taken down."
       />
       <template v-else>
+        <div v-if="lottery.image" class="prize-container">
+          <img :src="assetUrl(lottery.image)" class="prize-img" alt="Lottery" />
+        </div>
         <p v-if="lottery.festivalPath" class="text-sm">
           Part of {{ lottery.festivalName }} -
           <RouterLink :to="{ name: 'festival-dashboard', params: { id: lottery.festivalPath } }">
@@ -116,6 +120,7 @@ async function onEntered(_r: unknown, n: string, w: string): Promise<void> {
           :visitor-world="world"
           :turnstile-site-key="turnstileSiteKey"
           :heading-level="3"
+          :thumbnail="false"
           @entered="onEntered"
         />
       </template>

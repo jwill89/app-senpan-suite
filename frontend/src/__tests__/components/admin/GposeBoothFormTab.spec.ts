@@ -40,6 +40,7 @@ const booth: GposeBooth = {
   bookedCount: 0,
   waitlistCount: 0,
   waitingCount: 0,
+  coverImage: '',
 }
 
 function mountForm() {

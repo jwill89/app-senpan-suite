@@ -9,8 +9,9 @@ import (
 )
 
 // A booth's example gposes are pictures from the image library: the save names them by
-// path, in order, and the booth and its public page show them so. A booth shows twelve
-// at most, each once; deleting the booth leaves the library's pictures alone.
+// path, in order, and the booth and its public page show them so, the first on its card.
+// A booth shows twelve at most, each once; deleting the booth leaves the library's
+// pictures alone.
 func TestGposeExamples(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAdmin(t)
@@ -25,6 +26,23 @@ func TestGposeExamples(t *testing.T) {
 	if got := booth["examples"].([]any); !slices.Equal(got, want) {
 		t.Errorf("staff examples = %v; want %v", got, want)
 	}
+	// The list leaves the examples out but names the first, for the booth's card; a
+	// booth with none names nothing.
+	bare := env.createGposeBooth(t, map[string]any{"types": types})
+	var list struct {
+		Booths []map[string]any `json:"booths"`
+	}
+	decodeInto(t, env.get(t, "/api/v1/gpose-booths"), http.StatusOK, &list)
+	covers := map[int]any{}
+	for _, b := range list.Booths {
+		covers[num(b["id"])] = b["coverImage"]
+		if n := len(b["examples"].([]any)); n != 0 {
+			t.Errorf("booth %v lists %d examples; want none in a list", b["id"], n)
+		}
+	}
+	if covers[id] != "images/raffles/b.png" || covers[bare] != "" {
+		t.Errorf("list covers = %v; want the first example, and none for a booth without", covers)
+	}
 	env.signOut(t)
 	var public map[string]any
 	decodeInto(t, env.get(t, gposeBoothPath(id, "/public")), http.StatusOK, &public)
@@ -38,6 +56,9 @@ func TestGposeExamples(t *testing.T) {
 	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), put), http.StatusOK, &booth)
 	if got := booth["examples"].([]any); !slices.Equal(got, []any{"images/gpose_examples/a.webp"}) {
 		t.Errorf("after the save: %v", got)
+	}
+	if booth["coverImage"] != "images/gpose_examples/a.webp" {
+		t.Errorf("after the save, coverImage = %v; want the new first example", booth["coverImage"])
 	}
 
 	many := make([]string, 13)

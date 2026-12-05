@@ -202,6 +202,7 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
       description: '',
       signupInstructions: '',
       payImage: '',
+      image: '',
       entryMode: 'ticket',
       seedGil: 0,
       ticketPrice: 10000,
@@ -224,6 +225,7 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
       description: l.description,
       signupInstructions: l.signupInstructions,
       payImage: l.payImage,
+      image: l.image,
       entryMode: gilLotteryMode(l),
       seedGil: l.seedGil,
       // A mode keeps the other's amounts at 0; the form starts them somewhere useful

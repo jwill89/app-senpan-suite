@@ -11252,6 +11252,12 @@ namespace SenpanCompanion.Api
         public long Id { get; set; } = default!;
 
         /// <summary>
+        /// The lottery's picture, shown on its cards: a path from the image library; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("image", Required = Newtonsoft.Json.Required.Always)]
+        public string Image { get; set; } = default!;
+
+        /// <summary>
         /// The most gil one person's entry may come to in single mode; 0 for no limit.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("maxGil", Required = Newtonsoft.Json.Required.Always)]
@@ -11622,6 +11628,12 @@ namespace SenpanCompanion.Api
         public long HousePercent { get; set; } = default!;
 
         /// <summary>
+        /// The lottery's picture, shown on its cards: a path from the image library; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("image", Required = Newtonsoft.Json.Required.Always)]
+        public string Image { get; set; } = default!;
+
+        /// <summary>
         /// The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("maxGil", Required = Newtonsoft.Json.Required.Always)]
@@ -11891,6 +11903,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("bookedCount", Required = Newtonsoft.Json.Required.Always)]
         public long BookedCount { get; set; } = default!;
+
+        /// <summary>
+        /// The first of its example gposes, which its card shows: an image library path, in a list too; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("coverImage", Required = Newtonsoft.Json.Required.Always)]
+        public string CoverImage { get; set; } = default!;
 
         /// <summary>
         /// When it was made, RFC 3339 in UTC.
@@ -13934,6 +13952,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
         public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The lottery's picture, shown on its cards: a path from the image library; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("image", Required = Newtonsoft.Json.Required.Always)]
+        public string Image { get; set; } = default!;
 
         /// <summary>
         /// The most gil one entry may come to in single mode; 0 for no limit.

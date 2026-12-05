@@ -105,6 +105,12 @@ function cancel(): void {
         />
       </FormField>
       <FormField
+        label="Lottery Image"
+        help="Shown on the lottery's card, here and on the public list of lotteries. Pick from any image category."
+      >
+        <ImagePicker v-model="form.image" />
+      </FormField>
+      <FormField
         label="Sign-Up Instructions"
         help="Shown after a visitor signs up: how to pay, and who to trade the gil to. Nothing reaches the pot until a payment is recorded."
       >

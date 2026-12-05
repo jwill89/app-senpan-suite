@@ -5813,6 +5813,8 @@ export interface components {
        * @description The lottery's id.
        */
       id: number
+      /** @description The lottery's picture, shown on its cards: a path from the image library; empty for none. */
+      image: string
       /**
        * Format: int64
        * @description The most gil one person's entry may come to in single mode; 0 for no limit.
@@ -6037,6 +6039,8 @@ export interface components {
        * @description The share the house keeps. With winnerPercent it must make 100.
        */
       housePercent: number
+      /** @description The lottery's picture, shown on its cards: a path from the image library; empty for none. */
+      image: string
       /**
        * Format: int64
        * @description The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.
@@ -6190,6 +6194,8 @@ export interface components {
        * @description Sign-ups holding a place or slot: waiting or completed, off the waitlist.
        */
       bookedCount: number
+      /** @description The first of its example gposes, which its card shows: an image library path, in a list too; empty for none. */
+      coverImage: string
       /**
        * Format: date-time
        * @description When it was made, RFC 3339 in UTC.
@@ -7250,6 +7256,8 @@ export interface components {
        * @description The lottery's id.
        */
       id: number
+      /** @description The lottery's picture, shown on its cards: a path from the image library; empty for none. */
+      image: string
       /**
        * Format: int64
        * @description The most gil one entry may come to in single mode; 0 for no limit.

@@ -270,6 +270,7 @@ type GilLottery struct {
 	FestivalMapID      sql.NullInt64
 	OccupantID         sql.NullInt64
 	CreatedAt          string
+	Image              string
 }
 
 type GilLotteryEntry struct {

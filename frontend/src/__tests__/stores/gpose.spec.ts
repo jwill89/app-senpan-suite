@@ -62,6 +62,7 @@ function booth(over: Partial<GposeBooth> = {}): GposeBooth {
     bookedCount: 0,
     waitlistCount: 0,
     waitingCount: 0,
+    coverImage: '',
     ...over,
   }
 }

@@ -32,7 +32,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
@@ -48,7 +50,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
@@ -65,7 +69,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id

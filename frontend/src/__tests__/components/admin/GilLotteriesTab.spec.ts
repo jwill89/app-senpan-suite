@@ -82,6 +82,28 @@ describe('GilLotteriesTab', () => {
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
+  it('shows a lottery’s image on its card, and no picture without one', async () => {
+    lotteries = [
+      gilLottery({ image: 'images/raffles/pot.png' }),
+      gilLottery({ id: 6, title: 'Plain Pot' }),
+    ]
+    const wrapper = await mountTab()
+    const [withImage, without] = wrapper.findAll('.media-card')
+    expect(withImage!.get('img.media-card-image').attributes('src')).toBe('/images/raffles/pot.png')
+    expect(without!.text()).toContain('Plain Pot')
+    expect(without!.find('img').exists()).toBe(false)
+    expect(await axeFindings(wrapper.element)).toEqual([])
+  })
+
+  it('shows a lottery’s image on its page', async () => {
+    lotteries = [gilLottery({ image: 'images/raffles/pot.png' })]
+    detail = gilLottery({ image: 'images/raffles/pot.png' })
+    const wrapper = await mountTab()
+    await openFirst(wrapper)
+    expect(wrapper.get('img.prize-img-sm').attributes('src')).toBe('/images/raffles/pot.png')
+    expect(await axeFindings(wrapper.element)).toEqual([])
+  })
+
   it('shows a lottery’s pot, split and entries, and adds a paid entry', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)

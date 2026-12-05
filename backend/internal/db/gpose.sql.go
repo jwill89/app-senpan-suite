@@ -273,7 +273,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
@@ -302,6 +304,7 @@ type GetGposeBoothRow struct {
 	BookedCount       int64
 	WaitlistCount     int64
 	WaitingCount      int64
+	CoverImage        string
 }
 
 func (q *Queries) GetGposeBooth(ctx context.Context, id int64) (*GetGposeBoothRow, error) {
@@ -329,6 +332,7 @@ func (q *Queries) GetGposeBooth(ctx context.Context, id int64) (*GetGposeBoothRo
 		&i.BookedCount,
 		&i.WaitlistCount,
 		&i.WaitingCount,
+		&i.CoverImage,
 	)
 	return &i, err
 }
@@ -536,7 +540,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
@@ -566,6 +572,7 @@ type ListFestivalGposeBoothsRow struct {
 	BookedCount       int64
 	WaitlistCount     int64
 	WaitingCount      int64
+	CoverImage        string
 }
 
 // The booths filed under a festival, open or closed, oldest first.
@@ -600,6 +607,7 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 			&i.BookedCount,
 			&i.WaitlistCount,
 			&i.WaitingCount,
+			&i.CoverImage,
 		); err != nil {
 			return nil, err
 		}
@@ -753,7 +761,9 @@ SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.pe
              WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
-       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count
+       CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
+       CAST(COALESCE((SELECT e.image FROM gpose_booth_examples e
+                      WHERE e.booth_id = b.id ORDER BY e.sort_order, e.id LIMIT 1), '') AS TEXT) AS cover_image
 FROM gpose_booths b
 LEFT JOIN festival_maps fm ON fm.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
@@ -782,6 +792,7 @@ type ListGposeBoothsRow struct {
 	BookedCount       int64
 	WaitlistCount     int64
 	WaitingCount      int64
+	CoverImage        string
 }
 
 func (q *Queries) ListGposeBooths(ctx context.Context) ([]*ListGposeBoothsRow, error) {
@@ -815,6 +826,7 @@ func (q *Queries) ListGposeBooths(ctx context.Context) ([]*ListGposeBoothsRow, e
 			&i.BookedCount,
 			&i.WaitlistCount,
 			&i.WaitingCount,
+			&i.CoverImage,
 		); err != nil {
 			return nil, err
 		}

@@ -3,7 +3,7 @@
 -- single-entry lottery's in gil (paid_gil of it paid).
 
 -- name: ListGilLotteries :many
-SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.entry_mode, l.seed_gil, l.ticket_price,
+SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.image, l.entry_mode, l.seed_gil, l.ticket_price,
        l.max_tickets, l.min_gil, l.max_gil, l.winner_percent, l.house_percent, l.available_from, l.available_to,
        l.status, l.winner_entry_id, l.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
@@ -14,7 +14,7 @@ LEFT JOIN festival_stall_occupants fo ON fo.id = l.occupant_id
 ORDER BY l.created_at DESC, l.id DESC;
 
 -- name: GetGilLottery :one
-SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.entry_mode, l.seed_gil, l.ticket_price,
+SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.image, l.entry_mode, l.seed_gil, l.ticket_price,
        l.max_tickets, l.min_gil, l.max_gil, l.winner_percent, l.house_percent, l.available_from, l.available_to,
        l.status, l.winner_entry_id, l.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
@@ -26,7 +26,7 @@ WHERE l.id = ?;
 
 -- name: ListFestivalGilLotteries :many
 -- The lotteries filed under a festival, newest first.
-SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.entry_mode, l.seed_gil, l.ticket_price,
+SELECT l.id, l.title, l.description, l.signup_instructions, l.pay_image, l.image, l.entry_mode, l.seed_gil, l.ticket_price,
        l.max_tickets, l.min_gil, l.max_gil, l.winner_percent, l.house_percent, l.available_from, l.available_to,
        l.status, l.winner_entry_id, l.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
@@ -38,16 +38,16 @@ WHERE l.festival_map_id = ?
 ORDER BY l.created_at DESC, l.id DESC;
 
 -- name: CreateGilLottery :one
-INSERT INTO gil_lotteries (title, description, signup_instructions, pay_image, entry_mode, seed_gil, ticket_price,
+INSERT INTO gil_lotteries (title, description, signup_instructions, pay_image, image, entry_mode, seed_gil, ticket_price,
                            max_tickets, min_gil, max_gil, winner_percent, house_percent, available_from, available_to,
                            status, festival_map_id, occupant_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
 RETURNING id;
 
 -- name: UpdateGilLottery :execrows
 -- Everything a lottery's form edits; its status and winner are not.
 UPDATE gil_lotteries
-SET title = ?, description = ?, signup_instructions = ?, pay_image = ?, entry_mode = ?, seed_gil = ?,
+SET title = ?, description = ?, signup_instructions = ?, pay_image = ?, image = ?, entry_mode = ?, seed_gil = ?,
     ticket_price = ?, max_tickets = ?, min_gil = ?, max_gil = ?, winner_percent = ?, house_percent = ?,
     available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?
 WHERE id = ?;

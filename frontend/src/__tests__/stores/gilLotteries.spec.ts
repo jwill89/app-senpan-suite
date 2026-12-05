@@ -89,11 +89,14 @@ describe('gil lotteries store', () => {
     expect(store.winner?.id).toBe(8)
   })
 
-  it('copies a lottery without its id, dates or festival', () => {
+  it('copies a lottery without its id, dates or festival, keeping its image', () => {
     const store = useGilLotteriesStore()
-    store.copyLotteryForm(gilLottery({ availableFrom: '2026-08-01T18:00:00Z' }))
+    store.copyLotteryForm(
+      gilLottery({ availableFrom: '2026-08-01T18:00:00Z', image: 'images/raffles/pot.png' }),
+    )
     expect(store.lotteryForm).toMatchObject({
       id: 0,
+      image: 'images/raffles/pot.png',
       title: 'Lantern Lottery (Copy)',
       availableFrom: '',
       festivalMapId: null,
@@ -109,6 +112,7 @@ describe('gil lotteries store', () => {
     store.newLotteryForm()
     const f = store.lotteryForm!
     f.title = 'Pot of Gold'
+    f.image = 'images/raffles/pot.png'
     f.entryMode = 'single'
     f.minGil = 50000
     f.ticketPrice = 10000
@@ -124,6 +128,7 @@ describe('gil lotteries store', () => {
     expect(await store.saveLottery()).toBe(true)
     const body = api.POST.mock.calls[0]![1].body
     expect(body).toMatchObject({
+      image: 'images/raffles/pot.png',
       entryMode: 'single',
       minGil: 50000,
       ticketPrice: 0,

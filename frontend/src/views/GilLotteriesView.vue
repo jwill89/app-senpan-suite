@@ -7,6 +7,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { assetUrl } from '@/lib/assets'
 import { formatGil, gilLotteryCostLabel, useGilLotteriesStore } from '@/stores/gilLotteries'
 import type { PublicGilLottery } from '@/api/client'
 
@@ -46,6 +47,7 @@ function openLottery(l: PublicGilLottery): void {
           @keydown.enter="openLottery(l)"
           @keydown.space.prevent="openLottery(l)"
         >
+          <img v-if="l.image" :src="assetUrl(l.image)" class="media-card-image" alt="Lottery" />
           <div class="media-card-body">
             <h3>{{ l.title }}</h3>
             <p class="raffle-cost">Pot: {{ formatGil(l.pot) }}</p>

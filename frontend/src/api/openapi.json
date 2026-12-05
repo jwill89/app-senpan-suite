@@ -4119,6 +4119,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "image": {
+            "description": "The lottery's picture, shown on its cards: a path from the image library; empty for none.",
+            "type": "string"
+          },
           "maxGil": {
             "description": "The most gil one person's entry may come to in single mode; 0 for no limit.",
             "format": "int64",
@@ -4201,6 +4205,7 @@
           "description",
           "signupInstructions",
           "payImage",
+          "image",
           "entryMode",
           "seedGil",
           "ticketPrice",
@@ -4493,6 +4498,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "image": {
+            "description": "The lottery's picture, shown on its cards: a path from the image library; empty for none.",
+            "maxLength": 500,
+            "type": "string"
+          },
           "maxGil": {
             "description": "The most gil one person's entry may come to in single mode, 0 for no limit and otherwise at least minGil; ignored in ticket mode.",
             "format": "int64",
@@ -4565,6 +4575,7 @@
           "description",
           "signupInstructions",
           "payImage",
+          "image",
           "entryMode",
           "seedGil",
           "ticketPrice",
@@ -4796,6 +4807,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "coverImage": {
+            "description": "The first of its example gposes, which its card shows: an image library path, in a list too; empty for none.",
+            "type": "string"
+          },
           "createdAt": {
             "description": "When it was made, RFC 3339 in UTC.",
             "format": "date-time",
@@ -4914,6 +4929,7 @@
           "types",
           "windows",
           "examples",
+          "coverImage",
           "bookedCount",
           "waitlistCount",
           "waitingCount"
@@ -6751,6 +6767,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "image": {
+            "description": "The lottery's picture, shown on its cards: a path from the image library; empty for none.",
+            "type": "string"
+          },
           "maxGil": {
             "description": "The most gil one entry may come to in single mode; 0 for no limit.",
             "format": "int64",
@@ -6834,6 +6854,7 @@
           "description",
           "signupInstructions",
           "payImage",
+          "image",
           "entryMode",
           "seedGil",
           "ticketPrice",

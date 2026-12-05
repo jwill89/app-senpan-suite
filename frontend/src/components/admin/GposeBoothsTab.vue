@@ -35,6 +35,7 @@ import EmptyState from '@/components/common/ui/EmptyState.vue'
 import GposeBoothFormTab from './GposeBoothFormTab.vue'
 import { formatGposeSlot, formatGposeTime, gposePriceLabel, useGposeStore } from '@/stores/gpose'
 import { formatServerTimestamp, windowLabel, windowTiming } from '@/lib/datetime'
+import { assetUrl } from '@/lib/assets'
 import type { GposeBooth, GposeSignup } from '@/api/client'
 
 const gpose = useGposeStore()
@@ -685,6 +686,12 @@ async function saveRename(): Promise<void> {
             @keydown.enter="openBooth(b)"
             @keydown.space.prevent="openBooth(b)"
           >
+            <img
+              v-if="b.coverImage"
+              :src="assetUrl(b.coverImage)"
+              class="media-card-image"
+              alt="Example gpose"
+            />
             <div class="media-card-body">
               <span v-if="boothTiming(b) === 'upcoming'" class="badge badge--warning mb-8">
                 <font-awesome-icon :icon="['fad', 'calendar-clock']" /> Scheduled

@@ -47,8 +47,13 @@ const props = withDefaults(
      * the lottery page's own title, so the outline never skips a level.
      */
     headingLevel?: 3 | 4
+    /**
+     * Shows the lottery's image as a thumbnail beside its title, as the dashboard's raffle
+     * cards show their prize. The lottery's own page shows it full size above instead.
+     */
+    thumbnail?: boolean
   }>(),
-  { visitorName: '', visitorWorld: '', fixedVisitor: false, headingLevel: 4 },
+  { visitorName: '', visitorWorld: '', fixedVisitor: false, headingLevel: 4, thumbnail: true },
 )
 
 const emit = defineEmits<{
@@ -153,17 +158,25 @@ async function submit(): Promise<void> {
 
 <template>
   <article :id="`gil-lottery-${lottery.id}`" class="festival-raffle card card--padded">
-    <div>
-      <component :is="`h${headingLevel}`" class="festival-raffle-title">
-        <font-awesome-icon :icon="['fad', 'sack-dollar']" /> {{ lottery.title }}
-        <span v-if="lottery.running" class="status-badge status-badge-open">running</span>
-        <span v-else-if="lottery.status === 'closed'" class="status-badge status-badge-closed">
-          closed
-        </span>
-      </component>
-      <p v-if="lottery.stallName" class="text-sm text-muted m-0">
-        <font-awesome-icon :icon="['fad', 'store']" /> {{ lottery.stallName }}
-      </p>
+    <div class="festival-raffle-head">
+      <img
+        v-if="thumbnail && lottery.image"
+        :src="assetUrl(lottery.image)"
+        class="festival-raffle-prize"
+        alt="Lottery"
+      />
+      <div>
+        <component :is="`h${headingLevel}`" class="festival-raffle-title">
+          <font-awesome-icon :icon="['fad', 'sack-dollar']" /> {{ lottery.title }}
+          <span v-if="lottery.running" class="status-badge status-badge-open">running</span>
+          <span v-else-if="lottery.status === 'closed'" class="status-badge status-badge-closed">
+            closed
+          </span>
+        </component>
+        <p v-if="lottery.stallName" class="text-sm text-muted m-0">
+          <font-awesome-icon :icon="['fad', 'store']" /> {{ lottery.stallName }}
+        </p>
+      </div>
     </div>
 
     <!-- The pot, live. -->
