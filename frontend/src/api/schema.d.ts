@@ -1208,7 +1208,7 @@ export interface paths {
     }
     /**
      * One festival map with its pitches
-     * @description Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.
+     * @description Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.
      */
     get: operations['get-festival-map']
     /**
@@ -4659,6 +4659,11 @@ export interface components {
       instructions: string
       /**
        * Format: int64
+       * @description The stall on its festival's plan it is pinned to; null for none.
+       */
+      occupantId: number | null
+      /**
+       * Format: int64
        * @description Site plaques waiting for review.
        */
       pendingCount: number
@@ -4667,6 +4672,8 @@ export interface components {
        * @description Artist requests not yet done.
        */
       requestedCount: number
+      /** @description That stall's title; empty for none. */
+      stallName: string
       /**
        * @description A closed board takes no plaques and leaves the festival page; its queue stays workable.
        * @enum {string}
@@ -4701,6 +4708,11 @@ export interface components {
       festivalMapId: number
       /** @description How to make and post a plaque yourself (Markdown). */
       instructions: string
+      /**
+       * Format: int64
+       * @description The stall on its festival's plan to pin it to, which shows the board in that stall's panel on the public map; null or left out for none. A stall that isn't on the festival is dropped.
+       */
+      occupantId?: number | null
       /** @description The blank plaque: a path from the image library. Needed when visitors may make a plaque themselves or on the site. */
       templateImage: string
       /** @description The board's title. */
@@ -7506,6 +7518,15 @@ export interface components {
       /** @description Its tagline. */
       subtitle: string
     }
+    PublicStallEma: {
+      /**
+       * Format: int64
+       * @description The board's id.
+       */
+      id: number
+      /** @description The board's title; empty for none. */
+      title: string
+    }
     PublicStallGilLottery: {
       /**
        * Format: int64
@@ -7529,6 +7550,8 @@ export interface components {
       affiliate: components['schemas']['PublicStallAffiliate'] | null
       /** @description What it offers (Markdown). */
       description: string
+      /** @description The festival's ema board, when it is open and pinned to this stall; null otherwise. It is hung from the festival's page. */
+      emaBoard: components['schemas']['PublicStallEma'] | null
       /** @description A link to its page for the event; empty for none. */
       eventCarrd: string
       /** @description A gil lottery running at this stall now; null when none. */

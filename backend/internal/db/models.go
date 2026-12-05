@@ -113,6 +113,7 @@ type EmaBoard struct {
 	Status        string
 	CreatedAt     string
 	ArtistAway    int64
+	OccupantID    sql.NullInt64
 }
 
 type EmaPlaque struct {

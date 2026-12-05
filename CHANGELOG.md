@@ -10,6 +10,12 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.16.0] - 2026-12-05
+
+### Added
+
+- Ema Plaques: a board can be pinned to a stall on its festival's map, as a raffle can. The stall's panel on the map then shows the board while it is open, with a link to hang a plaque, which on the festival dashboard jumps to the plaques.
+
 ## [5.15.0] - 2026-12-05
 
 ### Added
@@ -793,7 +799,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...HEAD
+[5.16.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...v5.15.0
 [5.14.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.13.0...v5.14.0

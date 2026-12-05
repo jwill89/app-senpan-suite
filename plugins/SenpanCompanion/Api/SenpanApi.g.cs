@@ -8829,6 +8829,12 @@ namespace SenpanCompanion.Api
         public string Instructions { get; set; } = default!;
 
         /// <summary>
+        /// The stall on its festival's plan it is pinned to; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("occupantId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? OccupantId { get; set; } = default!;
+
+        /// <summary>
         /// Site plaques waiting for review.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("pendingCount", Required = Newtonsoft.Json.Required.Always)]
@@ -8839,6 +8845,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("requestedCount", Required = Newtonsoft.Json.Required.Always)]
         public long RequestedCount { get; set; } = default!;
+
+        /// <summary>
+        /// That stall's title; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("stallName", Required = Newtonsoft.Json.Required.Always)]
+        public string StallName { get; set; } = default!;
 
         /// <summary>
         /// A closed board takes no plaques and leaves the festival page; its queue stays workable.
@@ -8924,6 +8936,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("instructions", Required = Newtonsoft.Json.Required.Always)]
         public string Instructions { get; set; } = default!;
+
+        /// <summary>
+        /// The stall on its festival's plan to pin it to, which shows the board in that stall's panel on the public map; null or left out for none. A stall that isn't on the festival is dropped.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("occupantId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? OccupantId { get; set; } = default!;
 
         /// <summary>
         /// The blank plaque: a path from the image library. Needed when visitors may make a plaque themselves or on the site.
@@ -14409,6 +14427,24 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicStallEma
+    {
+
+        /// <summary>
+        /// The board's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The board's title; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PublicStallGilLottery
     {
 
@@ -14459,6 +14495,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
         public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The festival's ema board, when it is open and pinned to this stall; null otherwise. It is hung from the festival's page.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("emaBoard", Required = Newtonsoft.Json.Required.AllowNull)]
+        public PublicStallEma? EmaBoard { get; set; } = default!;
 
         /// <summary>
         /// A link to its page for the event; empty for none.

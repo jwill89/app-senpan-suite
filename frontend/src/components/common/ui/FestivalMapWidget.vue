@@ -63,6 +63,8 @@ defineSlots<{
   'gpose-action'?: (props: { occupant: PublicStallOccupant }) => unknown
   /** Replaces the stall panel's link to the gil lottery's page. */
   'gil-lottery-action'?: (props: { occupant: PublicStallOccupant }) => unknown
+  /** Replaces the stall panel's link to the festival's ema plaques. */
+  'ema-action'?: (props: { occupant: PublicStallOccupant }) => unknown
 }>()
 
 /** Whether the visitor holds this occupant's rally stamp. */
@@ -577,6 +579,33 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                   </RouterLink>
                 </p>
                 <slot name="gil-lottery-action" :occupant="occupant" />
+              </div>
+            </div>
+
+            <!-- The festival's ema board, pinned to this stall (only an open one is
+                 sent). It has no page of its own: plaques are hung from the festival's. -->
+            <div v-if="occupant.emaBoard" class="festival-map-widget__stall-rally">
+              <div class="festival-map-widget__stall-rally-body">
+                <strong>
+                  <font-awesome-icon :icon="['fad', 'torii-gate']" />
+                  {{ occupant.emaBoard.title || 'Ema Plaques' }}
+                </strong>
+                <p class="text-sm text-muted">
+                  Ema plaques are hung at this stall.
+                  <RouterLink
+                    v-if="!$slots['ema-action']"
+                    class="link-btn"
+                    :to="{
+                      name: 'festival-dashboard',
+                      params: { id: map.publicPath },
+                      hash: '#festival-ema',
+                    }"
+                    :target="linkTarget"
+                  >
+                    Hang a plaque
+                  </RouterLink>
+                </p>
+                <slot name="ema-action" :occupant="occupant" />
               </div>
             </div>
 

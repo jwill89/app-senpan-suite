@@ -21,7 +21,7 @@
  * and the drum are the same panels their own pages render.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
 import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -49,8 +49,10 @@ import { participantLabel } from '@/lib/participant'
 // resolves either, so it is passed through as typed.
 const props = defineProps<{ id: string }>()
 
-type Section = 'map' | 'stamps' | 'garapon' | 'raffles' | 'ema' | 'gpose' | 'gil-lotteries'
+const SECTIONS = ['map', 'stamps', 'garapon', 'raffles', 'ema', 'gpose', 'gil-lotteries'] as const
+type Section = (typeof SECTIONS)[number]
 
+const route = useRoute()
 const router = useRouter()
 const store = useFestivalDashboardStore()
 const stampRallies = useStampRalliesStore()
@@ -298,6 +300,33 @@ async function goTo(section: Section, anchor?: string): Promise<void> {
     .getElementById(anchor ?? `festival-${section}`)
     ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
+
+/** The section a link named in its hash (`#festival-ema`), or null for none. */
+function linkedSection(): Section | null {
+  const key = route.hash.replace(/^#festival-/, '')
+  return route.hash.startsWith('#festival-') && (SECTIONS as readonly string[]).includes(key)
+    ? (key as Section)
+    : null
+}
+
+// A link may name a section (the map's stall panel sends a visitor to the plaques as
+// #festival-ema): it is brought into view once the festival has loaded with it, once
+// per visit, so a refresh later doesn't pull the page back to it.
+let sectionShown = false
+watch(
+  () => store.dashboard,
+  async (dashboard) => {
+    const section = linkedSection()
+    if (!dashboard || !section || sectionShown) {
+      return
+    }
+    sectionShown = true
+    await nextTick()
+    if (document.getElementById(`festival-${section}`)) {
+      await goTo(section)
+    }
+  },
+)
 
 // -- Who is visiting --------------------------------------------------------------
 
@@ -561,6 +590,16 @@ function goBack(): void {
                   @click="goTo('gil-lotteries', `gil-lottery-${occupant.gilLottery.id}`)"
                 >
                   See the lottery
+                </button>
+              </template>
+              <template #ema-action="{ occupant }">
+                <button
+                  v-if="occupant.emaBoard && data?.ema"
+                  type="button"
+                  class="link-btn"
+                  @click="goTo('ema')"
+                >
+                  Hang a plaque
                 </button>
               </template>
             </FestivalMapWidget>

@@ -156,13 +156,15 @@ func TestFestivalMap_Guards(t *testing.T) {
 	emaOnly := makeActiveUser(t, env, "emaonly", "correct horse battery", []string{"festival-ema"})
 	other := makeActiveUser(t, env, "other", "correct horse battery", []string{"bingo-presets"})
 
-	// The list is open to the Ema page, whose board editor picks a festival from it;
-	// everything else about a map is the map page's.
+	// The list and a map's detail are open to the Ema page, whose board editor picks a
+	// festival and a stall from them; everything else about a map is the map page's.
 	for who, c := range map[string]*http.Client{"festival-map": mapsOnly, "festival-ema": emaOnly} {
-		resp := getAs(t, c, env, "/api/v1/festival-maps")
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("list with %s = %d; want 200", who, resp.StatusCode)
+		for _, path := range []string{"/api/v1/festival-maps", mapPathOf(id)} {
+			resp := getAs(t, c, env, path)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("GET %s with %s = %d; want 200", path, who, resp.StatusCode)
+			}
 		}
 	}
 	for _, path := range []string{"/api/v1/festival-maps", mapPathOf(id)} {
@@ -172,12 +174,7 @@ func TestFestivalMap_Guards(t *testing.T) {
 			t.Errorf("GET %s without access = %d; want 403", path, resp.StatusCode)
 		}
 	}
-	resp := getAs(t, emaOnly, env, mapPathOf(id))
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("a map's detail for the Ema page = %d; want 403", resp.StatusCode)
-	}
-	resp = postAs(t, emaOnly, env, "/api/v1/festival-maps", mapBody("Nope", nil))
+	resp := postAs(t, emaOnly, env, "/api/v1/festival-maps", mapBody("Nope", nil))
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("creating a map for the Ema page = %d; want 403", resp.StatusCode)
@@ -1149,11 +1146,11 @@ func TestFestivalMap_WritesTellTheMapsAndWhatTheyLink(t *testing.T) {
 
 	d := env.mapDetail(t, id)
 	decodeInto(t, env.saveMap(t, id, mapBody("Obon Matsuri 2026", map[string]any{"stalls": inputStalls(d)})), http.StatusOK, nil)
-	// The stall names show on the stamp cards, the raffles, the gpose booths and the
-	// gil lotteries.
-	if got := told(t, s, 5); !got["festival-maps"] || !got["stamp-rallies"] || !got["raffles"] || !got["gpose-booths"] ||
-		!got["gil-lotteries"] {
-		t.Errorf("an update told %v; want festival-maps, stamp-rallies, raffles, gpose-booths and gil-lotteries", got)
+	// The stall names show on the stamp cards, the raffles, the gpose booths, the gil
+	// lotteries and the ema boards.
+	if got := told(t, s, 6); !got["festival-maps"] || !got["stamp-rallies"] || !got["raffles"] || !got["gpose-booths"] ||
+		!got["gil-lotteries"] || !got["ema-boards"] {
+		t.Errorf("an update told %v; want festival-maps, stamp-rallies, raffles, gpose-booths, gil-lotteries and ema-boards", got)
 	}
 
 	resp := env.del(t, mapPathOf(id))

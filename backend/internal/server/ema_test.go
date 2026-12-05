@@ -824,6 +824,63 @@ func TestEma_DashboardShowsTheBoardWithoutWebhooks(t *testing.T) {
 	}
 }
 
+// A board may be pinned to a stall of its festival, as a raffle may: the stall's panel
+// on the public map then shows it while it is open. A stall that isn't on the festival
+// is dropped, and removing the stall from the plan unpins the board and keeps it.
+func TestEma_BoardPinnedToAStall(t *testing.T) {
+	f := newEmaFestival(t)
+	env := f.env
+	stalls := stallsOf(env.mapDetail(t, f.mapID))
+	pinned, other := num(firstOccupant(stalls[0])["id"]), num(firstOccupant(stalls[1])["id"])
+	windows := []map[string]any{day(map[string]any{"id": f.windowID})}
+
+	var board map[string]any
+	decodeInto(t, env.putJSON(t, boardPath(f.boardID, ""), emaBoardBody(f.mapID, windows, map[string]any{"occupantId": pinned})),
+		http.StatusOK, &board)
+	if num(board["occupantId"]) != pinned || board["stallName"] != "The Green Gaelicat" {
+		t.Errorf("the pinned board: occupant %v, stall %q", board["occupantId"], board["stallName"])
+	}
+
+	stallEma := func() (map[string]any, map[string]any) {
+		var m map[string]any
+		decodeInto(t, env.get(t, fmt.Sprintf("/api/v1/festival-maps/public/%d", f.mapID)), http.StatusOK, &m)
+		ps := stallsOf(m)
+		first, _ := firstOccupant(ps[0])["emaBoard"].(map[string]any)
+		second, _ := firstOccupant(ps[1])["emaBoard"].(map[string]any)
+		return first, second
+	}
+	if first, second := stallEma(); first == nil || num(first["id"]) != f.boardID || first["title"] != "Wishing Wall" || second != nil {
+		t.Errorf("the public stalls' boards: %v and %v; want the board on the first alone", first, second)
+	}
+	// A closed board leaves the stall.
+	env.postJSON(t, boardPath(f.boardID, "/close"), nil).Body.Close()
+	if first, _ := stallEma(); first != nil {
+		t.Errorf("a closed board on its stall: %v", first)
+	}
+	env.postJSON(t, boardPath(f.boardID, "/reopen"), nil).Body.Close()
+
+	// Another festival's stall is dropped, not refused.
+	elsewhere := env.createMap(t, "Tanabata 2026")
+	foreign := num(firstOccupant(stallsOf(env.mapDetail(t, elsewhere))[0])["id"])
+	decodeInto(t, env.putJSON(t, boardPath(f.boardID, ""), emaBoardBody(f.mapID, windows, map[string]any{"occupantId": foreign})),
+		http.StatusOK, &board)
+	if board["occupantId"] != nil {
+		t.Errorf("a stall of another festival: occupantId %v; want none", board["occupantId"])
+	}
+
+	// Removing the stall from the plan unpins the board, which keeps its festival.
+	decodeInto(t, env.putJSON(t, boardPath(f.boardID, ""), emaBoardBody(f.mapID, windows, map[string]any{"occupantId": other})),
+		http.StatusOK, nil)
+	d := env.mapDetail(t, f.mapID)
+	kept := inputStalls(d)[:1]
+	decodeInto(t, env.saveMap(t, f.mapID, mapBody(d["title"].(string), map[string]any{"stalls": kept})), http.StatusOK, nil)
+	decodeInto(t, env.get(t, boardPath(f.boardID, "")), http.StatusOK, &board)
+	if board["occupantId"] != nil || num(board["festivalMapId"]) != f.mapID {
+		t.Errorf("after its stall went: occupant %v, festival %v; want no stall and the same festival",
+			board["occupantId"], board["festivalMapId"])
+	}
+}
+
 func TestEma_DeletingTheBoardOrTheFestivalRemovesWaitingImages(t *testing.T) {
 	f := newEmaFestival(t)
 	first := f.submitted(t, "Aria Ashwood")

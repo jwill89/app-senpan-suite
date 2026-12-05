@@ -1730,6 +1730,11 @@
             "description": "How to make and post a plaque yourself (Markdown).",
             "type": "string"
           },
+          "occupantId": {
+            "description": "The stall on its festival's plan it is pinned to; null for none.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
           "pendingCount": {
             "description": "Site plaques waiting for review.",
             "format": "int64",
@@ -1739,6 +1744,10 @@
             "description": "Artist requests not yet done.",
             "format": "int64",
             "type": "integer"
+          },
+          "stallName": {
+            "description": "That stall's title; empty for none.",
+            "type": "string"
           },
           "status": {
             "description": "A closed board takes no plaques and leaves the festival page; its queue stays workable.",
@@ -1775,6 +1784,8 @@
           "artistName",
           "artistAway",
           "status",
+          "occupantId",
+          "stallName",
           "createdAt",
           "windows",
           "pendingCount",
@@ -1827,6 +1838,12 @@
             "description": "How to make and post a plaque yourself (Markdown).",
             "maxLength": 20000,
             "type": "string"
+          },
+          "occupantId": {
+            "description": "The stall on its festival's plan to pin it to, which shows the board in that stall's panel on the public map; null or left out for none. A stall that isn't on the festival is dropped.",
+            "format": "int64",
+            "minimum": 1,
+            "type": ["integer", "null"]
           },
           "templateImage": {
             "description": "The blank plaque: a path from the image library. Needed when visitors may make a plaque themselves or on the site.",
@@ -7215,6 +7232,22 @@
         "required": ["name", "subtitle", "owners", "logo", "discordLink", "carrdLink"],
         "type": "object"
       },
+      "PublicStallEma": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The board's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The board's title; empty for none.",
+            "type": "string"
+          }
+        },
+        "required": ["id", "title"],
+        "type": "object"
+      },
       "PublicStallGilLottery": {
         "additionalProperties": false,
         "properties": {
@@ -7264,6 +7297,17 @@
           "description": {
             "description": "What it offers (Markdown).",
             "type": "string"
+          },
+          "emaBoard": {
+            "description": "The festival's ema board, when it is open and pinned to this stall; null otherwise. It is hung from the festival's page.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicStallEma"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "eventCarrd": {
             "description": "A link to its page for the event; empty for none.",
@@ -7365,7 +7409,8 @@
           "stampImage",
           "raffle",
           "gposeBooth",
-          "gilLottery"
+          "gilLottery",
+          "emaBoard"
         ],
         "type": "object"
       },
@@ -10690,7 +10735,7 @@
   "info": {
     "description": "The Senpan App Suite's API, used by the SPA and the Senpan Admin Companion plugin. Errors are RFC 9457 problem details; fields are camelCase; times are RFC 3339 in UTC.",
     "title": "Senpan App Suite",
-    "version": "5.15.0"
+    "version": "5.16.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -19169,7 +19214,7 @@
         "tags": ["Festival Maps"]
       },
       "get": {
-        "description": "Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
+        "description": "Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
         "operationId": "get-festival-map",
         "parameters": [
           {

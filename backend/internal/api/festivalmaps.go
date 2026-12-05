@@ -158,6 +158,12 @@ type PublicStallGilLottery struct {
 	Title string `json:"title" doc:"The lottery's title."`
 }
 
+// PublicStallEma is the festival's ema board, pinned to a stall.
+type PublicStallEma struct {
+	ID    int64  `json:"id" doc:"The board's id."`
+	Title string `json:"title" doc:"The board's title; empty for none."`
+}
+
 // PublicStallOccupant is an occupant as a visitor sees it.
 type PublicStallOccupant struct {
 	ID           int64                  `json:"id" doc:"The occupant's id."`
@@ -176,6 +182,7 @@ type PublicStallOccupant struct {
 	Raffle       *PublicStallRaffle     `json:"raffle" doc:"A raffle running at this stall now; null when none."`
 	GposeBooth   *PublicStallGpose      `json:"gposeBooth" doc:"A gpose booth at this stall taking sign-ups now; null when none."`
 	GilLottery   *PublicStallGilLottery `json:"gilLottery" doc:"A gil lottery running at this stall now; null when none."`
+	EmaBoard     *PublicStallEma        `json:"emaBoard" doc:"The festival's ema board, when it is open and pinned to this stall; null otherwise. It is hung from the festival's page."`
 }
 
 // PublicFestivalStall is a pitch as a visitor sees it.
@@ -291,10 +298,11 @@ func (h handlers) registerFestivalMaps(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-festival-map", Method: http.MethodGet, Path: "/festival-maps/{id}",
 		Summary:     "One festival map with its pitches",
-		Description: "Also open to the staff of the Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
+		Description: "Also open to the staff of the Ema, Gpose Booth and Gil Lottery pages, whose editors pick a stall from it.",
 		Tags:        festivalMapTags, Security: secured,
-		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalGpose, permissions.FestivalGilLottery)},
-		Errors:      notFound,
+		Middlewares: huma.Middlewares{h.permitted(api, permissions.FestivalMap, permissions.FestivalEma, permissions.FestivalGpose,
+			permissions.FestivalGilLottery)},
+		Errors: notFound,
 	}, h.getFestivalMap)
 	huma.Register(api, huma.Operation{
 		OperationID: "update-festival-map", Method: http.MethodPut, Path: "/festival-maps/{id}",
@@ -638,6 +646,9 @@ func saveStalls(ctx context.Context, q *db.Queries, mapID int64, stalls []stallS
 		if err := q.ClearStallGilLotteryOccupants(ctx, id); err != nil {
 			return err
 		}
+		if err := q.ClearStallEmaOccupants(ctx, id); err != nil {
+			return err
+		}
 		if err := q.DeleteFestivalStall(ctx, id); err != nil {
 			return err
 		}
@@ -691,6 +702,9 @@ func saveOccupants(ctx context.Context, q *db.Queries, stallID int64, occupants 
 			return err
 		}
 		if err := q.ClearOccupantGilLotteries(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
+			return err
+		}
+		if err := q.ClearOccupantEmaBoards(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
 			return err
 		}
 		if err := q.DeleteStallOccupant(ctx, id); err != nil {
@@ -772,12 +786,13 @@ func (h handlers) updateFestivalMap(ctx context.Context, in *festivalMapSaveInpu
 	if err != nil {
 		return nil, err
 	}
-	// The stall names show on the stamp cards, the raffles, the gpose booths and the
-	// gil lotteries.
+	// The stall names show on the stamp cards, the raffles, the gpose booths, the gil
+	// lotteries and the ema boards.
 	ResourceChanged(h.Live, "stamp-rallies")
 	ResourceChanged(h.Live, "raffles")
 	ResourceChanged(h.Live, "gpose-booths")
 	ResourceChanged(h.Live, "gil-lotteries")
+	ResourceChanged(h.Live, "ema-boards")
 	return &festivalMapOutput{Body: m}, nil
 }
 
@@ -1030,6 +1045,15 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 		}
 	}
 
+	// The festival's plaque board, while it is open, at the stall it is pinned to.
+	var stallEma *db.GetStallEmaBoardRow
+	switch b, err := q.GetStallEmaBoard(ctx, row.ID); {
+	case err == nil:
+		stallEma = b
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, h.fail("read a festival map's ema board", err)
+	}
+
 	affiliates, err := h.publicAffiliates(ctx, q, m)
 	if err != nil {
 		return nil, h.fail("read a festival map's affiliates", err)
@@ -1076,6 +1100,9 @@ func (h handlers) getPublicFestivalMap(ctx context.Context, in *publicMapInput) 
 			po.Raffle = stallRaffles[o.ID]
 			po.GposeBooth = stallBooths[o.ID]
 			po.GilLottery = stallLotteries[o.ID]
+			if stallEma != nil && stallEma.OccupantID.Int64 == o.ID {
+				po.EmaBoard = &PublicStallEma{ID: stallEma.ID, Title: stallEma.Title}
+			}
 			ps.Occupants = append(ps.Occupants, po)
 		}
 		out.Stalls = append(out.Stalls, ps)

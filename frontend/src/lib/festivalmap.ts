@@ -680,6 +680,7 @@ export function toPublicStalls(
       raffle: null,
       gposeBooth: null,
       gilLottery: null,
+      emaBoard: null,
       // A stall that hides its affiliate is sent without one, so it is drawn without one.
       affiliate:
         o.affiliateName && !o.hideAffiliate

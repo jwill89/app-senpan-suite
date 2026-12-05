@@ -37,6 +37,16 @@ describe('FestivalStallPicker', () => {
     expect(wrapper.emitted('update:festivalMapId')?.[1]).toEqual([null])
   })
 
+  it('asks for a festival, offering none, when the event must belong to one', async () => {
+    const wrapper = mountPicker({ festivalRequired: true })
+    const prompt = wrapper.find('select option')
+    expect(prompt.text()).toBe('Pick a festival...')
+    expect(prompt.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).not.toContain('Not part of a festival')
+    expect(wrapper.find('.form-field__required').exists()).toBe(true)
+    expect(await axeFindings(wrapper.element)).toEqual([])
+  })
+
   it('picks a stall on the festival', async () => {
     const wrapper = mountPicker({ festivalMapId: 7 })
     const stall = wrapper.find('select[aria-label="Festival map stall"]')

@@ -28,6 +28,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }))
 
 import { copyEmaBoardForm, useEmaStore } from '@/stores/ema'
+import { soon } from '../../../../shared/test/web/wait.js'
 import { useUiStore } from '@/stores/ui'
 import { utcToDatetimeLocal } from '@/lib/datetime'
 
@@ -53,6 +54,8 @@ function board(over: Partial<EmaBoard> = {}): EmaBoard {
     artistAway: false,
     artistName: 'Tara',
     status: 'open',
+    occupantId: null,
+    stallName: '',
     createdAt: '2026-07-01T00:00:00Z',
     pendingCount: 0,
     requestedCount: 0,
@@ -135,6 +138,43 @@ describe('the board form', () => {
     expect(ema.boardForm!.windows[1]!.artistLimit).toBe(8)
   })
 
+  it('pins the board to a stall of its festival, and drops the stall when the festival changes', async () => {
+    const stalls = [
+      { id: 31, title: 'Wish Tree' },
+      { id: 32, title: 'Lantern Stand' },
+    ]
+    api.GET.mockImplementation(async (path: string) =>
+      ok(
+        path === '/festival-maps/{id}'
+          ? { stalls: [{ occupants: stalls }] }
+          : {
+              maps: [
+                { id: 7, title: 'Obon' },
+                { id: 8, title: 'Tanabata' },
+              ],
+            },
+      ),
+    )
+    const ema = useEmaStore()
+    ema.editBoardForm(board({ occupantId: 31, stallName: 'Wish Tree' }))
+    expect(ema.boardForm!.occupantId).toBe(31)
+    await soon(() => expect(ema.mapStalls).toHaveLength(2))
+
+    await ema.setFestival(8)
+    expect(ema.boardForm!.festivalMapId).toBe(8)
+    expect(ema.boardForm!.occupantId).toBeNull()
+    const read = api.GET.mock.calls.filter(([p]) => p === '/festival-maps/{id}')
+    expect(read.at(-1)![1]).toEqual({ params: { path: { id: 8 } } })
+
+    ema.boardForm!.occupantId = 32
+    api.PUT.mockResolvedValue(ok(board()))
+    expect(await ema.saveBoard()).toBe(4)
+    expect(callTo('PUT', '/ema-boards/{id}')![1].body).toMatchObject({
+      festivalMapId: 8,
+      occupantId: 32,
+    })
+  })
+
   it('keeps the form open when the server refuses it', async () => {
     const ema = useEmaStore()
     ema.newBoardForm()
@@ -150,6 +190,7 @@ describe('copying a board', () => {
     expect(f.id).toBe(0)
     expect(f.title).toBe('Wishes (Copy)')
     expect(f.festivalMapId).toBeNull()
+    expect(copyEmaBoardForm(board({ occupantId: 31 })).occupantId).toBeNull()
     expect(f.templateImage).toBe('images/ema/t.png')
     expect(f.instructions).toBe('Hang it high')
     expect(f.artistName).toBe('Tara')

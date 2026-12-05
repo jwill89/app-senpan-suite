@@ -78,6 +78,8 @@ type EmaBoard struct {
 	ArtistName      string      `json:"artistName" doc:"The artist's name."`
 	ArtistAway      bool        `json:"artistAway" doc:"Whether the artist is away for now: visitors can't ask them for a plaque until they're back, and the festival page says so."`
 	Status          string      `json:"status" enum:"open,closed" doc:"A closed board takes no plaques and leaves the festival page; its queue stays workable."`
+	OccupantID      *int64      `json:"occupantId" nullable:"true" doc:"The stall on its festival's plan it is pinned to; null for none."`
+	StallName       string      `json:"stallName" doc:"That stall's title; empty for none."`
 	CreatedAt       string      `json:"createdAt" format:"date-time" doc:"When it was made, RFC 3339 in UTC."`
 	Windows         []EmaWindow `json:"windows" nullable:"false" doc:"Its days in order. Empty in a list."`
 	PendingCount    int64       `json:"pendingCount" doc:"Site plaques waiting for review."`
@@ -106,6 +108,7 @@ type EmaBoardInput struct {
 	AllowSite     bool             `json:"allowSite" doc:"Whether visitors may design a plaque on the site."`
 	AllowArtist   bool             `json:"allowArtist" doc:"Whether visitors may ask the artist for a plaque. At least one of the three ways is needed."`
 	ArtistName    string           `json:"artistName" maxLength:"100" doc:"The artist's name; empty for Tara."`
+	OccupantID    *int64           `json:"occupantId,omitempty" nullable:"true" minimum:"1" doc:"The stall on its festival's plan to pin it to, which shows the board in that stall's panel on the public map; null or left out for none. A stall that isn't on the festival is dropped."`
 	Windows       []EmaWindowInput `json:"windows" minItems:"1" maxItems:"60" nullable:"false" doc:"The days it takes plaques on, at least one."`
 }
 
@@ -425,8 +428,8 @@ func toEmaBoard(b *db.GetEmaBoardRow) EmaBoard {
 		ID: b.ID, FestivalMapID: b.FestivalMapID, FestivalMapName: b.FestivalMapName, Title: b.Title,
 		TemplateImage: b.TemplateImage, Instructions: b.Instructions, DiscordLink: b.DiscordLink,
 		AllowSelf: b.AllowSelf != 0, AllowSite: b.AllowSite != 0, AllowArtist: b.AllowArtist != 0, ArtistName: b.ArtistName,
-		ArtistAway: b.ArtistAway != 0, Status: b.Status, CreatedAt: b.CreatedAt, Windows: []EmaWindow{}, PendingCount: b.PendingCount,
-		RequestedCount: b.RequestedCount,
+		ArtistAway: b.ArtistAway != 0, Status: b.Status, OccupantID: intPtr(b.OccupantID), StallName: b.StallName,
+		CreatedAt: b.CreatedAt, Windows: []EmaWindow{}, PendingCount: b.PendingCount, RequestedCount: b.RequestedCount,
 	}
 }
 
@@ -539,12 +542,26 @@ func (h handlers) checkEmaFestival(ctx context.Context, mapID, exceptID int64) e
 	return nil
 }
 
+// emaBoardStall settles the stall a board is pinned to against its festival, which
+// checkEmaFestival has found: one that isn't on the festival is dropped
+// (settleFestivalStall).
+func (h handlers) emaBoardStall(ctx context.Context, mapID int64, occupantID *int64) (sql.NullInt64, error) {
+	filedUnder := sql.NullInt64{Int64: mapID, Valid: true}
+	occupant := nullInt(occupantID)
+	err := h.settleFestivalStall(ctx, &filedUnder, &occupant, "plaque board")
+	return occupant, err
+}
+
 func (h handlers) createEmaBoard(ctx context.Context, in *emaBoardCreateInput) (*emaBoardCreatedOutput, error) {
 	b, err := emaBoardColumns(in.Body)
 	if err != nil {
 		return nil, err
 	}
 	if err := h.checkEmaFestival(ctx, b.FestivalMapID, 0); err != nil {
+		return nil, err
+	}
+	occupant, err := h.emaBoardStall(ctx, b.FestivalMapID, in.Body.OccupantID)
+	if err != nil {
 		return nil, err
 	}
 	ctx = context.WithoutCancel(ctx)
@@ -555,6 +572,7 @@ func (h handlers) createEmaBoard(ctx context.Context, in *emaBoardCreateInput) (
 			FestivalMapID: b.FestivalMapID, Title: strings.TrimSpace(in.Body.Title), TemplateImage: b.TemplateImage,
 			Instructions: in.Body.Instructions, DiscordLink: b.DiscordLink, AllowSelf: boolInt(b.AllowSelf),
 			AllowSite: boolInt(b.AllowSite), AllowArtist: boolInt(b.AllowArtist), ArtistName: b.ArtistName,
+			OccupantID: occupant,
 		})
 		if err != nil {
 			return err
@@ -593,12 +611,17 @@ func (h handlers) updateEmaBoard(ctx context.Context, in *emaBoardSaveInput) (*e
 	if err := h.checkEmaFestival(ctx, b.FestivalMapID, in.ID); err != nil {
 		return nil, err
 	}
+	occupant, err := h.emaBoardStall(ctx, b.FestivalMapID, in.Body.OccupantID)
+	if err != nil {
+		return nil, err
+	}
 	ctx = context.WithoutCancel(ctx)
 	err = h.transact(ctx, func(q *db.Queries) error {
 		n, err := q.UpdateEmaBoard(ctx, db.UpdateEmaBoardParams{
 			FestivalMapID: b.FestivalMapID, Title: strings.TrimSpace(in.Body.Title), TemplateImage: b.TemplateImage,
 			Instructions: in.Body.Instructions, DiscordLink: b.DiscordLink, AllowSelf: boolInt(b.AllowSelf),
-			AllowSite: boolInt(b.AllowSite), AllowArtist: boolInt(b.AllowArtist), ArtistName: b.ArtistName, ID: in.ID,
+			AllowSite: boolInt(b.AllowSite), AllowArtist: boolInt(b.AllowArtist), ArtistName: b.ArtistName,
+			OccupantID: occupant, ID: in.ID,
 		})
 		if err != nil {
 			return err

@@ -17,9 +17,11 @@ import {
   type EmaBoardInput,
   type EmaPlaque,
   type FestivalMap,
+  type FestivalStallOccupant,
 } from '@/api/client'
 import { apiUpload } from '@/lib/api'
 import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
+import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { nextUid } from '@/lib/uid'
 import { withLoading } from '@/lib/withLoading'
 import type { EmaBoardForm, EmaWindowForm } from '@/types/api'
@@ -46,6 +48,7 @@ export function emaBoardForm(b: EmaBoard): EmaBoardForm {
   return {
     id: b.id,
     festivalMapId: b.festivalMapId,
+    occupantId: b.occupantId,
     title: b.title,
     templateImage: b.templateImage,
     instructions: b.instructions,
@@ -71,8 +74,8 @@ export function emaBoardForm(b: EmaBoard): EmaBoardForm {
  * A new board's form seeded from an existing one: its wording, template, the ways it
  * offers and its artist, and its days with their labels, webhooks and request limits,
  * with new ids and "(Copy)" on the title. A copy is almost always next festival's, so
- * the days' dates are dropped, and so is its festival: each festival has one board,
- * and the finished one already has this one. The board's whole record - its days with
+ * the days' dates are dropped, and so are its festival and its stall: each festival has
+ * one board, and the finished one already has this one. The board's whole record - its days with
  * their windows - has to be loaded first; a list row carries no days.
  */
 export function copyEmaBoardForm(b: EmaBoard): EmaBoardForm {
@@ -81,6 +84,7 @@ export function copyEmaBoardForm(b: EmaBoard): EmaBoardForm {
     ...f,
     id: 0,
     festivalMapId: null,
+    occupantId: null,
     title: `${b.title || 'Ema Plaques'} (Copy)`,
     windows: f.windows.length
       ? f.windows.map((w) => ({
@@ -100,6 +104,7 @@ function blankForm(): EmaBoardForm {
   return {
     id: 0,
     festivalMapId: null,
+    occupantId: null,
     title: 'Ema Plaques',
     templateImage: '',
     instructions: '',
@@ -124,6 +129,8 @@ export const useEmaStore = defineStore('ema', () => {
   const saving = ref(false)
   /** The festivals the form's picker offers. */
   const festivals = ref<FestivalMap[]>([])
+  /** The picked festival's stalls, for the form's Stall picker. */
+  const mapStalls = ref<FestivalStallOccupant[]>([])
   /** Plaque ids with a review (approve/reject) in flight. */
   const reviewing = ref<Set<number>>(new Set())
 
@@ -194,24 +201,34 @@ export const useEmaStore = defineStore('ema', () => {
     })
   }
 
-  async function loadFestivals(): Promise<void> {
-    try {
-      festivals.value = (await unwrap(api.GET('/festival-maps'))).maps
-    } catch {
-      festivals.value = []
+  /** What the form's Festival and Stall pickers offer, for the form just opened. */
+  async function loadFormSources(): Promise<void> {
+    mapStalls.value = []
+    festivals.value = await loadFestivalMaps()
+    mapStalls.value = await loadFestivalStalls(boardForm.value?.festivalMapId ?? null)
+  }
+
+  /** Files the form's board under a festival; its stall belonged to the old one. */
+  async function setFestival(mapId: number | null): Promise<void> {
+    const f = boardForm.value
+    if (!f || f.festivalMapId === mapId) {
+      return
     }
+    f.festivalMapId = mapId
+    f.occupantId = null
+    mapStalls.value = await loadFestivalStalls(mapId)
   }
 
   // -- The board form -------------------------------------------------------------
 
   function newBoardForm(): void {
     boardForm.value = blankForm()
-    void loadFestivals()
+    void loadFormSources()
   }
 
   function editBoardForm(b: EmaBoard): void {
     boardForm.value = emaBoardForm(b)
-    void loadFestivals()
+    void loadFormSources()
   }
 
   /**
@@ -224,7 +241,7 @@ export const useEmaStore = defineStore('ema', () => {
       return false
     }
     boardForm.value = copyEmaBoardForm(b)
-    void loadFestivals()
+    void loadFormSources()
     return true
   }
 
@@ -251,6 +268,7 @@ export const useEmaStore = defineStore('ema', () => {
     }
     const body: EmaBoardInput = {
       festivalMapId: f.festivalMapId ?? 0,
+      occupantId: f.occupantId,
       title: f.title,
       templateImage: f.templateImage,
       instructions: f.instructions,
@@ -472,6 +490,7 @@ export const useEmaStore = defineStore('ema', () => {
     boardForm,
     saving,
     festivals,
+    mapStalls,
     reviewing,
     postingRequest,
     openBoards,
@@ -488,6 +507,7 @@ export const useEmaStore = defineStore('ema', () => {
     editBoardForm,
     copyBoardForm,
     cancelBoardForm,
+    setFestival,
     addWindow,
     removeWindow,
     saveBoard,

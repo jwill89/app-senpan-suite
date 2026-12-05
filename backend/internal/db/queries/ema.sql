@@ -5,28 +5,31 @@
 -- name: ListEmaBoards :many
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
        b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
-       b.created_at,
+       b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
+LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
 ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: GetEmaBoard :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
        b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
-       b.created_at,
+       b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
+LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
 WHERE b.id = ?;
 
 -- name: GetEmaBoardForMap :one
 SELECT b.id, b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name, b.title, b.template_image,
        b.instructions, b.discord_link, b.allow_self, b.allow_site, b.allow_artist, b.artist_name, b.artist_away, b.status,
-       b.created_at,
+       b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'pending') AS INTEGER) AS pending_count,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.board_id = b.id AND p.status = 'requested') AS INTEGER) AS requested_count
 FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
+LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
 WHERE b.festival_map_id = ?;
 
 -- name: ListEmaWindows :many
@@ -36,13 +39,13 @@ FROM ema_windows w WHERE w.board_id = ? ORDER BY w.sort_order, w.start_at, w.id;
 
 -- name: CreateEmaBoard :one
 INSERT INTO ema_boards (festival_map_id, title, template_image, instructions, discord_link,
-                        allow_self, allow_site, allow_artist, artist_name, status)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')
+                        allow_self, allow_site, allow_artist, artist_name, occupant_id, status)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')
 RETURNING id;
 
 -- name: UpdateEmaBoard :execrows
 UPDATE ema_boards SET festival_map_id = ?, title = ?, template_image = ?, instructions = ?, discord_link = ?,
-       allow_self = ?, allow_site = ?, allow_artist = ?, artist_name = ?
+       allow_self = ?, allow_site = ?, allow_artist = ?, artist_name = ?, occupant_id = ?
 WHERE id = ?;
 
 -- name: SetEmaBoardStatus :execrows
@@ -138,3 +141,22 @@ WHERE id = ? AND kind = 'artist' AND status = 'requested';
 -- name: ReopenEmaRequest :execrows
 UPDATE ema_plaques SET status = 'requested', reviewed_by = '', reviewed_at = NULL
 WHERE id = ? AND kind = 'artist' AND status = 'complete';
+
+-- name: GetStallEmaBoard :one
+-- A map's open board when it is pinned to one of the map's occupants, for the stall
+-- panel to link to.
+SELECT b.occupant_id, b.id, b.title
+FROM ema_boards b
+JOIN festival_stall_occupants o ON o.id = b.occupant_id
+JOIN festival_stalls st ON st.id = o.stall_id
+WHERE b.festival_map_id = ? AND st.map_id = b.festival_map_id AND b.status = 'open';
+
+-- A board pinned to a stall keeps its festival when the stall goes, losing the pitch.
+-- (Deleting the festival deletes its board.)
+
+-- name: ClearStallEmaOccupants :exec
+UPDATE ema_boards SET occupant_id = NULL WHERE occupant_id IN
+  (SELECT id FROM festival_stall_occupants WHERE stall_id = ?);
+
+-- name: ClearOccupantEmaBoards :exec
+UPDATE ema_boards SET occupant_id = NULL WHERE occupant_id = ?;

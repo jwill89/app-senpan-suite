@@ -50,6 +50,8 @@ const board: EmaBoard = {
   artistAway: false,
   artistName: 'Tara',
   status: 'open',
+  occupantId: null,
+  stallName: '',
   createdAt: '2026-07-01T00:00:00Z',
   pendingCount: 0,
   requestedCount: 2,

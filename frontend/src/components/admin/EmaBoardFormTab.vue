@@ -16,15 +16,16 @@ import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import { useEmaStore } from '@/stores/ema'
 import type { EmaWindowForm } from '@/types/api'
 
 const emit = defineEmits<{ saved: [id: number]; cancel: [] }>()
 const ema = useEmaStore()
 
-function setFestival(value: string): void {
+function setOccupant(id: number | null): void {
   if (ema.boardForm) {
-    ema.boardForm.festivalMapId = value ? Number(value) : null
+    ema.boardForm.occupantId = id
   }
 }
 
@@ -54,20 +55,17 @@ function cancel(): void {
       @back="cancel"
     />
     <template v-if="ema.boardForm">
-      <FormField
-        label="Festival"
-        required
-        help="The festival this board belongs to. Its plaques show on that festival's dashboard, and each festival has one board."
-      >
-        <select
-          :value="ema.boardForm.festivalMapId ?? ''"
-          aria-label="Festival"
-          @change="setFestival(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="" disabled>Pick a festival...</option>
-          <option v-for="m in ema.festivals" :key="m.id" :value="m.id">{{ m.title }}</option>
-        </select>
-      </FormField>
+      <FestivalStallPicker
+        :maps="ema.festivals"
+        :stalls="ema.mapStalls"
+        :festival-map-id="ema.boardForm.festivalMapId"
+        :occupant-id="ema.boardForm.occupantId"
+        festival-required
+        festival-help="The festival this board belongs to. Its plaques show on that festival's dashboard, and each festival has one board."
+        stall-help="Optional. The stall where plaques are hung - its panel on the festival's map shows the board while it is open."
+        @update:festival-map-id="ema.setFestival($event)"
+        @update:occupant-id="setOccupant"
+      />
 
       <FormField label="Title" help="Shown above the plaque options on the dashboard.">
         <input v-model="ema.boardForm.title" placeholder="Ema Plaques" aria-label="Board title" />

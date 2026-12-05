@@ -257,6 +257,8 @@ export interface EmaWindowForm {
 export interface EmaBoardForm {
   id: number
   festivalMapId: number | null
+  /** The stall on the festival's plan the board is pinned to (null = none). */
+  occupantId: number | null
   title: string
   templateImage: string
   instructions: string

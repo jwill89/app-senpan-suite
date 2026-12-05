@@ -71,7 +71,7 @@ const closedSearch = ref('')
 const closedPage = ref(1)
 const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
 const closedMatches = (b: EmaBoard, q: string): boolean =>
-  [b.title, b.festivalMapName].some((s) => s.toLowerCase().includes(q))
+  [b.title, b.festivalMapName, b.stallName].some((s) => s.toLowerCase().includes(q))
 
 /** What waits on staff and the artist on a board, as the list shows it; '' for nothing. */
 function waitingLabel(b: EmaBoard): string {
@@ -234,7 +234,10 @@ function copyDashboardLink(): void {
       <SubPageHeader @back="backToList">
         {{ board.title || 'Ema Plaques' }}
         <span :class="['status-badge', 'status-badge-' + board.status]">{{ board.status }}</span>
-        <span class="text-muted text-sm">- {{ board.festivalMapName }}</span>
+        <span class="text-muted text-sm"
+          >- {{ board.festivalMapName
+          }}<template v-if="board.stallName"> ({{ board.stallName }})</template></span
+        >
       </SubPageHeader>
 
       <div class="flex-toolbar flex-end mb-16">
@@ -503,7 +506,8 @@ function copyDashboardLink(): void {
               </span>
               <h3>{{ b.title || 'Ema Plaques' }}</h3>
               <p class="text-sm text-muted">
-                <font-awesome-icon :icon="['fad', 'store']" /> {{ b.festivalMapName }}
+                <font-awesome-icon :icon="['fad', 'store']" /> {{ b.festivalMapName
+                }}<template v-if="b.stallName"> - {{ b.stallName }}</template>
               </p>
               <p v-if="b.pendingCount || b.requestedCount" class="m-0">
                 <span v-if="b.pendingCount" class="badge badge--warning">

@@ -24,6 +24,7 @@ function router() {
         name: 'stamp-rally-signup',
         component: { template: '<div />' },
       },
+      { path: '/festival/:id', name: 'festival-dashboard', component: { template: '<div />' } },
     ],
   })
 }
@@ -65,6 +66,7 @@ function festivalMap(): PublicFestivalMap {
             stampImage: '/images/onigiri.png',
             gposeBooth: null,
             gilLottery: null,
+            emaBoard: null,
             affiliate: {
               name: 'Lunaria',
               subtitle: '',
@@ -81,12 +83,13 @@ function festivalMap(): PublicFestivalMap {
   }
 }
 
-async function widget(embedded: boolean) {
+async function widget(embedded: boolean, map = festivalMap(), slots: Record<string, string> = {}) {
   const r = router()
   await r.push('/')
   await r.isReady()
   const wrapper = mount(FestivalMapWidget, {
-    props: { map: festivalMap(), embedded },
+    props: { map, embedded },
+    slots,
     global: { plugins: [r] },
   })
   // Open the pitch, which is where the two in-app links live.
@@ -208,6 +211,39 @@ describe('festival map widget: the stamp artwork', () => {
       .find((b) => b.text().includes('Lantern Rally'))
     expect(rally).toBeDefined()
     expect(rally?.find('img').attributes('src')).toContain('onigiri')
+  })
+})
+
+/**
+ * An ema board has no page of its own: it hangs on the festival's dashboard, so the
+ * stall it is pinned to links there, to the plaques, unless the page offers its own way.
+ */
+describe("festival map widget: the stall's ema board", () => {
+  function withBoard(): PublicFestivalMap {
+    const map = festivalMap()
+    map.stalls[0]!.occupants[0]!.emaBoard = { id: 4, title: 'Wishing Wall' }
+    return map
+  }
+  const emaBlock = (wrapper: Awaited<ReturnType<typeof widget>>) =>
+    wrapper
+      .findAll('.festival-map-widget__stall-rally')
+      .find((b) => b.text().includes('Wishing Wall'))
+
+  it("links to the festival's plaques, out of the frame when embedded", async () => {
+    const link = emaBlock(await widget(true, withBoard()))?.find('a')
+    expect(link?.text()).toBe('Hang a plaque')
+    expect(link?.attributes('href')).toBe('/festival/summer#festival-ema')
+    expect(link?.attributes('target')).toBe('_blank')
+  })
+
+  it("gives way to the page's own action, and shows nothing without a board", async () => {
+    const own = await widget(false, withBoard(), {
+      'ema-action': '<button>Go to the plaques</button>',
+    })
+    expect(emaBlock(own)?.find('a').exists()).toBe(false)
+    expect(emaBlock(own)?.text()).toContain('Go to the plaques')
+    expect(await axeFindings(own.element)).toEqual([])
+    expect(emaBlock(await widget(false))).toBeUndefined()
   })
 })
 

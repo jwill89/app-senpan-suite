@@ -2,8 +2,10 @@
 /**
  * The Festival Map and Stall pickers an admin form files its event with: the
  * festival it belongs to, then - once one is picked - the stall on that festival's
- * plan whose panel links to it. The raffle, gpose booth and gil lottery forms all
- * render it, so filing an event under a festival works the same on each.
+ * plan whose panel links to it. The raffle, gpose booth, gil lottery and ema board
+ * forms all render it, so filing an event under a festival works the same on each.
+ * An ema board belongs to a festival by definition, so its form marks the festival
+ * required, which takes away the "not part of a festival" choice.
  *
  * Presentational: the form's store loads the festivals and the picked one's stalls,
  * and clears the stall when the festival changes (a stall belongs to the festival it
@@ -25,6 +27,8 @@ defineProps<{
   festivalHelp: string
   /** What pinning it to a stall does. */
   stallHelp: string
+  /** The event must belong to a festival: the choice of none becomes a prompt. */
+  festivalRequired?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -41,13 +45,14 @@ function idOf(event: Event): number | null {
 
 <template>
   <FormRow>
-    <FormField label="Festival Map" :help="festivalHelp">
+    <FormField label="Festival Map" :help="festivalHelp" :required="festivalRequired">
       <select
         :value="festivalMapId ?? ''"
         aria-label="Linked festival map"
         @change="emit('update:festivalMapId', idOf($event))"
       >
-        <option value="">Not part of a festival</option>
+        <option v-if="festivalRequired" value="" disabled>Pick a festival...</option>
+        <option v-else value="">Not part of a festival</option>
         <option v-for="m in maps" :key="m.id" :value="m.id">{{ m.title }}</option>
       </select>
     </FormField>
