@@ -24,6 +24,6 @@
   <ItemGroup>
     <!-- Dalamud provides this to the plugin itself. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
