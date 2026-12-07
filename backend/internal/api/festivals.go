@@ -204,7 +204,7 @@ func (h handlers) readFestivalDashboard(ctx context.Context, in *festivalDashboa
 	if out.Raffles, err = h.dashboardRaffles(ctx, q, m.ID, out.ParticipantName, out.World, now); err != nil {
 		return nil, err
 	}
-	if out.Ema, err = h.buildFestivalEma(ctx, q, m.ID, out.ParticipantName, out.World, now); err != nil {
+	if out.Ema, err = h.buildFestivalEma(ctx, q, m, out.ParticipantName, out.World, now); err != nil {
 		return nil, h.fail("read a festival's plaque board", err)
 	}
 	if out.GposeBooths, err = h.dashboardGpose(ctx, q, m.ID, out.ParticipantName, out.World, now); err != nil {

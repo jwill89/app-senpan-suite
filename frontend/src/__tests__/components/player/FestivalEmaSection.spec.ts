@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import type { FestivalDashboard, FestivalEma, PublicEmaPlaque } from '@/api/client'
+import type { FestivalEma, PublicEmaPlaque } from '@/api/client'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
-import { useFestivalDashboardStore } from '@/stores/festivalDashboard'
 import { axeFindings } from '@/__tests__/axe'
 
 function plaque(over: Partial<PublicEmaPlaque> = {}): PublicEmaPlaque {
@@ -24,6 +23,9 @@ function plaque(over: Partial<PublicEmaPlaque> = {}): PublicEmaPlaque {
 function ema(over: Partial<FestivalEma> = {}): FestivalEma {
   return {
     id: 1,
+    festivalMapId: 7,
+    festivalName: 'Obon',
+    festivalPath: 'obon',
     title: 'Wishing Wall',
     templateImage: 'images/ema/template.png',
     instructions: '',
@@ -62,14 +64,8 @@ function ema(over: Partial<FestivalEma> = {}): FestivalEma {
 
 /** The section as Aria @ Gilgamesh sees it. */
 function mountSection(board: FestivalEma) {
-  const store = useFestivalDashboardStore()
-  store.dashboard = {
-    participantName: 'Aria',
-    world: 'Gilgamesh',
-    ema: board,
-  } as unknown as FestivalDashboard
   return mount(FestivalEmaSection, {
-    props: { ema: board, turnstileSiteKey: '' },
+    props: { ema: board, turnstileSiteKey: '', visitorName: 'Aria', visitorWorld: 'Gilgamesh' },
     attachTo: document.body,
   })
 }

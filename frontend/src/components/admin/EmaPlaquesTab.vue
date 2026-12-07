@@ -6,7 +6,7 @@
  *   - list: "Current Boards" (every open one) as cards with what waits on staff and
  *     the artist, then a searchable, paginated "Closed Boards" table with a Copy
  *     action that seeds a new board from a past one.
- *   - detail: one board, under Edit, Duplicate, Copy Dashboard Link, Close (or
+ *   - detail: one board, under Edit, Duplicate, Copy Link, Close (or
  *     Reopen) and Delete, with the switch that marks its artist away. Below, the
  *     review queue of plaques designed on the site - each opens larger for a closer
  *     look, each approved one is posted to its day's Discord webhook and its stored
@@ -16,6 +16,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -32,14 +33,12 @@ import EmaBoardFormTab from './EmaBoardFormTab.vue'
 import EmaRequestPostModal from './EmaRequestPostModal.vue'
 import EmaReviewButtons from './EmaReviewButtons.vue'
 import { useEmaStore } from '@/stores/ema'
-import { useUiStore } from '@/stores/ui'
 import { assetUrl } from '@/lib/assets'
 import { formatServerTimestamp } from '@/lib/datetime'
 import { participantLabel } from '@/lib/participant'
 import type { EmaBoard, EmaPlaque } from '@/api/client'
 
 const ema = useEmaStore()
-const ui = useUiStore()
 
 type Screen = 'list' | 'detail' | 'form'
 const screen = ref<Screen>('list')
@@ -211,17 +210,6 @@ async function deleteSelected(): Promise<void> {
     screen.value = 'list'
   }
 }
-
-/** The festival dashboard the board appears on, for posting in Discord. */
-function copyDashboardLink(): void {
-  if (!board.value) {
-    return
-  }
-  ui.copyToClipboard(
-    `${window.location.origin}/festival/${board.value.festivalMapId}`,
-    'Dashboard link copied',
-  )
-}
 </script>
 
 <template>
@@ -252,9 +240,10 @@ function copyDashboardLink(): void {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
-        <button type="button" class="btn-view btn-sm" @click="copyDashboardLink">
-          <font-awesome-icon :icon="['fas', 'link']" /> Copy Dashboard Link
-        </button>
+        <CopyLinkButton
+          :to="{ name: 'ema-board', params: { id: board.id } }"
+          title="Copy the link to this board's public page"
+        />
         <button
           type="button"
           class="btn-caution btn-sm"
@@ -468,6 +457,10 @@ function copyDashboardLink(): void {
     <!-- -- The boards -------------------------------------------------------------- -->
     <ManagerView v-else title="Ema Plaques" :icon="['fad', 'torii-gate']">
       <template #actions>
+        <CopyLinkButton
+          :to="{ name: 'ema-plaques' }"
+          title="Copy the link to the public ema plaques page"
+        />
         <button type="button" class="btn-confirm btn-sm" @click="openNew">
           <font-awesome-icon :icon="['fas', 'plus']" /> New Board
         </button>

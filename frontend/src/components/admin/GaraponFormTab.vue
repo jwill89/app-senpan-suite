@@ -15,6 +15,7 @@ import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
 import { useGaraponsStore } from '@/stores/garapons'
@@ -61,55 +62,57 @@ function cancel(): void {
       @back="cancel"
     />
     <template v-if="garapons.garaponForm">
-      <FormField label="Title" required>
-        <input
-          v-model="garapons.garaponForm.title"
-          placeholder="Garapon Title"
-          aria-label="Garapon title"
-        />
-      </FormField>
+      <FormSection title="Garapon">
+        <FormField label="Title" required>
+          <input
+            v-model="garapons.garaponForm.title"
+            placeholder="Garapon Title"
+            aria-label="Garapon title"
+          />
+        </FormField>
+        <FormField label="Details">
+          <MarkdownEditor
+            v-model="garapons.garaponForm.details"
+            min-height="120px"
+            placeholder="Describe the event (supports markdown - bold, italics, lists, links...)"
+          />
+        </FormField>
+      </FormSection>
 
-      <FormField
-        label="Linked Stamp Rally"
-        help="Optional. When linked, every drawing link you issue also issues that participant a stamp card for this rally - sharing the same link. Only open rallies are listed."
-      >
-        <select
-          :value="garapons.garaponForm.stampRallyId ?? ''"
-          aria-label="Linked stamp rally"
-          @change="setStampRally(($event.target as HTMLSelectElement).value)"
+      <FormSection title="Draws">
+        <FormField
+          label="Linked Stamp Rally"
+          help="Optional. When linked, every drawing link you issue also issues that participant a stamp card for this rally - sharing the same link. Only open rallies are listed."
         >
-          <option value="">None - not linked</option>
-          <option v-for="r in garapons.stampRallyOptions" :key="r.id" :value="r.id">
-            {{ r.title }}
-          </option>
-        </select>
-      </FormField>
+          <select
+            :value="garapons.garaponForm.stampRallyId ?? ''"
+            aria-label="Linked stamp rally"
+            @change="setStampRally(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">None - not linked</option>
+            <option v-for="r in garapons.stampRallyOptions" :key="r.id" :value="r.id">
+              {{ r.title }}
+            </option>
+          </select>
+        </FormField>
+        <FormField
+          label="Default Draws"
+          help="How many draws a link carries when nobody picks a number: what a public stamp-rally sign-up issues (no staff member is there to choose), and what the Issue Link field starts at. You can still override it per link."
+        >
+          <input
+            v-model.number="garapons.garaponForm.defaultDraws"
+            type="number"
+            min="1"
+            aria-label="Default draws per link"
+          />
+        </FormField>
+      </FormSection>
 
-      <FormField
-        label="Default Draws"
-        help="How many draws a link carries when nobody picks a number: what a public stamp-rally sign-up issues (no staff member is there to choose), and what the Issue Link field starts at. You can still override it per link."
+      <FormSection
+        title="Prizes"
+        description="Each prize has a ball color and an appearance rate (a relative weight; the % shows its real odds). Mark exactly one as the grand prize - it gets the picture below."
       >
-        <input
-          v-model.number="garapons.garaponForm.defaultDraws"
-          type="number"
-          min="1"
-          aria-label="Default draws per link"
-        />
-      </FormField>
-
-      <FormField label="Details">
-        <MarkdownEditor
-          v-model="garapons.garaponForm.details"
-          min-height="120px"
-          placeholder="Describe the event (supports markdown - bold, italics, lists, links...)"
-        />
-      </FormField>
-
-      <!-- Prizes editor -->
-      <FormField
-        label="Prizes"
-        help="Each prize has a ball color and an appearance rate (a relative weight; the % shows its real odds). Mark exactly one as the grand prize - it gets the picture below."
-      >
+        <!-- Prizes editor -->
         <div class="prize-editor">
           <div class="prize-row prize-row-head text-muted text-xs">
             <span class="prize-grand-col">Grand</span>
@@ -167,14 +170,13 @@ function cancel(): void {
             <font-awesome-icon :icon="['fas', 'plus']" /> Add Prize
           </button>
         </div>
-      </FormField>
-
-      <FormField
-        label="Grand Prize Image"
-        help="Pick from any image category. Upload new images on the System -> Images page."
-      >
-        <ImagePicker v-model="garapons.garaponForm.grandPrizeImage" />
-      </FormField>
+        <FormField
+          label="Grand Prize Image"
+          help="Pick from any image category. Upload new images on the System -> Images page."
+        >
+          <ImagePicker v-model="garapons.garaponForm.grandPrizeImage" />
+        </FormField>
+      </FormSection>
 
       <FormActions align="start">
         <button

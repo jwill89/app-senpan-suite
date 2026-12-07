@@ -3573,6 +3573,145 @@ namespace SenpanCompanion.Api
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// Change part of a gpose booth
+        /// </summary>
+        /// <remarks>
+        /// Sets whether its gposer is away. Only the fields sent change; the dashboard of the festival it is filed under hears the change.
+        /// </remarks>
+        /// <param name="id">The booth's id.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<GposeBooth> ChangeGposeBoothAsync(long id, GposeBoothChange body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("PATCH");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "gpose-booths/{id}"
+                    urlBuilder_.Append("gpose-booths/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<GposeBooth>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Unprocessable Entity", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new ApiException<ErrorModel>("Internal Server Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// A gpose booth's sign-ups
         /// </summary>
         /// <remarks>
@@ -3709,7 +3848,7 @@ namespace SenpanCompanion.Api
         /// Mark a sign-up completed, a no-show or canceled, record it paid, or give it a slot
         /// </summary>
         /// <remarks>
-        /// At a basic booth, a sign-up that gives up its place (a no-show or canceled) moves the longest-waiting person on the waitlist into it. At a timeslot booth, slotStart books someone into a slot, the waitlist's way into one a no-show freed.
+        /// At a basic booth, a sign-up that gives up its place (a no-show or canceled) keeps it used up unless freePlace is sent, which moves the longest-waiting person on the waitlist into it; freePlace alone frees a place kept before. At a timeslot booth, a no-show or cancellation frees its slot, and slotStart books someone into a slot, the waitlist's way into one a no-show freed.
         /// </remarks>
         /// <param name="id">The booth's id.</param>
         /// <param name="signupId">The sign-up's id.</param>
@@ -8976,6 +9115,24 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EmaLookupInput
+    {
+
+        /// <summary>
+        /// Their character, the whole name they sent their plaques under (case doesn't matter).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("characterName", Required = Newtonsoft.Json.Required.Always)]
+        public string CharacterName { get; set; } = default!;
+
+        /// <summary>
+        /// Their home world.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("world", Required = Newtonsoft.Json.Required.Always)]
+        public string World { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class EmaPlaque
     {
 
@@ -9618,6 +9775,24 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("discordLink", Required = Newtonsoft.Json.Required.Always)]
         public string DiscordLink { get; set; } = default!;
+
+        /// <summary>
+        /// The festival it belongs to, whose live events (stream-festival-events) say when the visitor's plaques are reviewed and when the artist goes away or comes back.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.Always)]
+        public long FestivalMapId { get; set; } = default!;
+
+        /// <summary>
+        /// That festival's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalName", Required = Newtonsoft.Json.Required.Always)]
+        public string FestivalName { get; set; } = default!;
+
+        /// <summary>
+        /// That festival's shortcode or id: its dashboard's address, and the one a plaque or a request is sent to.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("festivalPath", Required = Newtonsoft.Json.Required.Always)]
+        public string FestivalPath { get; set; } = default!;
 
         /// <summary>
         /// Whether the visitor already has a plaque for the day open now: one a day.
@@ -11917,7 +12092,7 @@ namespace SenpanCompanion.Api
         public System.DateTimeOffset? AvailableTo { get; set; } = default!;
 
         /// <summary>
-        /// Sign-ups holding a place or slot: waiting or completed, off the waitlist.
+        /// Sign-ups holding a place or slot: waiting or completed, off the waitlist, and at a basic booth the no-shows and cancellations that kept their place.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("bookedCount", Required = Newtonsoft.Json.Required.Always)]
         public long BookedCount { get; set; } = default!;
@@ -11957,6 +12132,18 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("festivalMapName", Required = Newtonsoft.Json.Required.Always)]
         public string FestivalMapName { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the gposer is away for now: the booth's pages tell visitors the gposes are on hold until they're back. Sign-ups go on as before.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerAway", Required = Newtonsoft.Json.Required.Always)]
+        public bool GposerAway { get; set; } = default!;
+
+        /// <summary>
+        /// Who takes the gposes, named on the booth's pages.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerName", Required = Newtonsoft.Json.Required.Always)]
+        public string GposerName { get; set; } = default!;
 
         /// <summary>
         /// The booth's id.
@@ -12021,6 +12208,12 @@ namespace SenpanCompanion.Api
         public string Title { get; set; } = default!;
 
         /// <summary>
+        /// What a visitor is shown once their turn comes, until their sign-up is finished (Markdown); empty for nothing.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnDetails", Required = Newtonsoft.Json.Required.Always)]
+        public string TurnDetails { get; set; } = default!;
+
+        /// <summary>
         /// The types it offers, in order. Empty in a list.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("types", Required = Newtonsoft.Json.Required.Always)]
@@ -12039,10 +12232,28 @@ namespace SenpanCompanion.Api
         public long WaitlistCount { get; set; } = default!;
 
         /// <summary>
+        /// The Discord webhook each gpose uploaded at the booth is posted to; empty for none. Only staff see it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("webhookUrl", Required = Newtonsoft.Json.Required.Always)]
+        public string WebhookUrl { get; set; } = default!;
+
+        /// <summary>
         /// When a timeslot booth is open, in order. Empty in a list and at a basic booth.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("windows", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<GposeWindow> Windows { get; set; } = new System.Collections.Generic.List<GposeWindow>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GposeBoothChange
+    {
+
+        /// <summary>
+        /// Whether the gposer is away for now. While they are, the booth's pages tell visitors the gposes are on hold until they're back; sign-ups, calls and alerts go on as before.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerAway", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? GposerAway { get; set; } = default!;
 
     }
 
@@ -12079,6 +12290,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("festivalMapId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public long? FestivalMapId { get; set; } = default!;
+
+        /// <summary>
+        /// Who takes the gposes; empty or left out for Yao Shi.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? GposerName { get; set; } = default!;
 
         /// <summary>
         /// The most sign-ups a basic booth takes, at least 1; ignored at a timeslot booth.
@@ -12124,10 +12341,22 @@ namespace SenpanCompanion.Api
         public string Title { get; set; } = default!;
 
         /// <summary>
+        /// What a visitor is shown once their turn comes - called up, or their slot about to start - until their sign-up is finished (Markdown); empty or left out for nothing.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnDetails", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? TurnDetails { get; set; } = default!;
+
+        /// <summary>
         /// The types it offers, in order, each once.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("types", Required = Newtonsoft.Json.Required.Always)]
         public System.Collections.Generic.IReadOnlyList<GposeBoothTypeInput> Types { get; set; } = new System.Collections.Generic.List<GposeBoothTypeInput>();
+
+        /// <summary>
+        /// The Discord webhook each gpose uploaded at the booth is posted to: https, on Discord, under /api/webhooks/; empty or left out for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("webhookUrl", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? WebhookUrl { get; set; } = default!;
 
         /// <summary>
         /// When a timeslot booth is open, at least one; ignored at a basic booth. Sign-ups already booked keep their times when these change.
@@ -12200,6 +12429,61 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("typeId", Required = Newtonsoft.Json.Required.Always)]
         public long TypeId { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GposeGposerEvent
+    {
+
+        /// <summary>
+        /// When it happened, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        public System.DateTimeOffset At { get; set; } = default!;
+
+        /// <summary>
+        /// The bingo game the event is about; null for an event about no game.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gameId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? GameId { get; set; } = default!;
+
+        /// <summary>
+        /// The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The booth and whether its gposer is away.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("payload", Required = Newtonsoft.Json.Required.Always)]
+        public GposeGposerPayload Payload { get; set; } = new GposeGposerPayload();
+
+        /// <summary>
+        /// What happened: the same as the SSE event name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GposeGposerEventType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class GposeGposerPayload
+    {
+
+        /// <summary>
+        /// Whether the gposer is away for now, so the gposes are on hold until they're back.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("away", Required = Newtonsoft.Json.Required.Always)]
+        public bool Away { get; set; } = default!;
+
+        /// <summary>
+        /// The booth's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("boothId", Required = Newtonsoft.Json.Required.Always)]
+        public long BoothId { get; set; } = default!;
 
     }
 
@@ -12334,10 +12618,22 @@ namespace SenpanCompanion.Api
         public System.DateTimeOffset? PhotoExpiresAt { get; set; } = default!;
 
         /// <summary>
+        /// Whether that gpose has been posted to the booth's Discord webhook; false with none, and until it is.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("photoPosted", Required = Newtonsoft.Json.Required.Always)]
+        public bool PhotoPosted { get; set; } = default!;
+
+        /// <summary>
         /// The gpose uploaded for them to download; empty when none was, or once its day is over.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("photoUrl", Required = Newtonsoft.Json.Required.Always)]
         public string PhotoUrl { get; set; } = default!;
+
+        /// <summary>
+        /// At a basic booth, whether this no-show or cancellation keeps the place it held used up, because staff didn't free it: the booth's places left stay where they were and nobody moved up from the waitlist. Freeing it (freePlace) gives the place to the waitlist.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("placeKept", Required = Newtonsoft.Json.Required.Always)]
+        public bool PlaceKept { get; set; } = default!;
 
         /// <summary>
         /// Where they stand while waiting: their place in line at a basic booth, or on the waitlist; 0 for a booked slot or once they are no longer waiting.
@@ -12364,7 +12660,7 @@ namespace SenpanCompanion.Api
         public System.DateTimeOffset? SlotStart { get; set; } = default!;
 
         /// <summary>
-        /// waiting holds their place or slot, and so does completed; no_show and canceled give it up.
+        /// waiting holds their place or slot, and so does completed; no_show and canceled give it up, unless placeKept.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
@@ -12399,6 +12695,12 @@ namespace SenpanCompanion.Api
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class GposeSignupChange
     {
+
+        /// <summary>
+        /// At a basic booth, whether a sign-up given up (a no-show or canceled) frees the place it held, moving the longest-waiting person on the waitlist into it. False or left out keeps the place used up, so the booth's places left don't change. Sent true on its own, it frees a place kept before. A timeslot booth's slot is always freed.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("freePlace", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? FreePlace { get; set; } = default!;
 
         /// <summary>
         /// Whether the price is paid.
@@ -13471,6 +13773,18 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicEmaBoardList
+    {
+
+        /// <summary>
+        /// The open boards of published festivals, newest first, without anyone's plaques.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("boards", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<FestivalEma> Boards { get; set; } = new System.Collections.Generic.List<FestivalEma>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PublicEmaPlaque
     {
 
@@ -14123,6 +14437,18 @@ namespace SenpanCompanion.Api
         public string FestivalPath { get; set; } = default!;
 
         /// <summary>
+        /// Whether the gposer is away for now, so the gposes are on hold until they're back.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerAway", Required = Newtonsoft.Json.Required.Always)]
+        public bool GposerAway { get; set; } = default!;
+
+        /// <summary>
+        /// Who takes the gposes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("gposerName", Required = Newtonsoft.Json.Required.Always)]
+        public string GposerName { get; set; } = default!;
+
+        /// <summary>
         /// The booth's id.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
@@ -14176,6 +14502,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
         public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// What to show a visitor once their turn comes - staff called them up, or their slot starts within ten minutes - until their sign-up is finished (Markdown); empty for nothing.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnDetails", Required = Newtonsoft.Json.Required.Always)]
+        public string TurnDetails { get; set; } = default!;
 
         /// <summary>
         /// The types it offers, in order.
@@ -18506,6 +18838,15 @@ namespace SenpanCompanion.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"timeslot")]
         Timeslot = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GposeGposerEventType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"gpose_gposer")]
+        Gpose_gposer = 0,
 
     }
 

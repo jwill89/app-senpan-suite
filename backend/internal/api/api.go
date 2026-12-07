@@ -40,7 +40,7 @@ const Prefix = "/api/v1"
 // ContractVersion is the API contract's own version, apart from the app's: it moves
 // only when the API surface changes, and the document carries it
 // as info.version.
-const ContractVersion = "5.16.0"
+const ContractVersion = "5.17.0"
 
 // SessionCookie is the session cookie's name, for the document's security scheme.
 const SessionCookie = "session"
@@ -80,8 +80,9 @@ type Deps struct {
 	// DashboardLimit counts every festival dashboard read, by client address.
 	DashboardLimit Limiter
 	// EmaLimit counts every public plaque submission and artist request, by client
-	// address, before the request is read.
-	EmaLimit Limiter
+	// address, before the request is read, and EmaLookupLimit every look a visitor takes
+	// at their own plaques on a board's page.
+	EmaLimit, EmaLookupLimit Limiter
 	// GposeSignupLimit counts every public gpose booth sign-up and GposeLookupLimit
 	// every look a visitor takes at their own sign-ups, each by client address.
 	GposeSignupLimit, GposeLookupLimit Limiter

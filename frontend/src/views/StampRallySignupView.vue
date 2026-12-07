@@ -28,6 +28,7 @@ import { useStampRalliesStore } from '@/stores/stampRallies'
 import { assetUrl } from '@/lib/assets'
 import { api, unwrap } from '@/api/client'
 import { savedRallySignup, forgetSignup, type SavedRallySignup } from '@/lib/signups'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import { participantLabel } from '@/lib/participant'
 
@@ -235,54 +236,56 @@ function goLookup(): void {
           </div>
 
           <form class="stamp-signup-form" @submit.prevent="submit">
-            <div class="field">
-              <label class="field-label" for="stamp-signup-name">Character Name</label>
-              <input
-                id="stamp-signup-name"
-                v-model="name"
-                placeholder="Firstname Lastname"
-                maxlength="60"
-                autocomplete="off"
-                :disabled="store.submitting"
-              />
-              <p class="text-muted text-sm mt-4">
-                Use your <strong>full in-game character name</strong>. Staff match sign-ups to
-                characters when handing out prizes, so a nickname can leave you unrecognized. The
-                same name and world can only sign up once per rally.
-              </p>
-            </div>
+            <FormSection title="Get Your Stamp Card" :level="3">
+              <div class="field">
+                <label class="field-label" for="stamp-signup-name">Character Name</label>
+                <input
+                  id="stamp-signup-name"
+                  v-model="name"
+                  placeholder="Firstname Lastname"
+                  maxlength="60"
+                  autocomplete="off"
+                  :disabled="store.submitting"
+                />
+                <p class="text-muted text-sm mt-4">
+                  Use your <strong>full in-game character name</strong>. Staff match sign-ups to
+                  characters when handing out prizes, so a nickname can leave you unrecognized. The
+                  same name and world can only sign up once per rally.
+                </p>
+              </div>
 
-            <!--
-              The world is picked, not typed. It is stored in its own field here,
-              in the raffle, and on a custom card request, so the same person is
-              recognizable across all three - which a typed world cannot promise.
-            -->
-            <WorldPicker v-model="world" :disabled="store.submitting" />
+              <!--
+                The world is picked, not typed. It is stored in its own field here,
+                in the raffle, and on a custom card request, so the same person is
+                recognizable across all three - which a typed world cannot promise.
+              -->
+              <WorldPicker v-model="world" :disabled="store.submitting" />
 
-            <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
-            <div v-if="turnstileSiteKey" class="turnstile-row">
-              <TurnstileWidget
-                ref="turnstile"
-                :site-key="turnstileSiteKey"
-                @verified="onTurnstileVerified"
-                @expired="onTurnstileCleared"
-                @error="onTurnstileCleared"
-              />
-            </div>
+              <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
+              <div v-if="turnstileSiteKey" class="turnstile-row">
+                <TurnstileWidget
+                  ref="turnstile"
+                  :site-key="turnstileSiteKey"
+                  @verified="onTurnstileVerified"
+                  @expired="onTurnstileCleared"
+                  @error="onTurnstileCleared"
+                />
+              </div>
 
-            <button
-              class="btn-confirm stamp-signup-submit"
-              type="submit"
-              :disabled="
-                store.submitting ||
-                !name.trim() ||
-                !world ||
-                (!!turnstileSiteKey && !turnstileToken)
-              "
-            >
-              <LoadingSpinner v-if="store.submitting" label="Signing up..." />
-              <template v-else> <font-awesome-icon :icon="['fad', 'stamp']" /> Sign Up </template>
-            </button>
+              <button
+                class="btn-confirm stamp-signup-submit"
+                type="submit"
+                :disabled="
+                  store.submitting ||
+                  !name.trim() ||
+                  !world ||
+                  (!!turnstileSiteKey && !turnstileToken)
+                "
+              >
+                <LoadingSpinner v-if="store.submitting" label="Signing up..." />
+                <template v-else> <font-awesome-icon :icon="['fad', 'stamp']" /> Sign Up </template>
+              </button>
+            </FormSection>
           </form>
 
           <p class="stamp-signup-lookup-line">

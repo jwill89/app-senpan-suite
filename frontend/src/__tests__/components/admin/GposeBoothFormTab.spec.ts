@@ -22,6 +22,10 @@ const booth: GposeBooth = {
   title: 'Lantern Gpose',
   description: '',
   mode: 'basic',
+  gposerName: 'Yao Shi',
+  gposerAway: false,
+  turnDetails: '',
+  webhookUrl: '',
   maxSignups: 5,
   maxWaitlist: 0,
   perPerson: 1,
@@ -128,6 +132,22 @@ describe('a booth form', () => {
     expect(from.element.value).not.toBe('')
     await wrapper.get('input[aria-label="Available to"]').setValue('2026-08-02T23:00')
     expect(store.boothForm!.availableTo).toBe('2026-08-02T23:00')
+    wrapper.unmount()
+  })
+
+  it('edits the Discord channel its gposes are posted to, labeled as one', async () => {
+    const store = useGposeStore()
+    const hook = 'https://discord.com/api/webhooks/1/abc'
+    store.editBoothForm({ ...booth, webhookUrl: hook })
+    const wrapper = mountForm()
+    await flushPromises()
+    const input = wrapper.get<HTMLInputElement>('input[type="url"]')
+    expect(input.element.value).toBe(hook)
+    const label = wrapper.get(`label[for="${input.attributes('id')}"]`)
+    expect(label.text()).toContain('Discord Webhook')
+    await input.setValue('')
+    expect(store.boothForm!.webhookUrl).toBe('')
+    expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
 })

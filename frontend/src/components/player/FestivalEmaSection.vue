@@ -1,7 +1,10 @@
 <script setup lang="ts">
 /**
- * The festival dashboard's Ema Plaques section: the three ways to write a plaque,
- * the day that's taking them, and the visitor's own plaques.
+ * A plaque board as a visitor sees it, on the festival dashboard and on the board's
+ * own page: the three ways to write a plaque, the day that's taking them, and the
+ * visitor's own plaques. Plaques and requests go through the board's festival; the
+ * page holding the section reads the board again when it says one was sent (`sent`),
+ * or that the board it showed was out of date (`stale`).
  *
  * 1. Do it yourself - download the template, decorate it anywhere, post it in
  *    Discord. Nothing is recorded, so it isn't counted against the day.
@@ -19,18 +22,37 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import ModalOverlay from '@/components/common/ModalOverlay.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import { useFestivalDashboardStore } from '@/stores/festivalDashboard'
-import { assetUrl } from '@/lib/assets'
-import { formatEventRange } from '@/lib/festivalmap'
 import type { FestivalEma } from '@/api/client'
+import { ApiError } from '@/lib/api'
+import { assetUrl } from '@/lib/assets'
+import { askEmaArtist, googleFontFamilies, sendEmaPlaque } from '@/lib/ema'
+import { formatEventRange } from '@/lib/festivalmap'
+import { useUiStore } from '@/stores/ui'
 
-const props = defineProps<{
-  ema: FestivalEma
-  /** Cloudflare Turnstile site key ('' = the check is off). */
-  turnstileSiteKey: string
+const props = withDefaults(
+  defineProps<{
+    ema: FestivalEma
+    /** Cloudflare Turnstile site key ('' = the check is off). */
+    turnstileSiteKey: string
+    /** Who the visitor said they are, at the top of the page; '' until they say. */
+    visitorName: string
+    visitorWorld: string
+    /** The level of each option's heading: 4 under the dashboard's section, 3 on the board's own page. */
+    headingLevel?: 3 | 4
+  }>(),
+  { headingLevel: 4 },
+)
+
+const emit = defineEmits<{
+  /** A plaque or a request was sent: read the board again. */
+  sent: []
+  /** The server refused one as out of date (a 409): read the board again to show why. */
+  stale: []
 }>()
 
-const store = useFestivalDashboardStore()
+const ui = useUiStore()
+/** Whether a plaque or a request is on its way. */
+const busy = ref(false)
 
 // The designer pulls in its canvas library, so it loads only when someone opens it.
 const EmaDesigner = defineAsyncComponent(() => import('@/components/player/ema/EmaDesigner.vue'))
@@ -73,7 +95,7 @@ const nextWindow = computed(() =>
 )
 /** Whether the visitor may send a design or a request right now. */
 const canSend = computed(
-  () => !!currentWindow.value && !!store.visitorName && !props.ema.hasPlaqueThisWindow,
+  () => !!currentWindow.value && !!props.visitorName && !props.ema.hasPlaqueThisWindow,
 )
 /**
  * Requests the artist still takes today, or null when today has no limit. At 0 the
@@ -100,9 +122,11 @@ const design = ref<Blob | null>(null)
 const designPreview = ref('')
 const designToken = ref('')
 const designWidget = useTemplateRef<InstanceType<typeof TurnstileWidget>>('designWidget')
+/** The designer's Google Fonts, read when it first opens. */
+const fonts = ref<string[]>([])
 
 function openDesigner(): void {
-  void store.loadGoogleFonts()
+  void googleFontFamilies().then((families) => (fonts.value = families))
   designerOpen.value = true
 }
 
@@ -146,11 +170,42 @@ async function onModalClose(): Promise<void> {
   }
 }
 
+/**
+ * Sends one plaque or request, saying how it went: on success the page reads the
+ * board again, and a 409 (a plaque already hung today, the artist's day full or the
+ * artist away) has it read again to show why.
+ */
+async function send(go: () => Promise<unknown>, done: string): Promise<boolean> {
+  if (busy.value || !props.visitorName) {
+    return false
+  }
+  busy.value = true
+  try {
+    await go()
+    ui.notify(done, 'success')
+    emit('sent')
+    return true
+  } catch (e) {
+    ui.notify((e as Error).message, 'error')
+    if (e instanceof ApiError && e.status === 409) {
+      emit('stale')
+    }
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
 async function sendDesign(): Promise<void> {
-  if (!design.value) {
+  const png = design.value
+  if (!png) {
     return
   }
-  if (await store.submitEmaPlaque(design.value, designToken.value)) {
+  const sent = await send(
+    () => sendEmaPlaque(props.ema, png, props.visitorName, props.visitorWorld, designToken.value),
+    'Sent! Staff will look it over and post it for you.',
+  )
+  if (sent) {
     closeDesigner()
     return
   }
@@ -165,7 +220,18 @@ const requestToken = ref('')
 const requestWidget = useTemplateRef<InstanceType<typeof TurnstileWidget>>('requestWidget')
 
 async function sendRequest(): Promise<void> {
-  if (await store.requestEmaPlaque(requestText.value, requestToken.value)) {
+  const sent = await send(
+    () =>
+      askEmaArtist(
+        props.ema,
+        props.visitorName,
+        props.visitorWorld,
+        requestText.value,
+        requestToken.value,
+      ),
+    `Sent to ${props.ema.artistName}!`,
+  )
+  if (sent) {
     requestText.value = ''
     requestToken.value = ''
     return
@@ -212,7 +278,7 @@ async function sendRequest(): Promise<void> {
       <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
       <span>Your plaque was not approved by staff. Please design another one.</span>
     </p>
-    <p v-else-if="currentWindow && !store.visitorName" class="form-alert form-alert-info">
+    <p v-else-if="currentWindow && !visitorName" class="form-alert form-alert-info">
       <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
       <span>Please enter your name at the top of the page to send a plaque.</span>
     </p>
@@ -223,9 +289,9 @@ async function sendRequest(): Promise<void> {
         v-if="ema.allowSelf && ema.templateImage"
         class="card card--padded festival-ema-option"
       >
-        <h4 class="festival-ema-option-title">
+        <component :is="`h${headingLevel}`" class="festival-ema-option-title">
           <font-awesome-icon :icon="['fas', 'download']" /> Design It Yourself
-        </h4>
+        </component>
         <img
           :src="assetUrl(ema.templateImage)"
           class="festival-ema-template"
@@ -257,9 +323,9 @@ async function sendRequest(): Promise<void> {
         v-if="ema.allowSite && ema.templateImage"
         class="card card--padded festival-ema-option"
       >
-        <h4 class="festival-ema-option-title">
+        <component :is="`h${headingLevel}`" class="festival-ema-option-title">
           <font-awesome-icon :icon="['fad', 'palette']" /> Design It Here
-        </h4>
+        </component>
         <p class="text-sm m-0">
           Add pictures and words to the plaque right here - no image editor needed. Staff look it
           over, then post it to Discord with your name.
@@ -278,9 +344,9 @@ async function sendRequest(): Promise<void> {
 
       <!-- 3. Ask the artist -->
       <section v-if="ema.allowArtist" class="card card--padded festival-ema-option">
-        <h4 class="festival-ema-option-title">
+        <component :is="`h${headingLevel}`" class="festival-ema-option-title">
           <font-awesome-icon :icon="['fad', 'torii-gate']" /> Ask {{ ema.artistName }}
-        </h4>
+        </component>
         <p class="text-sm m-0">
           Describe the plaque you'd like and {{ ema.artistName }} will make it and post it for you.
         </p>
@@ -325,10 +391,7 @@ async function sendRequest(): Promise<void> {
               type="submit"
               class="btn-confirm btn-sm"
               :disabled="
-                !canAsk ||
-                store.busy ||
-                !requestText.trim() ||
-                (!!turnstileSiteKey && !requestToken)
+                !canAsk || busy || !requestText.trim() || (!!turnstileSiteKey && !requestToken)
               "
             >
               Send to {{ ema.artistName }}
@@ -350,8 +413,8 @@ async function sendRequest(): Promise<void> {
         v-show="!design"
         ref="designer"
         :template-src="assetUrl(ema.templateImage)"
-        :fonts="store.googleFonts"
-        :busy="store.busy"
+        :fonts="fonts"
+        :busy="busy"
         @done="onDesigned"
         @cancel="closeDesigner"
       />
@@ -365,7 +428,7 @@ async function sendRequest(): Promise<void> {
         />
         <p class="text-sm m-0">
           It goes to staff first. Once they approve it, it's posted to the festival's Discord as
-          <strong>{{ store.visitorName }} @ {{ store.visitorWorld }}</strong> for
+          <strong>{{ visitorName }} @ {{ visitorWorld }}</strong> for
           {{ currentWindow?.label ?? 'today' }}.
         </p>
         <TurnstileWidget
@@ -380,10 +443,10 @@ async function sendRequest(): Promise<void> {
           <button
             type="button"
             class="btn-confirm"
-            :disabled="!canSend || store.busy || (!!turnstileSiteKey && !designToken)"
+            :disabled="!canSend || busy || (!!turnstileSiteKey && !designToken)"
             @click="sendDesign"
           >
-            <LoadingSpinner v-if="store.busy" label="Sending..." />
+            <LoadingSpinner v-if="busy" label="Sending..." />
             <template v-else>Send for Posting</template>
           </button>
           <button type="button" class="btn-neutral" @click="backToEditing">Back to Editing</button>

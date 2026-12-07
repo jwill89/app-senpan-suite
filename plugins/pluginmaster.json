@@ -3,10 +3,10 @@
     "Author": "MathDad",
     "Name": "Senpan Admin Companion",
     "InternalName": "SenpanCompanionAdmin",
-    "AssemblyVersion": "4.2.0.0",
+    "AssemblyVersion": "4.3.0.0",
     "Description": "Serves as an alternative to many of the web-interface functions, allowing staff to operate various systems from within the game.",
     "Punchline": "Allows Senpan Tea House staff to use various app services right from the game.",
-    "Changelog": "Adds a Gil Lottery page under Festival: pick a lottery, see its pot, add entrants (with the nearby-players picker), record payments, and pick or confirm the winner. Needs the Senpan server 5.10.0 or later.",
+    "Changelog": "Gpose Booth page: a switch marks the booth's gposer away, marking someone at a basic booth a no-show or canceled asks whether to open their place back up, and a kept place can be freed later from the Finished list. Needs the Senpan server 5.17.0 or later.",
     "Tags": ["bingo", "raffle", "venue", "senpan"],
     "RepoUrl": "https://github.com/jwill89/app-senpan-suite",
     "ApplicableVersion": "any",
@@ -19,7 +19,7 @@
     "DownloadLinkUpdate": "https://apps.senpan.cafe/plugin/SenpanCompanionAdmin/latest.zip",
     "DownloadLinkTesting": "https://apps.senpan.cafe/plugin/SenpanCompanionAdmin/latest.zip",
     "DownloadCount": 0,
-    "LastUpdate": 1795910400,
+    "LastUpdate": 1796601600,
     "AcceptsFeedback": true
   }
 ]

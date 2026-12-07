@@ -17,9 +17,12 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"app-suite/internal/db"
+	"app-suite/internal/discord"
 	"app-suite/internal/festival"
 	"app-suite/internal/gpose"
+	"app-suite/internal/live"
 	"app-suite/internal/media"
+	"app-suite/internal/model"
 	"app-suite/internal/permissions"
 	"app-suite/internal/raffles"
 	"app-suite/internal/uploads"
@@ -86,6 +89,10 @@ type GposeBooth struct {
 	ID              int64            `json:"id" doc:"The booth's id."`
 	Title           string           `json:"title" doc:"The booth's title."`
 	Description     string           `json:"description" doc:"What it is about and how to pay (Markdown)."`
+	GposerName      string           `json:"gposerName" doc:"Who takes the gposes, named on the booth's pages."`
+	GposerAway      bool             `json:"gposerAway" doc:"Whether the gposer is away for now: the booth's pages tell visitors the gposes are on hold until they're back. Sign-ups go on as before."`
+	TurnDetails     string           `json:"turnDetails" doc:"What a visitor is shown once their turn comes, until their sign-up is finished (Markdown); empty for nothing."`
+	WebhookURL      string           `json:"webhookUrl" doc:"The Discord webhook each gpose uploaded at the booth is posted to; empty for none. Only staff see it."`
 	Mode            string           `json:"mode" enum:"basic,timeslot" doc:"basic takes sign-ups in order up to maxSignups, then a waitlist. timeslot books start times inside its open times, with a waitlist beside them."`
 	MaxSignups      int64            `json:"maxSignups" doc:"The most sign-ups a basic booth takes; 0 at a timeslot booth."`
 	MaxWaitlist     int64            `json:"maxWaitlist" doc:"The most people its waitlist holds; 0 for no waitlist."`
@@ -103,7 +110,7 @@ type GposeBooth struct {
 	Windows         []GposeWindow    `json:"windows" nullable:"false" doc:"When a timeslot booth is open, in order. Empty in a list and at a basic booth."`
 	Examples        []string         `json:"examples" nullable:"false" doc:"The example gposes it shows the people signing up: paths from the image library, in order. Empty in a list."`
 	CoverImage      string           `json:"coverImage" doc:"The first of its example gposes, which its card shows: an image library path, in a list too; empty for none."`
-	BookedCount     int64            `json:"bookedCount" doc:"Sign-ups holding a place or slot: waiting or completed, off the waitlist."`
+	BookedCount     int64            `json:"bookedCount" doc:"Sign-ups holding a place or slot: waiting or completed, off the waitlist, and at a basic booth the no-shows and cancellations that kept their place."`
 	WaitlistCount   int64            `json:"waitlistCount" doc:"People waiting on the waitlist."`
 	WaitingCount    int64            `json:"waitingCount" doc:"Sign-ups not yet completed, a no-show or canceled, the waitlist included."`
 }
@@ -113,6 +120,9 @@ type GposeBooth struct {
 type GposeBoothInput struct {
 	Title         string                `json:"title" minLength:"1" maxLength:"200" pattern:"[\\p{L}\\p{N}\\p{P}\\p{S}]" patternDescription:"more than spaces" doc:"The booth's title."`
 	Description   string                `json:"description" maxLength:"20000" doc:"What it is about and how to pay (Markdown); empty for none."`
+	GposerName    string                `json:"gposerName,omitempty" maxLength:"100" doc:"Who takes the gposes; empty or left out for Yao Shi."`
+	TurnDetails   string                `json:"turnDetails,omitempty" maxLength:"20000" doc:"What a visitor is shown once their turn comes - called up, or their slot about to start - until their sign-up is finished (Markdown); empty or left out for nothing."`
+	WebhookURL    string                `json:"webhookUrl,omitempty" maxLength:"500" doc:"The Discord webhook each gpose uploaded at the booth is posted to: https, on Discord, under /api/webhooks/; empty or left out for none."`
 	Mode          string                `json:"mode" enum:"basic,timeslot" doc:"basic or timeslot. A booth that has sign-ups can't change it."`
 	MaxSignups    int64                 `json:"maxSignups" minimum:"0" maximum:"1000" doc:"The most sign-ups a basic booth takes, at least 1; ignored at a timeslot booth."`
 	MaxWaitlist   int64                 `json:"maxWaitlist" minimum:"0" maximum:"1000" doc:"The most people its waitlist holds; 0 for no waitlist."`
@@ -125,6 +135,11 @@ type GposeBoothInput struct {
 	Examples      []string              `json:"examples" maxItems:"12" nullable:"false" doc:"The example gposes it shows the people signing up: paths from the image library, in order, each once."`
 	FestivalMapID *int64                `json:"festivalMapId,omitempty" nullable:"true" minimum:"1" doc:"The festival to file it under; null or left out for none. One that doesn't exist is refused."`
 	OccupantID    *int64                `json:"occupantId,omitempty" nullable:"true" minimum:"1" doc:"The stall on that festival's plan to pin it to; null or left out for none. A stall that isn't on the festival is dropped."`
+}
+
+// GposeBoothChange is what a PATCH of a booth changes: only the fields it sends.
+type GposeBoothChange struct {
+	GposerAway *bool `json:"gposerAway,omitempty" doc:"Whether the gposer is away for now. While they are, the booth's pages tell visitors the gposes are on hold until they're back; sign-ups, calls and alerts go on as before."`
 }
 
 // GposeBoothList is every booth.
@@ -146,13 +161,15 @@ type GposeSignup struct {
 	Position         int64    `json:"position" doc:"Where they stand while waiting: their place in line at a basic booth, or on the waitlist; 0 for a booked slot or once they are no longer waiting."`
 	SlotStart        *string  `json:"slotStart" nullable:"true" format:"date-time" doc:"When their slot starts, RFC 3339 in UTC; null at a basic booth and on the waitlist."`
 	SlotEnd          *string  `json:"slotEnd" nullable:"true" format:"date-time" doc:"When their slot ends, RFC 3339 in UTC; null with no slot."`
-	Status           string   `json:"status" enum:"waiting,completed,no_show,canceled" doc:"waiting holds their place or slot, and so does completed; no_show and canceled give it up."`
+	Status           string   `json:"status" enum:"waiting,completed,no_show,canceled" doc:"waiting holds their place or slot, and so does completed; no_show and canceled give it up, unless placeKept."`
+	PlaceKept        bool     `json:"placeKept" doc:"At a basic booth, whether this no-show or cancellation keeps the place it held used up, because staff didn't free it: the booth's places left stay where they were and nobody moved up from the waitlist. Freeing it (freePlace) gives the place to the waitlist."`
 	Paid             bool     `json:"paid" doc:"Whether staff recorded the price as paid."`
 	CalledAt         *string  `json:"calledAt" nullable:"true" format:"date-time" doc:"When staff last called them up, RFC 3339 in UTC; null when never."`
 	CreatedAt        string   `json:"createdAt" format:"date-time" doc:"When they signed up, RFC 3339 in UTC."`
 	AssignableStarts []string `json:"assignableStarts" nullable:"false" doc:"For someone waiting on a timeslot booth's waitlist, the start times their shoot fits now, one under way included; empty for anyone else."`
 	PhotoURL         string   `json:"photoUrl" doc:"The gpose uploaded for them to download; empty when none was, or once its day is over."`
 	PhotoExpiresAt   *string  `json:"photoExpiresAt" nullable:"true" format:"date-time" doc:"When that gpose is deleted, RFC 3339 in UTC: a day after it was uploaded; null with none."`
+	PhotoPosted      bool     `json:"photoPosted" doc:"Whether that gpose has been posted to the booth's Discord webhook; false with none, and until it is."`
 }
 
 // GposeSignupList is a booth's sign-ups.
@@ -165,6 +182,7 @@ type GposeSignupChange struct {
 	Status    *string `json:"status,omitempty" enum:"waiting,completed,no_show,canceled" doc:"Where it stands now. Waiting again undoes a mistake; at a timeslot booth, a slot another booking has taken since is a 409."`
 	Paid      *bool   `json:"paid,omitempty" doc:"Whether the price is paid."`
 	SlotStart *string `json:"slotStart,omitempty" format:"date-time" doc:"Books it into the slot starting then, taking it off the waitlist: a timeslot booth's only. The shoot must fit inside an open time without overlapping another booking; it may start between the offered times, or have started already."`
+	FreePlace *bool   `json:"freePlace,omitempty" doc:"At a basic booth, whether a sign-up given up (a no-show or canceled) frees the place it held, moving the longest-waiting person on the waitlist into it. False or left out keeps the place used up, so the booth's places left don't change. Sent true on its own, it frees a place kept before. A timeslot booth's slot is always freed."`
 }
 
 // PublicGposeType is a type a booth offers, as a visitor sees it.
@@ -181,6 +199,9 @@ type PublicGposeBooth struct {
 	ID            int64             `json:"id" doc:"The booth's id."`
 	Title         string            `json:"title" doc:"The booth's title."`
 	Description   string            `json:"description" doc:"What it is about and how to pay (Markdown)."`
+	GposerName    string            `json:"gposerName" doc:"Who takes the gposes."`
+	GposerAway    bool              `json:"gposerAway" doc:"Whether the gposer is away for now, so the gposes are on hold until they're back."`
+	TurnDetails   string            `json:"turnDetails" doc:"What to show a visitor once their turn comes - staff called them up, or their slot starts within ten minutes - until their sign-up is finished (Markdown); empty for nothing."`
 	Mode          string            `json:"mode" enum:"basic,timeslot" doc:"basic or timeslot."`
 	PerPerson     int64             `json:"perPerson" doc:"The most sign-ups one character may have waiting at once."`
 	MaxSignups    int64             `json:"maxSignups" doc:"The most sign-ups a basic booth takes; 0 at a timeslot booth."`
@@ -268,6 +289,11 @@ type gposeBoothCreateInput struct{ Body GposeBoothInput }
 type gposeBoothSaveInput struct {
 	ID   int64 `path:"id" doc:"The booth's id."`
 	Body GposeBoothInput
+}
+
+type gposeBoothChangeInput struct {
+	ID   int64 `path:"id" doc:"The booth's id."`
+	Body GposeBoothChange
 }
 
 type gposeSignupIDInput struct {
@@ -397,6 +423,13 @@ func (h handlers) registerGpose(api huma.API) {
 		Tags: gposeTags, Security: secured, Middlewares: page, Errors: invalid,
 	}, h.updateGposeBooth)
 	huma.Register(api, huma.Operation{
+		OperationID: "change-gpose-booth", Method: http.MethodPatch, Path: "/gpose-booths/{id}",
+		Summary: "Change part of a gpose booth",
+		Description: "Sets whether its gposer is away. Only the fields sent change; the dashboard of the festival it is " +
+			"filed under hears the change.",
+		Tags: gposeTags, Security: secured, Middlewares: page, Errors: notFound,
+	}, h.changeGposeBooth)
+	huma.Register(api, huma.Operation{
 		OperationID: "close-gpose-booth", Method: http.MethodPost, Path: "/gpose-booths/{id}/close",
 		Summary:     "Close a gpose booth",
 		Description: "It takes no sign-ups and leaves the public pages; its sign-ups stay workable.",
@@ -421,9 +454,10 @@ func (h handlers) registerGpose(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "change-gpose-signup", Method: http.MethodPatch, Path: "/gpose-booths/{id}/signups/{signupId}",
 		Summary: "Mark a sign-up completed, a no-show or canceled, record it paid, or give it a slot",
-		Description: "At a basic booth, a sign-up that gives up its place (a no-show or canceled) moves the longest-waiting " +
-			"person on the waitlist into it. At a timeslot booth, slotStart books someone into a slot, the waitlist's " +
-			"way into one a no-show freed.",
+		Description: "At a basic booth, a sign-up that gives up its place (a no-show or canceled) keeps it used up unless " +
+			"freePlace is sent, which moves the longest-waiting person on the waitlist into it; freePlace alone frees a " +
+			"place kept before. At a timeslot booth, a no-show or cancellation frees its slot, and slotStart books " +
+			"someone into a slot, the waitlist's way into one a no-show freed.",
 		Tags: gposeTags, Security: secured, Middlewares: page, Errors: invalid,
 	}, h.changeGposeSignup)
 	huma.Register(api, huma.Operation{
@@ -436,7 +470,7 @@ func (h handlers) registerGpose(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "delete-gpose-signup", Method: http.MethodDelete, Path: "/gpose-booths/{id}/signups/{signupId}",
 		Summary:     "Delete a sign-up",
-		Description: "For one made in error. At a basic booth, the place it held goes to the waitlist, as a cancellation does.",
+		Description: "For one made in error. At a basic booth, the place it held or kept goes to the waitlist.",
 		Tags:        gposeTags, DefaultStatus: http.StatusNoContent, Security: secured, Middlewares: page, Errors: notFound,
 	}, h.deleteGposeSignup)
 	huma.Register(api, huma.Operation{
@@ -444,12 +478,22 @@ func (h handlers) registerGpose(api huma.API) {
 		Summary: "Upload the gpose for a completed sign-up",
 		Description: "For the visitor to view and download on their festival dashboard and the booth's page. Only a " +
 			"completed sign-up takes one (409), and an upload replaces the one before. It is kept a day from its " +
-			"upload, then deleted.",
+			"upload, then deleted. At a booth with a Discord webhook it is posted there too, as post-gpose-photo " +
+			"does; a post that fails leaves the gpose saved and photoPosted false.",
 		Tags: gposeTags, Security: secured, Middlewares: page, MaxBodyBytes: gpose.MaxPhotoBytes + multipartOverhead,
 		Errors: slices.Concat(notFound, []int{
 			http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity,
 		}),
 	}, h.uploadGposePhoto)
+	huma.Register(api, huma.Operation{
+		OperationID: "post-gpose-photo", Method: http.MethodPost, Path: "/gpose-booths/{id}/signups/{signupId}/photo/post",
+		Summary: "Post a sign-up's gpose to the booth's Discord webhook",
+		Description: "An upload posts it by itself when the booth has a webhook; this posts it when that failed, or " +
+			"again. A gpose over Discord's 10 MB goes as a JPEG copy, scaled down when it must be. A sign-up with " +
+			"no gpose is a 409, and a booth with no webhook a 500.",
+		Tags: gposeTags, Security: secured, Middlewares: page,
+		Errors: slices.Concat(notFound, []int{http.StatusConflict}, discordErrors),
+	}, h.postGposePhotoAgain)
 	huma.Register(api, huma.Operation{
 		OperationID: "delete-gpose-photo", Method: http.MethodDelete, Path: "/gpose-booths/{id}/signups/{signupId}/photo",
 		Summary: "Delete a sign-up's gpose", Description: "Before its day is over, for one uploaded in error.",
@@ -603,7 +647,8 @@ func plural(n int64, one, many string) string {
 
 func toGposeBooth(r *db.GetGposeBoothRow) GposeBooth {
 	return GposeBooth{
-		ID: r.ID, Title: r.Title, Description: r.Description, Mode: r.Mode, MaxSignups: r.MaxSignups,
+		ID: r.ID, Title: r.Title, Description: r.Description, GposerName: r.GposerName, GposerAway: r.GposerAway != 0,
+		TurnDetails: r.TurnDetails, WebhookURL: r.WebhookUrl, Mode: r.Mode, MaxSignups: r.MaxSignups,
 		MaxWaitlist: r.MaxWaitlist, PerPerson: r.PerPerson, SlotStep: r.SlotStep, AvailableFrom: r.AvailableFrom,
 		AvailableTo: r.AvailableTo, Status: r.Status, FestivalMapID: intPtr(r.FestivalMapID),
 		FestivalMapName: r.FestivalMapName, OccupantID: intPtr(r.OccupantID), StallName: r.StallName,
@@ -677,10 +722,10 @@ func (h handlers) getGposeBooth(ctx context.Context, in *gposeBoothIDInput) (*gp
 
 // gposeBoothSave is a booth checked and put as it is stored.
 type gposeBoothSave struct {
-	booth                 gpose.Booth
-	title, description    string
-	from, to              *string
-	festivalMapID, occupy sql.NullInt64
+	booth                           gpose.Booth
+	title, description, turnDetails string
+	from, to                        *string
+	festivalMapID, occupy           sql.NullInt64
 }
 
 // gposeBoothColumns checks a booth the schema can't: its rules, that the types it
@@ -688,11 +733,11 @@ type gposeBoothSave struct {
 func (h handlers) gposeBoothColumns(ctx context.Context, in GposeBoothInput) (gposeBoothSave, error) {
 	s := gposeBoothSave{
 		booth: gpose.Booth{
-			Mode: in.Mode, MaxSignups: in.MaxSignups, MaxWaitlist: in.MaxWaitlist, PerPerson: in.PerPerson,
+			GposerName: in.GposerName, WebhookURL: in.WebhookURL, Mode: in.Mode, MaxSignups: in.MaxSignups, MaxWaitlist: in.MaxWaitlist, PerPerson: in.PerPerson,
 			SlotStep: in.SlotStep, Types: make([]gpose.BoothType, 0, len(in.Types)),
 			Windows: make([]gpose.Window, 0, len(in.Windows)), Examples: slices.Clone(in.Examples),
 		},
-		title: strings.TrimSpace(in.Title), description: in.Description,
+		title: strings.TrimSpace(in.Title), description: in.Description, turnDetails: strings.TrimSpace(in.TurnDetails),
 		festivalMapID: nullInt(in.FestivalMapID), occupy: nullInt(in.OccupantID),
 	}
 	for _, t := range in.Types {
@@ -770,6 +815,7 @@ func (h handlers) createGposeBooth(ctx context.Context, in *gposeBoothCreateInpu
 			Title: s.title, Description: s.description, Mode: s.booth.Mode, MaxSignups: s.booth.MaxSignups,
 			MaxWaitlist: s.booth.MaxWaitlist, PerPerson: s.booth.PerPerson, SlotStep: s.booth.SlotStep,
 			AvailableFrom: s.from, AvailableTo: s.to, FestivalMapID: s.festivalMapID, OccupantID: s.occupy,
+			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails, WebhookUrl: s.booth.WebhookURL,
 		})
 		if err != nil {
 			return err
@@ -812,7 +858,8 @@ func (h handlers) updateGposeBooth(ctx context.Context, in *gposeBoothSaveInput)
 		if _, err := q.UpdateGposeBooth(ctx, db.UpdateGposeBoothParams{
 			Title: s.title, Description: s.description, Mode: s.booth.Mode, MaxSignups: s.booth.MaxSignups,
 			MaxWaitlist: s.booth.MaxWaitlist, PerPerson: s.booth.PerPerson, SlotStep: s.booth.SlotStep,
-			AvailableFrom: s.from, AvailableTo: s.to, FestivalMapID: s.festivalMapID, OccupantID: s.occupy, ID: in.ID,
+			AvailableFrom: s.from, AvailableTo: s.to, FestivalMapID: s.festivalMapID, OccupantID: s.occupy,
+			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails, WebhookUrl: s.booth.WebhookURL, ID: in.ID,
 		}); err != nil {
 			return err
 		}
@@ -843,6 +890,47 @@ func (h handlers) setGposeBoothStatus(ctx context.Context, id int64, status stri
 	}
 	return &gposeBoothOutput{Body: b.GposeBooth}, nil
 }
+
+func (h handlers) changeGposeBooth(ctx context.Context, in *gposeBoothChangeInput) (*gposeBoothOutput, error) {
+	ctx = context.WithoutCancel(ctx)
+	if away := in.Body.GposerAway; away != nil {
+		n, err := h.write().SetGposeGposerAway(ctx, db.SetGposeGposerAwayParams{GposerAway: boolInt(*away), ID: in.ID})
+		if err != nil {
+			return nil, h.fail("mark a gposer away", err)
+		}
+		if n == 0 {
+			return nil, noSuchGposeBooth()
+		}
+	}
+	b, err := h.loadGposeBooth(ctx, h.read(), in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if in.Body.GposerAway != nil {
+		h.Logger.Info("gposer away changed", "boothId", b.ID, "away", b.GposerAway, "by", reviewer(ctx))
+		if b.FestivalMapID != nil {
+			h.publish(&GposeGposerEvent{Payload: GposeGposerPayload{BoothID: b.ID, Away: b.GposerAway}},
+				live.Audience{Topics: []string{festivalTopic(*b.FestivalMapID)}})
+		}
+	}
+	return &gposeBoothOutput{Body: b.GposeBooth}, nil
+}
+
+// GposeGposerPayload is whether a booth's gposer is away.
+type GposeGposerPayload struct {
+	BoothID int64 `json:"boothId" doc:"The booth's id."`
+	Away    bool  `json:"away" doc:"Whether the gposer is away for now, so the gposes are on hold until they're back."`
+}
+
+// GposeGposerEvent says staff marked a booth's gposer away, or back. The festival's
+// dashboard takes it in place: it changes only the notice the booth shows.
+type GposeGposerEvent struct {
+	live.Envelope
+	Payload GposeGposerPayload `json:"payload" doc:"The booth and whether its gposer is away."`
+}
+
+// Name is the event's type.
+func (GposeGposerEvent) Name() string { return "gpose_gposer" }
 
 func (h handlers) closeGposeBooth(ctx context.Context, in *gposeBoothIDInput) (*gposeBoothOutput, error) {
 	return h.setGposeBoothStatus(ctx, in.ID, gpose.BoothClosed)
@@ -977,10 +1065,11 @@ func toGposeSignup(s *db.GposeSignup, position int64, site string, now time.Time
 	out := GposeSignup{
 		ID: s.ID, BoothID: s.BoothID, TypeID: intPtr(s.TypeID), TypeName: s.TypeName, Price: s.Price, Minutes: s.Minutes,
 		CharacterName: s.CharacterName, World: s.World, Waitlisted: boolOf(s.Waitlisted), Position: position,
-		SlotStart: s.SlotStart, SlotEnd: s.SlotEnd, Status: s.Status, Paid: boolOf(s.Paid), CalledAt: s.CalledAt,
-		CreatedAt: s.CreatedAt, AssignableStarts: []string{},
+		SlotStart: s.SlotStart, SlotEnd: s.SlotEnd, Status: s.Status, PlaceKept: boolOf(s.PlaceKept), Paid: boolOf(s.Paid),
+		CalledAt: s.CalledAt, CreatedAt: s.CreatedAt, AssignableStarts: []string{},
 	}
 	out.PhotoURL, out.PhotoExpiresAt = gposePhotoView(site, s, now)
+	out.PhotoPosted = out.PhotoURL != "" && boolOf(s.PhotoPosted)
 	return out
 }
 
@@ -1124,8 +1213,12 @@ func (h handlers) changeGposeSignup(ctx context.Context, in *gposeSignupChangeIn
 				return err
 			}
 		}
-		if body.Status != nil && *body.Status != s.Status {
-			if err := changeStatus(ctx, q, b.GposeBooth, s, *body.Status); err != nil {
+		status, free := s.Status, body.FreePlace != nil && *body.FreePlace
+		if body.Status != nil {
+			status = *body.Status
+		}
+		if status != s.Status || (free && s.PlaceKept != 0) {
+			if err := changeStatus(ctx, q, b.GposeBooth, s, status, free); err != nil {
 				return err
 			}
 		}
@@ -1170,9 +1263,10 @@ func bookSlot(ctx context.Context, q *db.Queries, b GposeBooth, s *db.GposeSignu
 }
 
 // changeStatus moves a sign-up to status. One taking a place or slot back (a mistake
-// undone) needs its slot still free; one giving its place up at a basic booth hands it
-// to the waitlist.
-func changeStatus(ctx context.Context, q *db.Queries, b GposeBooth, s *db.GposeSignup, status string) error {
+// undone) needs its slot still free. One giving its place up at a basic booth keeps it
+// used up unless free is set, which hands it to the waitlist; free on its own (status
+// unchanged) frees a place kept before.
+func changeStatus(ctx context.Context, q *db.Queries, b GposeBooth, s *db.GposeSignup, status string, free bool) error {
 	if !gpose.ValidStatus(status) {
 		return fieldProblem("body.status", status, "That isn't a sign-up status.")
 	}
@@ -1191,10 +1285,13 @@ func changeStatus(ctx context.Context, q *db.Queries, b GposeBooth, s *db.GposeS
 			}
 		}
 	}
-	if _, err := q.SetGposeSignupStatus(ctx, db.SetGposeSignupStatusParams{Status: status, ID: s.ID}); err != nil {
+	kept := gpose.PlaceKept(b.Mode, s.Waitlisted != 0, s.Status, status, s.PlaceKept != 0, free)
+	if _, err := q.SetGposeSignupStatus(ctx, db.SetGposeSignupStatusParams{
+		Status: status, PlaceKept: boolInt(kept), ID: s.ID,
+	}); err != nil {
 		return err
 	}
-	if wasHeld && !nowHeld && s.Waitlisted == 0 {
+	if s.Waitlisted == 0 && (wasHeld || s.PlaceKept != 0) && !nowHeld && !kept {
 		return promoteWaitlist(ctx, q, b)
 	}
 	return nil
@@ -1241,7 +1338,7 @@ func (h handlers) deleteGposeSignup(ctx context.Context, in *gposeSignupIDInput)
 			return err
 		}
 		photo = s.PhotoToken
-		if gpose.Holds(s.Status) && s.Waitlisted == 0 {
+		if (gpose.Holds(s.Status) || s.PlaceKept != 0) && s.Waitlisted == 0 {
 			return promoteWaitlist(ctx, q, b.GposeBooth)
 		}
 		return nil
@@ -1281,7 +1378,8 @@ func (h handlers) uploadGposePhoto(ctx context.Context, in *gposePhotoUploadInpu
 	defer func() { _ = form.Image.Close() }() // read in full below; nothing to report on close
 
 	q := h.read()
-	if _, err := h.loadGposeBooth(ctx, q, in.ID); err != nil {
+	b, err := h.loadGposeBooth(ctx, q, in.ID)
+	if err != nil {
 		return nil, err
 	}
 	s, err := loadGposeSignup(ctx, q, in.ID, in.SignupID)
@@ -1348,6 +1446,92 @@ func (h handlers) uploadGposePhoto(ctx context.Context, in *gposePhotoUploadInpu
 	}
 	h.Logger.Info("gpose photo uploaded", "boothId", in.ID, "signupId", in.SignupID, "replaced", replaced != "",
 		"bytes", len(checked.Data), "by", by)
+	if b.WebhookURL != "" {
+		err := h.postGposePhoto(ctx, b.GposeBooth, s, token, checked.Data, checked.Type)
+		if err != nil && !errors.Is(err, errGposeNotRecorded) {
+			// Saved, and the visitor has it: staff see it isn't posted, and post it from
+			// the booth's page.
+			h.Logger.Warn("gpose photo not posted", "boothId", in.ID, "signupId", in.SignupID, "error", err)
+		}
+	}
+	return h.staffSignup(ctx, in.ID, in.SignupID)
+}
+
+// errGposeNotRecorded means a gpose went out to Discord but wasn't recorded as posted.
+var errGposeNotRecorded = errors.New("gpose posted but not recorded")
+
+// gposePost is a gpose as it goes to Discord: within Discord's size limit, named after
+// the character, under the booth's title with whose it is and who took it.
+func gposePost(b GposeBooth, s *db.GposeSignup, data []byte, typ string) (discord.Payload, discord.File, error) {
+	data, typ, err := uploads.FitJPEG(data, typ, discord.MaxFileBytes)
+	if err != nil {
+		return discord.Payload{}, discord.File{}, err
+	}
+	file := discord.File{Name: gpose.PhotoName(s.CharacterName, typ), ContentType: typ, Data: data}
+	embed := discord.NewEmbed().Title(b.Title).
+		Description("Gpose of **" + model.ParticipantLabel(s.CharacterName, s.World) + "**, taken by " + b.GposerName).
+		Build()
+	// Set directly: the builder takes web URLs only, and this names the upload.
+	embed.Image = &discord.EmbedImage{URL: "attachment://" + file.Name}
+	return discord.Payload{Embeds: []discord.Embed{embed}}, file, nil
+}
+
+// postGposePhoto posts a sign-up's gpose to its booth's webhook, through the shared
+// sender so the dry-run and override valves apply, and records it as posted while it
+// is still the gpose token names. ctx must outlive the client: once Discord has the
+// gpose, the record follows.
+func (h handlers) postGposePhoto(ctx context.Context, b GposeBooth, s *db.GposeSignup, token string, data []byte, typ string) error {
+	payload, file, err := gposePost(b, s, data, typ)
+	if err != nil {
+		return fmt.Errorf("fit a gpose for Discord: %w", err)
+	}
+	target := discord.Target{Kind: "gpose_photo", Name: model.ParticipantLabel(s.CharacterName, s.World)}
+	if err := h.Discord.PostFile(ctx, target, b.WebhookURL, payload, file); err != nil {
+		return err
+	}
+	if _, err := h.write().MarkGposePhotoPosted(ctx, db.MarkGposePhotoPostedParams{ID: s.ID, PhotoToken: token}); err != nil {
+		h.Logger.Error("record a gpose as posted", "signupId", s.ID, "error", err)
+		return errGposeNotRecorded
+	}
+	return nil
+}
+
+func (h handlers) postGposePhotoAgain(ctx context.Context, in *gposeSignupIDInput) (*gposeSignupOutput, error) {
+	q := h.read()
+	b, err := h.loadGposeBooth(ctx, q, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	s, err := loadGposeSignup(ctx, q, in.ID, in.SignupID)
+	if err != nil {
+		return nil, h.problemOr(err, "read a gpose sign-up")
+	}
+	none := huma.Error409Conflict("This sign-up has no gpose to post. Upload one first.")
+	if url, _ := gposePhotoView("", s, time.Now()); url == "" {
+		return nil, none
+	}
+	if b.WebhookURL == "" {
+		return nil, noWebhook("this booth")
+	}
+	f, _, err := h.GposePhotos.Open(s.PhotoToken)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, none
+	}
+	if err != nil {
+		return nil, h.fail("open a gpose", err)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, gpose.MaxPhotoBytes+1))
+	_ = f.Close() // read only
+	if err != nil {
+		return nil, h.fail("read a gpose", err)
+	}
+	ctx = context.WithoutCancel(ctx)
+	switch err := h.postGposePhoto(ctx, b.GposeBooth, s, s.PhotoToken, data, s.PhotoType); {
+	case errors.Is(err, errGposeNotRecorded):
+		return nil, huma.Error500InternalServerError("The gpose was posted, but recording it failed. Don't post it again.")
+	case err != nil:
+		return nil, h.discordProblem(err, "post a gpose")
+	}
 	return h.staffSignup(ctx, in.ID, in.SignupID)
 }
 
@@ -1424,7 +1608,8 @@ func (h handlers) getGposePhoto(ctx context.Context, in *gposePhotoInput) (*gpos
 func (h handlers) publicGposeBooth(ctx context.Context, q *db.Queries, b gposeBooth, withStarts bool, now time.Time) (PublicGposeBooth, error) {
 	out := PublicGposeBooth{
 		ID: b.ID, AvailableFrom: b.AvailableFrom, AvailableTo: b.AvailableTo, TakingSignups: b.taking(now),
-		Title: b.Title, Description: b.Description, Mode: b.Mode, PerPerson: b.PerPerson,
+		Title: b.Title, Description: b.Description, GposerName: b.GposerName, GposerAway: b.GposerAway,
+		TurnDetails: b.TurnDetails, Mode: b.Mode, PerPerson: b.PerPerson,
 		MaxSignups: b.MaxSignups, MaxWaitlist: b.MaxWaitlist, WaitlistLeft: max(0, b.MaxWaitlist-b.WaitlistCount),
 		Types: make([]PublicGposeType, 0, len(b.Types)), Windows: b.Windows, FestivalName: b.FestivalMapName,
 		StallName: b.StallName, Examples: b.Examples,

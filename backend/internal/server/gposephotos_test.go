@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"os"
@@ -276,5 +277,140 @@ func TestGposePhotoOnTheDashboard(t *testing.T) {
 	other := env.dashboard(t, f.mapID, map[string]any{"characterName": "Bo Lantern", "world": "Gilgamesh"})
 	if booths := other["gposeBooths"].([]any); len(booths) != 0 {
 		t.Errorf("another visitor's dashboard %v", booths)
+	}
+}
+
+// A booth's Discord webhook is staff's alone: saved and read with the booth, refused
+// when it isn't a Discord webhook, and never in a public answer.
+func TestGposeBoothWebhook(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	types := []map[string]any{{"typeId": env.createGposeType(t, "Solo"), "price": 0}}
+	id := env.createGposeBooth(t, map[string]any{"webhookUrl": "  " + testWebhook + " ", "types": types})
+
+	var b map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(id, "")), http.StatusOK, &b)
+	if b["webhookUrl"] != testWebhook {
+		t.Errorf("webhookUrl %v, want the webhook trimmed", b["webhookUrl"])
+	}
+	resp := env.get(t, gposeBoothPath(id, "/public"))
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || strings.Contains(string(body), "webhook") {
+		t.Errorf("the public booth (%d) names the webhook: %s", resp.StatusCode, body)
+	}
+
+	for _, bad := range []string{"https://example.com/hook", "http://discord.com/api/webhooks/1/x"} {
+		got := problemLocations(t, env.putJSON(t, gposeBoothPath(id, ""), gposeBoothBody(map[string]any{"webhookUrl": bad, "types": types})))
+		if len(got) != 1 || got[0] != "body.webhookUrl" {
+			t.Errorf("webhook %q: errors at %v, want body.webhookUrl", bad, got)
+		}
+	}
+
+	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), gposeBoothBody(map[string]any{"types": types})), http.StatusOK, &b)
+	if b["webhookUrl"] != "" {
+		t.Errorf("a save without the webhook kept %v", b["webhookUrl"])
+	}
+}
+
+// gposeAtHookedBooth makes a booth with a webhook and a completed sign-up at it.
+func gposeAtHookedBooth(t *testing.T, env *testEnv, webhook string) (int, map[string]any) {
+	t.Helper()
+	solo := env.createGposeType(t, "Solo")
+	id := env.createGposeBooth(t, map[string]any{
+		"webhookUrl": webhook, "gposerName": "Mira", "types": []map[string]any{{"typeId": solo, "price": 0}},
+	})
+	decodeInto(t, env.gposeSignUp(t, id, gposeSignUpBody("Aya Lantern", "Gilgamesh", solo, nil)), http.StatusCreated, nil)
+	s := env.gposeSignups(t, id)["Aya Lantern"]
+	decodeInto(t, env.patchJSON(t, signupPath(id, s, ""), map[string]any{"status": "completed"}), http.StatusOK, nil)
+	return id, s
+}
+
+// An upload at a booth with a webhook posts the gpose there once, as the file staff
+// sent, and the sign-up says it was posted; a replacement is posted afresh.
+func TestGposePhotoPostsToTheBoothsWebhook(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id, s := gposeAtHookedBooth(t, env, testWebhook)
+	hook := &approvalHook{}
+	env.srv.SetWebhookPolicy(hook.serve(t, http.StatusOK, nil).URL, false)
+
+	var up map[string]any
+	decodeInto(t, env.uploadGposePhoto(t, id, s, realPNG(t, 40, 30)), http.StatusOK, &up)
+	if up["photoPosted"] != true {
+		t.Errorf("photoPosted %v after a post that worked", up["photoPosted"])
+	}
+	if len(hook.posts) != 1 {
+		t.Fatalf("discord got %d posts, want 1", len(hook.posts))
+	}
+	for _, want := range []string{"Lantern Gpose", "Gpose of **Aya Lantern @ Gilgamesh**, taken by Mira", "attachment://gpose-Aya-Lantern.png"} {
+		if !strings.Contains(hook.posts[0], want) {
+			t.Errorf("the post %s lacks %q", hook.posts[0], want)
+		}
+	}
+	stored, err := os.ReadFile(env.gposePhotoFile(up["photoUrl"].(string)))
+	if err != nil || len(hook.files) != 1 || !bytes.Equal(hook.files[0], stored) {
+		t.Errorf("discord got %d file(s), want the stored gpose once (read: %v)", len(hook.files), err)
+	}
+	if got := env.gposeSignups(t, id)["Aya Lantern"]["photoPosted"]; got != true {
+		t.Errorf("the staff list's photoPosted %v", got)
+	}
+
+	// The visitor isn't told: posting is staff's business.
+	var mine struct {
+		Signups []map[string]any `json:"signups"`
+	}
+	decodeInto(t, env.postJSON(t, gposeBoothPath(id, "/lookup"), map[string]any{"characterName": "Aya Lantern", "world": "Gilgamesh"}), http.StatusOK, &mine)
+	if _, ok := mine.Signups[0]["photoPosted"]; ok {
+		t.Error("the visitor's sign-up says whether it was posted")
+	}
+
+	// A replacement is a new gpose, posted again.
+	decodeInto(t, env.uploadGposePhoto(t, id, s, realPNG(t, 20, 20)), http.StatusOK, &up)
+	if up["photoPosted"] != true || len(hook.posts) != 2 {
+		t.Errorf("the replacement: photoPosted %v, %d posts", up["photoPosted"], len(hook.posts))
+	}
+}
+
+// A post Discord refuses leaves the gpose saved and unposted, and staff post it again;
+// a booth without a webhook, or a sign-up without a gpose, can't be posted.
+func TestGposePhotoPostFailsAndIsPostedAgain(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id, s := gposeAtHookedBooth(t, env, testWebhook)
+	again := signupPath(id, s, "/photo/post")
+	if got := status(env.postJSON(t, again, nil)); got != http.StatusConflict {
+		t.Errorf("posting no gpose: %d, want 409", got)
+	}
+
+	failing := &approvalHook{}
+	env.srv.SetWebhookPolicy(failing.serve(t, http.StatusBadRequest, nil).URL, false)
+	var up map[string]any
+	decodeInto(t, env.uploadGposePhoto(t, id, s, realPNG(t, 40, 30)), http.StatusOK, &up)
+	if up["photoPosted"] != false || up["photoUrl"] == "" || len(failing.posts) != 1 {
+		t.Fatalf("after a refused post: photoPosted %v, photoUrl %v, %d posts", up["photoPosted"], up["photoUrl"], len(failing.posts))
+	}
+	if got := status(env.postJSON(t, again, nil)); got != http.StatusInternalServerError {
+		t.Errorf("posting again while Discord refuses: %d, want 500", got)
+	}
+
+	hook := &approvalHook{}
+	env.srv.SetWebhookPolicy(hook.serve(t, http.StatusOK, nil).URL, false)
+	var posted map[string]any
+	decodeInto(t, env.postJSON(t, again, nil), http.StatusOK, &posted)
+	if posted["photoPosted"] != true || len(hook.posts) != 1 || posted["photoUrl"] != up["photoUrl"] {
+		t.Errorf("posted again: photoPosted %v, %d posts, photoUrl %v", posted["photoPosted"], len(hook.posts), posted["photoUrl"])
+	}
+
+	// Without a webhook it can't be posted, and an upload posts nothing.
+	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), gposeBoothBody(map[string]any{
+		"types": []map[string]any{{"typeId": num(s["typeId"]), "price": 0}},
+	})), http.StatusOK, nil)
+	if got := status(env.postJSON(t, again, nil)); got != http.StatusInternalServerError {
+		t.Errorf("posting at a booth with no webhook: %d, want 500", got)
+	}
+	decodeInto(t, env.uploadGposePhoto(t, id, s, realPNG(t, 20, 20)), http.StatusOK, &up)
+	if up["photoPosted"] != false || len(hook.posts) != 1 {
+		t.Errorf("an upload with no webhook: photoPosted %v, %d posts", up["photoPosted"], len(hook.posts))
 	}
 }

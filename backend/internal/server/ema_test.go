@@ -824,6 +824,85 @@ func TestEma_DashboardShowsTheBoardWithoutWebhooks(t *testing.T) {
 	}
 }
 
+// An open board of a published festival has its own public page: the list, the board
+// and a visitor's look at their own plaques, none of them carrying a webhook. A closed
+// board, or one whose festival isn't published, is not found.
+func TestEma_PublicBoardPages(t *testing.T) {
+	f := newEmaFestival(t)
+	f.requestPlaque(t, "Aria Ashwood", "A koi").Body.Close()
+	pub := newClient(t, f.env)
+
+	var list struct {
+		Boards []map[string]any `json:"boards"`
+	}
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodGet, "/api/v1/ema-boards/public", nil), http.StatusOK, &list)
+	if len(list.Boards) != 1 || num(list.Boards[0]["id"]) != f.boardID {
+		t.Fatalf("public boards %v", list.Boards)
+	}
+	b := list.Boards[0]
+	if num(b["festivalMapId"]) != f.mapID || b["festivalName"] != "Obon Matsuri 2026" ||
+		b["festivalPath"] != fmt.Sprint(f.mapID) || len(b["plaques"].([]any)) != 0 {
+		t.Errorf("public board %v", b)
+	}
+
+	var board map[string]any
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodGet, boardPath(f.boardID, "/public"), nil), http.StatusOK, &board)
+	if int(board["currentWindowId"].(float64)) != f.windowID || board["hasPlaqueThisWindow"] != false {
+		t.Errorf("anonymous board %v", board)
+	}
+
+	var mine map[string]any
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodPost, boardPath(f.boardID, "/lookup"),
+		map[string]any{"characterName": "aria ashwood", "world": "GILGAMESH"}), http.StatusOK, &mine)
+	if mine["hasPlaqueThisWindow"] != true || len(mine["plaques"].([]any)) != 1 {
+		t.Errorf("Aria's own look %v", mine)
+	}
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodPost, boardPath(f.boardID, "/lookup"),
+		map[string]any{"characterName": "Aria", "world": "Gilgamesh"}), http.StatusOK, &mine)
+	if len(mine["plaques"].([]any)) != 0 {
+		t.Errorf("part of a name found %v", mine["plaques"])
+	}
+	if got := status(reqAs(t, pub, f.env, http.MethodPost, boardPath(f.boardID, "/lookup"),
+		map[string]any{"characterName": "", "world": "Gilgamesh"})); got != http.StatusUnprocessableEntity {
+		t.Errorf("a lookup without a name: %d, want 422", got)
+	}
+	for _, path := range []string{"/api/v1/ema-boards/public", boardPath(f.boardID, "/public")} {
+		if containsString(decodeBody(t, reqAs(t, pub, f.env, http.MethodGet, path, nil)), testWebhook) {
+			t.Errorf("%s carries a day's webhook URL", path)
+		}
+	}
+
+	// A board whose festival isn't published is nowhere public.
+	draft := f.env.createMap(t, "Tanabata 2026")
+	var other map[string]any
+	decodeInto(t, f.env.postJSON(t, "/api/v1/ema-boards", emaBoardBody(draft, []map[string]any{day(nil)}, nil)),
+		http.StatusCreated, &other)
+	if got := status(reqAs(t, pub, f.env, http.MethodGet, boardPath(num(other["id"]), "/public"), nil)); got != http.StatusNotFound {
+		t.Errorf("a board of an unpublished festival: %d, want 404", got)
+	}
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodGet, "/api/v1/ema-boards/public", nil), http.StatusOK, &list)
+	if len(list.Boards) != 1 {
+		t.Errorf("public boards with a draft festival's %v", list.Boards)
+	}
+
+	// A closed board is gone from all three.
+	f.env.postJSON(t, boardPath(f.boardID, "/close"), nil).Body.Close()
+	if got := status(reqAs(t, pub, f.env, http.MethodGet, boardPath(f.boardID, "/public"), nil)); got != http.StatusNotFound {
+		t.Errorf("a closed board: %d, want 404", got)
+	}
+	if got := status(reqAs(t, pub, f.env, http.MethodPost, boardPath(f.boardID, "/lookup"),
+		map[string]any{"characterName": "Aria Ashwood", "world": "Gilgamesh"})); got != http.StatusNotFound {
+		t.Errorf("a closed board's lookup: %d, want 404", got)
+	}
+	decodeInto(t, reqAs(t, pub, f.env, http.MethodGet, "/api/v1/ema-boards/public", nil), http.StatusOK, &list)
+	if len(list.Boards) != 0 {
+		t.Errorf("public boards after closing %v", list.Boards)
+	}
+	if got := status(reqAs(t, pub, f.env, http.MethodGet, boardPath(9999, "/public"), nil)); got != http.StatusNotFound {
+		t.Errorf("a board that isn't there: %d, want 404", got)
+	}
+}
+
 // A board may be pinned to a stall of its festival, as a raffle may: the stall's panel
 // on the public map then shows it while it is open. A stall that isn't on the festival
 // is dropped, and removing the stall from the plan unpins the board and keeps it.

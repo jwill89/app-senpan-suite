@@ -16,6 +16,7 @@ import {
   GPOSE_SLOT_MESSAGE,
   GPOSE_SLOT_STARTED_MESSAGE,
   gposeAlertsDue,
+  gposeTurnsDue,
   useGposeAlerts,
   type GposeAlertSource,
 } from '@/composables/useGposeAlerts'
@@ -80,6 +81,38 @@ describe('gposeAlertsDue', () => {
       signup({ id: 2, waitlisted: true }),
     ])
     expect(gposeAlertsDue(src, START, true, new Set())).toEqual([])
+  })
+})
+
+describe('gposeTurnsDue', () => {
+  const withDetails = (signups: PublicGposeSignup[], turnDetails = 'Stand on the **X**.') => [
+    { boothTitle: 'Lantern Gpose', signups, turnDetails },
+  ]
+
+  it('shows the details from the alert on, past the slot, until staff mark the sign-up', () => {
+    const src = withDetails([signup()])
+    expect(gposeTurnsDue(src, START - 11 * 60_000, true)).toEqual([])
+    const due = [{ boothTitle: 'Lantern Gpose', details: 'Stand on the **X**.' }]
+    expect(gposeTurnsDue(src, START - 10 * 60_000, true)).toEqual(due)
+    // A slot that has ended stays due while the sign-up waits: staff haven't marked it.
+    expect(gposeTurnsDue(src, START + 60 * 60_000, true)).toEqual(due)
+    for (const status of ['completed', 'canceled', 'no_show'] as const) {
+      expect(gposeTurnsDue(withDetails([signup({ status })]), START, true)).toEqual([])
+    }
+  })
+
+  it('shows them for a call anywhere, and for a slot only where slots alert', () => {
+    const called = withDetails([
+      signup({ slotStart: null, slotEnd: null, calledAt: '2026-08-01T17:00:00Z' }),
+    ])
+    expect(gposeTurnsDue(called, START, false)).toHaveLength(1)
+    expect(gposeTurnsDue(withDetails([signup()]), START, false)).toEqual([])
+    expect(gposeTurnsDue(withDetails([signup({ waitlisted: true })]), START, true)).toEqual([])
+  })
+
+  it('shows nothing for a booth without details', () => {
+    expect(gposeTurnsDue(withDetails([signup()], '  '), START, true)).toEqual([])
+    expect(gposeTurnsDue(booth([signup()]), START, true)).toEqual([])
   })
 })
 

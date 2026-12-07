@@ -1,6 +1,7 @@
 -- Gpose booths, the site's list of gpose types, and the sign-ups. A price is whole gil;
 -- times are the stored UTC form. A sign-up holds its place or slot while it is waiting
--- or completed; a waitlisted one holds no slot.
+-- or completed; a waitlisted one holds no slot. At a basic booth, a no-show or a
+-- cancellation staff didn't free keeps its place used up (place_kept).
 
 -- name: ListGposeTypes :many
 SELECT t.id, t.name, t.created_at,
@@ -24,12 +25,13 @@ DELETE FROM gpose_types WHERE id = ?;
 
 -- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -42,12 +44,13 @@ ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -61,12 +64,13 @@ WHERE b.id = ?;
 -- name: ListFestivalGposeBooths :many
 -- The booths filed under a festival, open or closed, oldest first.
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -80,19 +84,25 @@ ORDER BY b.created_at ASC, b.id ASC;
 
 -- name: CreateGposeBooth :one
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          available_from, available_to, festival_map_id, occupant_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details,
+                          webhook_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateGposeBooth :execrows
--- Everything a booth's form edits; its status is not.
+-- Everything a booth's form edits; its status and whether its gposer is away are not.
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
-    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?
+    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?, gposer_name = ?, turn_details = ?,
+    webhook_url = ?
 WHERE id = ?;
 
 -- name: SetGposeBoothStatus :execrows
 UPDATE gpose_booths SET status = ? WHERE id = ?;
+
+-- name: SetGposeGposerAway :execrows
+-- Whether the booth's gposer is away for now, which its pages tell the visitors.
+UPDATE gpose_booths SET gposer_away = ? WHERE id = ?;
 
 -- name: DeleteGposeBooth :execrows
 -- Its types, open times, example gposes and sign-ups go with it (cascade).
@@ -144,20 +154,20 @@ UPDATE gpose_booths SET occupant_id = NULL WHERE occupant_id = ?;
 
 -- name: ListGposeSignups :many
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups WHERE booth_id = ? ORDER BY created_at, id;
 
 -- name: ListGposeSignupsFor :many
 -- A character's sign-ups at a booth, on the whole name and world, ignoring case.
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups
 WHERE booth_id = sqlc.arg(booth_id) AND LOWER(character_name) = LOWER(sqlc.arg(name)) AND LOWER(world) = LOWER(sqlc.arg(world))
 ORDER BY created_at, id;
 
 -- name: GetGposeSignup :one
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups WHERE id = ?;
 
 -- name: InsertGposeSignup :one
@@ -167,8 +177,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: CountGposeBooked :one
--- The sign-ups holding a place at a basic booth.
-SELECT COUNT(*) FROM gpose_signups WHERE booth_id = ? AND waitlisted = 0 AND status IN ('waiting', 'completed');
+-- The sign-ups holding a place at a basic booth, or keeping one used up.
+SELECT COUNT(*) FROM gpose_signups
+WHERE booth_id = ? AND waitlisted = 0 AND (status IN ('waiting', 'completed') OR place_kept = 1);
 
 -- name: CountGposeWaitlist :one
 SELECT COUNT(*) FROM gpose_signups WHERE booth_id = ? AND waitlisted = 1 AND status = 'waiting';
@@ -189,7 +200,8 @@ SELECT id FROM gpose_signups WHERE booth_id = ? AND waitlisted = 1 AND status = 
 ORDER BY created_at, id LIMIT 1;
 
 -- name: SetGposeSignupStatus :execrows
-UPDATE gpose_signups SET status = ? WHERE id = ?;
+-- Where a sign-up stands, and whether it keeps a basic booth's place it no longer holds.
+UPDATE gpose_signups SET status = ?, place_kept = ? WHERE id = ?;
 
 -- name: SetGposeSignupPaid :execrows
 UPDATE gpose_signups SET paid = ? WHERE id = ?;
@@ -209,15 +221,19 @@ UPDATE gpose_signups SET called_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE
 DELETE FROM gpose_signups WHERE id = ?;
 
 -- name: SetGposeSignupPhoto :execrows
--- Gives a completed sign-up its gpose, replacing one it had.
-UPDATE gpose_signups SET photo_token = ?, photo_type = ?, photo_expires_at = ?
+-- Gives a completed sign-up its gpose, replacing one it had, not yet posted to Discord.
+UPDATE gpose_signups SET photo_token = ?, photo_type = ?, photo_expires_at = ?, photo_posted = 0
 WHERE id = ? AND status = 'completed';
 
 -- name: ClearGposeSignupPhoto :execrows
 -- Takes a sign-up's gpose off it, when it is still the one named: a sweep that read
 -- it before staff replaced it leaves the new one alone.
-UPDATE gpose_signups SET photo_token = '', photo_type = '', photo_expires_at = NULL
+UPDATE gpose_signups SET photo_token = '', photo_type = '', photo_expires_at = NULL, photo_posted = 0
 WHERE id = ? AND photo_token = ? AND photo_token != '';
+
+-- name: MarkGposePhotoPosted :execrows
+-- Records a sign-up's gpose as posted to Discord, when it is still the one posted.
+UPDATE gpose_signups SET photo_posted = 1 WHERE id = ? AND photo_token = ? AND photo_token != '';
 
 -- name: GetGposePhoto :one
 -- A gpose by its token, with the character its download is named after.

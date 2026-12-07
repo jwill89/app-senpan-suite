@@ -81,7 +81,7 @@ function cancel(): void {
         </FormField>
       </FormRow>
 
-      <div class="flex-row items-start mb-10">
+      <div class="flex-row items-start">
         <FormField
           label="Cost (gil / half hour)"
           class="flex-auto min-w-200"

@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,7 +32,9 @@ import (
 // Ema plaques: a festival's board takes wishing plaques on its days. Staff set the
 // board up and review the plaques visitors design on the site, which are posted to
 // the day's Discord webhook when approved. The artist works the queue of plaques
-// visitors ask for, from the same board page. Visitors submit through the festival's address.
+// visitors ask for, from the same board page. Visitors see an open board of a published
+// festival on its own page and the festival's dashboard, and submit through the
+// festival's address.
 
 var emaTags = []string{"Ema"}
 
@@ -171,6 +174,9 @@ type PublicEmaPlaque struct {
 // FestivalEma is a festival's open plaque board as a visitor sees it.
 type FestivalEma struct {
 	ID                  int64             `json:"id" doc:"The board's id."`
+	FestivalMapID       int64             `json:"festivalMapId" doc:"The festival it belongs to, whose live events (stream-festival-events) say when the visitor's plaques are reviewed and when the artist goes away or comes back."`
+	FestivalName        string            `json:"festivalName" doc:"That festival's title."`
+	FestivalPath        string            `json:"festivalPath" doc:"That festival's shortcode or id: its dashboard's address, and the one a plaque or a request is sent to."`
 	Title               string            `json:"title" doc:"The board's title."`
 	TemplateImage       string            `json:"templateImage" doc:"The blank plaque."`
 	Instructions        string            `json:"instructions" doc:"How to make and post a plaque yourself (Markdown)."`
@@ -184,6 +190,17 @@ type FestivalEma struct {
 	CurrentWindowID     *int64            `json:"currentWindowId" nullable:"true" doc:"The day taking plaques now; null when none."`
 	HasPlaqueThisWindow bool              `json:"hasPlaqueThisWindow" doc:"Whether the visitor already has a plaque for the day open now: one a day."`
 	Plaques             []PublicEmaPlaque `json:"plaques" nullable:"false" doc:"The visitor's own plaques; empty when no name was sent."`
+}
+
+// PublicEmaBoardList is the plaque boards a visitor may see.
+type PublicEmaBoardList struct {
+	Boards []FestivalEma `json:"boards" nullable:"false" doc:"The open boards of published festivals, newest first, without anyone's plaques."`
+}
+
+// EmaLookupInput is who is asking after their own plaques.
+type EmaLookupInput struct {
+	CharacterName string `json:"characterName" maxLength:"60" doc:"Their character, the whole name they sent their plaques under (case doesn't matter)."`
+	World         string `json:"world" maxLength:"60" doc:"Their home world."`
 }
 
 // EmaRequestInput is a visitor's request for the artist to make a plaque.
@@ -252,6 +269,11 @@ type emaRequestSubmitInput struct {
 	Body     EmaRequestInput
 }
 
+type emaLookupRequest struct {
+	ID   int64 `path:"id" doc:"The board's id."`
+	Body EmaLookupInput
+}
+
 type emaBoardOutput struct{ Body EmaBoard }
 
 type emaBoardCreatedOutput struct {
@@ -272,6 +294,10 @@ type publicEmaPlaqueOutput struct {
 
 type googleFontsOutput struct{ Body GoogleFontList }
 
+type publicEmaBoardOutput struct{ Body FestivalEma }
+
+type publicEmaBoardListOutput struct{ Body PublicEmaBoardList }
+
 func (h handlers) registerEma(api huma.API) {
 	page := huma.Middlewares{h.permitted(api, permissions.FestivalEma)}
 	guarded := []int{http.StatusUnauthorized, http.StatusForbidden}
@@ -289,6 +315,28 @@ func (h handlers) registerEma(api huma.API) {
 		DefaultStatus: http.StatusCreated, Security: secured, Middlewares: page,
 		Errors: slices.Concat(guarded, []int{http.StatusConflict, http.StatusUnprocessableEntity}),
 	}, h.createEmaBoard)
+	huma.Register(api, huma.Operation{
+		OperationID: "list-public-ema-boards", Method: http.MethodGet, Path: "/ema-boards/public",
+		Summary:     "The plaque boards taking plaques",
+		Description: "The open boards of published festivals, each as any visitor sees it.",
+		Tags:        emaTags, Middlewares: huma.Middlewares{public},
+	}, h.listPublicEmaBoards)
+	huma.Register(api, huma.Operation{
+		OperationID: "get-public-ema-board", Method: http.MethodGet, Path: "/ema-boards/{id}/public",
+		Summary: "One open plaque board",
+		Description: "As any visitor sees it: what it offers, its days and the one taking plaques now, never their " +
+			"webhooks. A closed board, or one whose festival isn't published, is not found. Plaques and requests are " +
+			"sent through its festival (festivalPath).",
+		Tags: emaTags, Middlewares: huma.Middlewares{public}, Errors: []int{http.StatusNotFound},
+	}, h.getPublicEmaBoard)
+	huma.Register(api, huma.Operation{
+		OperationID: "look-up-ema-plaques", Method: http.MethodPost, Path: "/ema-boards/{id}/lookup",
+		Summary: "An open plaque board as one visitor sees it",
+		Description: "The board with the visitor's own plaques, on the whole name and world, ignoring case, and whether " +
+			"they already have one for the day open now. A POST so the name stays out of the access log. 150 reads " +
+			"from one address in ten minutes (429, with Retry-After). Not found as the public read is.",
+		Tags: emaTags, Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
+	}, h.lookUpEmaPlaques)
 	huma.Register(api, huma.Operation{
 		OperationID: "get-ema-board", Method: http.MethodGet, Path: "/ema-boards/{id}",
 		Summary: "One plaque board with its days", Tags: emaTags, Security: secured, Middlewares: page, Errors: notFound,
@@ -1276,19 +1324,21 @@ func (h handlers) requestEmaPlaque(ctx context.Context, in *emaRequestSubmitInpu
 	return &publicEmaPlaqueOutput{Status: http.StatusCreated, Body: toPublicEmaPlaque(p)}, nil
 }
 
-// buildFestivalEma builds a festival's open plaque board for a visitor: what it offers,
-// its days (never their webhooks), the one taking plaques now, and the visitor's own
-// plaques when a name is known. It is nil when the festival has no open board.
-func (h handlers) buildFestivalEma(ctx context.Context, q *db.Queries, mapID int64, name, world string, now time.Time) (*FestivalEma, error) {
+// buildFestivalEma builds a published festival's open plaque board for a visitor: what
+// it offers, its days (never their webhooks), the one taking plaques now, and the
+// visitor's own plaques when a name is known. It is nil when the festival has no open
+// board.
+func (h handlers) buildFestivalEma(ctx context.Context, q *db.Queries, m *db.GetFestivalMapRow, name, world string, now time.Time) (*FestivalEma, error) {
 	b, err := h.findEmaBoard(ctx, q, func() (*db.GetEmaBoardRow, error) {
-		r, err := q.GetEmaBoardForMap(ctx, mapID)
+		r, err := q.GetEmaBoardForMap(ctx, m.ID)
 		return (*db.GetEmaBoardRow)(r), err
 	})
 	if err != nil || b == nil || b.Status != "open" {
 		return nil, err
 	}
 	out := &FestivalEma{
-		ID: b.ID, Title: b.Title, TemplateImage: b.TemplateImage, Instructions: b.Instructions, DiscordLink: b.DiscordLink,
+		ID: b.ID, FestivalMapID: m.ID, FestivalName: m.Title, FestivalPath: mapPath(m.ID, m.Slug),
+		Title: b.Title, TemplateImage: b.TemplateImage, Instructions: b.Instructions, DiscordLink: b.DiscordLink,
 		AllowSelf: b.AllowSelf, AllowSite: b.AllowSite, AllowArtist: b.AllowArtist, ArtistName: b.ArtistName,
 		ArtistAway: b.ArtistAway, Windows: make([]PublicEmaWindow, 0, len(b.Windows)), Plaques: []PublicEmaPlaque{},
 	}
@@ -1327,6 +1377,90 @@ func (h handlers) buildFestivalEma(ctx context.Context, q *db.Queries, mapID int
 		}
 	}
 	return out, nil
+}
+
+// publicEmaBoard is an open board of a published festival as the visitor named sees it
+// (anyone, with no name), or the 404 for a board that isn't one, so guessing ids reveals
+// nothing.
+func (h handlers) publicEmaBoard(ctx context.Context, q *db.Queries, id int64, name, world string) (*FestivalEma, error) {
+	b, err := q.GetEmaBoard(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, noSuchEmaBoard()
+	}
+	if err != nil {
+		return nil, h.fail("read a plaque board", err)
+	}
+	if b.Status != "open" {
+		return nil, noSuchEmaBoard()
+	}
+	m, err := h.publishedMap(ctx, q, strconv.FormatInt(b.FestivalMapID, 10))
+	var problem huma.StatusError
+	if errors.As(err, &problem) && problem.GetStatus() == http.StatusNotFound {
+		return nil, noSuchEmaBoard()
+	}
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.buildFestivalEma(ctx, q, m, name, world, time.Now().UTC())
+	if err != nil {
+		return nil, h.fail("read a plaque board", err)
+	}
+	if out == nil {
+		return nil, noSuchEmaBoard()
+	}
+	return out, nil
+}
+
+func (h handlers) listPublicEmaBoards(ctx context.Context, _ *struct{}) (*publicEmaBoardListOutput, error) {
+	q := h.read()
+	rows, err := q.ListOpenEmaBoards(ctx)
+	if err != nil {
+		return nil, h.fail("list plaque boards", err)
+	}
+	now := time.Now().UTC()
+	out := PublicEmaBoardList{Boards: []FestivalEma{}}
+	for _, r := range rows {
+		if festival.NormalizeMapStatus(r.FestivalMapStatus) != festival.MapPublished {
+			continue
+		}
+		m := &db.GetFestivalMapRow{ID: r.FestivalMapID, Title: r.FestivalMapName, Slug: r.FestivalMapSlug}
+		b, err := h.buildFestivalEma(ctx, q, m, "", "", now)
+		if err != nil {
+			return nil, h.fail("read a plaque board", err)
+		}
+		if b != nil {
+			out.Boards = append(out.Boards, *b)
+		}
+	}
+	return &publicEmaBoardListOutput{Body: out}, nil
+}
+
+func (h handlers) getPublicEmaBoard(ctx context.Context, in *emaBoardIDInput) (*publicEmaBoardOutput, error) {
+	b, err := h.publicEmaBoard(ctx, h.read(), in.ID, "", "")
+	if err != nil {
+		return nil, err
+	}
+	return &publicEmaBoardOutput{Body: *b}, nil
+}
+
+func (h handlers) lookUpEmaPlaques(ctx context.Context, in *emaLookupRequest) (*publicEmaBoardOutput, error) {
+	ip := requestOf(ctx).IP
+	if wait := retryAfter(h.EmaLookupLimit, ip); wait > 0 {
+		h.Logger.Warn("ema lookup held back", "ip", ip)
+		return nil, tooMany(wait, "Too many requests. Please try again in a few minutes.")
+	}
+	if h.EmaLookupLimit != nil {
+		h.EmaLookupLimit.Fail(ip)
+	}
+	name, world, err := emaVisitor(in.Body.CharacterName, in.Body.World)
+	if err != nil {
+		return nil, err
+	}
+	b, err := h.publicEmaBoard(ctx, h.read(), in.ID, name, world)
+	if err != nil {
+		return nil, err
+	}
+	return &publicEmaBoardOutput{Body: *b}, nil
 }
 
 // -- Live ----------------------------------------------------------------------------

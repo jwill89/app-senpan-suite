@@ -13,6 +13,7 @@
  */
 import { computed, ref } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -249,6 +250,10 @@ function setStatus(status: FestivalMapStatus): void {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
+        <CopyLinkButton
+          :to="{ name: 'festival-dashboard', params: { id: store.mapPath(store.selectedMap) } }"
+          title="Copy the link to this festival's dashboard"
+        />
         <button
           v-if="store.selectedMap.status !== 'published'"
           type="button"
@@ -286,7 +291,7 @@ function setStatus(status: FestivalMapStatus): void {
         <div v-if="store.selectedMap.status === 'published'" class="mb-16">
           <p class="flex-toolbar">
             <button type="button" class="btn-neutral btn-sm" @click="copyText(publicUrl)">
-              <font-awesome-icon :icon="['fad', 'link']" /> Copy public link
+              <font-awesome-icon :icon="['fad', 'link']" /> Copy map link
             </button>
             <code class="text-xs text-muted">{{ publicUrl }}</code>
           </p>
@@ -387,6 +392,10 @@ function setStatus(status: FestivalMapStatus): void {
     <template v-else>
       <ManagerView title="Festival Maps" :icon="['fad', 'map-location-dot']">
         <template #actions>
+          <CopyLinkButton
+            :to="{ name: 'festival-maps' }"
+            title="Copy the link to the public festivals page"
+          />
           <button type="button" class="btn-confirm btn-sm" @click="openNew">
             <font-awesome-icon :icon="['fas', 'plus']" /> New Map
           </button>

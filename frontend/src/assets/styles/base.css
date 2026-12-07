@@ -121,6 +121,14 @@ textarea {
   line-height: 1.4;
 }
 
+/* A date and time box is never narrower than its date, time and picker button:
+   squeezed below that, the browser clips the time. A row that lays these out sizes
+   its columns to fit (`.event-time-row`), and a field in a FormRow that holds one
+   keeps it whole by wrapping instead (`.form-row`). */
+input[type='datetime-local'] {
+  min-width: max-content;
+}
+
 /* Placeholder text - an explicit, theme-aware color so it clears WCAG AA
    contrast (the browser default ~#757575 fails on --input-bg). --text-muted is
    the established "secondary text" token (~6:1 on the input fill) and stays a
@@ -183,6 +191,20 @@ h1,
   font-family: inherit;
   text-transform: none;
   letter-spacing: normal;
+}
+
+/* A list keeps its numbers and bullets inside the box. The reset at the top of
+   this file takes every element's padding away, which would hang the markers
+   past the left edge of the text around them. Panels with prose rules of their
+   own (`.game-details`) set their own indent. */
+.markdown-text :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+/* The same reset takes the space between blocks away, so a paragraph, the list
+   after it and the paragraph after that would read as one run of text. */
+.markdown-text > * + * {
+  margin-top: 0.5em;
 }
 
 /* -- Button system --

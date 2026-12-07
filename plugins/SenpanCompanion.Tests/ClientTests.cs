@@ -165,15 +165,18 @@ public class ClientTests
             Assert.Null(waiting.TypeId);
             Assert.Equal(new DateTimeOffset(2026, 8, 1, 17, 58, 0, TimeSpan.Zero), waiting.CalledAt);
             Assert.Equal(["2026-08-01T18:00:00Z", "2026-08-01T18:15:00Z"], waiting.AssignableStarts);
+            Assert.False(noShow.PlaceKept);
 
             await api.ChangeGposeSignupAsync(3, 9, new GposeSignupChange { Status = GposeSignupChangeStatus.No_show }, ct);
             await api.ChangeGposeSignupAsync(3, 9, new GposeSignupChange { SlotStart = new DateTimeOffset(2026, 8, 1, 18, 0, 0, TimeSpan.Zero) }, ct);
             await api.CallGposeSignupAsync(3, 9, ct);
+            await api.ChangeGposeSignupAsync(3, 9, new GposeSignupChange { Status = GposeSignupChangeStatus.Canceled, FreePlace = false }, ct);
 
             var sent = server.Requests.Skip(1).ToArray();
-            Assert.Equal(["PATCH", "PATCH", "POST"], sent.Select(s => s.Method));
+            Assert.Equal(["PATCH", "PATCH", "POST", "PATCH"], sent.Select(s => s.Method));
             Assert.Equal(new JObject { ["status"] = "no_show" }, JsonConvert.DeserializeObject<JObject>(sent[0].Body!, SenpanApi.Reading));
             Assert.Equal("2026-08-01T18:00:00+00:00", JsonConvert.DeserializeObject<JObject>(sent[1].Body!, SenpanApi.Reading)!.Value<string>("slotStart"));
+            Assert.Equal(new JObject { ["freePlace"] = false, ["status"] = "canceled" }, JsonConvert.DeserializeObject<JObject>(sent[3].Body!, SenpanApi.Reading));
         }
     }
 

@@ -18,6 +18,8 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import type { PublicGposeBooth, PublicGposeSignup } from '@/api/client'
 import { assetUrl } from '@/lib/assets'
@@ -60,7 +62,8 @@ const STATUS_BADGE: Record<string, string> = {
 }
 
 /** The heading each of the panel's sections takes, one below its title. */
-const sectionHeading = computed(() => `h${props.headingLevel + 1}`)
+const sectionLevel = computed<4 | 5>(() => (props.headingLevel === 3 ? 4 : 5))
+const sectionHeading = computed(() => `h${sectionLevel.value}`)
 const timeslot = computed(() => props.booth.mode === 'timeslot')
 const knownVisitor = computed(
   () => props.fixedVisitor && !!props.visitorName && !!props.visitorWorld,
@@ -162,6 +165,16 @@ async function submit(): Promise<void> {
     <p v-if="booth.stallName" class="text-sm text-muted m-0">
       <font-awesome-icon :icon="['fad', 'store']" /> {{ booth.stallName }}
     </p>
+    <p class="text-sm text-muted m-0">
+      <font-awesome-icon :icon="['fad', 'camera-retro']" /> Gposes by {{ booth.gposerName }}
+    </p>
+    <p v-if="booth.gposerAway && !closed" class="form-alert form-alert-info" role="status">
+      <font-awesome-icon :icon="['fas', 'moon']" class="form-alert-icon" />
+      <span>
+        Gposes are currently on hold while {{ booth.gposerName }} is temporarily busy with other
+        work. Thank you for your patience!
+      </span>
+    </p>
     <MarkdownText v-if="booth.description" class="game-details" :source="booth.description" />
 
     <ul class="gpose-booth-panel-types">
@@ -242,56 +255,55 @@ async function submit(): Promise<void> {
     </p>
     <p v-else-if="!open" class="text-sm text-muted m-0">This booth is full right now.</p>
     <form v-else class="festival-dash-form" @submit.prevent="submit">
-      <p v-if="knownVisitor" class="text-sm m-0">
-        Signing up as <strong>{{ visitorName }} @ {{ visitorWorld }}</strong>
-      </p>
-      <template v-else>
-        <input
-          v-model="name"
-          placeholder="Character name"
-          aria-label="Character name"
-          autocomplete="off"
-        />
-        <WorldPicker v-model="world" />
-      </template>
-      <label class="field">
-        <span class="field-label">Type of gpose</span>
-        <select v-model.number="typeId">
-          <option v-for="t in booth.types" :key="t.typeId" :value="t.typeId">
-            {{ typeLabel(t) }}
-          </option>
-        </select>
-      </label>
-      <template v-if="timeslot">
-        <label v-if="!joinWaitlist" class="field">
-          <span class="field-label">Time</span>
-          <select v-model="slotStart" :disabled="!starts.length">
-            <option v-if="!starts.length" value="">No times left for this type</option>
-            <option v-for="at in starts" :key="at" :value="at">{{ formatGposeTime(at) }}</option>
+      <FormSection title="Sign Up" :level="sectionLevel">
+        <p v-if="knownVisitor" class="text-sm m-0">
+          Signing up as <strong>{{ visitorName }} @ {{ visitorWorld }}</strong>
+        </p>
+        <template v-else>
+          <FormField label="Character Name">
+            <input v-model="name" autocomplete="off" />
+          </FormField>
+          <WorldPicker v-model="world" />
+        </template>
+        <label class="field">
+          <span class="field-label">Type of gpose</span>
+          <select v-model.number="typeId">
+            <option v-for="t in booth.types" :key="t.typeId" :value="t.typeId">
+              {{ typeLabel(t) }}
+            </option>
           </select>
         </label>
-        <label v-if="hasWaitlist" class="gpose-booth-panel-check">
-          <input v-model="joinWaitlist" type="checkbox" />
-          Join the waitlist instead, for a slot someone misses
-        </label>
-      </template>
-      <p v-else-if="booth.placesLeft === 0" class="text-sm m-0">
-        The places are taken: you'll join the waitlist.
-      </p>
-      <TurnstileWidget
-        v-if="turnstileSiteKey"
-        ref="turnstile"
-        :site-key="turnstileSiteKey"
-        @verified="turnstileToken = $event"
-        @expired="turnstileToken = ''"
-        @error="turnstileToken = ''"
-      />
-      <div class="form-actions">
-        <button type="submit" class="btn-confirm" :disabled="!ready || store.signingUp">
-          <LoadingSpinner v-if="store.signingUp" label="Signing up..." />
-          <template v-else>Sign up</template>
-        </button>
-      </div>
+        <template v-if="timeslot">
+          <label v-if="!joinWaitlist" class="field">
+            <span class="field-label">Time</span>
+            <select v-model="slotStart" :disabled="!starts.length">
+              <option v-if="!starts.length" value="">No times left for this type</option>
+              <option v-for="at in starts" :key="at" :value="at">{{ formatGposeTime(at) }}</option>
+            </select>
+          </label>
+          <label v-if="hasWaitlist" class="gpose-booth-panel-check">
+            <input v-model="joinWaitlist" type="checkbox" />
+            Join the waitlist instead, for a slot someone misses
+          </label>
+        </template>
+        <p v-else-if="booth.placesLeft === 0" class="text-sm m-0">
+          The places are taken: you'll join the waitlist.
+        </p>
+        <TurnstileWidget
+          v-if="turnstileSiteKey"
+          ref="turnstile"
+          :site-key="turnstileSiteKey"
+          @verified="turnstileToken = $event"
+          @expired="turnstileToken = ''"
+          @error="turnstileToken = ''"
+        />
+        <div class="form-actions">
+          <button type="submit" class="btn-confirm" :disabled="!ready || store.signingUp">
+            <LoadingSpinner v-if="store.signingUp" label="Signing up..." />
+            <template v-else>Sign up</template>
+          </button>
+        </div>
+      </FormSection>
     </form>
   </article>
 </template>

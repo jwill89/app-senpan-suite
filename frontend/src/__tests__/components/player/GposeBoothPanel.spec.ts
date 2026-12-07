@@ -12,6 +12,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { controlLabeled } from '@/__tests__/labels'
 
 const T1 = '2026-08-01T18:00:00Z'
 const T2 = '2026-08-01T18:15:00Z'
@@ -25,6 +26,9 @@ function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
     title: 'Lantern Gpose',
     description: 'Pay at the booth.',
     mode: 'timeslot',
+    gposerName: 'Yao Shi',
+    gposerAway: false,
+    turnDetails: '',
     perPerson: 1,
     maxSignups: 0,
     maxWaitlist: 2,
@@ -79,6 +83,20 @@ describe('GposeBoothPanel', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     localStorage.clear()
+  })
+
+  it('names the gposer, and says gposes are on hold while they are away', async () => {
+    const here = mountPanel()
+    expect(here.text()).toContain('Gposes by Yao Shi')
+    expect(here.find('.form-alert-info').exists()).toBe(false)
+
+    const away = mountPanel({ booth: booth({ gposerName: 'Mira Sol', gposerAway: true }) })
+    expect(away.get('.form-alert-info').text()).toBe(
+      'Gposes are currently on hold while Mira Sol is temporarily busy with other work. Thank you for your patience!',
+    )
+    // Sign-ups go on: only the gposes wait.
+    expect(away.find('form').exists()).toBe(true)
+    expect(await axeFindings(away.element)).toEqual([])
   })
 
   it('books one of the offered times as the visitor the page knows', async () => {
@@ -139,7 +157,8 @@ describe('GposeBoothPanel', () => {
     const wrapper = mountPanel({
       booth: booth({ mode: 'basic', maxSignups: 2, placesLeft: 0, maxWaitlist: 1 }),
     })
-    expect(wrapper.find('input[aria-label="Character name"]').exists()).toBe(true)
+    await flushPromises()
+    expect(controlLabeled(wrapper, 'Character Name').element.tagName).toBe('INPUT')
     expect(wrapper.text()).toContain("you'll join the waitlist")
     expect(await axeFindings(wrapper.element)).toEqual([])
     await wrapper.setProps({

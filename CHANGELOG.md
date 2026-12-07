@@ -10,9 +10,29 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.17.0] - 2026-12-07
+
+### Added
+
+- Ema Plaques: each board has its own page, as raffles and gil lotteries do, listed at Ema Plaques and on the home page while a board is open. Visitors design a plaque or ask the artist there, under the same name and world as on the festival dashboard.
+- Every admin page whose items have a public page (Raffles, Gil Lottery, Gpose Booth, Stamp Rally, Ema Plaques, Festival Map) has a Copy Link button: on an item's page it copies the link to that item's public page, even while the item isn't open yet, and on the list it copies the link to the public list.
+- Gpose Booths: a booth names its gposer (Yao Shi unless set), shown on its sign-up panel, and a switch on the booth's page marks the gposer away. While it is on, the sign-up panel says gposes are on hold until the gposer is back, and open pages update as soon as it is flipped.
+- Gpose Booths: a booth's Your Turn Details are shown to a visitor on the festival dashboard and the booth's page when their turn comes, at the same time as the alert, until their sign-up is finished.
+- Gpose Booths: a booth can have a Discord webhook. Each gpose uploaded for a sign-up is then posted to that channel too, and the Finished list shows which were posted, with a Post button to send one again if posting it failed.
+
 ### Changed
 
 - Admin sign-ins now last a week from the last time they're used, instead of ending 24 hours after signing in.
+- Gpose Booths: marking someone at a basic booth a no-show or canceled now asks whether to open their place back up. Keeping it leaves the place used, and it can be freed later from the Finished list.
+- Ema Plaques (admin): Copy Dashboard Link is now Copy Link, which links to the board's own page. On a festival map's page, Copy public link is now Copy map link, beside a Copy Link to the festival's dashboard.
+- Forms leave more room between fields, and between a field's help text and the next field, so each reads as its own. The sign-up forms on the festival pages (gpose booths, gil lotteries, a raffle's entry, the stamp rally, who's visiting) label the Character Name box as they label World.
+- Ema Plaques (admin): each day on a board's form is a box of its own, with every field labeled and a Remove Day button.
+- The festival forms are split into titled groups, a line between each: the Gpose Booth, Ema Plaques, Gil Lottery, Raffle, Stamp Rally, Festival Map and Garapon forms on the admin pages, and the sign-up forms on the festival pages. A screen reader names each group by its title.
+
+### Fixed
+
+- Date and time boxes no longer cut off the time, on a festival map's dates and stall hours, an ema board's days, or a form narrow enough to squeeze one.
+- Numbered and bulleted lists in Markdown text, such as an ema board's do-it-yourself instructions, keep their numbers inside the text, and paragraphs keep a little space between them.
 
 ## [5.16.0] - 2026-12-05
 
@@ -803,7 +823,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...HEAD
+[5.17.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...v5.17.0
 [5.16.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...v5.15.0
 [5.14.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.0...v5.14.1

@@ -79,6 +79,10 @@ type attachment struct {
 	Filename string `json:"filename"`
 }
 
+// MaxFileBytes is the largest file a webhook may attach to a message in a server
+// without boosts: Discord's default upload limit.
+const MaxFileBytes = 10 << 20
+
 // File is a file posted with a message. An embed shows it as
 // attachment://<Name>.
 type File struct {

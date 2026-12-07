@@ -257,7 +257,7 @@ function cancelRename(): void {
             </div>
           </FormField>
 
-          <div class="flex-row items-start mb-10">
+          <div class="flex-row items-start">
             <FormField label="Cover" class="flex-fixed-120">
               <img
                 v-if="bookclub.itemForm.coverImage"
@@ -316,7 +316,7 @@ function cancelRename(): void {
             />
           </FormField>
 
-          <div class="flex-row mb-10">
+          <div class="flex-row">
             <FormField label="Format" class="flex-1 min-w-140">
               <input
                 v-model="bookclub.itemForm.format"

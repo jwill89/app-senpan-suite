@@ -25,6 +25,8 @@
  *   /gpose-booths/:id         -> One gpose booth: sign up, see where you stand
  *   /gil-lotteries            -> Public list of the gil lotteries running now
  *   /gil-lotteries/:id        -> One gil lottery: its live pot, sign up, see your entry
+ *   /ema-plaques              -> Public list of the open plaque boards
+ *   /ema-plaques/:id          -> One plaque board: design a plaque, ask the artist, see yours
  *   /embed/festival-maps/:id  -> One festival map, bare, for embedding in an iframe
  *   /admin/atelier/fonts      -> Admin: Font Upload
  *   /admin/atelier/carrd      -> Admin: Carrd Upload
@@ -274,6 +276,18 @@ const routes: RouteRecordRaw[] = [
     path: '/gil-lotteries/:id',
     name: 'gil-lottery',
     component: () => import('@/views/GilLotteryView.vue'),
+    props: true,
+  },
+  // Public plaque boards: the open ones, and one board's page.
+  {
+    path: '/ema-plaques',
+    name: 'ema-plaques',
+    component: () => import('@/views/EmaBoardsView.vue'),
+  },
+  {
+    path: '/ema-plaques/:id',
+    name: 'ema-board',
+    component: () => import('@/views/EmaBoardView.vue'),
     props: true,
   },
   // The festival dashboard: the map, the stamp rally, the garapon and the raffles

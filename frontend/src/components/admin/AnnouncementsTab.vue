@@ -416,7 +416,7 @@ async function submitRole(): Promise<void> {
         @back="backToList()"
       />
 
-      <div class="flex-row mb-10">
+      <div class="flex-row">
         <FormField label="Title" required class="flex-2 min-w-200">
           <input
             v-model="store.form.title"
@@ -432,7 +432,7 @@ async function submitRole(): Promise<void> {
         </FormField>
       </div>
 
-      <div class="flex-row items-start mb-10">
+      <div class="flex-row items-start">
         <FormField
           label="Timezone"
           required
@@ -673,7 +673,7 @@ async function submitRole(): Promise<void> {
           </div>
         </FormField>
 
-        <div v-if="store.form.scheduleKind === 'monthly'" class="flex-row mb-10">
+        <div v-if="store.form.scheduleKind === 'monthly'" class="flex-row">
           <FormField label="Week" required class="flex-fixed-120">
             <select v-model.number="store.form.weekOfMonth" aria-label="Week of month">
               <option v-for="w in WEEK_OF_MONTH" :key="w.value" :value="w.value">

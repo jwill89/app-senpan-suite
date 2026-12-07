@@ -27,11 +27,15 @@ import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import FestivalDashSection from '@/components/player/FestivalDashSection.vue'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
+import FestivalVisitorBand from '@/components/player/FestivalVisitorBand.vue'
 import FestivalRaffleCard from '@/components/player/FestivalRaffleCard.vue'
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
+import GposeTurnNotice from '@/components/player/GposeTurnNotice.vue'
 import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { useGposeAlerts } from '@/composables/useGposeAlerts'
 import { useTopicFeed } from '@/composables/useTopicFeed'
@@ -43,7 +47,6 @@ import { useGaraponsStore } from '@/stores/garapons'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { api, unwrap } from '@/api/client'
 import { formatEventRange } from '@/lib/festivalmap'
-import { participantLabel } from '@/lib/participant'
 
 // The route param is the festival's shortcode OR its numeric id - the server
 // resolves either, so it is passed through as typed.
@@ -121,8 +124,13 @@ onBeforeUnmount(() => {
     clearInterval(gposePoll)
   }
 })
-useGposeAlerts(
-  () => store.gposeBooths.map((b) => ({ boothTitle: b.booth.title, signups: b.signups })),
+const { turns: gposeTurns } = useGposeAlerts(
+  () =>
+    store.gposeBooths.map((b) => ({
+      boothTitle: b.booth.title,
+      signups: b.signups,
+      turnDetails: b.booth.turnDetails,
+    })),
   { slotAlerts: true },
 )
 
@@ -133,14 +141,15 @@ function onGposeSignedUp(_signup: unknown, name: string, world: string): void {
 // -- Live: the gil lotteries' pots, and the visitor's plaques ---------------------------
 
 // The festival's stream carries each lottery's pot as it moves, each plaque once staff
-// review it, and the artist going away or coming back; opened once the festival has
-// loaded, by its own id.
+// review it, the artist going away or coming back, and a gpose booth's gposer doing
+// the same; opened once the festival has loaded, by its own id.
 useTopicFeed(
   () => (store.map ? `/api/v1/festivals/${encodeURIComponent(String(store.map.id))}/events` : null),
   {
     onLottery: (payload) => void store.applyGilLottery(payload),
     onEmaPlaque: (payload) => store.applyEmaPlaque(payload),
     onEmaArtist: (payload) => store.applyEmaArtist(payload),
+    onGposeGposer: (payload) => store.applyGposeGposer(payload),
     onMissed: () => void store.refresh(),
   },
 )
@@ -328,28 +337,6 @@ watch(
   },
 )
 
-// -- Who is visiting --------------------------------------------------------------
-
-const editingVisitor = ref(false)
-const visitorName = ref('')
-const visitorWorld = ref('')
-
-const visitorLabel = computed(() =>
-  store.visitorName ? participantLabel(store.visitorName, store.visitorWorld) : '',
-)
-
-function editVisitor(): void {
-  visitorName.value = store.visitorName
-  visitorWorld.value = store.visitorWorld
-  editingVisitor.value = true
-}
-
-async function saveVisitor(): Promise<void> {
-  if (await store.setVisitor(visitorName.value, visitorWorld.value)) {
-    editingVisitor.value = false
-  }
-}
-
 // -- Stamp rally: sign up / find a card / stamp from the plan ----------------------
 
 const signupName = ref('')
@@ -393,7 +380,6 @@ async function stampFromStall(): Promise<void> {
 }
 
 function forget(): void {
-  editingVisitor.value = false
   void store.forgetDevice()
 }
 
@@ -448,52 +434,24 @@ function goBack(): void {
             <MarkdownText class="game-details" :source="store.map.description" />
           </details>
 
-          <div class="festival-dash-visitor">
-            <template v-if="visitorLabel && !editingVisitor">
-              <span>
-                <font-awesome-icon :icon="['fad', 'user']" class="text-highlight" /> Visiting as
-                <strong>{{ visitorLabel }}</strong>
-              </span>
-              <span class="festival-dash-visitor-actions">
-                <button
-                  v-if="!store.identityFromCard"
-                  type="button"
-                  class="btn-neutral btn-sm"
-                  @click="editVisitor"
-                >
-                  Change
-                </button>
-                <button type="button" class="btn-caution btn-sm" @click="forget">
-                  Forget this device
-                </button>
-              </span>
+          <FestivalVisitorBand
+            :name="store.visitorName"
+            :world="store.visitorWorld"
+            :locked="store.identityFromCard"
+            :save="store.setVisitor"
+          >
+            Your character name finds your raffle entries and fills in your sign-ups. It's kept on
+            this device only.
+            <template #actions>
+              <button type="button" class="btn-caution btn-sm" @click="forget">
+                Forget this device
+              </button>
             </template>
-            <form v-else class="festival-dash-form" @submit.prevent="saveVisitor">
-              <p class="text-sm m-0">
-                Who's visiting? Your character name finds your raffle entries and fills in your
-                sign-ups. It's kept on this device only.
-              </p>
-              <input
-                v-model="visitorName"
-                placeholder="Character name"
-                aria-label="Character name"
-                autocomplete="off"
-              />
-              <WorldPicker v-model="visitorWorld" />
-              <div class="form-actions">
-                <button type="submit" class="btn-confirm">Continue</button>
-                <button
-                  v-if="editingVisitor"
-                  type="button"
-                  class="btn-neutral"
-                  @click="editingVisitor = false"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
+          </FestivalVisitorBand>
         </header>
+
+        <!-- A gpose booth's instructions, once it is the visitor's turn there. -->
+        <GposeTurnNotice :turns="gposeTurns" />
 
         <!-- The tiles: a summary on every screen, the section picker on a phone. -->
         <nav class="festival-dash-tiles" aria-label="Festival sections">
@@ -625,72 +583,69 @@ function goBack(): void {
                 :source="rally.details"
               />
               <form v-if="rally.signupOpen" class="festival-dash-form" @submit.prevent="signUp">
-                <p class="m-0">
-                  Get a stamp card: visit the marked stalls, enter each stall's password here, and
-                  collect a prize when your card is done.
-                </p>
-                <input
-                  v-model="signupName"
-                  placeholder="Character name"
-                  aria-label="Character name"
-                  autocomplete="off"
-                />
-                <WorldPicker v-model="signupWorld" />
-                <TurnstileWidget
-                  v-if="turnstileSiteKey"
-                  ref="signupWidget"
-                  :site-key="turnstileSiteKey"
-                  @verified="signupTurnstile = $event"
-                  @expired="signupTurnstile = ''"
-                  @error="signupTurnstile = ''"
-                />
-                <div class="form-actions">
-                  <button
-                    type="submit"
-                    class="btn-confirm"
-                    :disabled="
-                      stampRallies.submitting ||
-                      !signupName.trim() ||
-                      !signupWorld.trim() ||
-                      (!!turnstileSiteKey && !signupTurnstile)
-                    "
-                  >
-                    <LoadingSpinner v-if="stampRallies.submitting" label="Signing up..." />
-                    <template v-else>Get my stamp card</template>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-view"
-                    :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
-                    @click="findCard"
-                  >
-                    I already have one
-                  </button>
-                </div>
+                <FormSection
+                  title="Get a Stamp Card"
+                  description="Visit the marked stalls, enter each stall's password here, and collect a prize when your card is done."
+                >
+                  <FormField label="Character Name">
+                    <input v-model="signupName" autocomplete="off" />
+                  </FormField>
+                  <WorldPicker v-model="signupWorld" />
+                  <TurnstileWidget
+                    v-if="turnstileSiteKey"
+                    ref="signupWidget"
+                    :site-key="turnstileSiteKey"
+                    @verified="signupTurnstile = $event"
+                    @expired="signupTurnstile = ''"
+                    @error="signupTurnstile = ''"
+                  />
+                  <div class="form-actions">
+                    <button
+                      type="submit"
+                      class="btn-confirm"
+                      :disabled="
+                        stampRallies.submitting ||
+                        !signupName.trim() ||
+                        !signupWorld.trim() ||
+                        (!!turnstileSiteKey && !signupTurnstile)
+                      "
+                    >
+                      <LoadingSpinner v-if="stampRallies.submitting" label="Signing up..." />
+                      <template v-else>Get my stamp card</template>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-view"
+                      :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
+                      @click="findCard"
+                    >
+                      I already have one
+                    </button>
+                  </div>
+                </FormSection>
               </form>
               <div v-else class="festival-dash-form">
-                <p class="m-0">
-                  Staff hand out the cards for this rally. Already have one? Open the card link you
-                  were given and choose <strong>Open the festival dashboard</strong>, or find it by
-                  the name it was issued under.
-                </p>
-                <input
-                  v-model="signupName"
-                  placeholder="Character name"
-                  aria-label="Character name"
-                  autocomplete="off"
-                />
-                <WorldPicker v-model="signupWorld" />
-                <div class="form-actions">
-                  <button
-                    type="button"
-                    class="btn-view"
-                    :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
-                    @click="findCard"
-                  >
-                    Find my card
-                  </button>
-                </div>
+                <FormSection title="Find Your Card">
+                  <template #description>
+                    Staff hand out the cards for this rally. Already have one? Open the card link
+                    you were given and choose <strong>Open the festival dashboard</strong>, or find
+                    it by the name it was issued under.
+                  </template>
+                  <FormField label="Character Name">
+                    <input v-model="signupName" autocomplete="off" />
+                  </FormField>
+                  <WorldPicker v-model="signupWorld" />
+                  <div class="form-actions">
+                    <button
+                      type="button"
+                      class="btn-view"
+                      :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
+                      @click="findCard"
+                    >
+                      Find my card
+                    </button>
+                  </div>
+                </FormSection>
               </div>
             </template>
           </FestivalDashSection>
@@ -824,7 +779,14 @@ function goBack(): void {
             :current="current === 'ema'"
             @toggle="toggle('ema')"
           >
-            <FestivalEmaSection :ema="data.ema" :turnstile-site-key="turnstileSiteKey" />
+            <FestivalEmaSection
+              :ema="data.ema"
+              :turnstile-site-key="turnstileSiteKey"
+              :visitor-name="store.visitorName"
+              :visitor-world="store.visitorWorld"
+              @sent="store.refresh()"
+              @stale="store.refresh()"
+            />
           </FestivalDashSection>
         </div>
       </template>

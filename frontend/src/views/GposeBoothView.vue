@@ -5,17 +5,19 @@
  *
  * The visitor is whoever this device signed up as (lib/signups). While one of their
  * sign-ups waits, the page reads them every half minute, so a staff call reaches
- * them, and alerts them (useGposeAlerts) until they dismiss it; it reads them too
- * while a finished shoot's gpose may still come, so the gpose shows when staff
- * upload it. A booth filed under
- * a published festival links to that festival's dashboard, which also alerts a
- * timeslot booking as its time comes.
+ * them, and alerts them (useGposeAlerts) until they dismiss it, with the booth's "your
+ * turn" details above it until staff mark the sign-up; it reads them too while a
+ * finished shoot's gpose may still come, so the gpose shows when staff upload it. The
+ * booth is read again every half minute too, so its gposer stepping away shows. A
+ * booth filed under a published festival links to that festival's dashboard, which
+ * also alerts a timeslot booking as its time comes.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
+import GposeTurnNotice from '@/components/player/GposeTurnNotice.vue'
 import { useGposeAlerts } from '@/composables/useGposeAlerts'
 import { api, unwrap, type PublicGposeSignup } from '@/api/client'
 import { savedGposeSignup } from '@/lib/signups'
@@ -57,8 +59,10 @@ async function load(): Promise<void> {
 let poll: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
   void load()
-  // Only while something waits, or a gpose may come: nothing else here changes on its own.
+  // The booth itself quietly, for its places and its gposer stepping away or back; the
+  // visitor's sign-ups only while something waits, or a gpose may come.
   poll = setInterval(() => {
+    void gpose.loadPublicBooth(boothId.value, true)
     if (
       mine.value.some((s) => s.status === 'waiting' || (s.status === 'completed' && !s.photoUrl))
     ) {
@@ -78,8 +82,17 @@ onBeforeUnmount(() => {
 })
 watch(boothId, () => void load())
 
-useGposeAlerts(
-  () => (booth.value ? [{ boothTitle: booth.value.title, signups: mine.value }] : []),
+const { turns } = useGposeAlerts(
+  () =>
+    booth.value
+      ? [
+          {
+            boothTitle: booth.value.title,
+            signups: mine.value,
+            turnDetails: booth.value.turnDetails,
+          },
+        ]
+      : [],
   { slotAlerts: false },
 )
 
@@ -122,6 +135,7 @@ async function onSignedUp(_s: PublicGposeSignup, n: string, w: string): Promise<
           </RouterLink>
           to follow your booking with the rest of the festival.
         </p>
+        <GposeTurnNotice class="mb-16" :turns="turns" />
         <GposeBoothPanel
           :booth="booth"
           :signups="mine"

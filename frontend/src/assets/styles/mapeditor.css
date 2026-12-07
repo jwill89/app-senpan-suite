@@ -911,7 +911,11 @@ body.is-embedded {
 }
 
 /* A festival/stall datetime range row: label + start + end + delete. Shares the
-   .repeater objects in utilities.css; only the column template is its own. */
+   .repeater objects in utilities.css; only the column template is its own. The
+   two date and time columns are as wide as a box needs to show its date, time and
+   picker button whole (about 16.6rem), and fixed, since each row is a grid of its
+   own and the header row's columns must line up with the boxes beneath. A
+   container too narrow for the row scrolls it (`.repeater`). */
 .event-time-row {
-  grid-template-columns: minmax(110px, 1fr) minmax(160px, 190px) minmax(160px, 190px) 46px;
+  grid-template-columns: minmax(110px, 1fr) 17rem 17rem 46px;
 }

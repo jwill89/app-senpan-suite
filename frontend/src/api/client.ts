@@ -169,6 +169,7 @@ export type EmaPlaque = Schemas['EmaPlaque']
 export type PublicEmaPlaque = Schemas['PublicEmaPlaque']
 export type EmaPlaquePayload = Schemas['EmaPlaquePayload']
 export type EmaArtistPayload = Schemas['EmaArtistPayload']
+export type GposeGposerPayload = Schemas['GposeGposerPayload']
 export type PublicEmaWindow = Schemas['PublicEmaWindow']
 export type FestivalEma = Schemas['FestivalEma']
 

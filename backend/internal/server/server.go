@@ -77,6 +77,9 @@ type Server struct {
 	// Public Ema plaque submissions (designs and artist requests share it). A visitor
 	// sends one or two a festival, so this only stops a flood.
 	emaLimiter *rateLimiter
+	// A visitor's look at their own plaques on a board's page, which reads it on each
+	// visit, after each plaque and whenever its live stream reopens.
+	emaLookupLimiter *rateLimiter
 	// Public gpose booth sign-ups, every one counted: a visitor books one or two shoots.
 	gposeSignupLimiter *rateLimiter
 	// A visitor's look at their own gpose sign-ups. The festival dashboard and the booth
@@ -263,6 +266,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		passkeyBeginLimiter:     newRateLimiter(30, 10*time.Minute),
 		dashboardLimiter:        newRateLimiter(120, 10*time.Minute),
 		emaLimiter:              newRateLimiter(10, 10*time.Minute),
+		emaLookupLimiter:        newRateLimiter(150, 10*time.Minute),
 		gposeSignupLimiter:      newRateLimiter(15, 10*time.Minute),
 		gposeLookupLimiter:      newRateLimiter(150, 10*time.Minute),
 		gilLotteryEntryLimiter:  newRateLimiter(20, 10*time.Minute),
@@ -296,6 +300,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		RallyLimit:            s.rallyLimiter,
 		DashboardLimit:        s.dashboardLimiter,
 		EmaLimit:              s.emaLimiter,
+		EmaLookupLimit:        s.emaLookupLimiter,
 		GposeSignupLimit:      s.gposeSignupLimiter,
 		GposeLookupLimit:      s.gposeLookupLimiter,
 		GilLotteryEntryLimit:  s.gilLotteryEntryLimiter,

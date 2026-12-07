@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"app-suite/internal/discord"
 )
 
 // A booth's modes.
@@ -48,7 +50,14 @@ const (
 	MaxWindows   = 60
 	// MaxImagePath bounds an example gpose's library path, as a raffle's pictures are.
 	MaxImagePath = 500
+	// MaxGposerName bounds the gposer's name, as an ema board's artist's is.
+	MaxGposerName = 100
+	// MaxWebhookURL bounds the booth's Discord webhook, as an ema day's is.
+	MaxWebhookURL = 500
 )
+
+// DefaultGposerName is the gposer a booth names when it names none.
+const DefaultGposerName = "Yao Shi"
 
 // The gpose staff upload for a completed sign-up, for the visitor to download.
 const (
@@ -102,6 +111,22 @@ func PhotoName(character, typ string) string {
 
 // Holds reports whether a sign-up in status keeps its place or slot.
 func Holds(status string) bool { return status == StatusWaiting || status == StatusCompleted }
+
+// PlaceKept reports whether a sign-up moving from status was to status now keeps a
+// place it no longer holds: kept is whether it kept one before, and free whether staff
+// chose to give the place up. Only a basic booth's places are kept, and only by a
+// sign-up that was in one: a no-show or a cancellation keeps it unless freed, so the
+// booth's places left don't move, and it stays kept until it is freed or the sign-up
+// holds its place again. A timeslot booth's slot always goes back to the booth.
+func PlaceKept(mode string, waitlisted bool, was, now string, kept, free bool) bool {
+	switch {
+	case Holds(now), free, waitlisted, mode != ModeBasic:
+		return false
+	case Holds(was):
+		return true
+	}
+	return kept
+}
 
 // ValidStatus reports whether status is one a sign-up can have.
 func ValidStatus(status string) bool {
@@ -194,6 +219,11 @@ type Window struct {
 
 // Booth is a booth as a save sends it.
 type Booth struct {
+	// GposerName is who takes the gposes, named on the booth's pages.
+	GposerName string
+	// WebhookURL is the Discord webhook each gpose uploaded at the booth is posted to;
+	// "" for none.
+	WebhookURL  string
 	Mode        string
 	MaxSignups  int64
 	MaxWaitlist int64
@@ -214,12 +244,22 @@ type FieldError struct {
 
 func (e *FieldError) Error() string { return e.Message }
 
-// CheckBooth validates a booth and puts it as it is stored: the fields its mode doesn't
-// use set to their defaults, the windows sorted and in UTC to the second, the example
-// paths trimmed. It returns the first thing wrong.
+// CheckBooth validates a booth and puts it as it is stored: the gposer's name trimmed
+// (DefaultGposerName when blank), the webhook trimmed, the fields its mode doesn't use set to their
+// defaults, the windows sorted and in UTC to the second, the example paths trimmed. It
+// returns the first thing wrong.
 func CheckBooth(b *Booth) *FieldError {
 	if b.Mode != ModeBasic && b.Mode != ModeTimeslot {
 		return &FieldError{"mode", "Pick the kind of sign-up"}
+	}
+	if b.GposerName = strings.TrimSpace(b.GposerName); b.GposerName == "" {
+		b.GposerName = DefaultGposerName
+	} else if len([]rune(b.GposerName)) > MaxGposerName {
+		return &FieldError{"gposerName", fmt.Sprintf("The gposer's name must be at most %d characters", MaxGposerName)}
+	}
+	b.WebhookURL = strings.TrimSpace(b.WebhookURL)
+	if len(b.WebhookURL) > MaxWebhookURL || (b.WebhookURL != "" && !discord.IsWebhookURL(b.WebhookURL)) {
+		return &FieldError{"webhookUrl", "The webhook isn't a Discord webhook URL"}
 	}
 	if bad := checkExamples(b); bad != nil {
 		return bad

@@ -17,6 +17,7 @@
  */
 import { computed, ref } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -217,6 +218,10 @@ async function deleteSelected(): Promise<void> {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
+        <CopyLinkButton
+          :to="{ name: 'raffle-detail', params: { id: raffles.selectedRaffle.id } }"
+          title="Copy the link to this raffle's public page"
+        />
         <!-- Close without a winner: what a raffle that drew nobody needs, and the
              only way to retire a details-only one, whose draw happens elsewhere.
              Verifying a winner still closes as part of that flow. -->
@@ -288,7 +293,7 @@ async function deleteSelected(): Promise<void> {
       <!-- Add entry (admin, open only) -->
       <div v-if="isOpen" class="subpanel mt-16 mb-16">
         <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'plus']" /> Add Entry</h3>
-        <div class="flex-row mb-10">
+        <div class="flex-row">
           <FormField label="Character Name" class="flex-2 min-w-160">
             <input
               v-model="raffles.entryAdd.characterName"
@@ -410,6 +415,10 @@ async function deleteSelected(): Promise<void> {
     <!-- -- List ---------------------------------------------------------------- -->
     <ManagerView v-else title="Raffles" :icon="['fad', 'ticket']">
       <template #actions>
+        <CopyLinkButton
+          :to="{ name: 'raffles' }"
+          title="Copy the link to the public raffles page"
+        />
         <button type="button" class="btn-confirm btn-sm" @click="openNew">
           <font-awesome-icon :icon="['fas', 'plus']" /> New Raffle
         </button>

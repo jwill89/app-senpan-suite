@@ -24,7 +24,7 @@ func (q *Queries) CallGposeSignup(ctx context.Context, id int64) (int64, error) 
 }
 
 const clearGposeSignupPhoto = `-- name: ClearGposeSignupPhoto :execrows
-UPDATE gpose_signups SET photo_token = '', photo_type = '', photo_expires_at = NULL
+UPDATE gpose_signups SET photo_token = '', photo_type = '', photo_expires_at = NULL, photo_posted = 0
 WHERE id = ? AND photo_token = ? AND photo_token != ''
 `
 
@@ -72,10 +72,11 @@ func (q *Queries) ClearStallGposeOccupants(ctx context.Context, stallID int64) e
 }
 
 const countGposeBooked = `-- name: CountGposeBooked :one
-SELECT COUNT(*) FROM gpose_signups WHERE booth_id = ? AND waitlisted = 0 AND status IN ('waiting', 'completed')
+SELECT COUNT(*) FROM gpose_signups
+WHERE booth_id = ? AND waitlisted = 0 AND (status IN ('waiting', 'completed') OR place_kept = 1)
 `
 
-// The sign-ups holding a place at a basic booth.
+// The sign-ups holding a place at a basic booth, or keeping one used up.
 func (q *Queries) CountGposeBooked(ctx context.Context, boothID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countGposeBooked, boothID)
 	var count int64
@@ -137,8 +138,9 @@ func (q *Queries) CountGposeWaitlist(ctx context.Context, boothID int64) (int64,
 
 const createGposeBooth = `-- name: CreateGposeBooth :one
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          available_from, available_to, festival_map_id, occupant_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details,
+                          webhook_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -154,6 +156,9 @@ type CreateGposeBoothParams struct {
 	AvailableTo   *string
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
+	GposerName    string
+	TurnDetails   string
+	WebhookUrl    string
 }
 
 func (q *Queries) CreateGposeBooth(ctx context.Context, arg CreateGposeBoothParams) (int64, error) {
@@ -169,6 +174,9 @@ func (q *Queries) CreateGposeBooth(ctx context.Context, arg CreateGposeBoothPara
 		arg.AvailableTo,
 		arg.FestivalMapID,
 		arg.OccupantID,
+		arg.GposerName,
+		arg.TurnDetails,
+		arg.WebhookUrl,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -265,12 +273,13 @@ func (q *Queries) FirstGposeWaitlisted(ctx context.Context, boothID int64) (int6
 
 const getGposeBooth = `-- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -294,6 +303,10 @@ type GetGposeBoothRow struct {
 	Status            string
 	AvailableFrom     *string
 	AvailableTo       *string
+	GposerName        string
+	GposerAway        int64
+	TurnDetails       string
+	WebhookUrl        string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -322,6 +335,10 @@ func (q *Queries) GetGposeBooth(ctx context.Context, id int64) (*GetGposeBoothRo
 		&i.Status,
 		&i.AvailableFrom,
 		&i.AvailableTo,
+		&i.GposerName,
+		&i.GposerAway,
+		&i.TurnDetails,
+		&i.WebhookUrl,
 		&i.FestivalMapID,
 		&i.FestivalMapName,
 		&i.FestivalMapSlug,
@@ -358,7 +375,7 @@ func (q *Queries) GetGposePhoto(ctx context.Context, photoToken string) (*GetGpo
 
 const getGposeSignup = `-- name: GetGposeSignup :one
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups WHERE id = ?
 `
 
@@ -384,6 +401,8 @@ func (q *Queries) GetGposeSignup(ctx context.Context, id int64) (*GposeSignup, e
 		&i.PhotoToken,
 		&i.PhotoType,
 		&i.PhotoExpiresAt,
+		&i.PlaceKept,
+		&i.PhotoPosted,
 	)
 	return &i, err
 }
@@ -532,12 +551,13 @@ func (q *Queries) ListExpiredGposePhotos(ctx context.Context, now string) ([]*Li
 
 const listFestivalGposeBooths = `-- name: ListFestivalGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -562,6 +582,10 @@ type ListFestivalGposeBoothsRow struct {
 	Status            string
 	AvailableFrom     *string
 	AvailableTo       *string
+	GposerName        string
+	GposerAway        int64
+	TurnDetails       string
+	WebhookUrl        string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -597,6 +621,10 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 			&i.Status,
 			&i.AvailableFrom,
 			&i.AvailableTo,
+			&i.GposerName,
+			&i.GposerAway,
+			&i.TurnDetails,
+			&i.WebhookUrl,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -753,12 +781,13 @@ func (q *Queries) ListGposeBoothWindows(ctx context.Context, boothID int64) ([]*
 
 const listGposeBooths = `-- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
        CAST((SELECT COUNT(*) FROM gpose_signups s
-             WHERE s.booth_id = b.id AND s.waitlisted = 0 AND s.status IN ('waiting', 'completed')) AS INTEGER) AS booked_count,
+             WHERE s.booth_id = b.id AND s.waitlisted = 0
+               AND (s.status IN ('waiting', 'completed') OR s.place_kept = 1)) AS INTEGER) AS booked_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s
              WHERE s.booth_id = b.id AND s.waitlisted = 1 AND s.status = 'waiting') AS INTEGER) AS waitlist_count,
        CAST((SELECT COUNT(*) FROM gpose_signups s WHERE s.booth_id = b.id AND s.status = 'waiting') AS INTEGER) AS waiting_count,
@@ -782,6 +811,10 @@ type ListGposeBoothsRow struct {
 	Status            string
 	AvailableFrom     *string
 	AvailableTo       *string
+	GposerName        string
+	GposerAway        int64
+	TurnDetails       string
+	WebhookUrl        string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -816,6 +849,10 @@ func (q *Queries) ListGposeBooths(ctx context.Context) ([]*ListGposeBoothsRow, e
 			&i.Status,
 			&i.AvailableFrom,
 			&i.AvailableTo,
+			&i.GposerName,
+			&i.GposerAway,
+			&i.TurnDetails,
+			&i.WebhookUrl,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -906,7 +943,7 @@ func (q *Queries) ListGposePhotoTokens(ctx context.Context) ([]string, error) {
 
 const listGposeSignups = `-- name: ListGposeSignups :many
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups WHERE booth_id = ? ORDER BY created_at, id
 `
 
@@ -938,6 +975,8 @@ func (q *Queries) ListGposeSignups(ctx context.Context, boothID int64) ([]*Gpose
 			&i.PhotoToken,
 			&i.PhotoType,
 			&i.PhotoExpiresAt,
+			&i.PlaceKept,
+			&i.PhotoPosted,
 		); err != nil {
 			return nil, err
 		}
@@ -954,7 +993,7 @@ func (q *Queries) ListGposeSignups(ctx context.Context, boothID int64) ([]*Gpose
 
 const listGposeSignupsFor = `-- name: ListGposeSignupsFor :many
 SELECT id, booth_id, type_id, type_name, price, minutes, character_name, world, waitlisted, slot_start, slot_end,
-       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at
+       status, paid, called_at, created_at, photo_token, photo_type, photo_expires_at, place_kept, photo_posted
 FROM gpose_signups
 WHERE booth_id = ?1 AND LOWER(character_name) = LOWER(?2) AND LOWER(world) = LOWER(?3)
 ORDER BY created_at, id
@@ -995,6 +1034,8 @@ func (q *Queries) ListGposeSignupsFor(ctx context.Context, arg ListGposeSignupsF
 			&i.PhotoToken,
 			&i.PhotoType,
 			&i.PhotoExpiresAt,
+			&i.PlaceKept,
+			&i.PhotoPosted,
 		); err != nil {
 			return nil, err
 		}
@@ -1025,7 +1066,8 @@ type ListGposeTypesRow struct {
 
 // Gpose booths, the site's list of gpose types, and the sign-ups. A price is whole gil;
 // times are the stored UTC form. A sign-up holds its place or slot while it is waiting
-// or completed; a waitlisted one holds no slot.
+// or completed; a waitlisted one holds no slot. At a basic booth, a no-show or a
+// cancellation staff didn't free keeps its place used up (place_kept).
 func (q *Queries) ListGposeTypes(ctx context.Context) ([]*ListGposeTypesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listGposeTypes)
 	if err != nil {
@@ -1103,6 +1145,24 @@ func (q *Queries) ListStallGposeBooths(ctx context.Context, mapID int64) ([]*Lis
 	return items, nil
 }
 
+const markGposePhotoPosted = `-- name: MarkGposePhotoPosted :execrows
+UPDATE gpose_signups SET photo_posted = 1 WHERE id = ? AND photo_token = ? AND photo_token != ''
+`
+
+type MarkGposePhotoPostedParams struct {
+	ID         int64
+	PhotoToken string
+}
+
+// Records a sign-up's gpose as posted to Discord, when it is still the one posted.
+func (q *Queries) MarkGposePhotoPosted(ctx context.Context, arg MarkGposePhotoPostedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markGposePhotoPosted, arg.ID, arg.PhotoToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setGposeBoothStatus = `-- name: SetGposeBoothStatus :execrows
 UPDATE gpose_booths SET status = ? WHERE id = ?
 `
@@ -1114,6 +1174,24 @@ type SetGposeBoothStatusParams struct {
 
 func (q *Queries) SetGposeBoothStatus(ctx context.Context, arg SetGposeBoothStatusParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setGposeBoothStatus, arg.Status, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setGposeGposerAway = `-- name: SetGposeGposerAway :execrows
+UPDATE gpose_booths SET gposer_away = ? WHERE id = ?
+`
+
+type SetGposeGposerAwayParams struct {
+	GposerAway int64
+	ID         int64
+}
+
+// Whether the booth's gposer is away for now, which its pages tell the visitors.
+func (q *Queries) SetGposeGposerAway(ctx context.Context, arg SetGposeGposerAwayParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setGposeGposerAway, arg.GposerAway, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -1138,7 +1216,7 @@ func (q *Queries) SetGposeSignupPaid(ctx context.Context, arg SetGposeSignupPaid
 }
 
 const setGposeSignupPhoto = `-- name: SetGposeSignupPhoto :execrows
-UPDATE gpose_signups SET photo_token = ?, photo_type = ?, photo_expires_at = ?
+UPDATE gpose_signups SET photo_token = ?, photo_type = ?, photo_expires_at = ?, photo_posted = 0
 WHERE id = ? AND status = 'completed'
 `
 
@@ -1149,7 +1227,7 @@ type SetGposeSignupPhotoParams struct {
 	ID             int64
 }
 
-// Gives a completed sign-up its gpose, replacing one it had.
+// Gives a completed sign-up its gpose, replacing one it had, not yet posted to Discord.
 func (q *Queries) SetGposeSignupPhoto(ctx context.Context, arg SetGposeSignupPhotoParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setGposeSignupPhoto,
 		arg.PhotoToken,
@@ -1183,16 +1261,18 @@ func (q *Queries) SetGposeSignupSlot(ctx context.Context, arg SetGposeSignupSlot
 }
 
 const setGposeSignupStatus = `-- name: SetGposeSignupStatus :execrows
-UPDATE gpose_signups SET status = ? WHERE id = ?
+UPDATE gpose_signups SET status = ?, place_kept = ? WHERE id = ?
 `
 
 type SetGposeSignupStatusParams struct {
-	Status string
-	ID     int64
+	Status    string
+	PlaceKept int64
+	ID        int64
 }
 
+// Where a sign-up stands, and whether it keeps a basic booth's place it no longer holds.
 func (q *Queries) SetGposeSignupStatus(ctx context.Context, arg SetGposeSignupStatusParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setGposeSignupStatus, arg.Status, arg.ID)
+	result, err := q.db.ExecContext(ctx, setGposeSignupStatus, arg.Status, arg.PlaceKept, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -1219,7 +1299,8 @@ func (q *Queries) SetGposeSignupWaitlisted(ctx context.Context, arg SetGposeSign
 const updateGposeBooth = `-- name: UpdateGposeBooth :execrows
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
-    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?
+    available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?, gposer_name = ?, turn_details = ?,
+    webhook_url = ?
 WHERE id = ?
 `
 
@@ -1235,10 +1316,13 @@ type UpdateGposeBoothParams struct {
 	AvailableTo   *string
 	FestivalMapID sql.NullInt64
 	OccupantID    sql.NullInt64
+	GposerName    string
+	TurnDetails   string
+	WebhookUrl    string
 	ID            int64
 }
 
-// Everything a booth's form edits; its status is not.
+// Everything a booth's form edits; its status and whether its gposer is away are not.
 func (q *Queries) UpdateGposeBooth(ctx context.Context, arg UpdateGposeBoothParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateGposeBooth,
 		arg.Title,
@@ -1252,6 +1336,9 @@ func (q *Queries) UpdateGposeBooth(ctx context.Context, arg UpdateGposeBoothPara
 		arg.AvailableTo,
 		arg.FestivalMapID,
 		arg.OccupantID,
+		arg.GposerName,
+		arg.TurnDetails,
+		arg.WebhookUrl,
 		arg.ID,
 	)
 	if err != nil {

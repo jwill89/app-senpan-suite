@@ -17,6 +17,7 @@ import { useStampRalliesStore } from '@/stores/stampRallies'
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
 import { useGposeStore } from '@/stores/gpose'
 import { useGilLotteriesStore } from '@/stores/gilLotteries'
+import { useEmaPublicStore } from '@/stores/emaPublic'
 
 const router = useRouter()
 const app = useAppStore()
@@ -26,6 +27,7 @@ const stampRallies = useStampRalliesStore()
 const festivalMaps = useFestivalMapsStore()
 const gpose = useGposeStore()
 const lotteries = useGilLotteriesStore()
+const emaBoards = useEmaPublicStore()
 const game = useGameStore()
 const { ready: markdownReady } = useMarkdown()
 
@@ -100,7 +102,8 @@ const nothingOn = computed(
     stampRallies.signupRallies.length === 0 &&
     festivalMaps.publicMaps.length === 0 &&
     gpose.publicBooths.length === 0 &&
-    lotteries.publicLotteries.length === 0,
+    lotteries.publicLotteries.length === 0 &&
+    emaBoards.boards.length === 0,
 )
 
 // Focus the board-ID field on load so players can type their code immediately.
@@ -117,6 +120,8 @@ onMounted(() => {
   void gpose.loadPublicBooths()
   // Gil lotteries running now only, so an empty list means no card.
   void lotteries.loadPublicLotteries()
+  // Open plaque boards of published festivals only, so an empty list means no card.
+  void emaBoards.loadBoards()
 })
 
 // The logo (and the other brand images) are served at runtime from the data
@@ -228,6 +233,16 @@ const logoUrl = '/images/logo.png'
         </div>
         <button type="button" class="btn-view" @click="router.push({ name: 'gil-lotteries' })">
           View Gil Lotteries
+        </button>
+      </div>
+      <!-- Ema Plaques (only when a board is open) -->
+      <div v-if="emaBoards.boards.length" class="home-card home-card--dest">
+        <div class="home-dest-body">
+          <h2><font-awesome-icon :icon="['fad', 'torii-gate']" /> Ema Plaques</h2>
+          <p>Write a wish on a plaque and hang it at the festival!</p>
+        </div>
+        <button type="button" class="btn-view" @click="router.push({ name: 'ema-plaques' })">
+          View Ema Plaques
         </button>
       </div>
       <p v-if="nothingOn" class="text-muted ta-center">

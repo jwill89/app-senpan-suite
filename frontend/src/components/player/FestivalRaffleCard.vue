@@ -181,7 +181,7 @@ async function submit(): Promise<void> {
         {{ row.entry ? 'Add entries' : 'Enter this raffle' }}
       </button>
 
-      <form v-else class="festival-raffle-form" @submit.prevent="submit">
+      <form v-else class="festival-dash-form" @submit.prevent="submit">
         <p class="text-sm m-0">
           Entering as <strong>{{ store.visitorName }} @ {{ store.visitorWorld }}</strong>
         </p>

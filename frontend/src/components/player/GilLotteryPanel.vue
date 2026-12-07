@@ -14,6 +14,8 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import {
   formatGil,
@@ -97,6 +99,11 @@ const isWinner = computed(() => {
 /** The latest entry made here, to say what to pay. */
 const confirmation = ref<GilLotteryEnterResult | null>(null)
 const formOpen = ref(false)
+/** The form's heading, a level under the panel's title, worded as the button that opens it. */
+const formLevel = computed<4 | 5>(() => (props.headingLevel === 3 ? 4 : 5))
+const formTitle = computed(() =>
+  props.entry ? (single.value ? 'Add to My Entry' : 'Buy More Tickets') : 'Enter This Lottery',
+)
 const name = ref(props.visitorName)
 const world = ref(props.visitorWorld)
 const amount = ref(least.value)
@@ -261,53 +268,52 @@ async function submit(): Promise<void> {
       </button>
 
       <form v-else class="festival-dash-form" @submit.prevent="submit">
-        <p v-if="knownVisitor" class="text-sm m-0">
-          Entering as <strong>{{ participantLabel(visitorName, visitorWorld) }}</strong>
-        </p>
-        <template v-else>
-          <input
-            v-model="name"
-            placeholder="Character name"
-            aria-label="Character name"
-            autocomplete="off"
+        <FormSection :title="formTitle" :level="formLevel">
+          <p v-if="knownVisitor" class="text-sm m-0">
+            Entering as <strong>{{ participantLabel(visitorName, visitorWorld) }}</strong>
+          </p>
+          <template v-else>
+            <FormField label="Character Name">
+              <input v-model="name" autocomplete="off" />
+            </FormField>
+            <WorldPicker v-model="world" />
+          </template>
+          <label class="field">
+            <span class="field-label">
+              <template v-if="single">
+                Gil to {{ entry ? 'add' : 'enter' }}
+                <template v-if="roomCap !== null"> (up to {{ roomCap.toLocaleString() }})</template>
+              </template>
+              <template v-else>
+                Tickets
+                <template v-if="roomCap !== null"> (up to {{ roomCap }})</template>
+              </template>
+            </span>
+            <input
+              v-model.number="amount"
+              type="number"
+              :min="least"
+              :max="roomCap ?? undefined"
+              step="1"
+            />
+          </label>
+          <p class="m-0"><strong>To pay:</strong> {{ formatGil(cost) }}</p>
+          <TurnstileWidget
+            v-if="turnstileSiteKey"
+            ref="turnstile"
+            :site-key="turnstileSiteKey"
+            @verified="turnstileToken = $event"
+            @expired="turnstileToken = ''"
+            @error="turnstileToken = ''"
           />
-          <WorldPicker v-model="world" />
-        </template>
-        <label class="field">
-          <span class="field-label">
-            <template v-if="single">
-              Gil to {{ entry ? 'add' : 'enter' }}
-              <template v-if="roomCap !== null"> (up to {{ roomCap.toLocaleString() }})</template>
-            </template>
-            <template v-else>
-              Tickets
-              <template v-if="roomCap !== null"> (up to {{ roomCap }})</template>
-            </template>
-          </span>
-          <input
-            v-model.number="amount"
-            type="number"
-            :min="least"
-            :max="roomCap ?? undefined"
-            step="1"
-          />
-        </label>
-        <p class="m-0"><strong>To pay:</strong> {{ formatGil(cost) }}</p>
-        <TurnstileWidget
-          v-if="turnstileSiteKey"
-          ref="turnstile"
-          :site-key="turnstileSiteKey"
-          @verified="turnstileToken = $event"
-          @expired="turnstileToken = ''"
-          @error="turnstileToken = ''"
-        />
-        <div class="form-actions">
-          <button type="submit" class="btn-confirm" :disabled="!ready || store.entering">
-            <LoadingSpinner v-if="store.entering" label="Entering..." />
-            <template v-else>Enter</template>
-          </button>
-          <button type="button" class="btn-neutral" @click="toggleForm">Cancel</button>
-        </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-confirm" :disabled="!ready || store.entering">
+              <LoadingSpinner v-if="store.entering" label="Entering..." />
+              <template v-else>Enter</template>
+            </button>
+            <button type="button" class="btn-neutral" @click="toggleForm">Cancel</button>
+          </div>
+        </FormSection>
       </form>
     </template>
     <p v-else-if="lottery.status === 'closed' && !lottery.winner" class="text-sm text-muted m-0">

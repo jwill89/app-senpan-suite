@@ -52,6 +52,7 @@
         "list-tea-rooms",
         "change-tea-room",
         "list-gpose-booths",
+        "change-gpose-booth",
         "list-gpose-signups",
         "change-gpose-signup",
         "call-gpose-signup",

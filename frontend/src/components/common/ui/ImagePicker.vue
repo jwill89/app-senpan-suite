@@ -187,7 +187,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div :class="listMode ? 'stack' : 'flex-row items-start'">
+  <div :class="listMode ? 'stack stack--loose' : 'flex-row items-start'">
     <!-- Several pictures: the ones picked, in order, each with its remove button. -->
     <template v-if="list">
       <ul v-if="list.length" class="thumb-grid">

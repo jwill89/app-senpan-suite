@@ -227,12 +227,6 @@
   font-size: 0.9rem;
 }
 
-.festival-raffle-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 /* -- Gil lottery pot ----------------------------------------------------------- */
 
 /* The pot on a gil lottery's panel, kept live from the page's stream. */
@@ -442,13 +436,18 @@
   gap: 8px;
 }
 
-/* A short form inside a section or the visitor band: one field per row. */
+/* A short form inside a section or the visitor band: one field per row. The gap
+   alone spaces its children, so a field's own margin is taken off. */
 .festival-dash-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   width: 100%;
   max-width: 520px;
+}
+
+.festival-dash-form > .field {
+  margin-bottom: 0;
 }
 
 /* The tiles: the at-a-glance summary on every screen, and on a phone the picker

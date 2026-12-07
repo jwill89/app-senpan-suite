@@ -935,6 +935,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/ema-boards/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The plaque boards taking plaques
+     * @description The open boards of published festivals, each as any visitor sees it.
+     */
+    get: operations['list-public-ema-boards']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/ema-boards/{id}': {
     parameters: {
       query?: never
@@ -978,6 +998,26 @@ export interface paths {
      * @description It takes no plaques and leaves the festival page; its review queue stays workable.
      */
     post: operations['close-ema-board']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/ema-boards/{id}/lookup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * An open plaque board as one visitor sees it
+     * @description The board with the visitor's own plaques, on the whole name and world, ignoring case, and whether they already have one for the day open now. A POST so the name stays out of the access log. 150 reads from one address in ten minutes (429, with Retry-After). Not found as the public read is.
+     */
+    post: operations['look-up-ema-plaques']
     delete?: never
     options?: never
     head?: never
@@ -1038,6 +1078,26 @@ export interface paths {
      * @description Deletes its picture and frees its author to send another for the same day.
      */
     post: operations['reject-ema-plaque']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/ema-boards/{id}/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * One open plaque board
+     * @description As any visitor sees it: what it offers, its days and the one taking plaques now, never their webhooks. A closed board, or one whose festival isn't published, is not found. Plaques and requests are sent through its festival (festivalPath).
+     */
+    get: operations['get-public-ema-board']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -1300,7 +1360,7 @@ export interface paths {
     }
     /**
      * A festival dashboard's live events
-     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, each plaque of its board once staff review it or the artist finishes or reopens it, and its artist going away or coming back. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
+     * @description Server-sent events for a published festival's dashboard: each of its gil lotteries as the public sees it whenever its pot, details or winner change, each plaque of its board once staff review it or the artist finishes or reopens it, its artist going away or coming back, and a gpose booth's gposer going away or coming back. A festival that isn't published is not found; past 500 open public streams, one more is refused (503, with Retry-After). Send Last-Event-ID when reopening to resume; read the dashboard again on every open.
      */
     get: operations['stream-festival-events']
     put?: never
@@ -2154,7 +2214,11 @@ export interface paths {
     delete: operations['delete-gpose-booth']
     options?: never
     head?: never
-    patch?: never
+    /**
+     * Change part of a gpose booth
+     * @description Sets whether its gposer is away. Only the fields sent change; the dashboard of the festival it is filed under hears the change.
+     */
+    patch: operations['change-gpose-booth']
     trace?: never
   }
   '/gpose-booths/{id}/close': {
@@ -2286,14 +2350,14 @@ export interface paths {
     post?: never
     /**
      * Delete a sign-up
-     * @description For one made in error. At a basic booth, the place it held goes to the waitlist, as a cancellation does.
+     * @description For one made in error. At a basic booth, the place it held or kept goes to the waitlist.
      */
     delete: operations['delete-gpose-signup']
     options?: never
     head?: never
     /**
      * Mark a sign-up completed, a no-show or canceled, record it paid, or give it a slot
-     * @description At a basic booth, a sign-up that gives up its place (a no-show or canceled) moves the longest-waiting person on the waitlist into it. At a timeslot booth, slotStart books someone into a slot, the waitlist's way into one a no-show freed.
+     * @description At a basic booth, a sign-up that gives up its place (a no-show or canceled) keeps it used up unless freePlace is sent, which moves the longest-waiting person on the waitlist into it; freePlace alone frees a place kept before. At a timeslot booth, a no-show or cancellation frees its slot, and slotStart books someone into a slot, the waitlist's way into one a no-show freed.
      */
     patch: operations['change-gpose-signup']
     trace?: never
@@ -2329,7 +2393,7 @@ export interface paths {
     put?: never
     /**
      * Upload the gpose for a completed sign-up
-     * @description For the visitor to view and download on their festival dashboard and the booth's page. Only a completed sign-up takes one (409), and an upload replaces the one before. It is kept a day from its upload, then deleted.
+     * @description For the visitor to view and download on their festival dashboard and the booth's page. Only a completed sign-up takes one (409), and an upload replaces the one before. It is kept a day from its upload, then deleted. At a booth with a Discord webhook it is posted there too, as post-gpose-photo does; a post that fails leaves the gpose saved and photoPosted false.
      */
     post: operations['upload-gpose-photo']
     /**
@@ -2337,6 +2401,26 @@ export interface paths {
      * @description Before its day is over, for one uploaded in error.
      */
     delete: operations['delete-gpose-photo']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/gpose-booths/{id}/signups/{signupId}/photo/post': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Post a sign-up's gpose to the booth's Discord webhook
+     * @description An upload posts it by itself when the booth has a webhook; this posts it when that failed, or again. A gpose over Discord's 10 MB goes as a JPEG copy, scaled down when it must be. A sign-up with no gpose is a 409, and a booth with no webhook a 500.
+     */
+    post: operations['post-gpose-photo']
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -4724,6 +4808,12 @@ export interface components {
       /** @description Newest first, with the counts of what waits for staff and the artist, and without their days. */
       boards: components['schemas']['EmaBoard'][]
     }
+    EmaLookupInput: {
+      /** @description Their character, the whole name they sent their plaques under (case doesn't matter). */
+      characterName: string
+      /** @description Their home world. */
+      world: string
+    }
     EmaPlaque: {
       /**
        * Format: int64
@@ -5039,6 +5129,15 @@ export interface components {
       currentWindowId: number | null
       /** @description Where visitors post their own plaques; empty for none. */
       discordLink: string
+      /**
+       * Format: int64
+       * @description The festival it belongs to, whose live events (stream-festival-events) say when the visitor's plaques are reviewed and when the artist goes away or comes back.
+       */
+      festivalMapId: number
+      /** @description That festival's title. */
+      festivalName: string
+      /** @description That festival's shortcode or id: its dashboard's address, and the one a plaque or a request is sent to. */
+      festivalPath: string
       /** @description Whether the visitor already has a plaque for the day open now: one a day. */
       hasPlaqueThisWindow: boolean
       /**
@@ -6203,7 +6302,7 @@ export interface components {
       availableTo: string | null
       /**
        * Format: int64
-       * @description Sign-ups holding a place or slot: waiting or completed, off the waitlist.
+       * @description Sign-ups holding a place or slot: waiting or completed, off the waitlist, and at a basic booth the no-shows and cancellations that kept their place.
        */
       bookedCount: number
       /** @description The first of its example gposes, which its card shows: an image library path, in a list too; empty for none. */
@@ -6224,6 +6323,10 @@ export interface components {
       festivalMapId: number | null
       /** @description The festival's title; empty for none. */
       festivalMapName: string
+      /** @description Whether the gposer is away for now: the booth's pages tell visitors the gposes are on hold until they're back. Sign-ups go on as before. */
+      gposerAway: boolean
+      /** @description Who takes the gposes, named on the booth's pages. */
+      gposerName: string
       /**
        * Format: int64
        * @description The booth's id.
@@ -6268,6 +6371,8 @@ export interface components {
       status: 'open' | 'closed'
       /** @description The booth's title. */
       title: string
+      /** @description What a visitor is shown once their turn comes, until their sign-up is finished (Markdown); empty for nothing. */
+      turnDetails: string
       /** @description The types it offers, in order. Empty in a list. */
       types: components['schemas']['GposeBoothType'][]
       /**
@@ -6280,8 +6385,14 @@ export interface components {
        * @description People waiting on the waitlist.
        */
       waitlistCount: number
+      /** @description The Discord webhook each gpose uploaded at the booth is posted to; empty for none. Only staff see it. */
+      webhookUrl: string
       /** @description When a timeslot booth is open, in order. Empty in a list and at a basic booth. */
       windows: components['schemas']['GposeWindow'][]
+    }
+    GposeBoothChange: {
+      /** @description Whether the gposer is away for now. While they are, the booth's pages tell visitors the gposes are on hold until they're back; sign-ups, calls and alerts go on as before. */
+      gposerAway?: boolean
     }
     GposeBoothInput: {
       /**
@@ -6303,6 +6414,8 @@ export interface components {
        * @description The festival to file it under; null or left out for none. One that doesn't exist is refused.
        */
       festivalMapId?: number | null
+      /** @description Who takes the gposes; empty or left out for Yao Shi. */
+      gposerName?: string
       /**
        * Format: int64
        * @description The most sign-ups a basic booth takes, at least 1; ignored at a timeslot booth.
@@ -6335,8 +6448,12 @@ export interface components {
       slotStep: number
       /** @description The booth's title. */
       title: string
+      /** @description What a visitor is shown once their turn comes - called up, or their slot about to start - until their sign-up is finished (Markdown); empty or left out for nothing. */
+      turnDetails?: string
       /** @description The types it offers, in order, each once. */
       types: components['schemas']['GposeBoothTypeInput'][]
+      /** @description The Discord webhook each gpose uploaded at the booth is posted to: https, on Discord, under /api/webhooks/; empty or left out for none. */
+      webhookUrl?: string
       /** @description When a timeslot booth is open, at least one; ignored at a basic booth. Sign-ups already booked keep their times when these change. */
       windows: components['schemas']['GposeWindowInput'][]
     }
@@ -6379,6 +6496,39 @@ export interface components {
        * @description The type's id. One that doesn't exist is refused.
        */
       typeId: number
+    }
+    GposeGposerEvent: {
+      /**
+       * Format: date-time
+       * @description When it happened, RFC 3339 in UTC.
+       */
+      at: string
+      /**
+       * Format: int64
+       * @description The bingo game the event is about; null for an event about no game.
+       */
+      gameId: number | null
+      /**
+       * Format: int64
+       * @description The event's place in the feed. Ids rise with every event, across a restart too; a client resumes after a drop by sending the last one it got as Last-Event-ID. 0 for an event outside the feed (the ping heartbeat, a log line), which also carries no SSE id.
+       */
+      id: number
+      /** @description The booth and whether its gposer is away. */
+      payload: components['schemas']['GposeGposerPayload']
+      /**
+       * @description What happened: the same as the SSE event name.
+       * @enum {string}
+       */
+      type: 'gpose_gposer'
+    }
+    GposeGposerPayload: {
+      /** @description Whether the gposer is away for now, so the gposes are on hold until they're back. */
+      away: boolean
+      /**
+       * Format: int64
+       * @description The booth's id.
+       */
+      boothId: number
     }
     GposeLookup: {
       /** @description Theirs, oldest first; empty when they have none. */
@@ -6447,8 +6597,12 @@ export interface components {
        * @description When that gpose is deleted, RFC 3339 in UTC: a day after it was uploaded; null with none.
        */
       photoExpiresAt: string | null
+      /** @description Whether that gpose has been posted to the booth's Discord webhook; false with none, and until it is. */
+      photoPosted: boolean
       /** @description The gpose uploaded for them to download; empty when none was, or once its day is over. */
       photoUrl: string
+      /** @description At a basic booth, whether this no-show or cancellation keeps the place it held used up, because staff didn't free it: the booth's places left stay where they were and nobody moved up from the waitlist. Freeing it (freePlace) gives the place to the waitlist. */
+      placeKept: boolean
       /**
        * Format: int64
        * @description Where they stand while waiting: their place in line at a basic booth, or on the waitlist; 0 for a booked slot or once they are no longer waiting.
@@ -6470,7 +6624,7 @@ export interface components {
        */
       slotStart: string | null
       /**
-       * @description waiting holds their place or slot, and so does completed; no_show and canceled give it up.
+       * @description waiting holds their place or slot, and so does completed; no_show and canceled give it up, unless placeKept.
        * @enum {string}
        */
       status: 'waiting' | 'completed' | 'no_show' | 'canceled'
@@ -6487,6 +6641,8 @@ export interface components {
       world: string
     }
     GposeSignupChange: {
+      /** @description At a basic booth, whether a sign-up given up (a no-show or canceled) frees the place it held, moving the longest-waiting person on the waitlist into it. False or left out keeps the place used up, so the booth's places left don't change. Sent true on its own, it frees a place kept before. A timeslot booth's slot is always freed. */
+      freePlace?: boolean
       /** @description Whether the price is paid. */
       paid?: boolean
       /**
@@ -7031,6 +7187,10 @@ export interface components {
       /** @description The number drawn, with its place among the game's calls. */
       drawn: components['schemas']['DrawnNumber']
     }
+    PublicEmaBoardList: {
+      /** @description The open boards of published festivals, newest first, without anyone's plaques. */
+      boards: components['schemas']['FestivalEma'][]
+    }
     PublicEmaPlaque: {
       /**
        * Format: date-time
@@ -7351,6 +7511,10 @@ export interface components {
       festivalName: string
       /** @description The festival's shortcode or id for its page, when that festival is published; empty otherwise. */
       festivalPath: string
+      /** @description Whether the gposer is away for now, so the gposes are on hold until they're back. */
+      gposerAway: boolean
+      /** @description Who takes the gposes. */
+      gposerName: string
       /**
        * Format: int64
        * @description The booth's id.
@@ -7387,6 +7551,8 @@ export interface components {
       takingSignups: boolean
       /** @description The booth's title. */
       title: string
+      /** @description What to show a visitor once their turn comes - staff called them up, or their slot starts within ten minutes - until their sign-up is finished (Markdown); empty for nothing. */
+      turnDetails: string
       /** @description The types it offers, in order. */
       types: components['schemas']['PublicGposeType'][]
       /**
@@ -13803,6 +13969,35 @@ export interface operations {
       }
     }
   }
+  'list-public-ema-boards': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicEmaBoardList']
+        }
+      }
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'get-ema-board': {
     parameters: {
       query?: never
@@ -14158,6 +14353,69 @@ export interface operations {
       }
     }
   }
+  'look-up-ema-plaques': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The board's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmaLookupInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FestivalEma']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'list-ema-plaques': {
     parameters: {
       query?: never
@@ -14375,6 +14633,56 @@ export interface operations {
       }
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-public-ema-board': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The board's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FestivalEma']
+        }
+      }
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown
         }
@@ -15825,6 +16133,18 @@ export interface operations {
                  * @constant
                  */
                 event: 'gil_lottery'
+                /** @description The event ID. */
+                id?: number | string
+                /** @description The retry time in milliseconds. */
+                retry?: number
+              }
+            | {
+                data: components['schemas']['GposeGposerEvent']
+                /**
+                 * @description The event name.
+                 * @constant
+                 */
+                event: 'gpose_gposer'
                 /** @description The event ID. */
                 id?: number | string
                 /** @description The retry time in milliseconds. */
@@ -19543,6 +19863,78 @@ export interface operations {
       }
     }
   }
+  'change-gpose-booth': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The booth's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GposeBoothChange']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GposeBooth']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'close-gpose-booth': {
     parameters: {
       query?: never
@@ -20328,6 +20720,103 @@ export interface operations {
       }
       /** @description Internal Server Error */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'post-gpose-photo': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The booth's id. */
+        id: number
+        /** @description The sign-up's id. */
+        signupId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GposeSignup']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
         headers: {
           [name: string]: unknown
         }

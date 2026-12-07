@@ -20,6 +20,7 @@ import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import FormRow from '@/components/common/ui/FormRow.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
@@ -219,281 +220,291 @@ function cancel(): void {
       @back="cancel"
     />
     <template v-if="store.rallyForm">
-      <FormField label="Title" required>
-        <input
-          v-model="store.rallyForm.title"
-          placeholder="Event name"
-          aria-label="Stamp rally title"
-        />
-      </FormField>
-
-      <FormRow>
-        <FormField label="Available From" help="When the card opens (optional).">
+      <FormSection title="Rally">
+        <FormField label="Title" required>
           <input
-            v-model="store.rallyForm.availableFrom"
-            type="datetime-local"
-            aria-label="Available from"
+            v-model="store.rallyForm.title"
+            placeholder="Event name"
+            aria-label="Stamp rally title"
           />
         </FormField>
-        <FormField label="Available To" help="When the card closes (optional).">
-          <input
-            v-model="store.rallyForm.availableTo"
-            type="datetime-local"
-            aria-label="Available to"
+        <FormField label="Details">
+          <MarkdownEditor
+            v-model="store.rallyForm.details"
+            min-height="100px"
+            placeholder="Describe the stamp rally (supports markdown)"
           />
-        </FormField>
-      </FormRow>
-
-      <FormField
-        label="Public sign-up"
-        help="Off by default. When on, this rally is listed publicly and anyone can issue themselves a card - one per character name. If a Garapon is linked to it, signing up also issues that drawing link. Leave off for a rally whose cards staff hand out."
-      >
-        <label class="checkbox-inline">
-          <input v-model="store.rallyForm.publicSignup" type="checkbox" />
-          Let participants sign themselves up
-        </label>
-      </FormField>
-
-      <FormField label="Details">
-        <MarkdownEditor
-          v-model="store.rallyForm.details"
-          min-height="100px"
-          placeholder="Describe the stamp rally (supports markdown)"
-        />
-      </FormField>
-
-      <FormField label="How to Redeem" help="Shown to participants once their card is complete.">
-        <MarkdownEditor
-          v-model="store.rallyForm.redeemInstructions"
-          min-height="100px"
-          placeholder="How to claim the prizes (supports markdown)"
-        />
-      </FormField>
-
-      <FormField
-        label="Where to Redeem"
-        help="Usually a screenshot of where in the area to go to redeem the completed card. Shown to participants alongside the redeem instructions once their card is complete."
-      >
-        <ImagePicker v-model="store.rallyForm.redeemImage" />
-      </FormField>
-
-      <FormRow>
-        <FormField
-          label="Stamp Card Image"
-          help="The full designed card - its frame, slot placeholders, stall labels, and any prize panel are all part of this image. Earned stamp/prize art is overlaid on top."
-        >
-          <ImagePicker v-model="store.rallyForm.cardImage" />
         </FormField>
         <FormField
-          label="Not-Stamped Overlay (optional)"
-          help="Drawn over uncollected stamp + locked prize slots. Leave empty if your card already marks them (e.g. with “?”)."
+          label="Festival Map"
+          help="Link this rally to a festival map and each stamp names one of its stalls instead of an affiliate. The map then badges those stalls for visitors."
         >
-          <ImagePicker v-model="store.rallyForm.notStampedImage" />
+          <select
+            :value="store.rallyForm.festivalMapId ?? ''"
+            aria-label="Linked festival map"
+            @change="setFestivalMap(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">Not linked to a map</option>
+            <option v-for="m in store.festivalMaps" :key="m.id" :value="m.id">{{ m.title }}</option>
+          </select>
         </FormField>
-      </FormRow>
+      </FormSection>
 
-      <FormField
-        v-if="store.rallyForm.notStampedImage"
-        label="Placeholder Size"
-        help="Every not-stamped overlay is drawn this size, as a percentage of the card's width, centered on its slot. Leave it empty to fit the smallest stamp or prize slot."
-      >
-        <input
-          v-model="placeholderSize"
-          type="number"
-          min="0"
-          max="100"
-          step="0.5"
-          placeholder="Automatic"
-          class="w-full max-w-160"
-        />
-      </FormField>
-
-      <FormField
-        label="Festival Map"
-        help="Link this rally to a festival map and each stamp names one of its stalls instead of an affiliate. The map then badges those stalls for visitors."
-      >
-        <select
-          :value="store.rallyForm.festivalMapId ?? ''"
-          aria-label="Linked festival map"
-          @change="setFestivalMap(($event.target as HTMLSelectElement).value)"
+      <FormSection title="Dates and Sign-up">
+        <FormRow>
+          <FormField label="Available From" help="When the card opens (optional).">
+            <input
+              v-model="store.rallyForm.availableFrom"
+              type="datetime-local"
+              aria-label="Available from"
+            />
+          </FormField>
+          <FormField label="Available To" help="When the card closes (optional).">
+            <input
+              v-model="store.rallyForm.availableTo"
+              type="datetime-local"
+              aria-label="Available to"
+            />
+          </FormField>
+        </FormRow>
+        <FormField
+          label="Public sign-up"
+          help="Off by default. When on, this rally is listed publicly and anyone can issue themselves a card - one per character name. If a Garapon is linked to it, signing up also issues that drawing link. Leave off for a rally whose cards staff hand out."
         >
-          <option value="">Not linked to a map</option>
-          <option v-for="m in store.festivalMaps" :key="m.id" :value="m.id">{{ m.title }}</option>
-        </select>
-      </FormField>
+          <label class="checkbox-inline">
+            <input v-model="store.rallyForm.publicSignup" type="checkbox" />
+            Let participants sign themselves up
+          </label>
+        </FormField>
+      </FormSection>
 
-      <FormField
-        label="Card Completion"
-        help="What finishes a card. Requiring a number of each type leaves the rest of the stalls optional - e.g. 3 of 5 food stalls and 3 of 5 games."
-      >
-        <select
-          :value="store.rallyForm.completionMode"
-          aria-label="Card completion rule"
-          @change="setCompletionMode(($event.target as HTMLSelectElement).value)"
+      <FormSection title="The Card">
+        <FormRow>
+          <FormField
+            label="Stamp Card Image"
+            help="The full designed card - its frame, slot placeholders, stall labels, and any prize panel are all part of this image. Earned stamp/prize art is overlaid on top."
+          >
+            <ImagePicker v-model="store.rallyForm.cardImage" />
+          </FormField>
+          <FormField
+            label="Not-Stamped Overlay (optional)"
+            help="Drawn over uncollected stamp + locked prize slots. Leave empty if your card already marks them (e.g. with “?”)."
+          >
+            <ImagePicker v-model="store.rallyForm.notStampedImage" />
+          </FormField>
+        </FormRow>
+        <FormField
+          v-if="store.rallyForm.notStampedImage"
+          label="Placeholder Size"
+          help="Every not-stamped overlay is drawn this size, as a percentage of the card's width, centered on its slot. Leave it empty to fit the smallest stamp or prize slot."
         >
-          <option value="all">Every stamp on the card</option>
-          <option value="counts">A number of food stamps and game stamps</option>
-        </select>
-      </FormField>
-
-      <FormRow v-if="store.rallyForm.completionMode === 'counts'">
-        <FormField label="Food Stamps Required" :help="`${foodCount} food stamp(s) on this card.`">
           <input
-            v-model.number="store.rallyForm.requiredFood"
+            v-model="placeholderSize"
             type="number"
             min="0"
-            :max="foodCount"
-            aria-label="Food stamps required"
-            @blur="clampRequirements"
+            max="100"
+            step="0.5"
+            placeholder="Automatic"
+            class="w-full max-w-160"
           />
         </FormField>
-        <FormField label="Game Stamps Required" :help="`${gameCount} game stamp(s) on this card.`">
-          <input
-            v-model.number="store.rallyForm.requiredGame"
-            type="number"
-            min="0"
-            :max="gameCount"
-            aria-label="Game stamps required"
-            @blur="clampRequirements"
+        <FormField
+          label="Card Completion"
+          help="What finishes a card. Requiring a number of each type leaves the rest of the stalls optional - e.g. 3 of 5 food stalls and 3 of 5 games."
+        >
+          <select
+            :value="store.rallyForm.completionMode"
+            aria-label="Card completion rule"
+            @change="setCompletionMode(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="all">Every stamp on the card</option>
+            <option value="counts">A number of food stamps and game stamps</option>
+          </select>
+        </FormField>
+        <FormRow v-if="store.rallyForm.completionMode === 'counts'">
+          <FormField
+            label="Food Stamps Required"
+            :help="`${foodCount} food stamp(s) on this card.`"
+          >
+            <input
+              v-model.number="store.rallyForm.requiredFood"
+              type="number"
+              min="0"
+              :max="foodCount"
+              aria-label="Food stamps required"
+              @blur="clampRequirements"
+            />
+          </FormField>
+          <FormField
+            label="Game Stamps Required"
+            :help="`${gameCount} game stamp(s) on this card.`"
+          >
+            <input
+              v-model.number="store.rallyForm.requiredGame"
+              type="number"
+              min="0"
+              :max="gameCount"
+              aria-label="Game stamps required"
+              @blur="clampRequirements"
+            />
+          </FormField>
+        </FormRow>
+      </FormSection>
+
+      <FormSection title="Redeeming">
+        <FormField label="How to Redeem" help="Shown to participants once their card is complete.">
+          <MarkdownEditor
+            v-model="store.rallyForm.redeemInstructions"
+            min-height="100px"
+            placeholder="How to claim the prizes (supports markdown)"
           />
         </FormField>
-      </FormRow>
+        <FormField
+          label="Where to Redeem"
+          help="Usually a screenshot of where in the area to go to redeem the completed card. Shown to participants alongside the redeem instructions once their card is complete."
+        >
+          <ImagePicker v-model="store.rallyForm.redeemImage" />
+        </FormField>
+      </FormSection>
 
-      <!-- Placement editor -->
-      <h3 class="section-heading mt-16">
-        <font-awesome-icon :icon="['fad', 'stamp']" /> Stamps &amp; Prizes
-      </h3>
-      <div class="flex-toolbar flex-end mb-10">
-        <button type="button" class="btn-neutral btn-sm" @click="addStamp('food')">
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Food Stamp
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="addStamp('game')">
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Game Stamp
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="addPrize">
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Prize
-        </button>
-      </div>
-
-      <PlacementEditor
-        :card-image="store.rallyForm.cardImage"
-        :items="items"
-        :selected-key="selectedKey"
-        @select="selectedKey = $event"
-        @update="applyUpdate"
-      />
-
-      <!-- Selected item panel -->
-      <div v-if="selected" class="subpanel mt-16">
-        <div class="flex-toolbar flex-between mb-10">
-          <h4 class="section-heading no-margin">
-            <font-awesome-icon :icon="['fad', selected.kind === 'prize' ? 'gift' : 'stamp']" />
-            {{
-              selected.kind === 'prize'
-                ? `Prize ${selected.index + 1}`
-                : `${stampTypeLabel(selected.stamp.stampType)} ${selected.index + 1}`
-            }}
-          </h4>
-          <button type="button" class="btn-danger btn-sm" @click="removeSelected">
-            <font-awesome-icon :icon="['fas', 'trash']" /> Remove
+      <FormSection title="Stamps and Prizes">
+        <!-- Placement editor -->
+        <div class="flex-toolbar flex-end">
+          <button type="button" class="btn-neutral btn-sm" @click="addStamp('food')">
+            <font-awesome-icon :icon="['fas', 'plus']" /> Add Food Stamp
+          </button>
+          <button type="button" class="btn-neutral btn-sm" @click="addStamp('game')">
+            <font-awesome-icon :icon="['fas', 'plus']" /> Add Game Stamp
+          </button>
+          <button type="button" class="btn-neutral btn-sm" @click="addPrize">
+            <font-awesome-icon :icon="['fas', 'plus']" /> Add Prize
           </button>
         </div>
 
-        <!-- Stamp settings -->
-        <template v-if="selected.kind === 'stamp'">
-          <FormRow>
-            <FormField
-              label="Stall / Vendor"
-              :help="
-                linkedToMap
-                  ? 'A stall on the linked festival map. A pitch that changes hands between days lists each day separately. Picking one takes its affiliate and seeds the stamp type.'
-                  : `Recorded in the View Logs (the card's stall labels are part of the card art).`
-              "
-            >
-              <select
-                v-if="linkedToMap"
-                :value="selected.stamp.occupantId ?? ''"
-                aria-label="Map stall"
-                @change="setStall(selected.index, ($event.target as HTMLSelectElement).value)"
-              >
-                <option value="">Pick a stall on the map</option>
-                <option v-for="o in store.mapStalls" :key="o.id" :value="o.id">
-                  {{ occupantListLabel(o) }} ({{ stallCaption(o) || 'Other' }})
-                </option>
-              </select>
-              <select
-                v-else
-                :value="selected.stamp.affiliateId ?? ''"
-                aria-label="Stall affiliate"
-                @change="setAffiliate(selected.index, ($event.target as HTMLSelectElement).value)"
-              >
-                <option value="">Senpan Tea House (default)</option>
-                <option v-for="a in store.affiliates" :key="a.id" :value="a.id">
-                  {{ a.name }}
-                </option>
-              </select>
-            </FormField>
-            <FormField
-              label="Password"
-              help="Participants enter this to collect the stamp, in upper or lower case."
-            >
-              <input
-                v-model="selected.stamp.password"
-                placeholder="Stamp password"
-                aria-label="Stamp password"
-              />
-            </FormField>
-            <FormField label="Stamp Type" help="What a completion requirement counts it as.">
-              <select v-model="selected.stamp.stampType" aria-label="Stamp type">
-                <option v-for="t in STAMP_TYPES" :key="t.value" :value="t.value">
-                  {{ t.label }}
-                </option>
-              </select>
-            </FormField>
-          </FormRow>
-          <FormField label="Stamp Image" help="Pick from any image category.">
-            <ImagePicker v-model="selected.stamp.image" />
-          </FormField>
-          <FormRow>
-            <FormField label="Active From" help="Optional - defaults to the whole event.">
-              <input
-                v-model="selected.stamp.activeFrom"
-                type="datetime-local"
-                aria-label="Stamp active from"
-              />
-            </FormField>
-            <FormField label="Active To" help="Optional.">
-              <input
-                v-model="selected.stamp.activeTo"
-                type="datetime-local"
-                aria-label="Stamp active to"
-              />
-            </FormField>
-          </FormRow>
-          <label class="checkbox-row">
-            <input v-model="selected.stamp.paused" type="checkbox" />
-            Paused (temporarily unavailable even within its window)
-          </label>
-        </template>
+        <PlacementEditor
+          :card-image="store.rallyForm.cardImage"
+          :items="items"
+          :selected-key="selectedKey"
+          @select="selectedKey = $event"
+          @update="applyUpdate"
+        />
 
-        <!-- Prize settings -->
-        <template v-else>
-          <FormField label="Prize Name">
-            <input v-model="selected.prize.name" placeholder="Prize name" aria-label="Prize name" />
-          </FormField>
-          <FormField label="Prize Image" help="Pick from any image category.">
-            <ImagePicker v-model="selected.prize.image" />
-          </FormField>
-          <label class="checkbox-row">
-            <input v-model="selected.prize.requiresAllStamps" type="checkbox" />
-            Requires all stamps (shown only on a card holding every stamp, even when the card is
-            complete on its food and game stamps)
-          </label>
-        </template>
-      </div>
-      <p v-else class="text-muted text-sm mt-10">
-        Add a stamp or prize, then click it on the card to position it and edit its settings.
-      </p>
+        <!-- Selected item panel -->
+        <div v-if="selected" class="subpanel">
+          <div class="flex-toolbar flex-between mb-10">
+            <h5 class="section-heading no-margin">
+              <font-awesome-icon :icon="['fad', selected.kind === 'prize' ? 'gift' : 'stamp']" />
+              {{
+                selected.kind === 'prize'
+                  ? `Prize ${selected.index + 1}`
+                  : `${stampTypeLabel(selected.stamp.stampType)} ${selected.index + 1}`
+              }}
+            </h5>
+            <button type="button" class="btn-danger btn-sm" @click="removeSelected">
+              <font-awesome-icon :icon="['fas', 'trash']" /> Remove
+            </button>
+          </div>
+
+          <!-- Stamp settings -->
+          <template v-if="selected.kind === 'stamp'">
+            <FormRow>
+              <FormField
+                label="Stall / Vendor"
+                :help="
+                  linkedToMap
+                    ? 'A stall on the linked festival map. A pitch that changes hands between days lists each day separately. Picking one takes its affiliate and seeds the stamp type.'
+                    : `Recorded in the View Logs (the card's stall labels are part of the card art).`
+                "
+              >
+                <select
+                  v-if="linkedToMap"
+                  :value="selected.stamp.occupantId ?? ''"
+                  aria-label="Map stall"
+                  @change="setStall(selected.index, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option value="">Pick a stall on the map</option>
+                  <option v-for="o in store.mapStalls" :key="o.id" :value="o.id">
+                    {{ occupantListLabel(o) }} ({{ stallCaption(o) || 'Other' }})
+                  </option>
+                </select>
+                <select
+                  v-else
+                  :value="selected.stamp.affiliateId ?? ''"
+                  aria-label="Stall affiliate"
+                  @change="setAffiliate(selected.index, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option value="">Senpan Tea House (default)</option>
+                  <option v-for="a in store.affiliates" :key="a.id" :value="a.id">
+                    {{ a.name }}
+                  </option>
+                </select>
+              </FormField>
+              <FormField
+                label="Password"
+                help="Participants enter this to collect the stamp, in upper or lower case."
+              >
+                <input
+                  v-model="selected.stamp.password"
+                  placeholder="Stamp password"
+                  aria-label="Stamp password"
+                />
+              </FormField>
+              <FormField label="Stamp Type" help="What a completion requirement counts it as.">
+                <select v-model="selected.stamp.stampType" aria-label="Stamp type">
+                  <option v-for="t in STAMP_TYPES" :key="t.value" :value="t.value">
+                    {{ t.label }}
+                  </option>
+                </select>
+              </FormField>
+            </FormRow>
+            <FormField label="Stamp Image" help="Pick from any image category.">
+              <ImagePicker v-model="selected.stamp.image" />
+            </FormField>
+            <FormRow>
+              <FormField label="Active From" help="Optional - defaults to the whole event.">
+                <input
+                  v-model="selected.stamp.activeFrom"
+                  type="datetime-local"
+                  aria-label="Stamp active from"
+                />
+              </FormField>
+              <FormField label="Active To" help="Optional.">
+                <input
+                  v-model="selected.stamp.activeTo"
+                  type="datetime-local"
+                  aria-label="Stamp active to"
+                />
+              </FormField>
+            </FormRow>
+            <label class="checkbox-row">
+              <input v-model="selected.stamp.paused" type="checkbox" />
+              Paused (temporarily unavailable even within its window)
+            </label>
+          </template>
+
+          <!-- Prize settings -->
+          <template v-else>
+            <FormField label="Prize Name">
+              <input
+                v-model="selected.prize.name"
+                placeholder="Prize name"
+                aria-label="Prize name"
+              />
+            </FormField>
+            <FormField label="Prize Image" help="Pick from any image category.">
+              <ImagePicker v-model="selected.prize.image" />
+            </FormField>
+            <label class="checkbox-row">
+              <input v-model="selected.prize.requiresAllStamps" type="checkbox" />
+              Requires all stamps (shown only on a card holding every stamp, even when the card is
+              complete on its food and game stamps)
+            </label>
+          </template>
+        </div>
+        <p v-else class="text-muted text-sm">
+          Add a stamp or prize, then click it on the card to position it and edit its settings.
+        </p>
+      </FormSection>
 
       <FormActions align="start">
         <button type="button" class="btn-neutral" :disabled="store.savingRally" @click="cancel">

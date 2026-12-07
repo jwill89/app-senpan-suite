@@ -29,6 +29,10 @@ const booth: GposeBooth = {
   title: 'Lantern Gpose',
   description: '',
   mode: 'basic',
+  gposerName: 'Yao Shi',
+  gposerAway: false,
+  turnDetails: '',
+  webhookUrl: '',
   maxSignups: 5,
   maxWaitlist: 0,
   perPerson: 1,
@@ -61,6 +65,7 @@ function signup(over: Partial<GposeSignup>): GposeSignup {
     characterName: 'Aya',
     world: 'Gilgamesh',
     waitlisted: false,
+    placeKept: false,
     position: 0,
     slotStart: null,
     slotEnd: null,
@@ -71,6 +76,7 @@ function signup(over: Partial<GposeSignup>): GposeSignup {
     assignableStarts: [],
     photoUrl: '',
     photoExpiresAt: null,
+    photoPosted: false,
     ...over,
   }
 }
@@ -97,6 +103,11 @@ function rowOf(wrapper: VueWrapper, name: string) {
     throw new Error(`no row for ${name}`)
   }
   return row
+}
+
+/** The badges a row shows: its status, and whether its gpose was posted. */
+function badges(row: ReturnType<typeof rowOf>): string[] {
+  return row.findAll('.badge').map((b) => b.text())
 }
 
 beforeEach(() => {
@@ -131,6 +142,9 @@ describe("a finished sign-up's gpose", () => {
     expect(bo.get('a[aria-label="View Bo\'s gpose"]').attributes('href')).toBe(SHOT)
     expect(bo.find('button[aria-label="Replace Bo\'s gpose"]').exists()).toBe(true)
     expect(bo.text()).toContain('Until')
+    // A booth with no webhook posts nothing, so says nothing about it.
+    expect(bo.find(`button[aria-label="Post Bo's gpose to Discord"]`).exists()).toBe(false)
+    expect(badges(bo)).not.toContain('Posted')
     // A no-show has no gpose to take.
     expect(rowOf(wrapper, 'Cy').find('button[aria-label*="gpose"]').exists()).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -156,6 +170,33 @@ describe("a finished sign-up's gpose", () => {
     wrapper.unmount()
   })
 
+  it('is posted to Discord again when its post failed, at a booth with a webhook', async () => {
+    booths = [{ ...booth, webhookUrl: 'https://discord.com/api/webhooks/1/abc' }]
+    signups.push(
+      signup({
+        id: 11,
+        characterName: 'Di',
+        photoUrl: SHOT,
+        photoExpiresAt: '2026-08-02T18:00:00Z',
+        photoPosted: true,
+      }),
+    )
+    const wrapper = await openBooth()
+    expect(badges(rowOf(wrapper, 'Di'))).toContain('Posted')
+    const post = rowOf(wrapper, 'Bo').get(`button[aria-label="Post Bo's gpose to Discord"]`)
+    expect(await axeFindings(wrapper.element)).toEqual([])
+
+    const bo = signups[1]
+    api.POST.mockResolvedValueOnce(ok(bo && { ...bo, photoPosted: true }))
+    await post.trigger('click')
+    await flushPromises()
+    expect(api.POST).toHaveBeenCalledWith('/gpose-booths/{id}/signups/{signupId}/photo/post', {
+      params: { path: { id: 3, signupId: 9 } },
+    })
+    expect(badges(rowOf(wrapper, 'Bo'))).toContain('Posted')
+    wrapper.unmount()
+  })
+
   it('is deleted after asking', async () => {
     vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
     const wrapper = await openBooth()
@@ -164,6 +205,37 @@ describe("a finished sign-up's gpose", () => {
     await flushPromises()
     expect(api.DELETE.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/signups/{signupId}/photo')
     expect(rowOf(wrapper, 'Bo').find('button[aria-label="Upload Bo\'s gpose"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+describe("the booth's gposer and kept places", () => {
+  it('marks the gposer away from a switch', async () => {
+    const wrapper = await openBooth()
+    const toggle = wrapper.get('[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(wrapper.text()).toContain('Yao Shi is away')
+    api.PATCH.mockResolvedValueOnce(ok({ ...booth, gposerAway: true }))
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(api.PATCH.mock.calls[0]?.[1]).toMatchObject({ body: { gposerAway: true } })
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
+    expect(await axeFindings(wrapper.element)).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('shows a kept place, counts it as taken, and frees it on request', async () => {
+    signups = [signup({ id: 10, characterName: 'Cy', status: 'no_show', placeKept: true })]
+    const wrapper = await openBooth()
+    expect(rowOf(wrapper, 'Cy').text()).toContain('Place kept')
+    expect(wrapper.text()).toContain('1 of 5 places taken')
+    api.PATCH.mockResolvedValueOnce(ok(signup({ id: 10, status: 'no_show' })))
+    const free = rowOf(wrapper, 'Cy')
+      .findAll('button')
+      .find((b) => b.text().includes('Free Place'))!
+    await free.trigger('click')
+    await flushPromises()
+    expect(api.PATCH.mock.calls[0]?.[1]).toMatchObject({ body: { freePlace: true } })
     wrapper.unmount()
   })
 })
@@ -236,6 +308,7 @@ describe('the booth list', () => {
     expect(wrapper.findAll('.flex-toolbar.flex-end button').map((b) => b.text())).toEqual([
       'Edit',
       'Duplicate',
+      'Copy Link',
       'Close',
       'Delete',
     ])

@@ -12,6 +12,7 @@ import { useRouter } from 'vue-router'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import {
   useRafflesStore,
@@ -272,66 +273,68 @@ function back(): void {
         v-if="raffles.selectedRaffleEnterable && !raffles.raffleSignupResult"
         class="raffle-signup-form mb-16"
       >
-        <h3 class="mb-8">Already Entered?</h3>
-        <p class="text-muted text-sm mb-10">
-          Search your character name to check, and to sign up again under the same spelling.
-        </p>
-        <div class="flex-toolbar mb-10">
-          <input
-            v-model="lookupName"
-            placeholder="Character name"
-            aria-label="Search your character name"
-            class="flex-1 min-w-160"
-            @keyup.enter="runLookup"
-          />
-          <button
-            type="button"
-            class="btn-view"
-            :disabled="raffles.entryLookupLoading || !lookupReady"
-            @click="runLookup"
-          >
-            <LoadingSpinner v-if="raffles.entryLookupLoading" label="Searching..." />
-            <template v-else>
-              <font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Search
-            </template>
-          </button>
-        </div>
-
-        <!-- null = no search yet, [] = a search that matched nothing. Saying
-             "nothing matched" before a search has run would tell someone they
-             hadn't entered when nobody had looked. -->
-        <template v-if="raffles.entryLookupResults !== null">
-          <ul v-if="raffles.entryLookupResults.length" class="stack">
-            <li
-              v-for="hit in raffles.entryLookupResults"
-              :key="hit.characterName + hit.world"
-              class="stack-row"
+        <FormSection
+          title="Already Entered?"
+          :level="3"
+          description="Search your character name to check, and to sign up again under the same spelling."
+        >
+          <div class="flex-toolbar">
+            <input
+              v-model="lookupName"
+              placeholder="Character name"
+              aria-label="Search your character name"
+              class="flex-1 min-w-160"
+              @keyup.enter="runLookup"
+            />
+            <button
+              type="button"
+              class="btn-view"
+              :disabled="raffles.entryLookupLoading || !lookupReady"
+              @click="runLookup"
             >
-              <strong>{{ hit.characterName }} @ {{ hit.world }}</strong>
-              <span class="text-sm text-muted">
-                {{ hit.numEntries }} {{ hit.numEntries === 1 ? 'entry' : 'entries' }}
-              </span>
-              <span :class="['badge', PAYMENT_LABELS[hit.paymentState]?.badge ?? 'badge--muted']">
-                {{ PAYMENT_LABELS[hit.paymentState]?.text ?? hit.paymentState }}
-                <template v-if="hit.paymentState === 'partial'">
-                  ({{ hit.paidEntries }}/{{ hit.numEntries }})
-                </template>
-              </span>
-              <button
-                type="button"
-                class="btn-view btn-sm push-right"
-                title="Fill the sign-up form with this exact name"
-                @click="useHit(hit)"
+              <LoadingSpinner v-if="raffles.entryLookupLoading" label="Searching..." />
+              <template v-else>
+                <font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Search
+              </template>
+            </button>
+          </div>
+
+          <!-- null = no search yet, [] = a search that matched nothing. Saying
+               "nothing matched" before a search has run would tell someone they
+               hadn't entered when nobody had looked. -->
+          <template v-if="raffles.entryLookupResults !== null">
+            <ul v-if="raffles.entryLookupResults.length" class="stack">
+              <li
+                v-for="hit in raffles.entryLookupResults"
+                :key="hit.characterName + hit.world"
+                class="stack-row"
               >
-                Use this name
-              </button>
-            </li>
-          </ul>
-          <p v-else class="text-muted m-0">No entries match that name yet.</p>
-          <p v-if="raffles.entryLookupTruncated" class="text-muted text-sm mt-8">
-            More entries matched than are shown - try a longer part of the name.
-          </p>
-        </template>
+                <strong>{{ hit.characterName }} @ {{ hit.world }}</strong>
+                <span class="text-sm text-muted">
+                  {{ hit.numEntries }} {{ hit.numEntries === 1 ? 'entry' : 'entries' }}
+                </span>
+                <span :class="['badge', PAYMENT_LABELS[hit.paymentState]?.badge ?? 'badge--muted']">
+                  {{ PAYMENT_LABELS[hit.paymentState]?.text ?? hit.paymentState }}
+                  <template v-if="hit.paymentState === 'partial'">
+                    ({{ hit.paidEntries }}/{{ hit.numEntries }})
+                  </template>
+                </span>
+                <button
+                  type="button"
+                  class="btn-view btn-sm push-right"
+                  title="Fill the sign-up form with this exact name"
+                  @click="useHit(hit)"
+                >
+                  Use this name
+                </button>
+              </li>
+            </ul>
+            <p v-else class="text-muted m-0">No entries match that name yet.</p>
+            <p v-if="raffles.entryLookupTruncated" class="text-muted text-sm">
+              More entries matched than are shown - try a longer part of the name.
+            </p>
+          </template>
+        </FormSection>
       </div>
 
       <!-- Sign-up form (only while the raffle is open, not past its end, and no result yet) -->
@@ -339,76 +342,75 @@ function back(): void {
         v-if="raffles.selectedRaffleEnterable && !raffles.raffleSignupResult"
         class="raffle-signup-form"
       >
-        <h3 class="mb-12">Enter This Raffle</h3>
+        <FormSection title="Enter This Raffle" :level="3">
+          <!--
+            Says where the name came from, because it is not something the entrant
+            typed on this visit. It also tells them adding entries is expected: the
+            per-player cap is a total, so someone who took 5 of 10 can come back for
+            the rest under the same name. How many remain is the server's answer,
+            not this browser's, so no count is claimed here.
+          -->
+          <p v-if="prefilledFromDevice" class="form-alert form-alert-info" role="status">
+            <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
+            <span>
+              You entered this raffle from this device. We've filled in the same name so any entries
+              you add here join the ones you already have instead of starting a second entry.
+            </span>
+          </p>
 
-        <!--
-          Says where the name came from, because it is not something the entrant
-          typed on this visit. It also tells them adding entries is expected: the
-          per-player cap is a total, so someone who took 5 of 10 can come back for
-          the rest under the same name. How many remain is the server's answer,
-          not this browser's, so no count is claimed here.
-        -->
-        <p v-if="prefilledFromDevice" class="form-alert form-alert-info" role="status">
-          <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-          <span>
-            You entered this raffle from this device. We've filled in the same name so any entries
-            you add here join the ones you already have instead of starting a second entry.
-          </span>
-        </p>
-
-        <div class="field mb-10">
-          <label :for="`${fieldId}-name`" class="field-label">Character Name</label>
-          <input
-            :id="`${fieldId}-name`"
-            v-model="raffles.raffleSignup.characterName"
-            placeholder="Character Name"
-            aria-label="Character Name"
+          <div class="field">
+            <label :for="`${fieldId}-name`" class="field-label">Character Name</label>
+            <input
+              :id="`${fieldId}-name`"
+              v-model="raffles.raffleSignup.characterName"
+              placeholder="Character Name"
+              aria-label="Character Name"
+            />
+          </div>
+          <WorldPicker v-model="raffles.raffleSignup.world" />
+          <div v-if="raffles.selectedRaffle.maxEntries > 1" class="field">
+            <label :for="`${fieldId}-entries`" class="field-label">
+              Number of Entries (max {{ raffles.selectedRaffle.maxEntries }})
+            </label>
+            <input
+              :id="`${fieldId}-entries`"
+              v-model.number="raffles.raffleSignup.numEntries"
+              type="number"
+              min="1"
+              step="1"
+              :max="raffles.selectedRaffle.maxEntries"
+              aria-label="Number of entries"
+              @change="raffles.clampSignupEntries()"
+              @blur="raffles.clampSignupEntries()"
+            />
+          </div>
+          <p v-if="raffleCostLabel(raffles.selectedRaffle)" class="text-md">
+            <strong>Total Cost:</strong> {{ raffles.raffleTotalCost().toLocaleString() }} gil
+          </p>
+          <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
+          <TurnstileWidget
+            v-if="turnstileSiteKey"
+            ref="turnstile"
+            :site-key="turnstileSiteKey"
+            @verified="onTurnstileVerified"
+            @expired="onTurnstileCleared"
+            @error="onTurnstileCleared"
           />
-        </div>
-        <WorldPicker v-model="raffles.raffleSignup.world" class="mb-10" />
-        <div v-if="raffles.selectedRaffle.maxEntries > 1" class="field mb-10">
-          <label :for="`${fieldId}-entries`" class="field-label">
-            Number of Entries (max {{ raffles.selectedRaffle.maxEntries }})
-          </label>
-          <input
-            :id="`${fieldId}-entries`"
-            v-model.number="raffles.raffleSignup.numEntries"
-            type="number"
-            min="1"
-            step="1"
-            :max="raffles.selectedRaffle.maxEntries"
-            aria-label="Number of entries"
-            @change="raffles.clampSignupEntries()"
-            @blur="raffles.clampSignupEntries()"
-          />
-        </div>
-        <p v-if="raffleCostLabel(raffles.selectedRaffle)" class="mb-12 text-md">
-          <strong>Total Cost:</strong> {{ raffles.raffleTotalCost().toLocaleString() }} gil
-        </p>
-        <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
-        <TurnstileWidget
-          v-if="turnstileSiteKey"
-          ref="turnstile"
-          :site-key="turnstileSiteKey"
-          class="mb-10"
-          @verified="onTurnstileVerified"
-          @expired="onTurnstileCleared"
-          @error="onTurnstileCleared"
-        />
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="
-            !raffles.raffleSignup.characterName.trim() ||
-            !raffles.raffleSignup.world.trim() ||
-            raffles.entering ||
-            (!!turnstileSiteKey && !raffles.signupTurnstileToken)
-          "
-          @click="signUp()"
-        >
-          <LoadingSpinner v-if="raffles.entering" label="Signing up..." />
-          <template v-else>Sign Up</template>
-        </button>
+          <button
+            type="button"
+            class="btn-confirm"
+            :disabled="
+              !raffles.raffleSignup.characterName.trim() ||
+              !raffles.raffleSignup.world.trim() ||
+              raffles.entering ||
+              (!!turnstileSiteKey && !raffles.signupTurnstileToken)
+            "
+            @click="signUp()"
+          >
+            <LoadingSpinner v-if="raffles.entering" label="Signing up..." />
+            <template v-else>Sign Up</template>
+          </button>
+        </FormSection>
       </div>
 
       <div

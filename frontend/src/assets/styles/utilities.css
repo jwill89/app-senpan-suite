@@ -369,7 +369,7 @@
   font-size: 0.9rem;
   font-weight: 600;
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 /* Modifier: a label that sits in a row beside its control, not above it. */
@@ -389,9 +389,11 @@
    ---------------------------------------------------------------- */
 
 /* FormField: a labeled control. Default vertical rhythm between fields
-   (flex-row field contexts such as .home-card/.pattern-editor set their own). */
+   (flex-row field contexts such as .home-card/.pattern-editor set their own).
+   Wide enough that a field's help text reads as its own, apart from the next
+   field's label. */
 .field {
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 
 /* Controls stretch full-width by default, so a direct child needs no
@@ -420,10 +422,12 @@
   margin-left: 2px;
 }
 
-/* Help text shown beneath a field's control. */
-.form-field__help {
+/* Help text shown beneath a field's control, and the line under a form
+   section's heading, which says what the whole group is for. */
+.form-field__help,
+.form-section__description {
   display: block;
-  margin-top: 4px;
+  margin-top: 6px;
   color: var(--text-muted);
   font-size: 0.85rem;
   line-height: 1.4;
@@ -433,15 +437,68 @@
    children share the width equally. */
 .form-row {
   display: flex;
-  gap: 16px;
+  gap: 16px 20px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 
 .form-row > .field {
   flex: 1;
   min-width: 180px;
   margin-bottom: 0;
+}
+
+/* A field holding a date and time box keeps the box whole: the row wraps it onto
+   a line of its own rather than squeezing it below its width. */
+.form-row > .field:has(> input[type='datetime-local']) {
+  min-width: min-content;
+}
+
+/* FormSection: one group of a form's fields, a fieldset named by its heading. Its
+   gap spaces what it holds, closer than one group sits to the next, so a long form
+   reads as its parts. The browser's own fieldset border, padding and margin go, and
+   so does its refusal to shrink below its widest child, which would push a row of
+   date boxes past a phone's width. */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0 0 32px;
+  padding: 0;
+  border: 0;
+}
+
+/* The last thing in its box needs no room beneath it (a day's box on an ema board). */
+.form-section:last-child {
+  margin-bottom: 0;
+}
+
+/* A rule between one group and the next, so each starts visibly fresh. */
+.form-section + .form-section {
+  padding-top: 24px;
+  border-top: 1px solid var(--control-border);
+}
+
+/* The gap spaces the group's parts, so their own margins go: a field's, a row's, a
+   button row's, and those of the fields in a row of unequal widths (`.flex-row`).
+   The button row is named because its own rule comes later and would win. */
+.form-section > *,
+.form-section > .form-actions,
+.form-section > .flex-row > .field {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* A button or a lone checkbox keeps its own width rather than stretching across
+   the group, as it would sitting in a field (a list's Add button). */
+.form-section > :is(button, .checkbox-inline) {
+  align-self: flex-start;
+}
+
+/* The heading, with its line beneath it when it has one. */
+.form-section__header > .form-section__title {
+  margin: 0;
 }
 
 /* FormActions: a form's button row. Right-aligned by default. */
@@ -1006,6 +1063,13 @@
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Modifier: more air between items that are each a group of their own (a plaque
+   day's box of fields, the pictures picked and the library they're picked from),
+   so one group doesn't read as part of the next. */
+.stack--loose {
+  gap: 16px;
 }
 
 .stack-row {
@@ -1611,7 +1675,6 @@
 
 .stamp-signup-submit {
   width: 100%;
-  margin-top: 4px;
 }
 
 /* Success panel, in the `--success` frame the raffle sign-up result uses. */

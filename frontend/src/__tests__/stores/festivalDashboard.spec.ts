@@ -363,6 +363,20 @@ describe('the gpose booths', () => {
     expect(store.gposeBooths.map((b) => b.signups[0]?.photoUrl)).toEqual([shot, shot])
     expect(store.gposeAwaitingPhoto).toBe(false)
   })
+
+  it("takes a booth's gposer going away and coming back from the stream", async () => {
+    ep.dashboard.mockResolvedValue(dashboard({ gposeBooths: [booth(4, true, [])] }))
+    const store = useFestivalDashboardStore()
+    await store.open('obon')
+    store.applyGposeGposer({ boothId: 4, away: true })
+    expect(store.gposeBooths[0]?.booth.gposerAway).toBe(true)
+
+    // Another booth, or what the page already shows, changes nothing.
+    const before = store.dashboard
+    store.applyGposeGposer({ boothId: 9, away: false })
+    store.applyGposeGposer({ boothId: 4, away: true })
+    expect(store.dashboard).toBe(before)
+  })
 })
 
 describe('the gil lotteries', () => {
@@ -427,6 +441,9 @@ describe("the visitor's plaques", () => {
         world: 'Gilgamesh',
         ema: {
           id: 1,
+          festivalMapId: 7,
+          festivalName: 'Obon',
+          festivalPath: 'obon',
           title: 'Wishing Wall',
           templateImage: 'images/ema/template.png',
           instructions: '',

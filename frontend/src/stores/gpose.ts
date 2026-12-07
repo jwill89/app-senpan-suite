@@ -66,6 +66,12 @@ export interface GposeBoothForm {
   occupantId: number | null
   /** The example gposes it shows: image library paths, in order. */
   examples: string[]
+  /** Who takes the gposes, named to visitors (Yao Shi when left blank). */
+  gposerName: string
+  /** What a visitor is told when it is their turn (Markdown; '' for nothing). */
+  turnDetails: string
+  /** The Discord webhook each uploaded gpose is posted to ('' for none). */
+  webhookUrl: string
 }
 
 /** What a visitor's sign-up sends. */
@@ -77,6 +83,9 @@ export interface GposeSignUpRequest {
   waitlist?: boolean
   turnstileToken?: string
 }
+
+/** Who takes the gposes when a booth names nobody else, as the server has it. */
+export const GPOSER_NAME = 'Yao Shi'
 
 /** A blank booth: basic, one place per person. */
 export function emptyGposeBoothForm(): GposeBoothForm {
@@ -96,6 +105,9 @@ export function emptyGposeBoothForm(): GposeBoothForm {
     festivalMapId: null,
     occupantId: null,
     examples: [],
+    gposerName: GPOSER_NAME,
+    turnDetails: '',
+    webhookUrl: '',
   }
 }
 
@@ -120,13 +132,17 @@ export function gposeBoothForm(b: GposeBooth): GposeBoothForm {
     festivalMapId: b.festivalMapId,
     occupantId: b.occupantId,
     examples: [...b.examples],
+    gposerName: b.gposerName,
+    turnDetails: b.turnDetails,
+    webhookUrl: b.webhookUrl,
   }
 }
 
 /**
  * A new booth's form seeded from an existing one: its wording, mode, limits, the types
- * it offers at their prices and lengths, and its example gposes (pictures from the
- * library, which any booth may show), with a new id and "(Copy)" on the title. A copy
+ * it offers at their prices and lengths, its example gposes (pictures from the
+ * library, which any booth may show) and the Discord channel its gposes go to, with a
+ * new id and "(Copy)" on the title. A copy
  * is almost always next festival's, so its dates are dropped - its sign-up window and
  * its open times (a timeslot copy needs its own) - and so is its festival link, which
  * would file it under the finished one.
@@ -169,6 +185,9 @@ export function gposeBoothInput(f: GposeBoothForm): GposeBoothInput {
     availableFrom: datetimeLocalToUtc(f.availableFrom) || null,
     availableTo: datetimeLocalToUtc(f.availableTo) || null,
     examples: [...f.examples],
+    gposerName: f.gposerName.trim() || GPOSER_NAME,
+    turnDetails: f.turnDetails.trim(),
+    webhookUrl: f.webhookUrl.trim(),
     festivalMapId: f.festivalMapId,
     occupantId: f.festivalMapId ? f.occupantId : null,
   }
@@ -309,6 +328,8 @@ export const useGposeStore = defineStore('gpose', () => {
   const signupsLoading = ref(false)
   /** The sign-up a change is being sent for, so its buttons wait. */
   const changing = ref<number | null>(null)
+  /** Whether the gposer's away switch is being saved. */
+  const gposerChanging = ref(false)
   const boothForm = ref<GposeBoothForm | null>(null)
   const saving = ref(false)
   const festivalMaps = ref<FestivalMap[]>([])
@@ -437,6 +458,41 @@ export const useGposeStore = defineStore('gpose', () => {
     }
   }
 
+  /**
+   * Marks the open booth's gposer away or back. Nothing else changes: sign-ups go on as
+   * before, and visitors (the booth's page, the festival dashboard) are told gposes are
+   * on hold until they're back.
+   */
+  async function setGposerAway(away: boolean): Promise<void> {
+    const b = selectedBooth.value
+    if (!b || gposerChanging.value) {
+      return
+    }
+    gposerChanging.value = true
+    try {
+      const saved = await unwrap(
+        api.PATCH('/gpose-booths/{id}', {
+          params: { path: { id: b.id } },
+          body: { gposerAway: away },
+        }),
+      )
+      if (selectedBooth.value?.id === saved.id) {
+        selectedBooth.value = saved
+      }
+      booths.value = booths.value.map((x) => (x.id === saved.id ? saved : x))
+      ui.notify(
+        away
+          ? `${saved.gposerName} is marked away: visitors see gposes are on hold`
+          : `${saved.gposerName} is back`,
+        'success',
+      )
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+    } finally {
+      gposerChanging.value = false
+    }
+  }
+
   /** Deletes a booth after asking; true once it is gone. */
   async function deleteBooth(id: number): Promise<boolean> {
     if (
@@ -516,6 +572,41 @@ export const useGposeStore = defineStore('gpose', () => {
     }
   }
 
+  /**
+   * Sets a sign-up's status. Marking someone in line at a basic booth a no-show or
+   * canceled asks first whether to open their place back up: staff may be too busy for
+   * another person, so answering no (or closing the question) leaves the place used.
+   * A place kept this way can be freed later (freePlace).
+   */
+  async function setSignupStatus(s: GposeSignup, status: GposeSignup['status']): Promise<boolean> {
+    const b = selectedBooth.value
+    const holds = !s.waitlisted && (s.status === 'waiting' || s.status === 'completed')
+    if (b?.mode === 'basic' && holds && (status === 'no_show' || status === 'canceled')) {
+      const next = signups.value.some((x) => x.status === 'waiting' && x.waitlisted)
+        ? ' The first person on the waitlist moves into it.'
+        : ''
+      const free = await ui.confirm(
+        `Open ${s.characterName}'s place back up for someone else?${next} If you're too busy ` +
+          'to take another person, keep it used: you can free it later from the Finished list.',
+        {
+          title: 'Free the place?',
+          confirmText: 'Free the Place',
+          cancelText: 'Keep It Used',
+          danger: false,
+        },
+      )
+      return changeSignup(s, { status, freePlace: free })
+    }
+    return changeSignup(s, { status })
+  }
+
+  /** Opens up a place kept by a no-show or a cancellation (see setSignupStatus). */
+  async function freePlace(s: GposeSignup): Promise<void> {
+    if (await changeSignup(s, { freePlace: true })) {
+      ui.notify(`${s.characterName}'s place is free again`, 'success')
+    }
+  }
+
   /** Calls a person up: their dashboard and booth page alert them until they dismiss it. */
   async function callSignup(s: GposeSignup): Promise<void> {
     if (changing.value !== null) {
@@ -567,7 +658,8 @@ export const useGposeStore = defineStore('gpose', () => {
 
   /**
    * Uploads the gpose for a completed sign-up, replacing one it had: the visitor can
-   * view and download it for a day. True once it is saved.
+   * view and download it for a day, and a booth with a webhook posts it to Discord.
+   * True once it is saved, whether or not the post worked.
    */
   async function uploadPhoto(s: GposeSignup, file: File): Promise<boolean> {
     if (photoUploading.value !== null) {
@@ -578,18 +670,57 @@ export const useGposeStore = defineStore('gpose', () => {
     try {
       const form = new FormData()
       form.append('image', file)
-      replaceSignup(
-        await apiUpload<GposeSignup>(`gpose-booths/${s.boothId}/signups/${s.id}/photo`, form, {
+      const saved = await apiUpload<GposeSignup>(
+        `gpose-booths/${s.boothId}/signups/${s.id}/photo`,
+        form,
+        {
           onProgress: (p) => (photoProgress.value = p),
-        }),
+        },
       )
-      ui.notify(`Gpose sent to ${s.characterName}`, 'success')
+      replaceSignup(saved)
+      if (
+        selectedBooth.value?.id === s.boothId &&
+        selectedBooth.value.webhookUrl &&
+        !saved.photoPosted
+      ) {
+        ui.notify(
+          `Gpose sent to ${s.characterName}, but it couldn't be posted to Discord. Post it again from its row.`,
+          'error',
+        )
+      } else {
+        ui.notify(`Gpose sent to ${s.characterName}`, 'success')
+      }
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
       return false
     } finally {
       photoUploading.value = null
+    }
+  }
+
+  /** The sign-up whose gpose is being posted to Discord. */
+  const photoPosting = ref<number | null>(null)
+
+  /** Posts a sign-up's gpose to its booth's Discord webhook, when the upload's post failed. */
+  async function postPhoto(s: GposeSignup): Promise<void> {
+    if (photoPosting.value !== null) {
+      return
+    }
+    photoPosting.value = s.id
+    try {
+      replaceSignup(
+        await unwrap(
+          api.POST('/gpose-booths/{id}/signups/{signupId}/photo/post', {
+            params: { path: { id: s.boothId, signupId: s.id } },
+          }),
+        ),
+      )
+      ui.notify(`${s.characterName}'s gpose posted to Discord`, 'success')
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+    } finally {
+      photoPosting.value = null
     }
   }
 
@@ -609,7 +740,7 @@ export const useGposeStore = defineStore('gpose', () => {
           params: { path: { id: s.boothId, signupId: s.id } },
         }),
       )
-      replaceSignup({ ...s, photoUrl: '', photoExpiresAt: null })
+      replaceSignup({ ...s, photoUrl: '', photoExpiresAt: null, photoPosted: false })
       ui.notify('Gpose deleted', 'info')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -752,6 +883,10 @@ export const useGposeStore = defineStore('gpose', () => {
     cancelBoothForm,
     saveBooth,
     setBoothClosed,
+    setGposerAway,
+    setSignupStatus,
+    freePlace,
+    gposerChanging,
     deleteBooth,
     loadFormSources,
     setFestivalMap,
@@ -761,6 +896,8 @@ export const useGposeStore = defineStore('gpose', () => {
     photoUploading,
     photoProgress,
     uploadPhoto,
+    photoPosting,
+    postPhoto,
     deletePhoto,
     publicBooths,
     publicBooth,

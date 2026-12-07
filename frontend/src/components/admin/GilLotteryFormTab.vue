@@ -19,6 +19,7 @@ import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import FormRow from '@/components/common/ui/FormRow.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
@@ -94,160 +95,169 @@ function cancel(): void {
       @back="cancel"
     />
     <template v-if="form">
-      <FormField label="Title" required>
-        <input v-model="form.title" placeholder="Lottery Title" aria-label="Lottery title" />
-      </FormField>
-      <FormField label="Description">
-        <MarkdownEditor
-          v-model="form.description"
-          min-height="120px"
-          placeholder="Description (supports markdown - bold, italics, lists, links...)"
+      <FormSection title="Lottery">
+        <FormField label="Title" required>
+          <input v-model="form.title" placeholder="Lottery Title" aria-label="Lottery title" />
+        </FormField>
+        <FormField label="Description">
+          <MarkdownEditor
+            v-model="form.description"
+            min-height="120px"
+            placeholder="Description (supports markdown - bold, italics, lists, links...)"
+          />
+        </FormField>
+        <FormField
+          label="Lottery Image"
+          help="Shown on the lottery's card, here and on the public list of lotteries. Pick from any image category."
+        >
+          <ImagePicker v-model="form.image" />
+        </FormField>
+        <FestivalStallPicker
+          :maps="lotto.festivalMaps"
+          :stalls="lotto.mapStalls"
+          :festival-map-id="form.festivalMapId"
+          :occupant-id="form.occupantId"
+          festival-help="Optional. Shows the lottery and its pot on that festival's dashboard."
+          stall-help="Optional. The stall running it - its panel on the map links here while the lottery is open and inside its dates."
+          @update:festival-map-id="lotto.setFestivalMap($event)"
+          @update:occupant-id="setOccupant"
         />
-      </FormField>
-      <FormField
-        label="Lottery Image"
-        help="Shown on the lottery's card, here and on the public list of lotteries. Pick from any image category."
-      >
-        <ImagePicker v-model="form.image" />
-      </FormField>
-      <FormField
-        label="Sign-Up Instructions"
-        help="Shown after a visitor signs up: how to pay, and who to trade the gil to. Nothing reaches the pot until a payment is recorded."
-      >
-        <MarkdownEditor
-          v-model="form.signupInstructions"
-          min-height="120px"
-          placeholder="Sign-up instructions (supports markdown)"
-        />
-      </FormField>
-      <FormField
-        label="Where to Pay"
-        help="Usually a screenshot of where in the area to go to pay. Shown beneath the sign-up instructions."
-      >
-        <ImagePicker v-model="form.payImage" />
-      </FormField>
+      </FormSection>
 
-      <FestivalStallPicker
-        :maps="lotto.festivalMaps"
-        :stalls="lotto.mapStalls"
-        :festival-map-id="form.festivalMapId"
-        :occupant-id="form.occupantId"
-        festival-help="Optional. Shows the lottery and its pot on that festival's dashboard."
-        stall-help="Optional. The stall running it - its panel on the map links here while the lottery is open and inside its dates."
-        @update:festival-map-id="lotto.setFestivalMap($event)"
-        @update:occupant-id="setOccupant"
-      />
-
-      <!-- Entry type: decides which amounts below exist at all. -->
-      <FormField label="Entry Type" :help="modeHelp">
-        <div class="toggle-group">
-          <button
-            v-for="m in GIL_LOTTERY_MODES"
-            :key="m.value"
-            type="button"
-            class="toggle-btn"
-            :class="{ 'is-active': mode === m.value }"
-            @click="setMode(m.value)"
+      <FormSection title="Signing Up">
+        <FormRow>
+          <FormField label="Available From" help="When visitors may start entering.">
+            <input v-model="form.availableFrom" type="datetime-local" aria-label="Available from" />
+          </FormField>
+          <FormField
+            label="Available To"
+            help="When visitors stop entering. Staff can still add entries until it closes."
           >
-            {{ m.label }}
-          </button>
-        </div>
-      </FormField>
-
-      <FormRow v-if="mode === 'ticket'">
-        <FormField label="Ticket Price" help="In gil. What every ticket adds to the pot.">
-          <input
-            v-model.number="form.ticketPrice"
-            type="number"
-            min="1"
-            step="1"
-            aria-label="Ticket price"
-          />
-        </FormField>
-        <FormField label="Max Tickets Per Person" help="0 for no limit.">
-          <input
-            v-model.number="form.maxTickets"
-            type="number"
-            min="0"
-            max="10000"
-            step="1"
-            aria-label="Max tickets per person"
-          />
-        </FormField>
-      </FormRow>
-      <FormRow v-else>
-        <FormField label="Minimum Entry" help="In gil. The least one person may enter with.">
-          <input
-            v-model.number="form.minGil"
-            type="number"
-            min="0"
-            step="1"
-            aria-label="Minimum entry"
+            <input v-model="form.availableTo" type="datetime-local" aria-label="Available to" />
+          </FormField>
+        </FormRow>
+        <FormField
+          label="Sign-Up Instructions"
+          help="Shown after a visitor signs up: how to pay, and who to trade the gil to. Nothing reaches the pot until a payment is recorded."
+        >
+          <MarkdownEditor
+            v-model="form.signupInstructions"
+            min-height="120px"
+            placeholder="Sign-up instructions (supports markdown)"
           />
         </FormField>
         <FormField
-          label="Maximum Entry"
-          help="In gil. The most one person's entry may come to, topping up included; 0 for no limit."
+          label="Where to Pay"
+          help="Usually a screenshot of where in the area to go to pay. Shown beneath the sign-up instructions."
         >
-          <input
-            v-model.number="form.maxGil"
-            type="number"
-            min="0"
-            step="1"
-            aria-label="Maximum entry"
-          />
+          <ImagePicker v-model="form.payImage" />
         </FormField>
-      </FormRow>
+      </FormSection>
 
-      <FormField
-        label="Seed Gil"
-        help="What the venue starts the pot with. It is split with everything paid in."
-      >
-        <input v-model.number="form.seedGil" type="number" min="0" step="1" aria-label="Seed gil" />
-      </FormField>
-
-      <FormRow>
-        <FormField label="Winner's Share (%)">
-          <input
-            :value="form.winnerPercent"
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            aria-label="Winner's share in percent"
-            @input="setWinnerPercent(($event.target as HTMLInputElement).valueAsNumber)"
-          />
+      <FormSection title="Entries and Pot">
+        <!-- Entry type: decides which amounts below exist at all. -->
+        <FormField label="Entry Type" :help="modeHelp">
+          <div class="toggle-group">
+            <button
+              v-for="m in GIL_LOTTERY_MODES"
+              :key="m.value"
+              type="button"
+              class="toggle-btn"
+              :class="{ 'is-active': mode === m.value }"
+              :aria-pressed="mode === m.value"
+              @click="setMode(m.value)"
+            >
+              {{ m.label }}
+            </button>
+          </div>
         </FormField>
-        <FormField label="House's Share (%)">
-          <input
-            :value="form.housePercent"
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            aria-label="House's share in percent"
-            @input="setHousePercent(($event.target as HTMLInputElement).valueAsNumber)"
-          />
-        </FormField>
-      </FormRow>
-      <p v-if="sharesTotal !== 100" class="form-alert form-alert-danger" role="alert">
-        The two shares must add up to 100%; they add up to {{ sharesTotal }}%.
-      </p>
-      <p v-else-if="form.seedGil" class="text-sm text-muted mb-12">
-        With the seed alone, the winner would take {{ formatGil(seedPrize) }}.
-      </p>
-
-      <FormRow>
-        <FormField label="Available From" help="When visitors may start entering.">
-          <input v-model="form.availableFrom" type="datetime-local" aria-label="Available from" />
-        </FormField>
+        <FormRow v-if="mode === 'ticket'">
+          <FormField label="Ticket Price" help="In gil. What every ticket adds to the pot.">
+            <input
+              v-model.number="form.ticketPrice"
+              type="number"
+              min="1"
+              step="1"
+              aria-label="Ticket price"
+            />
+          </FormField>
+          <FormField label="Max Tickets Per Person" help="0 for no limit.">
+            <input
+              v-model.number="form.maxTickets"
+              type="number"
+              min="0"
+              max="10000"
+              step="1"
+              aria-label="Max tickets per person"
+            />
+          </FormField>
+        </FormRow>
+        <FormRow v-else>
+          <FormField label="Minimum Entry" help="In gil. The least one person may enter with.">
+            <input
+              v-model.number="form.minGil"
+              type="number"
+              min="0"
+              step="1"
+              aria-label="Minimum entry"
+            />
+          </FormField>
+          <FormField
+            label="Maximum Entry"
+            help="In gil. The most one person's entry may come to, topping up included; 0 for no limit."
+          >
+            <input
+              v-model.number="form.maxGil"
+              type="number"
+              min="0"
+              step="1"
+              aria-label="Maximum entry"
+            />
+          </FormField>
+        </FormRow>
         <FormField
-          label="Available To"
-          help="When visitors stop entering. Staff can still add entries until it closes."
+          label="Seed Gil"
+          help="What the venue starts the pot with. It is split with everything paid in."
         >
-          <input v-model="form.availableTo" type="datetime-local" aria-label="Available to" />
+          <input
+            v-model.number="form.seedGil"
+            type="number"
+            min="0"
+            step="1"
+            aria-label="Seed gil"
+          />
         </FormField>
-      </FormRow>
+        <FormRow>
+          <FormField label="Winner's Share (%)">
+            <input
+              :value="form.winnerPercent"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              aria-label="Winner's share in percent"
+              @input="setWinnerPercent(($event.target as HTMLInputElement).valueAsNumber)"
+            />
+          </FormField>
+          <FormField label="House's Share (%)">
+            <input
+              :value="form.housePercent"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              aria-label="House's share in percent"
+              @input="setHousePercent(($event.target as HTMLInputElement).valueAsNumber)"
+            />
+          </FormField>
+        </FormRow>
+        <p v-if="sharesTotal !== 100" class="form-alert form-alert-danger" role="alert">
+          The two shares must add up to 100%; they add up to {{ sharesTotal }}%.
+        </p>
+        <p v-else-if="form.seedGil" class="text-sm text-muted">
+          With the seed alone, the winner would take {{ formatGil(seedPrize) }}.
+        </p>
+      </FormSection>
 
       <FormActions align="start">
         <button type="button" class="btn-neutral" :disabled="lotto.saving" @click="cancel">

@@ -94,6 +94,7 @@ func TestGposeGuard(t *testing.T) {
 		{http.MethodPost, "/api/v1/gpose-booths"},
 		{http.MethodGet, gposeBoothPath(id, "")},
 		{http.MethodPut, gposeBoothPath(id, "")},
+		{http.MethodPatch, gposeBoothPath(id, "")},
 		{http.MethodDelete, gposeBoothPath(id, "")},
 		{http.MethodPost, gposeBoothPath(id, "/close")},
 		{http.MethodPost, gposeBoothPath(id, "/reopen")},
@@ -241,12 +242,30 @@ func TestGposeBasicSignupsAndWaitlist(t *testing.T) {
 		t.Errorf("staff list %v", s)
 	}
 
-	// Completing keeps the place; a no-show gives it to the waitlist.
+	// Completing keeps the place. A no-show keeps it used up unless staff free it, and
+	// freeing it later gives it to the waitlist.
 	decodeInto(t, env.patchJSON(t, signupPath(id, aya, ""), map[string]any{"status": "completed", "paid": true}), http.StatusOK, nil)
 	if s := env.gposeSignups(t, id); s["Cid Ember"]["waitlisted"] != true || s["Aya Lantern"]["paid"] != true {
 		t.Errorf("after completing Aya %v", s)
 	}
-	decodeInto(t, env.patchJSON(t, signupPath(id, bo, ""), map[string]any{"status": "no_show"}), http.StatusOK, nil)
+	var noShow map[string]any
+	decodeInto(t, env.patchJSON(t, signupPath(id, bo, ""), map[string]any{"status": "no_show"}), http.StatusOK, &noShow)
+	if noShow["placeKept"] != true {
+		t.Errorf("a no-show staff didn't free: %v, want its place kept", noShow)
+	}
+	s = env.gposeSignups(t, id)
+	if s["Cid Ember"]["waitlisted"] != true {
+		t.Errorf("Cid moved up into a kept place: %v", s["Cid Ember"])
+	}
+	decodeInto(t, env.get(t, gposeBoothPath(id, "/public")), http.StatusOK, &public)
+	if num(public["placesLeft"]) != 0 {
+		t.Errorf("places left after a kept no-show: %v, want 0", public["placesLeft"])
+	}
+	var freed map[string]any
+	decodeInto(t, env.patchJSON(t, signupPath(id, bo, ""), map[string]any{"freePlace": true}), http.StatusOK, &freed)
+	if freed["placeKept"] != false || freed["status"] != "no_show" {
+		t.Errorf("Bo after freeing the place: %v", freed)
+	}
 	s = env.gposeSignups(t, id)
 	if s["Cid Ember"]["waitlisted"] != false || num(s["Cid Ember"]["position"]) != 1 {
 		t.Errorf("Cid should hold Bo's place: %v", s["Cid Ember"])
@@ -316,6 +335,115 @@ func TestGposeBasicSignupsAndWaitlist(t *testing.T) {
 	}
 	if got := status(env.del(t, gposeBoothPath(id, ""))); got != http.StatusNoContent {
 		t.Errorf("delete the booth: %d, want 204", got)
+	}
+}
+
+// A cancellation freed at once hands the place on in the same change, undoing a kept
+// one takes the place back, and deleting a kept one frees it.
+func TestGposeFreePlaceOnCancel(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	solo := env.createGposeType(t, "Solo")
+	id := env.createGposeBooth(t, map[string]any{
+		"maxSignups": 1, "maxWaitlist": 2, "types": []map[string]any{{"typeId": solo, "price": 0}},
+	})
+	for _, name := range []string{"Aya Lantern", "Bo Koi", "Cid Ember"} {
+		decodeInto(t, env.gposeSignUp(t, id, gposeSignUpBody(name, "Gilgamesh", solo, nil)), http.StatusCreated, nil)
+	}
+	s := env.gposeSignups(t, id)
+
+	var canceled map[string]any
+	decodeInto(t, env.patchJSON(t, signupPath(id, s["Aya Lantern"], ""), map[string]any{"status": "canceled", "freePlace": true}),
+		http.StatusOK, &canceled)
+	if canceled["placeKept"] != false {
+		t.Errorf("a freed cancellation %v, want no place kept", canceled)
+	}
+	s = env.gposeSignups(t, id)
+	if s["Bo Koi"]["waitlisted"] != false || s["Cid Ember"]["waitlisted"] != true {
+		t.Errorf("after freeing Aya's place %v", s)
+	}
+
+	// Bo's no-show keeps the place; undoing it takes the place back as it was, with
+	// nobody moved up.
+	decodeInto(t, env.patchJSON(t, signupPath(id, s["Bo Koi"], ""), map[string]any{"status": "no_show"}), http.StatusOK, nil)
+	var undone map[string]any
+	decodeInto(t, env.patchJSON(t, signupPath(id, s["Bo Koi"], ""), map[string]any{"status": "waiting"}), http.StatusOK, &undone)
+	if undone["placeKept"] != false || undone["waitlisted"] != false {
+		t.Errorf("Bo undone %v", undone)
+	}
+	if env.gposeSignups(t, id)["Cid Ember"]["waitlisted"] != true {
+		t.Error("Cid moved up while Bo's place was kept")
+	}
+
+	// Freeing a place no sign-up kept changes nothing.
+	decodeInto(t, env.patchJSON(t, signupPath(id, s["Bo Koi"], ""), map[string]any{"freePlace": true}), http.StatusOK, nil)
+	if env.gposeSignups(t, id)["Cid Ember"]["waitlisted"] != true {
+		t.Error("freeing a held place moved Cid up")
+	}
+
+	// A kept place goes to the waitlist when its sign-up is deleted.
+	decodeInto(t, env.patchJSON(t, signupPath(id, s["Bo Koi"], ""), map[string]any{"status": "canceled"}), http.StatusOK, nil)
+	if got := status(env.del(t, signupPath(id, s["Bo Koi"], ""))); got != http.StatusNoContent {
+		t.Fatalf("delete Bo: %d", got)
+	}
+	if env.gposeSignups(t, id)["Cid Ember"]["waitlisted"] != false {
+		t.Error("deleting a kept place left Cid on the waitlist")
+	}
+}
+
+// A booth names its gposer (Yao Shi unless staff name another) and carries what a
+// visitor is shown when their turn comes; marking the gposer away shows on the public
+// side and reaches the festival's dashboards.
+func TestGposeGposer(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	f := env.createFestival(t)
+	solo := env.createGposeType(t, "Solo")
+	id := env.createGposeBooth(t, map[string]any{
+		"festivalMapId": f.mapID, "turnDetails": "  Meet us **by the lanterns**.  ",
+		"types": []map[string]any{{"typeId": solo, "price": 0}},
+	})
+	var booth map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(id, "")), http.StatusOK, &booth)
+	if booth["gposerName"] != "Yao Shi" || booth["gposerAway"] != false || booth["turnDetails"] != "Meet us **by the lanterns**." {
+		t.Errorf("new booth %v", booth)
+	}
+	body := gposeBoothBody(map[string]any{
+		"festivalMapId": f.mapID, "gposerName": " Mira Sol ", "turnDetails": "Meet us by the lanterns.",
+		"types": []map[string]any{{"typeId": solo, "price": 0}},
+	})
+	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), body), http.StatusOK, &booth)
+	if booth["gposerName"] != "Mira Sol" {
+		t.Errorf("renamed gposer %v", booth["gposerName"])
+	}
+
+	dash := openStream(t, env, newClient(t, env), fmt.Sprintf("/api/v1/festivals/%d/events", f.mapID), "")
+	decodeInto(t, env.patchJSON(t, gposeBoothPath(id, ""), map[string]any{"gposerAway": true}), http.StatusOK, &booth)
+	if booth["gposerAway"] != true {
+		t.Errorf("after marking the gposer away %v", booth)
+	}
+	e := dash.expect("gpose_gposer", 3*time.Second)
+	if num(e.Payload["boothId"]) != id || e.Payload["away"] != true {
+		t.Errorf("heard %v", e.Payload)
+	}
+	var public map[string]any
+	decodeInto(t, env.get(t, gposeBoothPath(id, "/public")), http.StatusOK, &public)
+	if public["gposerAway"] != true || public["gposerName"] != "Mira Sol" || public["turnDetails"] != "Meet us by the lanterns." {
+		t.Errorf("public booth %v", public)
+	}
+	// A save leaves the away switch alone; a sign-up still goes through.
+	decodeInto(t, env.putJSON(t, gposeBoothPath(id, ""), body), http.StatusOK, &booth)
+	if booth["gposerAway"] != true {
+		t.Error("a save brought the gposer back")
+	}
+	decodeInto(t, env.gposeSignUp(t, id, gposeSignUpBody("Aya Lantern", "Gilgamesh", solo, nil)), http.StatusCreated, nil)
+
+	decodeInto(t, env.patchJSON(t, gposeBoothPath(id, ""), map[string]any{"gposerAway": false}), http.StatusOK, &booth)
+	if e := dash.expect("gpose_gposer", 3*time.Second); e.Payload["away"] != false {
+		t.Errorf("heard %v", e.Payload)
+	}
+	if got := status(env.patchJSON(t, gposeBoothPath(9999, ""), map[string]any{"gposerAway": true})); got != http.StatusNotFound {
+		t.Errorf("PATCH of a booth that isn't there: %d, want 404", got)
 	}
 }
 

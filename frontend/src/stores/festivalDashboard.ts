@@ -26,11 +26,11 @@ import {
   type FestivalGilLottery,
   type FestivalGposeBooth,
   type GilLotteryPayload,
-  type PublicEmaPlaque,
+  type GposeGposerPayload,
   type PublicFestivalMap,
   type RaffleEnterResult,
 } from '@/api/client'
-import { ApiError, apiUpload } from '@/lib/api'
+import { withEmaArtistAway, withEmaPlaqueStatus } from '@/lib/ema'
 import {
   forgetSignup,
   saveFestivalVisit,
@@ -94,8 +94,6 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
   /** When the last read finished (ms), for the page's refresh-on-return. */
   const loadedAt = ref(0)
   const busy = ref(false)
-  /** Google Fonts family names for the plaque designer (loaded on first use). */
-  const googleFonts = ref<string[]>([])
   /** The confirmation of the latest raffle entry made here, keyed by raffle id. */
   const entered = ref<Partial<Record<number, RaffleEnterResult>>>({})
 
@@ -527,141 +525,47 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     await refresh()
   }
 
-  /** Loads the designer's Google Fonts list once; it is empty without a server key. */
-  async function loadGoogleFonts(): Promise<void> {
-    if (googleFonts.value.length) {
-      return
-    }
-    try {
-      googleFonts.value = (await unwrap(api.GET('/google-fonts'))).families
-    } catch {
-      googleFonts.value = []
-    }
-  }
-
-  /**
-   * Sends a plaque designed on the site, under the visitor's name. It waits for
-   * staff to approve it, who then have the app post it to Discord.
-   */
-  async function submitEmaPlaque(png: Blob, turnstileToken: string): Promise<boolean> {
-    const board = dashboard.value?.ema
-    if (!board || !visitorName.value || busy.value) {
-      return false
-    }
-    const form = new FormData()
-    form.append('characterName', visitorName.value)
-    form.append('world', visitorWorld.value)
-    form.append('turnstileToken', turnstileToken)
-    form.append('image', png, 'ema.png')
-    busy.value = true
-    try {
-      await apiUpload<PublicEmaPlaque>(
-        `festivals/${encodeURIComponent(festivalKey.value)}/ema-plaques`,
-        form,
-      )
-      ui.notify('Sent! Staff will look it over and post it for you.', 'success')
-      await refresh()
-      return true
-    } catch (e) {
-      ui.notify((e as Error).message, 'error')
-      await refreshOnConflict(e)
-      return false
-    } finally {
-      busy.value = false
-    }
-  }
-
-  /** Asks the board's artist to make the visitor's plaque. */
-  async function requestEmaPlaque(description: string, turnstileToken: string): Promise<boolean> {
-    const board = dashboard.value?.ema
-    if (!board || !visitorName.value || busy.value) {
-      return false
-    }
-    busy.value = true
-    try {
-      await unwrap(
-        api.POST('/festivals/{idOrSlug}/ema-requests', {
-          params: { path: { idOrSlug: festivalKey.value } },
-          body: {
-            characterName: visitorName.value,
-            world: visitorWorld.value,
-            description: description.trim(),
-            turnstileToken: turnstileToken || undefined,
-          },
-        }),
-      )
-      ui.notify(`Sent to ${board.artistName}!`, 'success')
-      await refresh()
-      return true
-    } catch (e) {
-      ui.notify((e as Error).message, 'error')
-      await refreshOnConflict(e)
-      return false
-    } finally {
-      busy.value = false
-    }
-  }
-
   /**
    * A plaque's new status, from the festival's stream: staff approved or rejected it,
-   * or the artist finished or reopened a request. The event names the plaque and not
-   * whose it is, so one that isn't among the visitor's own is left alone. Theirs takes
-   * the status in place - a review changes nothing else the section shows - and the
-   * visitor is told what happened.
+   * or the artist finished or reopened a request. Theirs takes the status in place
+   * (lib/ema) and the visitor is told what happened; anyone else's is left alone.
    */
   function applyEmaPlaque(payload: EmaPlaquePayload): void {
     const d = dashboard.value
-    const ema = d?.ema
-    const mine = ema?.plaques.find((p) => p.id === payload.id)
-    if (!d || !ema || !mine || mine.status === payload.status) {
+    const changed = d?.ema ? withEmaPlaqueStatus(d.ema, payload) : null
+    if (!d || !changed) {
       return
     }
-    const { status } = payload
-    const plaques = ema.plaques.map((p) =>
-      p.id === mine.id
-        ? // The upload is shown back only while it waits; the server drops it after.
-          { ...p, status, image: status === 'pending' || status === 'posting' ? p.image : '' }
-        : p,
-    )
-    // One plaque a day, a rejected one not counting: the server's rule.
-    const today = ema.currentWindowId
-    const hasPlaqueThisWindow =
-      today != null && plaques.some((p) => p.windowId === today && p.status !== 'rejected')
-    dashboard.value = { ...d, ema: { ...ema, plaques, hasPlaqueThisWindow } }
-
-    const day = mine.windowLabel
-    if (status === 'posted') {
-      ui.notify(`Your plaque for ${day} was approved and posted to Discord!`, 'success')
-    } else if (status === 'complete') {
-      ui.notify(`${ema.artistName} finished your plaque for ${day}!`, 'success')
-    } else if (status === 'rejected') {
-      const again =
-        mine.windowId != null && mine.windowId === today ? ' Please design another one.' : ''
-      ui.notify(`Your plaque for ${day} was not approved by staff.${again}`, 'info')
+    dashboard.value = { ...d, ema: changed.ema }
+    if (changed.notice) {
+      ui.notify(changed.notice.message, changed.notice.type)
     }
   }
 
   /**
-   * The board's artist went away or came back, from the festival's stream. The section
-   * shows the notice and closes (or opens) the request option on its own; the server
-   * refuses a request while the artist is away either way.
+   * A booth's gposer went away or came back, from the festival's stream: its panel says
+   * gposes are on hold, or stops saying so. Sign-ups are unaffected either way.
    */
+  function applyGposeGposer(payload: GposeGposerPayload): void {
+    const d = dashboard.value
+    const booth = d?.gposeBooths.find((b) => b.booth.id === payload.boothId)
+    if (!d || !booth || booth.booth.gposerAway === payload.away) {
+      return
+    }
+    dashboard.value = {
+      ...d,
+      gposeBooths: d.gposeBooths.map((b) =>
+        b === booth ? { ...b, booth: { ...b.booth, gposerAway: payload.away } } : b,
+      ),
+    }
+  }
+
+  /** The board's artist went away or came back, from the festival's stream. */
   function applyEmaArtist(payload: EmaArtistPayload): void {
     const d = dashboard.value
-    if (d?.ema?.id !== payload.boardId || d.ema.artistAway === payload.away) {
-      return
-    }
-    dashboard.value = { ...d, ema: { ...d.ema, artistAway: payload.away } }
-  }
-
-  /**
-   * A 409 from a plaque submit means the page is out of date - the visitor already
-   * has a plaque for the day, or the artist's requests filled up or the artist went
-   * away while they typed - so read it again and let the section show why.
-   */
-  async function refreshOnConflict(e: unknown): Promise<void> {
-    if (e instanceof ApiError && e.status === 409) {
-      await refresh()
+    const ema = d?.ema ? withEmaArtistAway(d.ema, payload) : null
+    if (d && ema) {
+      dashboard.value = { ...d, ema }
     }
   }
 
@@ -675,7 +579,6 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     loadedAt,
     busy,
     entered,
-    googleFonts,
     card,
     cardToken,
     visitorName,
@@ -700,10 +603,8 @@ export const useFestivalDashboardStore = defineStore('festivalDashboard', () => 
     findCard,
     stamp,
     enterRaffle,
-    loadGoogleFonts,
-    submitEmaPlaque,
-    requestEmaPlaque,
     applyEmaPlaque,
     applyEmaArtist,
+    applyGposeGposer,
   }
 })

@@ -12,6 +12,7 @@
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -269,6 +270,10 @@ async function deleteSelected(): Promise<void> {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
+        <CopyLinkButton
+          :to="{ name: 'stamp-rally-signup', params: { id: store.selectedRally.id } }"
+          title="Copy the link to this rally's public sign-up page"
+        />
         <button type="button" class="btn-caution btn-sm" @click="toggleClosed">
           <font-awesome-icon :icon="['fas', isClosed ? 'rotate' : 'lock']" />
           {{ isClosed ? 'Reopen' : 'Close' }}
@@ -386,7 +391,7 @@ async function deleteSelected(): Promise<void> {
 
       <div class="subpanel mb-16">
         <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'id-card']" /> Issue Card</h3>
-        <div class="flex-row mb-10">
+        <div class="flex-row">
           <FormField label="Participant Name" class="flex-1 min-w-160">
             <input
               v-model="store.cardAdd.participantName"
@@ -525,6 +530,10 @@ async function deleteSelected(): Promise<void> {
     <!-- -- List ---------------------------------------------------------------- -->
     <ManagerView v-else title="Stamp Rally" :icon="['fad', 'stamp']">
       <template #actions>
+        <CopyLinkButton
+          :to="{ name: 'stamp-rallies' }"
+          title="Copy the link to the public stamp rallies page"
+        />
         <button type="button" class="btn-confirm btn-sm" @click="openNew">
           <font-awesome-icon :icon="['fas', 'plus']" /> New Stamp Rally
         </button>

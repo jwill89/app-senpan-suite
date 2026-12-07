@@ -20,6 +20,7 @@
  */
 import { computed, reactive, ref, useTemplateRef } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -48,6 +49,8 @@ const formFrom = ref<'list' | 'detail'>('detail')
 const booth = computed(() => gpose.selectedBooth)
 const timeslot = computed(() => booth.value?.mode === 'timeslot')
 const isOpen = computed(() => booth.value?.status === 'open')
+/** Whether the booth posts its gposes to a Discord channel. */
+const hooked = computed(() => !!booth.value?.webhookUrl)
 
 const STATUS: Record<string, { label: string; badge: string }> = {
   waiting: { label: 'Waiting', badge: 'badge--accent' },
@@ -116,7 +119,8 @@ const liveCounts = computed<GposeBooth | null>(() =>
     ? {
         ...booth.value,
         bookedCount: gpose.signups.filter(
-          (s) => !s.waitlisted && (s.status === 'waiting' || s.status === 'completed'),
+          (s) =>
+            !s.waitlisted && (s.status === 'waiting' || s.status === 'completed' || s.placeKept),
         ).length,
         waitlistCount: waitlist.value.length,
       }
@@ -167,7 +171,7 @@ async function assign(s: GposeSignup): Promise<void> {
 }
 
 function setStatus(s: GposeSignup, status: GposeSignup['status']): void {
-  void gpose.changeSignup(s, { status })
+  void gpose.setSignupStatus(s, status)
 }
 
 function togglePaid(s: GposeSignup): void {
@@ -373,6 +377,10 @@ async function saveRename(): Promise<void> {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
+        <CopyLinkButton
+          :to="{ name: 'gpose-booth', params: { id: booth.id } }"
+          title="Copy the link to this booth's public page"
+        />
         <button type="button" class="btn-caution btn-sm" @click="gpose.setBoothClosed(isOpen)">
           <font-awesome-icon :icon="['fas', isOpen ? 'lock' : 'rotate']" />
           {{ isOpen ? 'Close' : 'Reopen' }}
@@ -387,8 +395,33 @@ async function saveRename(): Promise<void> {
         <template v-if="booth.stallName"> ({{ booth.stallName }})</template>
       </p>
       <p class="text-sm text-muted">
-        Sign-ups: {{ windowLabel(booth.availableFrom, booth.availableTo) }}
+        Sign-ups: {{ windowLabel(booth.availableFrom, booth.availableTo) }} - Gposer:
+        {{ booth.gposerName }}
       </p>
+
+      <div class="flex-toolbar flex-toolbar--tight mb-16">
+        <button
+          type="button"
+          class="switch"
+          role="switch"
+          :class="{ 'is-on': booth.gposerAway }"
+          :aria-checked="booth.gposerAway"
+          aria-labelledby="gpose-gposer-away-label"
+          aria-describedby="gpose-gposer-away-help"
+          :disabled="gpose.gposerChanging"
+          @click="gpose.setGposerAway(!booth.gposerAway)"
+        >
+          <span class="switch-knob"></span>
+        </button>
+        <strong id="gpose-gposer-away-label">{{ booth.gposerName }} is away</strong>
+        <span id="gpose-gposer-away-help" class="text-muted text-sm">
+          {{
+            booth.gposerAway
+              ? `Gposes are on hold: the booth's page tells visitors ${booth.gposerName} is busy with other work.`
+              : `Turn this on to tell visitors gposes are on hold while ${booth.gposerName} is busy.`
+          }}
+        </span>
+      </div>
 
       <LoadingSpinner v-if="gpose.signupsLoading" block label="Loading sign-ups..." />
       <template v-else>
@@ -547,6 +580,12 @@ async function saveRename(): Promise<void> {
               <span :class="['badge', STATUS[row.status]?.badge]">{{
                 STATUS[row.status]?.label
               }}</span>
+              <span
+                v-if="row.placeKept"
+                class="badge badge--warning"
+                title="Their place is still counted as taken"
+                >Place kept</span
+              >
             </template>
             <template #cell-character="{ row }">{{ row.characterName }} @ {{ row.world }}</template>
             <template #cell-type="{ row }">{{ typeLabel(row) }}</template>
@@ -604,6 +643,24 @@ async function saveRename(): Promise<void> {
                 >
                   <font-awesome-icon :icon="['fas', 'trash']" />
                 </button>
+                <span
+                  v-if="hooked && row.photoPosted"
+                  class="badge badge--success"
+                  title="Posted to the booth's Discord channel"
+                >
+                  Posted
+                </span>
+                <button
+                  v-else-if="hooked"
+                  type="button"
+                  class="btn-action btn-sm"
+                  :disabled="gpose.photoPosting !== null"
+                  :aria-label="`Post ${row.characterName}'s gpose to Discord`"
+                  title="Posting it failed: post it again"
+                  @click="gpose.postPhoto(row)"
+                >
+                  <font-awesome-icon :icon="['fab', 'discord']" /> Post
+                </button>
                 <span class="text-sm text-muted nowrap">
                   Until {{ formatGposeTime(row.photoExpiresAt) }}
                 </span>
@@ -632,6 +689,16 @@ async function saveRename(): Promise<void> {
                   <font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Undo
                 </button>
                 <button
+                  v-if="row.placeKept"
+                  type="button"
+                  class="btn-action btn-sm"
+                  :disabled="gpose.changing !== null"
+                  title="Open the place back up for someone else"
+                  @click="gpose.freePlace(row)"
+                >
+                  <font-awesome-icon :icon="['fas', 'lock-open']" /> Free Place
+                </button>
+                <button
                   type="button"
                   class="btn-danger btn-sm"
                   :aria-label="`Delete ${row.characterName}'s sign-up`"
@@ -658,6 +725,10 @@ async function saveRename(): Promise<void> {
     <!-- -- List -------------------------------------------------------------------- -->
     <ManagerView v-else title="Gpose Booth" :icon="['fad', 'camera-retro']">
       <template #actions>
+        <CopyLinkButton
+          :to="{ name: 'gpose-booths' }"
+          title="Copy the link to the public gpose booths page"
+        />
         <button type="button" class="btn-view btn-sm" @click="openTypes">
           <font-awesome-icon :icon="['fas', 'tag']" /> Manage Types
         </button>
@@ -700,6 +771,9 @@ async function saveRename(): Promise<void> {
                 <font-awesome-icon :icon="['fad', 'calendar-circle-exclamation']" /> Window passed
               </span>
               <span class="badge badge--accent mb-8">{{ modeLabel(b) }}</span>
+              <span v-if="b.gposerAway" class="badge badge--warning mb-8">
+                <font-awesome-icon :icon="['fas', 'moon']" /> {{ b.gposerName }} away
+              </span>
               <h3>{{ b.title }}</h3>
               <p class="text-sm text-muted">{{ countsLabel(b) }}</p>
               <p v-if="festivalLabel(b)" class="text-sm text-muted">

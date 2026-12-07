@@ -12,6 +12,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { formatGil } from '@/stores/gilLotteries'
 import { axeFindings } from '@/__tests__/axe'
+import { controlLabeled } from '@/__tests__/labels'
 import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
 
 function mountPanel(props: Record<string, unknown> = {}) {
@@ -44,7 +45,7 @@ describe('GilLotteryPanel', () => {
   it('signs a visitor up for tickets, and says what to pay and how', async () => {
     const wrapper = mountPanel()
     await wrapper.find('button.btn-action').trigger('click')
-    await wrapper.find('input[aria-label="Character name"]').setValue('Tara Moon')
+    await controlLabeled(wrapper, 'Character Name').setValue('Tara Moon')
     await wrapper.find('select').setValue('Balmung')
     await wrapper.find('input[type="number"]').setValue(2)
     expect(wrapper.text()).toContain(`To pay: ${formatGil(20000)}`)

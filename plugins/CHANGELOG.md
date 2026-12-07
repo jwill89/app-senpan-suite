@@ -6,6 +6,16 @@ The plugin keeps its own version, apart from the app's, as Dalamud needs: the fo
 
 ## [Unreleased]
 
+## [4.3.0.0] - 2026-12-07
+
+### Added
+
+- Gpose Booth page: a switch marks the booth's gposer away, and a basic booth's Finished list frees a place that was kept used.
+
+### Changed
+
+- Gpose Booth page: marking someone at a basic booth a no-show or canceled asks whether to open their place back up, as the website does. Needs app 5.17.0.
+
 ## [4.2.0.0] - 2026-11-29
 
 ### Added
@@ -266,7 +276,8 @@ The plugin keeps its own version, apart from the app's, as Dalamud needs: the fo
 
 - Initial Dalamud plugin (Senpan Companion): operate bingo and raffle features from within the game, authenticated by a personal access token.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.2.0.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.3.0.0...HEAD
+[4.3.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.2.0.0...Plugin-v4.3.0.0
 [4.2.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.1.0.0...Plugin-v4.2.0.0
 [4.1.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v4.0.0.0...Plugin-v4.1.0.0
 [4.0.0.0]: https://github.com/jwill89/app-senpan-suite/compare/Plugin-v3.9.1.0...Plugin-v4.0.0.0

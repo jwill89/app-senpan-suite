@@ -16,6 +16,7 @@
  */
 import { computed, ref } from 'vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
@@ -196,6 +197,10 @@ async function deleteSelected(): Promise<void> {
         >
           <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
         </button>
+        <CopyLinkButton
+          :to="{ name: 'gil-lottery', params: { id: lottery.id } }"
+          title="Copy the link to this lottery's public page"
+        />
         <button
           type="button"
           class="btn-caution btn-sm"
@@ -312,7 +317,7 @@ async function deleteSelected(): Promise<void> {
       <!-- Add an entry (while open, inside its window or not) -->
       <div v-if="isOpen" class="subpanel mt-16 mb-16">
         <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'plus']" /> Add Entry</h3>
-        <div class="flex-row mb-10">
+        <div class="flex-row">
           <FormField label="Character Name" class="flex-2 min-w-160">
             <input
               v-model="lotto.entryAdd.characterName"
@@ -416,6 +421,10 @@ async function deleteSelected(): Promise<void> {
     <!-- -- List --------------------------------------------------------------------- -->
     <ManagerView v-else title="Gil Lottery" :icon="['fad', 'sack-dollar']">
       <template #actions>
+        <CopyLinkButton
+          :to="{ name: 'gil-lotteries' }"
+          title="Copy the link to the public gil lotteries page"
+        />
         <button type="button" class="btn-confirm btn-sm" @click="openNew">
           <font-awesome-icon :icon="['fas', 'plus']" /> New Lottery
         </button>

@@ -301,6 +301,10 @@ type GposeBooth struct {
 	CreatedAt     string
 	AvailableFrom *string
 	AvailableTo   *string
+	GposerName    string
+	GposerAway    int64
+	TurnDetails   string
+	WebhookUrl    string
 }
 
 type GposeBoothExample struct {
@@ -346,6 +350,8 @@ type GposeSignup struct {
 	PhotoToken     string
 	PhotoType      string
 	PhotoExpiresAt *string
+	PlaceKept      int64
+	PhotoPosted    int64
 }
 
 type GposeType struct {

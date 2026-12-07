@@ -759,6 +759,51 @@ func (q *Queries) ListEmaWindows(ctx context.Context, boardID int64) ([]*ListEma
 	return items, nil
 }
 
+const listOpenEmaBoards = `-- name: ListOpenEmaBoards :many
+SELECT b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name,
+       CAST(COALESCE(m.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(m.status, '') AS TEXT) AS festival_map_status
+FROM ema_boards b JOIN festival_maps m ON m.id = b.festival_map_id
+WHERE b.status = 'open'
+ORDER BY b.created_at DESC, b.id DESC
+`
+
+type ListOpenEmaBoardsRow struct {
+	FestivalMapID     int64
+	FestivalMapName   string
+	FestivalMapSlug   string
+	FestivalMapStatus string
+}
+
+// The open boards, newest first, with their festival's title, shortcode and status, for
+// the public list to keep those of published festivals.
+func (q *Queries) ListOpenEmaBoards(ctx context.Context) ([]*ListOpenEmaBoardsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenEmaBoards)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*ListOpenEmaBoardsRow{}
+	for rows.Next() {
+		var i ListOpenEmaBoardsRow
+		if err := rows.Scan(
+			&i.FestivalMapID,
+			&i.FestivalMapName,
+			&i.FestivalMapSlug,
+			&i.FestivalMapStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveEmaPlaque = `-- name: MoveEmaPlaque :execrows
 UPDATE ema_plaques SET status = ?1 WHERE id = ?2 AND status = ?3
 `

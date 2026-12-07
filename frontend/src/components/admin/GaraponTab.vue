@@ -286,7 +286,7 @@ function toggleClosed(): void {
         <h3 class="section-heading">
           <font-awesome-icon :icon="['fad', 'ticket']" /> Generate Drawing
         </h3>
-        <div class="flex-row mb-10">
+        <div class="flex-row">
           <FormField label="Player Name" class="flex-2 min-w-160">
             <input
               v-model="garapons.playerAdd.playerName"

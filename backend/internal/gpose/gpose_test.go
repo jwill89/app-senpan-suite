@@ -123,6 +123,35 @@ func TestHoldsAndValidStatus(t *testing.T) {
 	}
 }
 
+// A basic booth's no-show or cancellation keeps the place it held unless staff free it,
+// and keeps it until it is freed or held again; a timeslot booth's slot, and a
+// waitlisted sign-up, never keep anything.
+func TestPlaceKept(t *testing.T) {
+	cases := []struct {
+		name        string
+		mode        string
+		waitlisted  bool
+		was, now    string
+		kept, free  bool
+		wantKeeping bool
+	}{
+		{"no-show keeps its place", ModeBasic, false, StatusWaiting, StatusNoShow, false, false, true},
+		{"cancel keeps its place", ModeBasic, false, StatusCompleted, StatusCanceled, false, false, true},
+		{"freed at once", ModeBasic, false, StatusWaiting, StatusCanceled, false, true, false},
+		{"kept across a change", ModeBasic, false, StatusNoShow, StatusCanceled, true, false, true},
+		{"freed later", ModeBasic, false, StatusNoShow, StatusNoShow, true, true, false},
+		{"held again", ModeBasic, false, StatusNoShow, StatusWaiting, true, false, false},
+		{"never held", ModeBasic, false, StatusNoShow, StatusCanceled, false, false, false},
+		{"waitlisted", ModeBasic, true, StatusWaiting, StatusCanceled, false, false, false},
+		{"timeslot", ModeTimeslot, false, StatusWaiting, StatusNoShow, false, false, false},
+	}
+	for _, c := range cases {
+		if got := PlaceKept(c.mode, c.waitlisted, c.was, c.now, c.kept, c.free); got != c.wantKeeping {
+			t.Errorf("%s: kept %v, want %v", c.name, got, c.wantKeeping)
+		}
+	}
+}
+
 func basic() Booth {
 	return Booth{Mode: ModeBasic, MaxSignups: 10, PerPerson: 1, SlotStep: 30, Types: []BoothType{{TypeID: 1, Price: 100, Minutes: 15}}}
 }
@@ -148,6 +177,19 @@ func TestCheckBoothPutsItAsStored(t *testing.T) {
 	}
 	if b.Types[0].Minutes != 0 || b.Windows != nil || b.SlotStep != 15 {
 		t.Errorf("basic booth kept %+v", b)
+	}
+	if b.GposerName != DefaultGposerName {
+		t.Errorf("a booth naming no gposer names %q, want %q", b.GposerName, DefaultGposerName)
+	}
+	named := basic()
+	named.GposerName = "  Mira Sol  "
+	if err := CheckBooth(&named); err != nil || named.GposerName != "Mira Sol" {
+		t.Errorf("gposer %q (%v), want it trimmed", named.GposerName, err)
+	}
+	hooked := basic()
+	hooked.WebhookURL = " https://discord.com/api/webhooks/1/abc "
+	if err := CheckBooth(&hooked); err != nil || hooked.WebhookURL != "https://discord.com/api/webhooks/1/abc" {
+		t.Errorf("webhook %q (%v), want it trimmed", hooked.WebhookURL, err)
 	}
 
 	withExamples := basic()
@@ -181,6 +223,12 @@ func TestCheckBoothRefuses(t *testing.T) {
 		edit  func(*Booth)
 	}{
 		{"mode", func(b *Booth) { b.Mode = "queue" }},
+		{"gposerName", func(b *Booth) { b.GposerName = strings.Repeat("a", MaxGposerName+1) }},
+		{"webhookUrl", func(b *Booth) { b.WebhookURL = "https://example.com/api/webhooks/1/abc" }},
+		{"webhookUrl", func(b *Booth) { b.WebhookURL = "http://discord.com/api/webhooks/1/abc" }},
+		{"webhookUrl", func(b *Booth) {
+			b.WebhookURL = "https://discord.com/api/webhooks/1/" + strings.Repeat("a", MaxWebhookURL)
+		}},
 		{"types", func(b *Booth) { b.Types = nil }},
 		{"types", func(b *Booth) { b.Types = make([]BoothType, MaxTypes+1) }},
 		{"perPerson", func(b *Booth) { b.PerPerson = 0 }},

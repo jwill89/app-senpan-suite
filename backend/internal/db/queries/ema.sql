@@ -32,6 +32,15 @@ FROM ema_boards b LEFT JOIN festival_maps m ON m.id = b.festival_map_id
 LEFT JOIN festival_stall_occupants fo ON fo.id = b.occupant_id
 WHERE b.festival_map_id = ?;
 
+-- name: ListOpenEmaBoards :many
+-- The open boards, newest first, with their festival's title, shortcode and status, for
+-- the public list to keep those of published festivals.
+SELECT b.festival_map_id, CAST(COALESCE(m.title, '') AS TEXT) AS festival_map_name,
+       CAST(COALESCE(m.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(m.status, '') AS TEXT) AS festival_map_status
+FROM ema_boards b JOIN festival_maps m ON m.id = b.festival_map_id
+WHERE b.status = 'open'
+ORDER BY b.created_at DESC, b.id DESC;
+
 -- name: ListEmaWindows :many
 SELECT w.id, w.board_id, w.label, w.start_at, w.end_at, w.webhook_url, w.artist_limit, w.sort_order,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.window_id = w.id AND p.kind = 'artist') AS INTEGER) AS artist_count

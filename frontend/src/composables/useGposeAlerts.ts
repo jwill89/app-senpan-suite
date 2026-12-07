@@ -14,8 +14,13 @@
  * every half minute while one waits), and this works from what it is handed. A
  * dismissal is kept on the device, by sign-up and by call or slot, so a reload doesn't
  * bring a dismissed alert back while a new call still does.
+ *
+ * It also answers which booths' "your turn" details (`turns`) the page should show: a
+ * booth's own instructions for the visitor, shown from the moment their alert first
+ * goes off until staff mark the sign-up done, canceled or a no-show - dismissing the
+ * alert doesn't take them down.
  */
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { PublicGposeSignup } from '@/api/client'
 import { armAudioOnFirstGesture, playGposeCallChime, vibrate } from '@/lib/sound'
 import { useUiStore } from '@/stores/ui'
@@ -41,6 +46,14 @@ const FLASH_TITLE = "\u{1F4F8} It's your turn!"
 export interface GposeAlertSource {
   boothTitle: string
   signups: readonly PublicGposeSignup[]
+  /** The booth's "your turn" details (Markdown); '' or left out for none. */
+  turnDetails?: string
+}
+
+/** A booth whose "your turn" details are due now. */
+export interface GposeTurnDue {
+  boothTitle: string
+  details: string
 }
 
 /** An alert that is due now. */
@@ -86,6 +99,40 @@ export function gposeAlertsDue(
   return due
 }
 
+/**
+ * Whether a sign-up's turn has come: staff called it up, or (where `slotAlerts` is set)
+ * its booked slot is within the alert's lead. It lasts while the sign-up waits, past
+ * the slot's end too, until staff mark it.
+ */
+function turnHasCome(s: PublicGposeSignup, now: number, slotAlerts: boolean): boolean {
+  if (s.status !== 'waiting') {
+    return false
+  }
+  if (s.calledAt) {
+    return true
+  }
+  return (
+    slotAlerts &&
+    !!s.slotStart &&
+    !s.waitlisted &&
+    now >= Date.parse(s.slotStart) - GPOSE_ALERT_LEAD_MS
+  )
+}
+
+/** The booths whose "your turn" details are due at `now`, one each. Pure, for the tests. */
+export function gposeTurnsDue(
+  sources: readonly GposeAlertSource[],
+  now: number,
+  slotAlerts: boolean,
+): GposeTurnDue[] {
+  return sources.flatMap((src) => {
+    const details = src.turnDetails?.trim() ?? ''
+    return details && src.signups.some((s) => turnHasCome(s, now, slotAlerts))
+      ? [{ boothTitle: src.boothTitle, details }]
+      : []
+  })
+}
+
 function readDismissed(): Set<string> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]')
@@ -106,8 +153,10 @@ function writeDismissed(keys: Set<string>): void {
 export function useGposeAlerts(
   sources: () => readonly GposeAlertSource[],
   options: { slotAlerts: boolean },
-): void {
+): { turns: Ref<GposeTurnDue[]> } {
   const ui = useUiStore()
+  /** The booths whose "your turn" details the page shows now. */
+  const turns = ref<GposeTurnDue[]>([])
   const dismissed = readDismissed()
   /** The alerts on screen: key -> the ui store's alert id. */
   const shown = new Map<string, number>()
@@ -144,7 +193,12 @@ export function useGposeAlerts(
   }
 
   function update(): void {
-    const due = gposeAlertsDue(sources(), Date.now(), options.slotAlerts, dismissed)
+    const now = Date.now()
+    const turnsNow = gposeTurnsDue(sources(), now, options.slotAlerts)
+    if (JSON.stringify(turnsNow) !== JSON.stringify(turns.value)) {
+      turns.value = turnsNow
+    }
+    const due = gposeAlertsDue(sources(), now, options.slotAlerts, dismissed)
     const keys = new Set(due.map((d) => d.key))
     // One no longer due (the slot ended, staff marked it done): taken down unmarked,
     // forgotten from `shown` first so the dismissal watch doesn't count it.
@@ -209,4 +263,6 @@ export function useGposeAlerts(
     }
     stopEffects()
   })
+
+  return { turns }
 }

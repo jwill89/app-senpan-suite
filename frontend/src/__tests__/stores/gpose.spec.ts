@@ -44,6 +44,10 @@ function booth(over: Partial<GposeBooth> = {}): GposeBooth {
     title: 'Lantern Gpose',
     description: '',
     mode: 'timeslot',
+    gposerName: 'Yao Shi',
+    gposerAway: false,
+    turnDetails: '',
+    webhookUrl: '',
     maxSignups: 0,
     maxWaitlist: 2,
     perPerson: 1,
@@ -78,6 +82,7 @@ function signup(over: Partial<GposeSignup> = {}): GposeSignup {
     characterName: 'Aya',
     world: 'Gilgamesh',
     waitlisted: false,
+    placeKept: false,
     position: 1,
     slotStart: null,
     slotEnd: null,
@@ -88,6 +93,7 @@ function signup(over: Partial<GposeSignup> = {}): GposeSignup {
     assignableStarts: [],
     photoUrl: '',
     photoExpiresAt: null,
+    photoPosted: false,
     ...over,
   }
 }
@@ -124,6 +130,26 @@ describe('gpose helpers', () => {
     expect(sent.types[0]?.minutes).toBe(0)
     expect(sent.occupantId).toBeNull()
     expect(emptyGposeBoothForm().mode).toBe('basic')
+  })
+
+  it('sends the gposer and the turn details trimmed, Yao Shi for a blank name', () => {
+    expect(emptyGposeBoothForm().gposerName).toBe('Yao Shi')
+    const form = gposeBoothForm(booth({ gposerName: 'Mira Sol', turnDetails: 'Come up!' }))
+    expect(form).toMatchObject({ gposerName: 'Mira Sol', turnDetails: 'Come up!' })
+    const body = gposeBoothInput({ ...form, gposerName: '  ', turnDetails: '  Bring a friend \n' })
+    expect(body.gposerName).toBe('Yao Shi')
+    expect(body.turnDetails).toBe('Bring a friend')
+    // A copy keeps them: they are the booth's, not the festival's.
+    expect(copyGposeBoothForm(booth({ gposerName: 'Mira Sol' })).gposerName).toBe('Mira Sol')
+  })
+
+  it('sends the Discord webhook trimmed, and a copy keeps it', () => {
+    const hook = 'https://discord.com/api/webhooks/1/abc'
+    expect(emptyGposeBoothForm().webhookUrl).toBe('')
+    const form = gposeBoothForm(booth({ webhookUrl: hook }))
+    expect(form.webhookUrl).toBe(hook)
+    expect(gposeBoothInput({ ...form, webhookUrl: `  ${hook} ` }).webhookUrl).toBe(hook)
+    expect(copyGposeBoothForm(booth({ webhookUrl: hook })).webhookUrl).toBe(hook)
   })
 
   it('copies a booth as a new one, without its dates or festival', () => {
@@ -231,6 +257,57 @@ describe('gpose store', () => {
     expect(store.signups).toEqual([])
   })
 
+  it("asks before freeing a basic booth's place, and keeps it used on a no", async () => {
+    const store = useGposeStore()
+    const confirm = vi.mocked(useUiStore().confirm)
+    store.selectedBooth = booth({ mode: 'basic', maxSignups: 5 })
+    store.signups = [signup(), signup({ id: 9, waitlisted: true })]
+    api.PATCH.mockResolvedValue(ok(signup({ status: 'no_show', placeKept: true })))
+    api.GET.mockResolvedValue(ok({ signups: [] }))
+
+    confirm.mockResolvedValueOnce(false)
+    await store.setSignupStatus(signup(), 'no_show')
+    expect(confirm.mock.calls[0]?.[0]).toContain('The first person on the waitlist moves into it.')
+    expect(api.PATCH.mock.calls[0]?.[1]?.body).toEqual({ status: 'no_show', freePlace: false })
+
+    confirm.mockResolvedValueOnce(true)
+    await store.setSignupStatus(signup(), 'canceled')
+    expect(api.PATCH.mock.calls[1]?.[1]?.body).toEqual({ status: 'canceled', freePlace: true })
+
+    // Nothing to ask: done, a waitlisted person, or a timeslot booth.
+    confirm.mockClear()
+    await store.setSignupStatus(signup(), 'completed')
+    await store.setSignupStatus(signup({ waitlisted: true }), 'canceled')
+    store.selectedBooth = booth({ mode: 'timeslot' })
+    await store.setSignupStatus(signup(), 'no_show')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(api.PATCH.mock.calls.slice(2).map((c) => c[1]?.body)).toEqual([
+      { status: 'completed' },
+      { status: 'canceled' },
+      { status: 'no_show' },
+    ])
+
+    await store.freePlace(signup({ status: 'no_show', placeKept: true }))
+    expect(api.PATCH.mock.calls[5]?.[1]?.body).toEqual({ freePlace: true })
+  })
+
+  it('marks the gposer away and back', async () => {
+    const store = useGposeStore()
+    store.selectedBooth = booth()
+    store.booths = [booth()]
+    api.PATCH.mockResolvedValueOnce(ok(booth({ gposerAway: true })))
+    await store.setGposerAway(true)
+    expect(api.PATCH).toHaveBeenCalledWith('/gpose-booths/{id}', {
+      params: { path: { id: 3 } },
+      body: { gposerAway: true },
+    })
+    expect(store.selectedBooth.gposerAway).toBe(true)
+    expect(store.booths[0]?.gposerAway).toBe(true)
+    expect(useUiStore().toast.message).toBe(
+      'Yao Shi is marked away: visitors see gposes are on hold',
+    )
+  })
+
   it("uploads a sign-up's gpose with its progress, and deletes it after asking", async () => {
     const store = useGposeStore()
     const done = signup({ status: 'completed' })
@@ -262,6 +339,42 @@ describe('gpose store', () => {
     expect(api.DELETE.mock.calls[0]?.[0]).toBe('/gpose-booths/{id}/signups/{signupId}/photo')
     expect(store.signups[0]?.photoUrl).toBe('')
     expect(store.signups[0]?.photoExpiresAt).toBeNull()
+  })
+
+  it("says when an upload's post to Discord failed, and posts it again", async () => {
+    const store = useGposeStore()
+    store.selectedBooth = booth({ webhookUrl: 'https://discord.com/api/webhooks/1/abc' })
+    const done = signup({ status: 'completed' })
+    store.signups = [done]
+    const url = 'https://apps.example/api/v1/gpose-photos/0123456789abcdef0123456789abcdef'
+    const unposted = { ...done, photoUrl: url, photoExpiresAt: '2026-08-02T18:00:00Z' }
+    const notify = vi.spyOn(useUiStore(), 'notify')
+
+    apiUpload.mockResolvedValueOnce(unposted)
+    const file = new File(['png'], 'shot.png', { type: 'image/png' })
+    expect(await store.uploadPhoto(done, file)).toBe(true)
+    expect(notify).toHaveBeenLastCalledWith(
+      "Gpose sent to Aya, but it couldn't be posted to Discord. Post it again from its row.",
+      'error',
+    )
+
+    api.POST.mockResolvedValueOnce(ok({ ...unposted, photoPosted: true }))
+    await store.postPhoto(unposted)
+    expect(api.POST).toHaveBeenCalledWith('/gpose-booths/{id}/signups/{signupId}/photo/post', {
+      params: { path: { id: 3, signupId: 8 } },
+    })
+    expect(store.signups[0]?.photoPosted).toBe(true)
+    expect(store.photoPosting).toBeNull()
+    expect(notify).toHaveBeenLastCalledWith("Aya's gpose posted to Discord", 'success')
+
+    api.POST.mockResolvedValueOnce(problem('Discord is unreachable right now.', 503))
+    await store.postPhoto(unposted)
+    expect(notify).toHaveBeenLastCalledWith('Discord is unreachable right now.', 'error')
+
+    // A post that worked is a plain success.
+    apiUpload.mockResolvedValueOnce({ ...unposted, photoPosted: true })
+    await store.uploadPhoto(done, file)
+    expect(notify).toHaveBeenLastCalledWith('Gpose sent to Aya', 'success')
   })
 
   it('signs a visitor up and remembers who it was', async () => {

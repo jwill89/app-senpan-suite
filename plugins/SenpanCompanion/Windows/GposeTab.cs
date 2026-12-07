@@ -17,6 +17,11 @@ namespace SenpanCompanion.Windows;
 /// mistake, call the next person up (at a basic booth), and put someone from a
 /// timeslot booth's waitlist into a slot a no-show freed.
 ///
+/// Marking someone in line at a basic booth a no-show or canceled asks first whether
+/// to open their place back up: the gposer may be too busy for another person, and a
+/// place kept used can be freed later from the Finished list. The gposer can be marked
+/// away, which tells visitors gposes are on hold.
+///
 /// A call alerts the person on their festival dashboard and booth page until they
 /// dismiss it. Where each sign-up stands - its place in line, the waitlist moving up
 /// into a freed place, the times a waitlisted shoot fits - is the server's to decide:
@@ -31,6 +36,11 @@ internal sealed class GposeTab : TabBase
     private List<GposeBooth> booths = new();
     private List<GposeSignup> signups = new();
     private long selectedBoothId;
+
+    /// <summary>The sign-up whose place the "free it?" question is about, and its new status.</summary>
+    private GposeSignup? freeAsk;
+    private GposeSignupChangeStatus freeAskStatus;
+    private bool openFreeAsk;
 
     public GposeTab(SenpanApi api) => this.api = api;
 
@@ -74,6 +84,7 @@ internal sealed class GposeTab : TabBase
             : "Sign-ups in the order they came. Call the next person up - it alerts them on their " +
               "festival dashboard - and mark each one done.");
         ImGui.TextUnformatted(CountsText(booth));
+        this.DrawAway(booth);
 
         var booked = this.signups.Where(s => s.Status == GposeSignupStatus.Waiting && !s.Waitlisted).ToList();
         if (timeslot)
@@ -98,6 +109,93 @@ internal sealed class GposeTab : TabBase
 
         if (finished.Count > 0 && Ui.CollapsingSection(FontAwesomeIcon.CheckCircle, $"Finished ({finished.Count})", "gposefinished", false))
             this.DrawFinished(finished, timeslot);
+
+        this.DrawFreeAsk();
+    }
+
+    /// <summary>
+    /// The gposer's away switch. Sign-ups go on while they're away; visitors are told
+    /// gposes are on hold until they're back.
+    /// </summary>
+    private void DrawAway(GposeBooth booth)
+    {
+        var away = booth.GposerAway;
+        if (ImGui.Checkbox($"{booth.GposerName} is away##gposeraway", ref away))
+        {
+            var id = booth.Id;
+            this.Run(async () =>
+            {
+                var saved = await this.api.ChangeGposeBoothAsync(id, new GposeBoothChange { GposerAway = away });
+                await Apply(() =>
+                {
+                    var i = this.booths.FindIndex(b => b.Id == saved.Id);
+                    if (i >= 0)
+                        this.booths[i] = saved;
+                });
+            });
+        }
+        Ui.ItemTooltip("Tells visitors gposes are on hold while the gposer is busy with other work");
+    }
+
+    /// <summary>
+    /// A no-show or a cancellation: at a basic booth, of someone holding a place, it
+    /// asks first whether to free that place; anywhere else it just goes.
+    /// </summary>
+    private void EndSignup(GposeSignup s, GposeSignupChangeStatus status, bool timeslot)
+    {
+        if (timeslot || s.Waitlisted)
+        {
+            this.SetStatus(s, status);
+            return;
+        }
+        this.freeAsk = s;
+        this.freeAskStatus = status;
+        this.openFreeAsk = true;
+    }
+
+    private void DrawFreeAsk()
+    {
+        if (this.openFreeAsk)
+        {
+            ImGui.OpenPopup("Free the place?###gposefree");
+            this.openFreeAsk = false;
+        }
+
+        ImGui.SetNextWindowSize(new Vector2(380, 0), ImGuiCond.Appearing);
+        var open = true;
+        if (!ImGui.BeginPopupModal("Free the place?###gposefree", ref open))
+            return;
+
+        var s = this.freeAsk;
+        if (s == null)
+        {
+            ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+            return;
+        }
+        var next = this.signups.Any(x => x.Status == GposeSignupStatus.Waiting && x.Waitlisted)
+            ? " The first person on the waitlist moves into it."
+            : "";
+        ImGui.TextWrapped(
+            $"Open {s.CharacterName}'s place back up for someone else?{next} If you're too busy to take " +
+            "another person, keep it used: you can free it later from the Finished list.");
+        ImGui.Spacing();
+        if (Ui.PrimaryButton("Free the Place"))
+        {
+            this.Change(s, new GposeSignupChange { Status = this.freeAskStatus, FreePlace = true });
+            this.freeAsk = null;
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.SameLine();
+        if (Ui.Button("Keep It Used"))
+        {
+            this.Change(s, new GposeSignupChange { Status = this.freeAskStatus, FreePlace = false });
+            this.freeAsk = null;
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndPopup();
+        if (!open)
+            this.freeAsk = null;
     }
 
     private void DrawBoothPicker()
@@ -161,10 +259,10 @@ internal sealed class GposeTab : TabBase
                 this.SetStatus(s, GposeSignupChangeStatus.Completed);
             ImGui.SameLine();
             if (ImGui.SmallButton($"No-Show##ns{s.Id}"))
-                this.SetStatus(s, GposeSignupChangeStatus.No_show);
+                this.EndSignup(s, GposeSignupChangeStatus.No_show, timeslot);
             ImGui.SameLine();
             if (ImGui.SmallButton($"Cancel##cx{s.Id}"))
-                this.SetStatus(s, GposeSignupChangeStatus.Canceled);
+                this.EndSignup(s, GposeSignupChangeStatus.Canceled, timeslot);
         }
         ImGui.EndTable();
     }
@@ -235,18 +333,31 @@ internal sealed class GposeTab : TabBase
         ImGui.TableSetupColumn("Character");
         ImGui.TableSetupColumn("Type");
         ImGui.TableSetupColumn("Paid", ImGuiTableColumnFlags.WidthFixed, 45);
-        ImGui.TableSetupColumn(timeslot ? "Time" : "Actions", ImGuiTableColumnFlags.WidthFixed, timeslot ? 200 : 60);
+        ImGui.TableSetupColumn(timeslot ? "Time" : "Actions", ImGuiTableColumnFlags.WidthFixed, timeslot ? 200 : 110);
         ImGui.TableHeadersRow();
         foreach (var s in rows)
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextColored(StatusColor(s.Status), StatusWord(s.Status));
+            if (s.PlaceKept)
+            {
+                ImGui.SameLine();
+                Ui.Badge("Kept", Ui.WarnColor);
+                Ui.ItemTooltip("Their place is still counted as taken");
+            }
             this.DrawCommonCells(s);
             ImGui.TableNextColumn();
             if (ImGui.SmallButton($"Undo##undo{s.Id}"))
                 this.SetStatus(s, GposeSignupChangeStatus.Waiting);
             Ui.ItemTooltip("Put it back as waiting");
+            if (s.PlaceKept)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Free##free{s.Id}"))
+                    this.Change(s, new GposeSignupChange { FreePlace = true });
+                Ui.ItemTooltip("Open the place back up for someone else");
+            }
             if (timeslot && s.SlotStart != null)
             {
                 ImGui.SameLine();
