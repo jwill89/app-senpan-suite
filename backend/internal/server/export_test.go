@@ -65,6 +65,9 @@ var (
 	ExpireDueTeaRoomLocksForTest = (*Server).expireDueTeaRoomLocks
 	// ExpireGposePhotosForTest runs the gpose photo sweep as at the time given.
 	ExpireGposePhotosForTest = (*Server).expireGposePhotos
+	// RenewedDeadlineForTest is the end a session in use moves to, and whether it
+	// moves.
+	RenewedDeadlineForTest = renewedDeadline
 )
 
 // DataDirForTest exposes the server's dataDir so external tests can seed

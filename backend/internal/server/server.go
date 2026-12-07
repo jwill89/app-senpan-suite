@@ -211,7 +211,7 @@ func (s *Server) SetLogFile(path string) {
 func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, allowedOrigins []string) *Server {
 	sm := scs.New()
 	sm.Store = newSessionStore(st.DB())
-	sm.Lifetime = 24 * time.Hour
+	sm.Lifetime = sessionLifetime // moved forward as it is used (withSessionRenewal)
 	sm.Cookie.Path = "/"
 	sm.Cookie.HttpOnly = true
 	sm.Cookie.Secure = true
@@ -335,8 +335,9 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 	s.fonts.MigrateMeta(ctx)
 	s.fonts.MigrateDerivatives()
 	// LoadAndSave (outer) populates the session, then withUserCache adds a
-	// per-request memo so currentUser hits the DB at most once per request.
-	s.sessHandler = sm.LoadAndSave(s.withUserCache(s.withActor(s.withWho(http.HandlerFunc(s.routeAPI)))))
+	// per-request memo so currentUser hits the DB at most once per request, and
+	// withSessionRenewal keeps a signed-in session alive while it is used.
+	s.sessHandler = sm.LoadAndSave(s.withUserCache(s.withSessionRenewal(s.withActor(s.withWho(http.HandlerFunc(s.routeAPI))))))
 	s.apiHandler = withCaching(s.sessHandler)
 	return s
 }

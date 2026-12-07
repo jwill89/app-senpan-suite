@@ -10,6 +10,10 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+### Changed
+
+- Admin sign-ins now last a week from the last time they're used, instead of ending 24 hours after signing in.
+
 ## [5.16.0] - 2026-12-05
 
 ### Added
