@@ -6,8 +6,8 @@
  * utilities, shared components,
  * the visual map/placement editors, the player/public views, the admin views,
  * the festival pieces (after admin, whose badge margin they override), the Ema
- * designer (after festival, which hosts it), and finally the small-screen
- * overrides. main.ts imports this single file.
+ * designer (after festival, which hosts it), the forms (their builder and their
+ * public page), and finally the small-screen overrides. main.ts imports this single file.
  *
  * Theme customization only overrides the :root design tokens (styles/tokens.css);
  * class names are not a theme API, so these files can be reorganized freely.
@@ -22,4 +22,5 @@
 @import './styles/admin.css';
 @import './styles/festival.css';
 @import './styles/ema.css';
+@import './styles/forms.css';
 @import './styles/responsive.css';

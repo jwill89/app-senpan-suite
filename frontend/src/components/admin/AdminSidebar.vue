@@ -90,7 +90,7 @@ const showFestival = computed(() =>
     'teahouse-raffles',
   ].some(can),
 )
-const showAtelier = computed(() => ['atelier-fonts', 'atelier-carrd'].some(can))
+const showAtelier = computed(() => ['atelier-fonts', 'atelier-carrd', 'atelier-forms'].some(can))
 const showSystem = computed(
   () => auth.isAdmin || ['system-settings', 'system-themes', 'system-images'].some(can),
 )
@@ -386,6 +386,14 @@ function toggleSection(section: AdminSection): void {
           @click="go('atelier-fonts')"
         >
           <font-awesome-icon :icon="['fad', 'font']" /> Font Upload
+        </button>
+        <button
+          v-if="can('atelier-forms')"
+          type="button"
+          :class="{ 'is-active': admin.adminTab === 'atelier-forms' }"
+          @click="go('atelier-forms')"
+        >
+          <font-awesome-icon :icon="['fad', 'list-check']" /> Forms
         </button>
       </div>
     </div>

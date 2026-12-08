@@ -30,6 +30,8 @@
  *   /embed/festival-maps/:id  -> One festival map, bare, for embedding in an iframe
  *   /admin/atelier/fonts      -> Admin: Font Upload
  *   /admin/atelier/carrd      -> Admin: Carrd Upload
+ *   /admin/atelier/forms      -> Admin: Forms (cards + closed table; a form's questions, responses, settings)
+ *   /forms/:id                -> One form, for answering (opened from its secret link, /f/<token>)
  *   /admin/system/settings    -> Admin: App Settings
  *   /admin/system/themes      -> Admin: Themes
  *
@@ -216,6 +218,12 @@ const adminChildren: RouteRecordRaw[] = [
     component: () => import('@/components/admin/CarrdUploadTab.vue'),
     meta: { tab: 'atelier-carrd' },
   },
+  {
+    path: 'atelier/forms',
+    name: 'admin-atelier-forms',
+    component: () => import('@/components/admin/FormsTab.vue'),
+    meta: { tab: 'atelier-forms' },
+  },
 ]
 
 const routes: RouteRecordRaw[] = [
@@ -333,6 +341,14 @@ const routes: RouteRecordRaw[] = [
   // Where a secret link (/f/<token>, /u/<token>) that opens nothing sends the browser,
   // with the reason; the server opens the links themselves.
   { path: '/link', name: 'link', component: () => import('@/views/LinkView.vue') },
+  // A form, for answering: its link (/f/<token>) grants this browser's session the form
+  // and sends it here; without the grant the page says the form opens from its link.
+  {
+    path: '/forms/:id',
+    name: 'form',
+    component: () => import('@/views/FormView.vue'),
+    props: true,
+  },
   // Public Garapon player view - reached only via a per-player drawing link
   // (an unguessable token). No admin auth; the token is the capability.
   {

@@ -224,6 +224,23 @@ export type FontFileRename = Schemas['FontFileRename']
 
 export type BookClubCover = Schemas['BookClubCover']
 
+export type Form = Schemas['Form']
+export type FormDetail = Schemas['FormDetail']
+export type FormInput = Schemas['FormInput']
+export type FormResponses = Schemas['FormResponses']
+export type FormResponseColumn = Schemas['FormResponseColumn']
+export type FormResponseRow = Schemas['FormResponseRow']
+export type FormSent = Schemas['FormSent']
+export type PublicForm = Schemas['PublicForm']
+// A form's questions, named apart from the FormSection and FormField components.
+export type FormDefinition = Schemas['Definition']
+export type FormSectionDef = Schemas['Section']
+export type FormQuestion = Schemas['Question']
+export type FormOption = Schemas['Option']
+export type FormQuestionSettings = Schemas['QuestionSettings']
+export type FormCondition = Schemas['Condition']
+export type FormRule = Schemas['Rule']
+
 /** The message a failed call shows: the server's `detail`, which says why, else its title. */
 export function problemMessage(error: ErrorModel | undefined, response: Response): string {
   return error?.detail || error?.title || `Request failed (HTTP ${response.status})`

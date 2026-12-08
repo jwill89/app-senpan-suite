@@ -332,6 +332,7 @@ export const ADMIN_PERMISSIONS: AdminPermission[] = [
   { key: 'teahouse-raffles', label: 'Raffles', section: 'Festival' },
   { key: 'atelier-fonts', label: 'Font Upload', section: 'Atelier Yao' },
   { key: 'atelier-carrd', label: 'Carrd Upload', section: 'Atelier Yao' },
+  { key: 'atelier-forms', label: 'Forms', section: 'Atelier Yao' },
   { key: 'system-settings', label: 'Settings', section: 'System' },
   { key: 'system-themes', label: 'Themes', section: 'System' },
   { key: 'system-images', label: 'Images', section: 'System' },

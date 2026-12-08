@@ -35,6 +35,8 @@ export const serverFlags: Record<string, string> = {
   '-db': DATABASE,
   '-data': SERVER_DATA,
   '-log-file': LOG_FILE,
+  // A form's link is kept sealed, so the run's server makes its own key here.
+  '-seal-key-file': join(DATA_DIR, 'seal.key'),
 }
 
 /**
@@ -48,6 +50,8 @@ export const serverEnv: Record<string, string> = {
   APPSUITE_CORS_ORIGINS: '',
   APPSUITE_WEBHOOK_OVERRIDE: '',
   APPSUITE_WEBHOOK_DRY_RUN: '1',
+  // The key file above, not one from the shell.
+  APPSUITE_SEAL_KEY: '',
   APPSUITE_OWNERS: STAFF.username,
   // The policy is enforced, so the run's pages are held to it.
   APPSUITE_CSP_REPORT_ONLY: '',

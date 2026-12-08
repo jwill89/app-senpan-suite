@@ -23,6 +23,7 @@ import { useStylesStore } from './styles'
 import { useAppStore } from './app'
 import { useFontsStore } from './fonts'
 import { useCarrdStore } from './carrd'
+import { useFormsStore } from './forms'
 import { usePresetsStore } from './presets'
 import { usePatternsStore } from './patterns'
 import { useAnnouncementsStore } from './announcements'
@@ -57,6 +58,7 @@ export type AdminTab =
   | 'festival-gil-lottery'
   | 'atelier-fonts'
   | 'atelier-carrd'
+  | 'atelier-forms'
   | 'system-settings'
   | 'system-themes'
   | 'system-images'
@@ -88,6 +90,7 @@ const TAB_RESOURCE: Partial<Record<AdminTab, string>> = {
   'festival-gil-lottery': 'gil-lotteries',
   'atelier-fonts': 'fonts',
   'atelier-carrd': 'carrd',
+  'atelier-forms': 'forms',
   'system-settings': 'integrations',
   'system-themes': 'themes',
   'system-images': 'images',
@@ -113,6 +116,7 @@ const TAB_KEYS = [
   'users',
   'fonts',
   'carrd',
+  'forms',
   'winners-log',
   'patterns',
   'presets',
@@ -277,6 +281,13 @@ export const useAdminStore = defineStore('admin', () => {
     if (tab === 'atelier-carrd') {
       loadFresh('carrd', () => {
         void carrd.loadProjects()
+      })
+    }
+    if (tab === 'atelier-forms') {
+      const forms = useFormsStore()
+      forms.closeForm()
+      loadFresh('forms', () => {
+        void forms.loadForms()
       })
     }
     if (tab === 'bingo-winners-log') {
@@ -444,6 +455,15 @@ export const useAdminStore = defineStore('admin', () => {
       case 'carrd':
         apply('carrd', tab === 'atelier-carrd', () => {
           void useCarrdStore().loadProjects()
+        })
+        break
+      case 'forms':
+        // A response arriving, or another page saving: the counts and the open form
+        // move. A draft with unsaved changes is kept, and flagged if its questions moved.
+        apply('forms', tab === 'atelier-forms', () => {
+          const forms = useFormsStore()
+          void forms.loadForms()
+          void forms.refreshSelected()
         })
         break
       case 'images': {

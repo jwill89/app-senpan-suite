@@ -50,6 +50,26 @@ export function errorMessage(data: unknown): string | null {
 }
 
 /**
+ * What a failed validation names: a 422's `errors`, each with where it is
+ * (`body.definition.sections[1].title`) and what is wrong. Empty for any other failure.
+ */
+export function problemErrors(e: unknown): { location: string; message: string }[] {
+  if (!(e instanceof ApiError) || !e.body || typeof e.body !== 'object' || !('errors' in e.body)) {
+    return []
+  }
+  const errors = Array.isArray(e.body.errors) ? (e.body.errors as unknown[]) : []
+  return errors.flatMap((err) => {
+    if (!err || typeof err !== 'object') {
+      return []
+    }
+    const { location, message } = err as Record<string, unknown>
+    return typeof message === 'string'
+      ? [{ location: typeof location === 'string' ? location : '', message }]
+      : []
+  })
+}
+
+/**
  * The files a failed upload refused, each with the reason: a 422 whose `errors` name
  * the files (`body.files[i]`, the file's name as `value`). Empty for any other failure.
  */

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   apiUpload,
+  problemErrors,
   refusedFiles,
   errorMessage,
   ApiError,
@@ -142,6 +143,29 @@ describe('apiUpload()', () => {
       status: 0,
       message: expect.stringContaining('Network error'),
     })
+  })
+})
+
+describe('problemErrors()', () => {
+  it('lists where each refused field is and what is wrong with it', () => {
+    const e = new ApiError('validation failed', 422, {
+      errors: [
+        { location: 'body.definition.sections[1].title', message: 'Too long' },
+        { message: 'No location' },
+        { location: 'body.x' },
+        'not an error',
+      ],
+    })
+    expect(problemErrors(e)).toEqual([
+      { location: 'body.definition.sections[1].title', message: 'Too long' },
+      { location: '', message: 'No location' },
+    ])
+  })
+
+  it('is empty for any other failure', () => {
+    expect(problemErrors(new ApiError('boom', 409, { detail: 'Conflict' }))).toEqual([])
+    expect(problemErrors(new Error('boom'))).toEqual([])
+    expect(problemErrors(undefined)).toEqual([])
   })
 })
 

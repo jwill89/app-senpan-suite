@@ -1,0 +1,331 @@
+/* ================================================================
+   FORMS - staff-built forms (Atelier Yao -> Forms)
+   A form as a visitor answers it (FormRenderer, the public page and the builder's
+   preview), the builder's sections and question cards, and a response read in full.
+   ================================================================ */
+
+/* -- A form as a visitor answers it ---------------------------------------------- */
+
+/* The sections, one under another; a titled section is a FormSection, spaced by its
+   own rules, and an untitled one a group spaced the same way. */
+.form-renderer {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-renderer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 32px;
+}
+
+/* The page's column: the form reads at a comfortable measure. */
+.form-page {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+/* One question: its label, its control(s), its help and its problem. A grouped one is
+   a fieldset, its question the legend. */
+.form-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-question > .field-label {
+  margin-bottom: 0;
+  padding: 0;
+}
+
+/* A statement is prose between questions, with no control under it. */
+.form-question--statement {
+  gap: 4px;
+}
+
+/* A question with a problem: a bar down its side in the danger color. */
+.form-question.is-invalid {
+  padding-left: 12px;
+  border-left: 3px solid var(--danger);
+}
+
+.form-question-required {
+  margin-left: 2px;
+  color: var(--danger);
+}
+
+.form-question-help {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* What is wrong with an answer (or a builder's condition, or a setting). */
+.form-question-problem {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* A choice question's options, one to a line; `--row` lays short ones side by side. */
+.form-question-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-question-choices--row {
+  flex-flow: row wrap;
+  gap: 8px 20px;
+}
+
+/* A point on a scale: its number under its button. */
+.form-question-scale-point {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 2.5rem;
+  cursor: pointer;
+}
+
+.form-question-scale-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* -- The builder --------------------------------------------------------------------- */
+
+.form-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The bar over the sections: whether anything is unsaved, Preview, Discard, Save. It
+   stays in view as the sections scroll under it. */
+.form-builder-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+}
+
+/* A section: a raised panel holding its fields, its condition and its questions. */
+.form-builder-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--panel-raised-bg);
+}
+
+.form-builder-section.is-invalid {
+  border-color: var(--danger);
+}
+
+.form-builder-section-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The section's questions, a drop zone with room to drop into while it is empty. */
+.form-builder-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px;
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius);
+}
+
+/* A question's card, on the section's raised panel. */
+.form-builder-question {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+}
+
+.form-builder-question.is-invalid {
+  border-color: var(--danger);
+}
+
+.form-builder-question-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* The card's name is the button that opens its editor: plain text, not a filled
+   button, with the badges that say what kind of question it is. */
+.form-builder-question-toggle {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.form-builder-question-toggle:hover .form-builder-question-name {
+  color: var(--highlight);
+}
+
+.form-builder-question-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.form-builder-question-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--control-border);
+}
+
+.form-builder-question-editor > .field {
+  margin-bottom: 0;
+}
+
+/* A choice question's options: a draggable list of text boxes. */
+.form-builder-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-builder-options > button {
+  align-self: flex-start;
+}
+
+.form-builder-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-builder-option > input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A condition: "Show this only when" and its rules, each a row of selects. */
+.form-builder-condition {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.form-builder-condition-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+}
+
+.form-builder-condition-rules > select {
+  align-self: flex-start;
+}
+
+.form-builder-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-builder-rule > select,
+.form-builder-rule > input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+/* -- Responses and settings -------------------------------------------------------- */
+
+.form-responses {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-settings {
+  max-width: 760px;
+}
+
+/* A response read in full: its sections, each a list of questions and answers. */
+.form-response-section {
+  margin-top: 16px;
+}
+
+.form-response-answers {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 2fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.form-response-answers > dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.form-response-answers > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (width <= 600px) {
+  .form-response-answers {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .form-response-answers > dd {
+    margin-bottom: 10px;
+  }
+}
