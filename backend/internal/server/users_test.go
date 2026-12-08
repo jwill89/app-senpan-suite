@@ -564,6 +564,7 @@ func TestPermission_EveryPageGuardsAReadRoute(t *testing.T) {
 		"festival-stamp-rally":   "/api/v1/stamp-rallies",
 		"atelier-fonts":          "/api/v1/fonts",
 		"atelier-carrd":          "/api/v1/carrd-projects",
+		"atelier-mcdf":           "/api/v1/mcdf-library",
 		"system-themes":          "/api/v1/styles",
 		"system-images":          "/api/v1/image-categories/announcements_main/images",
 		"bookclub-yaoi":          "/api/v1/book-clubs/yaoi/reading-lists",

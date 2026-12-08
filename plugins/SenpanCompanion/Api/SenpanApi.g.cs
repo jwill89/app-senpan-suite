@@ -13738,6 +13738,354 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfFile
+    {
+
+        /// <summary>
+        /// What the uploader wrote, plain text with its line breaks.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("comment", Required = Newtonsoft.Json.Required.Always)]
+        public string Comment { get; set; } = default!;
+
+        /// <summary>
+        /// The folder it is in.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("folderId", Required = Newtonsoft.Json.Required.Always)]
+        public long FolderId { get; set; } = default!;
+
+        /// <summary>
+        /// Whether its screenshot is in OneDrive (get-mcdf-screenshot); false once one was deleted there by hand.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hasScreenshot", Required = Newtonsoft.Json.Required.Always)]
+        public bool HasScreenshot { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the server holds its thumbnail (get-mcdf-thumbnail).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hasThumbnail", Required = Newtonsoft.Json.Required.Always)]
+        public bool HasThumbnail { get; set; } = default!;
+
+        /// <summary>
+        /// The MCDF's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The upload link it came through; null once that link was revoked.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("linkId", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? LinkId { get; set; } = default!;
+
+        /// <summary>
+        /// The MCDF's size, as OneDrive gives it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("mcdfBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long McdfBytes { get; set; } = default!;
+
+        /// <summary>
+        /// Its name in OneDrive, without .mcdf: the uploaded file's, numbered by OneDrive when the folder had one of that name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.Always)]
+        public string Name { get; set; } = default!;
+
+        /// <summary>
+        /// The screenshot's size; 0 when it has none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("screenshotBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long ScreenshotBytes { get; set; } = default!;
+
+        /// <summary>
+        /// When it arrived, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("uploadedAt", Required = Newtonsoft.Json.Required.Always)]
+        public string UploadedAt { get; set; } = default!;
+
+        /// <summary>
+        /// That link's label as it was when the MCDF came through it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("via", Required = Newtonsoft.Json.Required.Always)]
+        public string Via { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfFinished
+    {
+
+        /// <summary>
+        /// Its name in OneDrive, without .mcdf.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.Always)]
+        public string Name { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfFolder
+    {
+
+        /// <summary>
+        /// What its MCDFs and screenshots take.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("bytes", Required = Newtonsoft.Json.Required.Always)]
+        public long Bytes { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// Its MCDFs, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("files", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<McdfFile>? Files { get; set; } = default!;
+
+        /// <summary>
+        /// The folder's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// Its upload links, oldest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("links", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<McdfUploadLink>? Links { get; set; } = default!;
+
+        /// <summary>
+        /// Its name, here and in OneDrive.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.Always)]
+        public string Name { get; set; } = default!;
+
+        /// <summary>
+        /// Its view-only link in OneDrive, which opens every file in it to anyone holding it; null when it has none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("shareLink", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? ShareLink { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the daily check found its view-only link removed, or the folder made again, in OneDrive: make-mcdf-folder-link makes a new one.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("shareMissing", Required = Newtonsoft.Json.Required.Always)]
+        public bool ShareMissing { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfFolderInput
+    {
+
+        /// <summary>
+        /// Its name, here and in OneDrive: up to 100 characters, without " * : &lt; &gt; ? / \ |, unique ignoring case.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.Always)]
+        public string Name { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfLibrary
+    {
+
+        /// <summary>
+        /// Every folder, by name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("folders", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<McdfFolder>? Folders { get; set; } = default!;
+
+        /// <summary>
+        /// The most the library may take (20 GiB).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("limitBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long LimitBytes { get; set; } = default!;
+
+        /// <summary>
+        /// The connection to the owner's OneDrive.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("oneDrive", Required = Newtonsoft.Json.Required.Always)]
+        public OneDriveStatus OneDrive { get; set; } = new OneDriveStatus();
+
+        /// <summary>
+        /// What the library takes: every MCDF and screenshot, and every upload under way with 32 MiB for its screenshot.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("usedBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long UsedBytes { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfLinkChanges
+    {
+
+        /// <summary>
+        /// A new label.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? Label { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it takes uploads: false pauses it and its uploads under way.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("uploadsOpen", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? UploadsOpen { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfLinkInput
+    {
+
+        /// <summary>
+        /// What staff call it, such as who it was given to.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfRemoved
+    {
+
+        /// <summary>
+        /// Whether Microsoft sent it to the owner's recycle bin rather than deleting it for good, as it does for a connection without Files.ReadWrite.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("recycled", Required = Newtonsoft.Json.Required.Always)]
+        public bool Recycled { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfShareLink
+    {
+
+        /// <summary>
+        /// The folder's view-only link in OneDrive.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("link", Required = Newtonsoft.Json.Required.Always)]
+        public string Link { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfUploadLink
+    {
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// How many MCDFs in the library came through it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("files", Required = Newtonsoft.Json.Required.Always)]
+        public long Files { get; set; } = default!;
+
+        /// <summary>
+        /// The folder it uploads into.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("folderId", Required = Newtonsoft.Json.Required.Always)]
+        public long FolderId { get; set; } = default!;
+
+        /// <summary>
+        /// The link's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// What staff call it, which tells the links apart and is kept with each MCDF it brings.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+        /// <summary>
+        /// When it was last opened or an upload started through it; null when never.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lastUsedAt", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? LastUsedAt { get; set; } = default!;
+
+        /// <summary>
+        /// The link's address (/u/&lt;token&gt;), to copy; null when this server's seal key can't open it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("link", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? Link { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it takes uploads; false pauses it, and its page says so.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("uploadsOpen", Required = Newtonsoft.Json.Required.Always)]
+        public bool UploadsOpen { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfUploadStart
+    {
+
+        /// <summary>
+        /// The file's size: at most 2 GiB.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("bytes", Required = Newtonsoft.Json.Required.Always)]
+        public long Bytes { get; set; } = default!;
+
+        /// <summary>
+        /// When the file was last changed, in milliseconds since 1970, as the browser gives it: with the name and size, it finds an upload of this file under way to carry on.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("fileModified", Required = Newtonsoft.Json.Required.Always)]
+        public long FileModified { get; set; } = default!;
+
+        /// <summary>
+        /// The file's name, ending in .mcdf. Its name in OneDrive is this without .mcdf, less what OneDrive refuses in a name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("fileName", Required = Newtonsoft.Json.Required.Always)]
+        public string FileName { get; set; } = default!;
+
+        /// <summary>
+        /// The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnstileToken", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? TurnstileToken { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class McdfUploadState
+    {
+
+        /// <summary>
+        /// The MCDF's size.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("bytes", Required = Newtonsoft.Json.Required.Always)]
+        public long Bytes { get; set; } = default!;
+
+        /// <summary>
+        /// The upload's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// How much each piece carries: every piece but the last is exactly this.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("pieceBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long PieceBytes { get; set; } = default!;
+
+        /// <summary>
+        /// How much of the MCDF OneDrive has: where the next piece starts. Equal to bytes once it has all arrived, when finish-mcdf-upload takes the screenshot.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("received", Required = Newtonsoft.Json.Required.Always)]
+        public long Received { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Me
     {
 
@@ -13819,6 +14167,72 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("token", Required = Newtonsoft.Json.Required.Always)]
         public string Token { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class OneDriveStatus
+    {
+
+        /// <summary>
+        /// Whether the account asking may connect and disconnect: an owner, signed in by a session.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("canConnect", Required = Newtonsoft.Json.Required.Always)]
+        public bool CanConnect { get; set; } = default!;
+
+        /// <summary>
+        /// When the daily check last ran to the end, RFC 3339 in UTC; null when never.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("checkedAt", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? CheckedAt { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the server has the Microsoft application (APPSUITE_ONEDRIVE_CLIENT_ID and _SECRET).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("configured", Required = Newtonsoft.Json.Required.Always)]
+        public bool Configured { get; set; } = default!;
+
+        /// <summary>
+        /// Whether an owner's sign-in is kept.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("connected", Required = Newtonsoft.Json.Required.Always)]
+        public bool Connected { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC; null when never.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("connectedAt", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? ConnectedAt { get; set; } = default!;
+
+        /// <summary>
+        /// The account that made it; null when never, or when that account is gone.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("connectedBy", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? ConnectedBy { get; set; } = default!;
+
+        /// <summary>
+        /// What last went wrong with the connection, in words; '' when nothing did.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("error", Required = Newtonsoft.Json.Required.Always)]
+        public string Error { get; set; } = default!;
+
+        /// <summary>
+        /// What the drive had free at that check; null when not known.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("freeBytes", Required = Newtonsoft.Json.Required.AllowNull)]
+        public long? FreeBytes { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the owner gave Files.ReadWrite: without it, a removal goes to the recycle bin, the free space isn't known and no folder gets a view-only link.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("fullAccess", Required = Newtonsoft.Json.Required.Always)]
+        public bool FullAccess { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the server has a seal key (APPSUITE_SEAL_KEY), which the sign-in is kept under. OneDrive is reached only with both.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("sealKey", Required = Newtonsoft.Json.Required.Always)]
+        public bool SealKey { get; set; } = default!;
 
     }
 
@@ -15206,6 +15620,66 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("typeId", Required = Newtonsoft.Json.Required.Always)]
         public long TypeId { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicMcdfLink
+    {
+
+        /// <summary>
+        /// Whether the library can be reached: false while OneDrive isn't connected.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("available", Required = Newtonsoft.Json.Required.Always)]
+        public bool Available { get; set; } = default!;
+
+        /// <summary>
+        /// The folder the files go into.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("folderName", Required = Newtonsoft.Json.Required.Always)]
+        public string FolderName { get; set; } = default!;
+
+        /// <summary>
+        /// The link's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The link's label.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+        /// <summary>
+        /// The most characters a comment takes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxComment", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxComment { get; set; } = default!;
+
+        /// <summary>
+        /// The largest MCDF taken.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxMcdfBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxMcdfBytes { get; set; } = default!;
+
+        /// <summary>
+        /// The largest screenshot taken.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxScreenshotBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxScreenshotBytes { get; set; } = default!;
+
+        /// <summary>
+        /// How much of the MCDF each send-mcdf-piece carries: every piece but the last is exactly this.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("pieceBytes", Required = Newtonsoft.Json.Required.Always)]
+        public long PieceBytes { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it takes uploads now.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("uploadsOpen", Required = Newtonsoft.Json.Required.Always)]
+        public bool UploadsOpen { get; set; } = default!;
 
     }
 

@@ -1,6 +1,10 @@
 package uploads
 
-import "net/http"
+import (
+	"bytes"
+	"encoding/binary"
+	"net/http"
+)
 
 // SniffImage names the raster image type a file's leading bytes show, as a content
 // type, or "" when they show none.
@@ -59,3 +63,47 @@ func CarrdMedia(ext string, head []byte) string {
 	}
 	return ""
 }
+
+// IsMCDF reports whether head begins like a Mare Synchronos character data file (.mcdf).
+// Mare writes it as an LZ4 stream in lz4net's legacy chunked form: each chunk is its
+// flags, its length, and when compressed its compressed length, all as varints, then its
+// bytes. The first chunk's data begins with "MCDF" and the format's version, either as
+// it is or, compressed, as the literal run of the first LZ4 sequence.
+func IsMCDF(head []byte) bool {
+	flags, n := binary.Uvarint(head)
+	if n <= 0 || flags > 0x1F {
+		return false
+	}
+	head = head[n:]
+	length, n := binary.Uvarint(head)
+	if n <= 0 || length < uint64(len(mcdfMagic)) {
+		return false
+	}
+	head = head[n:]
+	if flags&1 == 0 {
+		return bytes.HasPrefix(head, mcdfMagic)
+	}
+	compressed, n := binary.Uvarint(head)
+	if n <= 0 || compressed == 0 || len(head) <= n {
+		return false
+	}
+	head = head[n:]
+	// The first sequence's token: the length of its literal run in the high four bits,
+	// 15 meaning more bytes follow, each added, until one is under 255.
+	literals := int(head[0] >> 4)
+	head = head[1:]
+	if literals == 15 {
+		for len(head) > 0 {
+			b := head[0]
+			head = head[1:]
+			literals += int(b)
+			if b != 255 {
+				break
+			}
+		}
+	}
+	return literals >= len(mcdfMagic) && bytes.HasPrefix(head, mcdfMagic)
+}
+
+// mcdfMagic is what an MCDF's data begins with.
+var mcdfMagic = []byte("MCDF")

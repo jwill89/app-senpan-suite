@@ -6419,6 +6419,342 @@
         "required": ["entries", "file", "truncated", "level"],
         "type": "object"
       },
+      "McdfFile": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "description": "What the uploader wrote, plain text with its line breaks.",
+            "type": "string"
+          },
+          "folderId": {
+            "description": "The folder it is in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "hasScreenshot": {
+            "description": "Whether its screenshot is in OneDrive (get-mcdf-screenshot); false once one was deleted there by hand.",
+            "type": "boolean"
+          },
+          "hasThumbnail": {
+            "description": "Whether the server holds its thumbnail (get-mcdf-thumbnail).",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The MCDF's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "linkId": {
+            "description": "The upload link it came through; null once that link was revoked.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "mcdfBytes": {
+            "description": "The MCDF's size, as OneDrive gives it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Its name in OneDrive, without .mcdf: the uploaded file's, numbered by OneDrive when the folder had one of that name.",
+            "type": "string"
+          },
+          "screenshotBytes": {
+            "description": "The screenshot's size; 0 when it has none.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "uploadedAt": {
+            "description": "When it arrived, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "via": {
+            "description": "That link's label as it was when the MCDF came through it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "folderId",
+          "name",
+          "mcdfBytes",
+          "screenshotBytes",
+          "hasScreenshot",
+          "hasThumbnail",
+          "comment",
+          "linkId",
+          "via",
+          "uploadedAt"
+        ],
+        "type": "object"
+      },
+      "McdfFinished": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name in OneDrive, without .mcdf.",
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "type": "object"
+      },
+      "McdfFolder": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "What its MCDFs and screenshots take.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "files": {
+            "description": "Its MCDFs, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/McdfFile"
+            },
+            "type": ["array", "null"]
+          },
+          "id": {
+            "description": "The folder's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "links": {
+            "description": "Its upload links, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/McdfUploadLink"
+            },
+            "type": ["array", "null"]
+          },
+          "name": {
+            "description": "Its name, here and in OneDrive.",
+            "type": "string"
+          },
+          "shareLink": {
+            "description": "Its view-only link in OneDrive, which opens every file in it to anyone holding it; null when it has none.",
+            "type": ["string", "null"]
+          },
+          "shareMissing": {
+            "description": "Whether the daily check found its view-only link removed, or the folder made again, in OneDrive: make-mcdf-folder-link makes a new one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shareLink",
+          "shareMissing",
+          "bytes",
+          "createdAt",
+          "files",
+          "links"
+        ],
+        "type": "object"
+      },
+      "McdfFolderInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, here and in OneDrive: up to 100 characters, without \" * : \u003c \u003e ? / \\ |, unique ignoring case.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "type": "object"
+      },
+      "McdfLibrary": {
+        "additionalProperties": false,
+        "properties": {
+          "folders": {
+            "description": "Every folder, by name.",
+            "items": {
+              "$ref": "#/components/schemas/McdfFolder"
+            },
+            "type": ["array", "null"]
+          },
+          "limitBytes": {
+            "description": "The most the library may take (20 GiB).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "oneDrive": {
+            "$ref": "#/components/schemas/OneDriveStatus",
+            "description": "The connection to the owner's OneDrive."
+          },
+          "usedBytes": {
+            "description": "What the library takes: every MCDF and screenshot, and every upload under way with 32 MiB for its screenshot.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": ["oneDrive", "usedBytes", "limitBytes", "folders"],
+        "type": "object"
+      },
+      "McdfLinkChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "A new label.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "uploadsOpen": {
+            "description": "Whether it takes uploads: false pauses it and its uploads under way.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "McdfLinkInput": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "What staff call it, such as who it was given to.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["label"],
+        "type": "object"
+      },
+      "McdfRemoved": {
+        "additionalProperties": false,
+        "properties": {
+          "recycled": {
+            "description": "Whether Microsoft sent it to the owner's recycle bin rather than deleting it for good, as it does for a connection without Files.ReadWrite.",
+            "type": "boolean"
+          }
+        },
+        "required": ["recycled"],
+        "type": "object"
+      },
+      "McdfShareLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "The folder's view-only link in OneDrive.",
+            "type": "string"
+          }
+        },
+        "required": ["link"],
+        "type": "object"
+      },
+      "McdfUploadLink": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "files": {
+            "description": "How many MCDFs in the library came through it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "folderId": {
+            "description": "The folder it uploads into.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The link's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "label": {
+            "description": "What staff call it, which tells the links apart and is kept with each MCDF it brings.",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "When it was last opened or an upload started through it; null when never.",
+            "type": ["string", "null"]
+          },
+          "link": {
+            "description": "The link's address (/u/\u003ctoken\u003e), to copy; null when this server's seal key can't open it.",
+            "type": ["string", "null"]
+          },
+          "uploadsOpen": {
+            "description": "Whether it takes uploads; false pauses it, and its page says so.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "folderId",
+          "label",
+          "link",
+          "uploadsOpen",
+          "createdAt",
+          "lastUsedAt",
+          "files"
+        ],
+        "type": "object"
+      },
+      "McdfUploadStart": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "The file's size: at most 2 GiB.",
+            "format": "int64",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "fileModified": {
+            "description": "When the file was last changed, in milliseconds since 1970, as the browser gives it: with the name and size, it finds an upload of this file under way to carry on.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "fileName": {
+            "description": "The file's name, ending in .mcdf. Its name in OneDrive is this without .mcdf, less what OneDrive refuses in a name.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "turnstileToken": {
+            "description": "The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": ["fileName", "fileModified", "bytes"],
+        "type": "object"
+      },
+      "McdfUploadState": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "The MCDF's size.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The upload's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "pieceBytes": {
+            "description": "How much each piece carries: every piece but the last is exactly this.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "received": {
+            "description": "How much of the MCDF OneDrive has: where the next piece starts. Equal to bytes once it has all arrived, when finish-mcdf-upload takes the screenshot.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": ["id", "received", "bytes", "pieceBytes"],
+        "type": "object"
+      },
       "Me": {
         "additionalProperties": false,
         "properties": {
@@ -6503,6 +6839,65 @@
           }
         },
         "required": ["token", "prefix", "createdAt"],
+        "type": "object"
+      },
+      "OneDriveStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "canConnect": {
+            "description": "Whether the account asking may connect and disconnect: an owner, signed in by a session.",
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "description": "When the daily check last ran to the end, RFC 3339 in UTC; null when never.",
+            "type": ["string", "null"]
+          },
+          "configured": {
+            "description": "Whether the server has the Microsoft application (APPSUITE_ONEDRIVE_CLIENT_ID and _SECRET).",
+            "type": "boolean"
+          },
+          "connected": {
+            "description": "Whether an owner's sign-in is kept.",
+            "type": "boolean"
+          },
+          "connectedAt": {
+            "description": "When it was made, RFC 3339 in UTC; null when never.",
+            "type": ["string", "null"]
+          },
+          "connectedBy": {
+            "description": "The account that made it; null when never, or when that account is gone.",
+            "type": ["string", "null"]
+          },
+          "error": {
+            "description": "What last went wrong with the connection, in words; '' when nothing did.",
+            "type": "string"
+          },
+          "freeBytes": {
+            "description": "What the drive had free at that check; null when not known.",
+            "format": "int64",
+            "type": ["integer", "null"]
+          },
+          "fullAccess": {
+            "description": "Whether the owner gave Files.ReadWrite: without it, a removal goes to the recycle bin, the free space isn't known and no folder gets a view-only link.",
+            "type": "boolean"
+          },
+          "sealKey": {
+            "description": "Whether the server has a seal key (APPSUITE_SEAL_KEY), which the sign-in is kept under. OneDrive is reached only with both.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "sealKey",
+          "connected",
+          "connectedAt",
+          "connectedBy",
+          "fullAccess",
+          "checkedAt",
+          "freeBytes",
+          "error",
+          "canConnect"
+        ],
         "type": "object"
       },
       "Option": {
@@ -7837,6 +8232,64 @@
           }
         },
         "required": ["typeId", "name", "price", "minutes", "starts"],
+        "type": "object"
+      },
+      "PublicMcdfLink": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "Whether the library can be reached: false while OneDrive isn't connected.",
+            "type": "boolean"
+          },
+          "folderName": {
+            "description": "The folder the files go into.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The link's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "label": {
+            "description": "The link's label.",
+            "type": "string"
+          },
+          "maxComment": {
+            "description": "The most characters a comment takes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxMcdfBytes": {
+            "description": "The largest MCDF taken.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxScreenshotBytes": {
+            "description": "The largest screenshot taken.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "pieceBytes": {
+            "description": "How much of the MCDF each send-mcdf-piece carries: every piece but the last is exactly this.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "uploadsOpen": {
+            "description": "Whether it takes uploads now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "folderName",
+          "label",
+          "uploadsOpen",
+          "available",
+          "maxMcdfBytes",
+          "maxScreenshotBytes",
+          "maxComment",
+          "pieceBytes"
+        ],
         "type": "object"
       },
       "PublicPrize": {
@@ -30050,6 +30503,1794 @@
         "tags": ["System"]
       }
     },
+    "/mcdf-files/{id}": {
+      "delete": {
+        "description": "Its MCDF and screenshot in OneDrive, for good, or to the recycle bin when Microsoft refuses that, then its thumbnail and record.",
+        "operationId": "delete-mcdf-file",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfRemoved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete an MCDF",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-files/{id}/download": {
+      "get": {
+        "description": "A page the browser opens: 302 to Microsoft's download address, which opens that one file for a few minutes and carries no sign-in. 404 when OneDrive no longer has it.",
+        "operationId": "download-mcdf-file",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "Where the browser goes next.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Download an MCDF",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-files/{id}/screenshot": {
+      "get": {
+        "description": "Read from OneDrive through the server, so the page's policy names no Microsoft host. Private.",
+        "operationId": "get-mcdf-screenshot",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The screenshot."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "An MCDF's screenshot",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-files/{id}/thumbnail": {
+      "get": {
+        "description": "The server's own small JPEG of the screenshot, 480 pixels wide. Private, kept a day.",
+        "operationId": "get-mcdf-thumbnail",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The thumbnail."
+          },
+          "304": {
+            "description": "The thumbnail is unchanged since the If-None-Match tag or If-Modified-Since date."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "An MCDF's thumbnail",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-folders": {
+      "post": {
+        "description": "Makes the folder in OneDrive at once, then its view-only link. A name another folder has, ignoring case, or one OneDrive's Senpan folder already holds, is a 409. A link Microsoft refuses (sharing turned off, or a connection without Files.ReadWrite) leaves the folder made without one. 503 while OneDrive can't be reached.",
+        "operationId": "create-mcdf-folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McdfFolderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfFolder"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make a folder",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-folders/{id}": {
+      "delete": {
+        "description": "Deletes the folder in OneDrive with every file in it, for good, or to the recycle bin when Microsoft refuses that, then its MCDFs, upload links, uploads under way and thumbnails here.",
+        "operationId": "delete-mcdf-folder",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfRemoved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a folder",
+        "tags": ["MCDF Library"]
+      },
+      "patch": {
+        "description": "Renames it in OneDrive too; its links, view-only and upload, keep working. A name taken is a 409.",
+        "operationId": "update-mcdf-folder",
+        "parameters": [
+          {
+            "description": "The folder's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The folder's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McdfFolderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfFolder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Rename a folder",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-folders/{id}/links": {
+      "post": {
+        "description": "A link anyone holding it opens the folder's upload page with. Its token is kept hashed, and sealed under the server's seal key so staff can copy it again; without a key no link is made (500).",
+        "operationId": "create-mcdf-link",
+        "parameters": [
+          {
+            "description": "The folder's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The folder's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McdfLinkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfUploadLink"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make an upload link",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-folders/{id}/share-link": {
+      "post": {
+        "description": "Made when the folder has none; replaced when it has one, the old one ended at Microsoft first, so it stops working at once. A refusal of Microsoft's is a 409 in its words.",
+        "operationId": "make-mcdf-folder-link",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfShareLink"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make a folder's view-only link",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-library": {
+      "get": {
+        "description": "Everything the MCDF Library page shows, in one read: the connection to OneDrive, what the library takes and may take, and each folder with its MCDFs and upload links. It is read from the server's records, so it answers while OneDrive is out of reach.",
+        "operationId": "get-mcdf-library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfLibrary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The MCDF library",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-links/{id}": {
+      "delete": {
+        "description": "The link stops working, and its uploads under way end, at Microsoft too. The MCDFs it brought stay.",
+        "operationId": "delete-mcdf-link",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Revoke an upload link",
+        "tags": ["MCDF Library"]
+      },
+      "patch": {
+        "description": "Its label, or whether it takes uploads: paused, it starts none, and its uploads under way take no more pieces until it is opened again.",
+        "operationId": "update-mcdf-link",
+        "parameters": [
+          {
+            "description": "The link's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The link's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McdfLinkChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfUploadLink"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change an upload link",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-links/{id}/public": {
+      "get": {
+        "description": "For a browser whose session opened the link; any other is a 404, as for a link that isn't there. Never the folder's contents or the library's totals.",
+        "operationId": "get-public-mcdf-link",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMcdfLink"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "An upload link's page",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-links/{id}/uploads": {
+      "post": {
+        "description": "For a browser whose session opened the link. The same file chosen again through the same link (its name, size and modified time) carries on from what OneDrive has. A paused link, or a library without room for the file and 32 MiB for its screenshot, is a 409; the room is held from here until the upload finishes or is given up. Thirty starts from one address in ten minutes, carrying on included (429, with Retry-After).",
+        "operationId": "start-mcdf-upload",
+        "parameters": [
+          {
+            "description": "The upload link's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The upload link's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McdfUploadStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfUploadState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start uploading an MCDF",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-uploads/{id}": {
+      "delete": {
+        "description": "Ends it here and at Microsoft, freeing the room it held.",
+        "operationId": "cancel-mcdf-upload",
+        "parameters": [
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Its id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Give up an upload",
+        "tags": ["MCDF Library"]
+      },
+      "put": {
+        "description": "The raw bytes, passed on to OneDrive as they arrive: pieceBytes of them from offset, or the rest of the file for the last (422 otherwise), with a Content-Length. The first must begin as an MCDF does (422). A piece OneDrive has already is answered as it stands, so a lost answer is safe to repeat; one past what OneDrive has is a 409, and start-mcdf-upload says where to carry on. A paused link, or an OneDrive with no room for the file, is a 409, the second ending the upload; an upload OneDrive no longer has is a 404.",
+        "operationId": "send-mcdf-piece",
+        "parameters": [
+          {
+            "description": "The upload's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The upload's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Where in the MCDF the piece starts: a multiple of pieceBytes.",
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "description": "Where in the MCDF the piece starts: a multiple of pieceBytes.",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfUploadState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "411": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Length Required"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send a piece of an MCDF",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/mcdf-uploads/{id}/finish": {
+      "post": {
+        "description": "Once the MCDF has all arrived (409 before): its screenshot, put beside it in OneDrive under its name, and its comment. The MCDF joins the library.",
+        "operationId": "finish-mcdf-upload",
+        "parameters": [
+          {
+            "description": "The upload's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The upload's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "comment": {
+                  "contentType": "text/plain"
+                },
+                "screenshot": {
+                  "contentType": "image/*"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "comment": {
+                    "description": "A comment, up to 2,000 characters; empty or left out for none.",
+                    "type": "string"
+                  },
+                  "screenshot": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The screenshot: a PNG, JPEG or WebP of at most 32 MB, 40 megapixels and 16384 pixels a side, judged from its bytes. A PNG or JPEG is saved again without its metadata.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": ["screenshot"],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McdfFinished"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Finish an MCDF's upload",
+        "tags": ["MCDF Library"]
+      }
+    },
     "/me": {
       "get": {
         "description": "Always answers: the account is null when nobody is signed in.",
@@ -30464,6 +32705,206 @@
         ],
         "summary": "Make the account's personal access token",
         "tags": ["Account"]
+      }
+    },
+    "/onedrive": {
+      "delete": {
+        "description": "An owner's, with a session. The server forgets the sign-in; the library's records stay, and the pages that reach OneDrive answer 503 until an owner connects again. The consent stays on the Microsoft account until the owner withdraws it there.",
+        "operationId": "disconnect-onedrive",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Disconnect OneDrive",
+        "tags": ["MCDF Library"]
+      },
+      "get": {
+        "operationId": "get-onedrive",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneDriveStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The OneDrive connection",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/onedrive/callback": {
+      "get": {
+        "description": "Where Microsoft's sign-in comes back to, which the Microsoft application must list exactly. It answers 302 to the MCDF Library page with `?onedrive=` `connected`, `denied` (declined at Microsoft), `otherdrive` (another OneDrive than the one the library's folders are in), `forbidden` or `failed`.",
+        "operationId": "onedrive-callback",
+        "parameters": [
+          {
+            "description": "The authorization code Microsoft issued.",
+            "explode": false,
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "description": "The authorization code Microsoft issued.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The state the connection's start sent to Microsoft.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "The state the connection's start sent to Microsoft.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Microsoft's reason, when the sign-in was declined.",
+            "explode": false,
+            "in": "query",
+            "name": "error",
+            "schema": {
+              "description": "Microsoft's reason, when the sign-in was declined.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "Where the browser goes next.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Finish connecting OneDrive",
+        "tags": ["MCDF Library"]
+      }
+    },
+    "/onedrive/connect": {
+      "get": {
+        "description": "A page the browser opens, not a call. For an owner signed in by a session, 302 to Microsoft's sign-in; otherwise 302 back to the MCDF Library page with `?onedrive=` `forbidden`, or `unset` when the server has no Microsoft application or no seal key. Nobody signed in goes to the sign-in page.",
+        "operationId": "connect-onedrive",
+        "responses": {
+          "302": {
+            "description": "Found",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "Where the browser goes next.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Connect OneDrive",
+        "tags": ["MCDF Library"]
       }
     },
     "/pattern-categories": {

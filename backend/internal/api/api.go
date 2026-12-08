@@ -31,6 +31,7 @@ import (
 	"app-suite/internal/live"
 	"app-suite/internal/media"
 	"app-suite/internal/model"
+	"app-suite/internal/onedrive"
 	"app-suite/internal/seal"
 	"app-suite/internal/store"
 )
@@ -113,6 +114,12 @@ type Deps struct {
 	// GoogleFontLimit counts every request for a Google Fonts family the server
 	// doesn't keep yet, by client address.
 	GoogleFontLimit Limiter
+	// OneDrive is the owner's OneDrive, where the MCDF library keeps its files, and
+	// McdfThumbs the thumbnails of their screenshots, kept in the data folder.
+	OneDrive   *onedrive.Service
+	McdfThumbs *media.McdfThumbs
+	// McdfUploadLimit counts every MCDF upload started, by client address.
+	McdfUploadLimit Limiter
 	// Game is the bingo game: its state, its commands, and the live events each one
 	// publishes.
 	Game *game.Service
@@ -243,6 +250,8 @@ func New(mux *http.ServeMux, d Deps) huma.API {
 	h.registerGpose(api)
 	h.registerGilLotteries(api)
 	h.registerForms(api)
+	h.registerOneDrive(api)
+	h.registerMcdf(api)
 	h.registerImages(api)
 	h.registerCarrd(api)
 	h.registerFonts(api)

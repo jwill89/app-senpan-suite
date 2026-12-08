@@ -20,6 +20,7 @@ import (
 	"app-suite/internal/api"
 	"app-suite/internal/live"
 	"app-suite/internal/logging"
+	"app-suite/internal/onedrive"
 	"app-suite/internal/seal"
 	"app-suite/internal/server"
 	"app-suite/internal/store"
@@ -128,6 +129,12 @@ func run() error {
 	// unless both are set.
 	discordClientID := strings.TrimSpace(os.Getenv("APPSUITE_DISCORD_APPLICATION_ID"))
 	discordClientSecret := strings.TrimSpace(os.Getenv("APPSUITE_DISCORD_CLIENT_SECRET"))
+	// The MCDF library's OneDrive: the Microsoft application's id and client secret,
+	// from the env file. Off unless both are set.
+	oneDrive := onedrive.Config{
+		ClientID:     strings.TrimSpace(os.Getenv("APPSUITE_ONEDRIVE_CLIENT_ID")),
+		ClientSecret: strings.TrimSpace(os.Getenv("APPSUITE_ONEDRIVE_CLIENT_SECRET")),
+	}
 
 	// The key the secrets kept in the database are sealed under (internal/seal). A key
 	// that is there but malformed stops the start rather than leaving them unreadable.
@@ -155,6 +162,7 @@ func run() error {
 	srv.SetTurnstile(tsSecret, tsSiteKey)
 	srv.SetDiscordSignIn(discordClientID, discordClientSecret)
 	srv.SetSealer(sealer)
+	srv.SetOneDrive(oneDrive)
 	srv.SetLogFile(*logFile) // GET /api/v1/logs tails this file
 
 	// The owner accounts: flag > env. Each is made on the host first (`app-suite admin`).
@@ -212,6 +220,11 @@ func run() error {
 	if sealer == nil {
 		slog.Warn("no seal key (APPSUITE_SEAL_KEY); nothing that must be kept sealed can be saved")
 	}
+	if srv.OneDriveEnabled() {
+		slog.Info("MCDF library's OneDrive enabled")
+	} else {
+		slog.Warn("MCDF library's OneDrive not configured (APPSUITE_ONEDRIVE_CLIENT_ID, APPSUITE_ONEDRIVE_CLIENT_SECRET, APPSUITE_SEAL_KEY); it is off")
+	}
 
 	httpServer := &http.Server{
 		Addr:    *addr,
@@ -261,6 +274,14 @@ func run() error {
 	go func() {
 		defer close(gposePhotoDone)
 		srv.RunGposePhotoScheduler(ctx)
+	}()
+
+	// The MCDF library's check: at start, daily and when OneDrive is connected. Same
+	// shared context, so it stops before the database closes.
+	oneDriveDone := make(chan struct{})
+	go func() {
+		defer close(oneDriveDone)
+		srv.RunOneDriveScheduler(ctx)
 	}()
 
 	// A failed ListenAndServe (e.g. the port is already in use) must run the SAME
@@ -324,6 +345,13 @@ func run() error {
 	case <-gposePhotoDone:
 	case <-shutdownCtx.Done():
 		slog.Warn("gpose photo scheduler did not stop within the shutdown deadline")
+	}
+
+	// And the MCDF library's check, which writes as it goes.
+	select {
+	case <-oneDriveDone:
+	case <-shutdownCtx.Done():
+		slog.Warn("onedrive check did not stop within the shutdown deadline")
 	}
 
 	// End every event stream before shutting the HTTP server down: an open stream is

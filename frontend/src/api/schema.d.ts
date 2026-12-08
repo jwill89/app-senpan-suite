@@ -2829,6 +2829,298 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/mcdf-files/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete an MCDF
+     * @description Its MCDF and screenshot in OneDrive, for good, or to the recycle bin when Microsoft refuses that, then its thumbnail and record.
+     */
+    delete: operations['delete-mcdf-file']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-files/{id}/download': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download an MCDF
+     * @description A page the browser opens: 302 to Microsoft's download address, which opens that one file for a few minutes and carries no sign-in. 404 when OneDrive no longer has it.
+     */
+    get: operations['download-mcdf-file']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-files/{id}/screenshot': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * An MCDF's screenshot
+     * @description Read from OneDrive through the server, so the page's policy names no Microsoft host. Private.
+     */
+    get: operations['get-mcdf-screenshot']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-files/{id}/thumbnail': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * An MCDF's thumbnail
+     * @description The server's own small JPEG of the screenshot, 480 pixels wide. Private, kept a day.
+     */
+    get: operations['get-mcdf-thumbnail']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-folders': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Make a folder
+     * @description Makes the folder in OneDrive at once, then its view-only link. A name another folder has, ignoring case, or one OneDrive's Senpan folder already holds, is a 409. A link Microsoft refuses (sharing turned off, or a connection without Files.ReadWrite) leaves the folder made without one. 503 while OneDrive can't be reached.
+     */
+    post: operations['create-mcdf-folder']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-folders/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete a folder
+     * @description Deletes the folder in OneDrive with every file in it, for good, or to the recycle bin when Microsoft refuses that, then its MCDFs, upload links, uploads under way and thumbnails here.
+     */
+    delete: operations['delete-mcdf-folder']
+    options?: never
+    head?: never
+    /**
+     * Rename a folder
+     * @description Renames it in OneDrive too; its links, view-only and upload, keep working. A name taken is a 409.
+     */
+    patch: operations['update-mcdf-folder']
+    trace?: never
+  }
+  '/mcdf-folders/{id}/links': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Make an upload link
+     * @description A link anyone holding it opens the folder's upload page with. Its token is kept hashed, and sealed under the server's seal key so staff can copy it again; without a key no link is made (500).
+     */
+    post: operations['create-mcdf-link']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-folders/{id}/share-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Make a folder's view-only link
+     * @description Made when the folder has none; replaced when it has one, the old one ended at Microsoft first, so it stops working at once. A refusal of Microsoft's is a 409 in its words.
+     */
+    post: operations['make-mcdf-folder-link']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-library': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The MCDF library
+     * @description Everything the MCDF Library page shows, in one read: the connection to OneDrive, what the library takes and may take, and each folder with its MCDFs and upload links. It is read from the server's records, so it answers while OneDrive is out of reach.
+     */
+    get: operations['get-mcdf-library']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-links/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Revoke an upload link
+     * @description The link stops working, and its uploads under way end, at Microsoft too. The MCDFs it brought stay.
+     */
+    delete: operations['delete-mcdf-link']
+    options?: never
+    head?: never
+    /**
+     * Change an upload link
+     * @description Its label, or whether it takes uploads: paused, it starts none, and its uploads under way take no more pieces until it is opened again.
+     */
+    patch: operations['update-mcdf-link']
+    trace?: never
+  }
+  '/mcdf-links/{id}/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * An upload link's page
+     * @description For a browser whose session opened the link; any other is a 404, as for a link that isn't there. Never the folder's contents or the library's totals.
+     */
+    get: operations['get-public-mcdf-link']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-links/{id}/uploads': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Start uploading an MCDF
+     * @description For a browser whose session opened the link. The same file chosen again through the same link (its name, size and modified time) carries on from what OneDrive has. A paused link, or a library without room for the file and 32 MiB for its screenshot, is a 409; the room is held from here until the upload finishes or is given up. Thirty starts from one address in ten minutes, carrying on included (429, with Retry-After).
+     */
+    post: operations['start-mcdf-upload']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-uploads/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Send a piece of an MCDF
+     * @description The raw bytes, passed on to OneDrive as they arrive: pieceBytes of them from offset, or the rest of the file for the last (422 otherwise), with a Content-Length. The first must begin as an MCDF does (422). A piece OneDrive has already is answered as it stands, so a lost answer is safe to repeat; one past what OneDrive has is a 409, and start-mcdf-upload says where to carry on. A paused link, or an OneDrive with no room for the file, is a 409, the second ending the upload; an upload OneDrive no longer has is a 404.
+     */
+    put: operations['send-mcdf-piece']
+    post?: never
+    /**
+     * Give up an upload
+     * @description Ends it here and at Microsoft, freeing the room it held.
+     */
+    delete: operations['cancel-mcdf-upload']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/mcdf-uploads/{id}/finish': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Finish an MCDF's upload
+     * @description Once the MCDF has all arrived (409 before): its screenshot, put beside it in OneDrive under its name, and its comment. The MCDF joins the library.
+     */
+    post: operations['finish-mcdf-upload']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/me': {
     parameters: {
       query?: never
@@ -2944,6 +3236,67 @@ export interface paths {
     post: operations['create-token']
     /** Revoke the account's personal access token */
     delete: operations['revoke-token']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/onedrive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** The OneDrive connection */
+    get: operations['get-onedrive']
+    put?: never
+    post?: never
+    /**
+     * Disconnect OneDrive
+     * @description An owner's, with a session. The server forgets the sign-in; the library's records stay, and the pages that reach OneDrive answer 503 until an owner connects again. The consent stays on the Microsoft account until the owner withdraws it there.
+     */
+    delete: operations['disconnect-onedrive']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/onedrive/callback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Finish connecting OneDrive
+     * @description Where Microsoft's sign-in comes back to, which the Microsoft application must list exactly. It answers 302 to the MCDF Library page with `?onedrive=` `connected`, `denied` (declined at Microsoft), `otherdrive` (another OneDrive than the one the library's folders are in), `forbidden` or `failed`.
+     */
+    get: operations['onedrive-callback']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/onedrive/connect': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Connect OneDrive
+     * @description A page the browser opens, not a call. For an owner signed in by a session, 302 to Microsoft's sign-in; otherwise 302 back to the MCDF Library page with `?onedrive=` `forbidden`, or `unset` when the server has no Microsoft application or no seal key. Nobody signed in goes to the sign-in page.
+     */
+    get: operations['connect-onedrive']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -7364,6 +7717,176 @@ export interface components {
       /** @description Whether the file was longer than the 4 MB a read takes, so older entries were not searched. */
       truncated: boolean
     }
+    McdfFile: {
+      /** @description What the uploader wrote, plain text with its line breaks. */
+      comment: string
+      /**
+       * Format: int64
+       * @description The folder it is in.
+       */
+      folderId: number
+      /** @description Whether its screenshot is in OneDrive (get-mcdf-screenshot); false once one was deleted there by hand. */
+      hasScreenshot: boolean
+      /** @description Whether the server holds its thumbnail (get-mcdf-thumbnail). */
+      hasThumbnail: boolean
+      /**
+       * Format: int64
+       * @description The MCDF's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The upload link it came through; null once that link was revoked.
+       */
+      linkId: number | null
+      /**
+       * Format: int64
+       * @description The MCDF's size, as OneDrive gives it.
+       */
+      mcdfBytes: number
+      /** @description Its name in OneDrive, without .mcdf: the uploaded file's, numbered by OneDrive when the folder had one of that name. */
+      name: string
+      /**
+       * Format: int64
+       * @description The screenshot's size; 0 when it has none.
+       */
+      screenshotBytes: number
+      /** @description When it arrived, RFC 3339 in UTC. */
+      uploadedAt: string
+      /** @description That link's label as it was when the MCDF came through it. */
+      via: string
+    }
+    McdfFinished: {
+      /** @description Its name in OneDrive, without .mcdf. */
+      name: string
+    }
+    McdfFolder: {
+      /**
+       * Format: int64
+       * @description What its MCDFs and screenshots take.
+       */
+      bytes: number
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /** @description Its MCDFs, newest first. */
+      files: components['schemas']['McdfFile'][] | null
+      /**
+       * Format: int64
+       * @description The folder's id.
+       */
+      id: number
+      /** @description Its upload links, oldest first. */
+      links: components['schemas']['McdfUploadLink'][] | null
+      /** @description Its name, here and in OneDrive. */
+      name: string
+      /** @description Its view-only link in OneDrive, which opens every file in it to anyone holding it; null when it has none. */
+      shareLink: string | null
+      /** @description Whether the daily check found its view-only link removed, or the folder made again, in OneDrive: make-mcdf-folder-link makes a new one. */
+      shareMissing: boolean
+    }
+    McdfFolderInput: {
+      /** @description Its name, here and in OneDrive: up to 100 characters, without " * : < > ? / \ |, unique ignoring case. */
+      name: string
+    }
+    McdfLibrary: {
+      /** @description Every folder, by name. */
+      folders: components['schemas']['McdfFolder'][] | null
+      /**
+       * Format: int64
+       * @description The most the library may take (20 GiB).
+       */
+      limitBytes: number
+      /** @description The connection to the owner's OneDrive. */
+      oneDrive: components['schemas']['OneDriveStatus']
+      /**
+       * Format: int64
+       * @description What the library takes: every MCDF and screenshot, and every upload under way with 32 MiB for its screenshot.
+       */
+      usedBytes: number
+    }
+    McdfLinkChanges: {
+      /** @description A new label. */
+      label?: string
+      /** @description Whether it takes uploads: false pauses it and its uploads under way. */
+      uploadsOpen?: boolean
+    }
+    McdfLinkInput: {
+      /** @description What staff call it, such as who it was given to. */
+      label: string
+    }
+    McdfRemoved: {
+      /** @description Whether Microsoft sent it to the owner's recycle bin rather than deleting it for good, as it does for a connection without Files.ReadWrite. */
+      recycled: boolean
+    }
+    McdfShareLink: {
+      /** @description The folder's view-only link in OneDrive. */
+      link: string
+    }
+    McdfUploadLink: {
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /**
+       * Format: int64
+       * @description How many MCDFs in the library came through it.
+       */
+      files: number
+      /**
+       * Format: int64
+       * @description The folder it uploads into.
+       */
+      folderId: number
+      /**
+       * Format: int64
+       * @description The link's id.
+       */
+      id: number
+      /** @description What staff call it, which tells the links apart and is kept with each MCDF it brings. */
+      label: string
+      /** @description When it was last opened or an upload started through it; null when never. */
+      lastUsedAt: string | null
+      /** @description The link's address (/u/<token>), to copy; null when this server's seal key can't open it. */
+      link: string | null
+      /** @description Whether it takes uploads; false pauses it, and its page says so. */
+      uploadsOpen: boolean
+    }
+    McdfUploadStart: {
+      /**
+       * Format: int64
+       * @description The file's size: at most 2 GiB.
+       */
+      bytes: number
+      /**
+       * Format: int64
+       * @description When the file was last changed, in milliseconds since 1970, as the browser gives it: with the name and size, it finds an upload of this file under way to carry on.
+       */
+      fileModified: number
+      /** @description The file's name, ending in .mcdf. Its name in OneDrive is this without .mcdf, less what OneDrive refuses in a name. */
+      fileName: string
+      /** @description The Cloudflare Turnstile response, when the check is on (GET /config gives its site key). */
+      turnstileToken?: string
+    }
+    McdfUploadState: {
+      /**
+       * Format: int64
+       * @description The MCDF's size.
+       */
+      bytes: number
+      /**
+       * Format: int64
+       * @description The upload's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description How much each piece carries: every piece but the last is exactly this.
+       */
+      pieceBytes: number
+      /**
+       * Format: int64
+       * @description How much of the MCDF OneDrive has: where the next piece starts. Equal to bytes once it has all arrived, when finish-mcdf-upload takes the screenshot.
+       */
+      received: number
+    }
     Me: {
       /** @description The signed-in account, or null when nobody is. */
       account: components['schemas']['Account'] | null
@@ -7403,6 +7926,31 @@ export interface components {
       prefix: string
       /** @description The token. Shown this once: send it as an Authorization: Bearer header. */
       token: string
+    }
+    OneDriveStatus: {
+      /** @description Whether the account asking may connect and disconnect: an owner, signed in by a session. */
+      canConnect: boolean
+      /** @description When the daily check last ran to the end, RFC 3339 in UTC; null when never. */
+      checkedAt: string | null
+      /** @description Whether the server has the Microsoft application (APPSUITE_ONEDRIVE_CLIENT_ID and _SECRET). */
+      configured: boolean
+      /** @description Whether an owner's sign-in is kept. */
+      connected: boolean
+      /** @description When it was made, RFC 3339 in UTC; null when never. */
+      connectedAt: string | null
+      /** @description The account that made it; null when never, or when that account is gone. */
+      connectedBy: string | null
+      /** @description What last went wrong with the connection, in words; '' when nothing did. */
+      error: string
+      /**
+       * Format: int64
+       * @description What the drive had free at that check; null when not known.
+       */
+      freeBytes: number | null
+      /** @description Whether the owner gave Files.ReadWrite: without it, a removal goes to the recycle bin, the free space isn't known and no folder gets a view-only link. */
+      fullAccess: boolean
+      /** @description Whether the server has a seal key (APPSUITE_SEAL_KEY), which the sign-in is kept under. OneDrive is reached only with both. */
+      sealKey: boolean
     }
     Option: {
       /** @description The option's key: answers and conditions name it, so renaming the option keeps them. */
@@ -8119,6 +8667,41 @@ export interface components {
        * @description The type's id.
        */
       typeId: number
+    }
+    PublicMcdfLink: {
+      /** @description Whether the library can be reached: false while OneDrive isn't connected. */
+      available: boolean
+      /** @description The folder the files go into. */
+      folderName: string
+      /**
+       * Format: int64
+       * @description The link's id.
+       */
+      id: number
+      /** @description The link's label. */
+      label: string
+      /**
+       * Format: int64
+       * @description The most characters a comment takes.
+       */
+      maxComment: number
+      /**
+       * Format: int64
+       * @description The largest MCDF taken.
+       */
+      maxMcdfBytes: number
+      /**
+       * Format: int64
+       * @description The largest screenshot taken.
+       */
+      maxScreenshotBytes: number
+      /**
+       * Format: int64
+       * @description How much of the MCDF each send-mcdf-piece carries: every piece but the last is exactly this.
+       */
+      pieceBytes: number
+      /** @description Whether it takes uploads now. */
+      uploadsOpen: boolean
     }
     PublicPrize: {
       /**
@@ -23447,6 +24030,1379 @@ export interface operations {
       }
     }
   }
+  'delete-mcdf-file': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfRemoved']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'download-mcdf-file': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Found */
+      302: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-mcdf-screenshot': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The screenshot. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'image/jpeg': string
+          'image/png': string
+          'image/webp': string
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-mcdf-thumbnail': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The thumbnail. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'image/jpeg': string
+        }
+      }
+      /** @description The thumbnail is unchanged since the If-None-Match tag or If-Modified-Since date. */
+      304: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'create-mcdf-folder': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['McdfFolderInput']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfFolder']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-mcdf-folder': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfRemoved']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'update-mcdf-folder': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The folder's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['McdfFolderInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfFolder']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'create-mcdf-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The folder's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['McdfLinkInput']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfUploadLink']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'make-mcdf-folder-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfShareLink']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-mcdf-library': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfLibrary']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-mcdf-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'update-mcdf-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The link's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['McdfLinkChanges']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfUploadLink']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-public-mcdf-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicMcdfLink']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'start-mcdf-upload': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The upload link's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['McdfUploadStart']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfUploadState']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'send-mcdf-piece': {
+    parameters: {
+      query?: {
+        /** @description Where in the MCDF the piece starts: a multiple of pieceBytes. */
+        offset?: number
+      }
+      header?: never
+      path: {
+        /** @description The upload's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/octet-stream': string
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfUploadState']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Length Required */
+      411: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'cancel-mcdf-upload': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Its id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'finish-mcdf-upload': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The upload's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'multipart/form-data': {
+          /** @description A comment, up to 2,000 characters; empty or left out for none. */
+          comment?: string
+          /**
+           * Format: binary
+           * @description The screenshot: a PNG, JPEG or WebP of at most 32 MB, 40 megapixels and 16384 pixels a side, judged from its bytes. A PNG or JPEG is saved again without its metadata.
+           */
+          screenshot: string
+        }
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['McdfFinished']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'get-me': {
     parameters: {
       query?: never
@@ -23771,6 +25727,161 @@ export interface operations {
       }
       /** @description Internal Server Error */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-onedrive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OneDriveStatus']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'disconnect-onedrive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'onedrive-callback': {
+    parameters: {
+      query?: {
+        /** @description The authorization code Microsoft issued. */
+        code?: string
+        /** @description The state the connection's start sent to Microsoft. */
+        state?: string
+        /** @description Microsoft's reason, when the sign-in was declined. */
+        error?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Found */
+      302: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'connect-onedrive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Found */
+      302: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Error */
+      default: {
         headers: {
           [name: string]: unknown
         }

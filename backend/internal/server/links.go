@@ -103,3 +103,19 @@ func (s *Server) findFormLink(ctx context.Context, hash string) (links.Grant, st
 	}
 	return links.Grant{Kind: links.Form, ID: f.ID, Generation: f.LinkGeneration}, "/forms/" + strconv.FormatInt(f.ID, 10), true, nil
 }
+
+// findUploadLink is the MCDF upload link whose token has hash, and its upload page.
+// Opening one notes that it was used, for the MCDF Library page.
+func (s *Server) findUploadLink(ctx context.Context, hash string) (links.Grant, string, bool, error) {
+	id, err := db.New(s.store.ReadDB()).FindMcdfLink(ctx, hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return links.Grant{}, "", false, nil
+	}
+	if err != nil {
+		return links.Grant{}, "", false, err
+	}
+	if err := db.New(s.store.DB()).TouchMcdfLink(context.WithoutCancel(ctx), id); err != nil {
+		slog.Warn("note an upload link's use", "link", id, "error", err)
+	}
+	return links.Grant{Kind: links.Upload, ID: id}, "/mcdf-upload/" + strconv.FormatInt(id, 10), true, nil
+}

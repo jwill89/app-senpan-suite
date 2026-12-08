@@ -21,6 +21,12 @@ import (
 // "nothing was due" lines a day and bury the ones that did something. The sweep
 // functions log at Info when they actually act.
 func runScheduler(ctx context.Context, name string, interval time.Duration, sweep func()) {
+	runNudgedScheduler(ctx, name, interval, nil, sweep)
+}
+
+// runNudgedScheduler is runScheduler that also sweeps whenever nudge receives, for a
+// sweep a page can ask for sooner than its interval (nil never does).
+func runNudgedScheduler(ctx context.Context, name string, interval time.Duration, nudge <-chan struct{}, sweep func()) {
 	slog.Info("scheduler started", "scheduler", name, "interval", interval.String())
 	defer func() { slog.Info("scheduler stopped", "scheduler", name) }()
 
@@ -44,6 +50,8 @@ func runScheduler(ctx context.Context, name string, interval time.Duration, swee
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			safeSweep()
+		case <-nudge:
 			safeSweep()
 		}
 	}

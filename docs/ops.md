@@ -25,6 +25,7 @@ The host's details are settings of the git-ignored `scripts/deploy.config.ps1` (
 +-- carrd/                     <- PERSISTENT: the Carrd projects, served at carrd.senpan.cafe (see Carrd image host)
 +-- google-fonts/              <- the Google Fonts picked for headings and the ema designer, kept by the app (css/, files/); a cache it refills
 +-- gpose-photos/              <- the gposes staff upload for gpose booth sign-ups, each kept a day and then deleted by the app; never served as files
++-- mcdf-thumbs/               <- the thumbnails of the MCDF library's screenshots, never served as files (see OneDrive)
 +-- plugin/                    <- the Dalamud custom repo, replaced whole by each plugin publish (previous kept as plugin.old)
 \-- sounds/                    <- the game's sound effects, copied in by hand (see below); served at /sounds/
 ```
@@ -52,7 +53,7 @@ Readable is enough: the app never writes them. Until they are there, `/sounds/*.
 | `fonts.senpan.cafe` | `/api/v1/fonts/pub/`: `kit.css` and `/f/<token>` |
 | `carrd.senpan.cafe` | `/carrd/`: `<project>/.../<file>` |
 
-Port 80 redirects all three to https. All three use the certificate the `CertName` setting names (`/etc/letsencrypt/live/<cert>/`). Each port-443 site sends HSTS (`Header always set Strict-Transport-Security "max-age=31536000"`; the app sends none itself, so the header goes out once) and takes the visitor's address from Cloudflare: `RemoteIPHeader CF-Connecting-IP` with `RemoteIPTrustedProxyList /etc/apache2/cloudflare-ips.txt`, so the header is believed only from Cloudflare's ranges. The proxy then appends that address to `X-Forwarded-For`, and the app reads the last entry, from the loopback peer alone; it never reads `CF-Connecting-IP` itself. `mod_deflate` is kept off the event streams (`SetEnvIfNoCase Request_URI "/events$" no-gzip`), or their events would arrive in batches. Apache needs `mod_proxy`, `mod_proxy_http`, `mod_headers`, `mod_rewrite`, `mod_setenvif`, `mod_ssl` and `mod_remoteip`, and the ranges file, which the host setup below writes; refresh it when Cloudflare changes its ranges.
+Port 80 redirects all three to https. All three use the certificate the `CertName` setting names (`/etc/letsencrypt/live/<cert>/`). Each port-443 site sends HSTS (`Header always set Strict-Transport-Security "max-age=31536000"`; the app sends none itself, so the header goes out once) and takes the visitor's address from Cloudflare: `RemoteIPHeader CF-Connecting-IP` with `RemoteIPTrustedProxyList /etc/apache2/cloudflare-ips.txt`, so the header is believed only from Cloudflare's ranges. The proxy then appends that address to `X-Forwarded-For`, and the app reads the last entry, from the loopback peer alone; it never reads `CF-Connecting-IP` itself. `mod_deflate` is kept off the event streams (`SetEnvIfNoCase Request_URI "/events$" no-gzip`), or their events would arrive in batches. A request to `/api/v1/mcdf-uploads/` is held to 48 MiB (`LimitRequestBody 50331648`): an MCDF arrives in pieces of 30 MiB, under the 100 MB Cloudflare takes in one request. Apache needs `mod_proxy`, `mod_proxy_http`, `mod_headers`, `mod_rewrite`, `mod_setenvif`, `mod_ssl` and `mod_remoteip`, and the ranges file, which the host setup below writes; refresh it when Cloudflare changes its ranges.
 
 ## Host setup
 
@@ -177,9 +178,13 @@ APPSUITE_TURNSTILE_SITEKEY=<Cloudflare Turnstile public site key>
 APPSUITE_DISCORD_APPLICATION_ID=<the Discord application's id, its OAuth client id>
 APPSUITE_DISCORD_CLIENT_SECRET=<the Discord application's OAuth client secret>
 APPSUITE_SEAL_KEY=<32 random bytes in base64, which the deploy makes>
+APPSUITE_ONEDRIVE_CLIENT_ID=<the Microsoft app's Application (client) ID>
+APPSUITE_ONEDRIVE_CLIENT_SECRET=<the Microsoft app's client secret, its Value>
 ```
 
 Every variable the app reads carries the `APPSUITE_` prefix, the Discord ones included; a name without it is not read. Signing in with Discord is on when both `APPSUITE_DISCORD_*` variables are set, and the startup log says which (`Discord sign-in enabled`, or a warning that it is off). The application must list the sign-in's redirect URL, `https://apps.senpan.cafe/api/v1/auth/discord/callback`, under OAuth2 -> Redirects in the Discord Developer Portal, exactly; a dev server behind Vite's proxy needs `http://localhost:8080/api/v1/auth/discord/callback` there too. The file may also hold the application's `APPSUITE_DISCORD_PUBLIC_KEY` and the bot's `APPSUITE_DISCORD_BOT_TOKEN`, which nothing reads yet.
+
+The two `APPSUITE_ONEDRIVE_*` variables are the Microsoft app's, for the MCDF library ([OneDrive](#onedrive-the-mcdf-library)). With both and the seal key the startup log says `MCDF library's OneDrive enabled`, and otherwise warns that it is off, naming the three; the rest of the app works either way.
 
 `APPSUITE_SEAL_KEY` is the key the secrets the database keeps are sealed under (AES-256-GCM). Every app deploy adds one, from `/dev/urandom`, when the file has none (an empty line for it is replaced), and touches it never again. A key that is there but malformed stops the start; with none, startup warns and nothing that must be sealed can be saved.
 
@@ -212,7 +217,8 @@ W^X is safe because the binary is pure Go (no cgo, `CGO_ENABLED=0`) and so is it
 - **When nobody can sign in** (the owner's password is lost, or every admin is locked out): run the [host command](#host-setup) for the account, `sudo -u <service user> <opt dir>/app-suite admin -db <opt dir>/data/database.sqlite <username>`. On an existing account it activates it, makes it an admin and sets the new password it prints, signing out every session it had and revoking its access token; its permissions, passkeys and Discord link stay.
 - **Sessions** are kept in the database (the `sessions` table, under a hash of each token), so a restart signs nobody out. To sign every browser out at once: `systemctl stop <service> && sqlite3 <opt dir>/data/database.sqlite 'DELETE FROM sessions' && systemctl start <service>`. The FFXIV plugin signs in with its personal access token, not a session, so it is unaffected.
 - **`APPSUITE_SESSION_SECRET` - keep it set and unchanged.** This version reads nothing from it, and the `-secret` flag is gone (a unit still passing it fails to start). The Discord bot release seals the bot's token under a key derived from it, so changing or removing it after that release would leave the stored token unreadable.
-- **`APPSUITE_SEAL_KEY` - never change it.** Every value sealed under it (each form's link, and the Atelier's OneDrive connection once that is built) becomes unreadable with another key, and would have to be made again: a form's link keeps opening the form, but staff can't copy it until they make a new one. If the key is ever exposed, make a new one and make those values again. A database restored on another host is in the same place, since the key never leaves this one.
+- **`APPSUITE_SEAL_KEY` - never change it.** Every value sealed under it (each form's link; the MCDF library's upload links, folder links, OneDrive sign-in and uploads under way) becomes unreadable with another key, and would have to be made again: a form's or an upload link keeps opening its page, but staff can't copy it until they make a new one; OneDrive must be connected again (the page says why); a folder's link shows as none until New Folder Link; an upload under way starts again. If the key is ever exposed, make a new one and make those values again. A database restored on another host is in the same place, since the key never leaves this one.
+- **`APPSUITE_ONEDRIVE_CLIENT_SECRET` - expires 2028-12-06.** Before then, make a new client secret in the Microsoft app (Certificates & secrets, 730 days), put its Value in [the env file](#the-env-file), restart the service, record the new expiry here, and delete the old secret in the app. The connection stays: the refresh token is the owner's, not the secret's. Once a secret has expired, the MCDF Library page says Microsoft refused the app secret and nothing reaches OneDrive until a new one is in.
 - **`APPSUITE_TURNSTILE_SECRET` / `APPSUITE_TURNSTILE_SITEKEY`.** The Cloudflare Turnstile pair (also settable as `-turnstile-secret`/`-turnstile-sitekey`) turns on the bot check on the public POST paths: sign-in, registration, raffle sign-up, custom card requests, stamp-rally sign-up and ema submissions. With the secret empty the check is off entirely (the server logs `Turnstile not configured` at start and the page skips the widget), so a bad or rotated secret degrades to no bot check, not a lockout. The secret is sensitive; the site key is public (served at `GET /api/v1/config`). Both are variables of [the env file](#the-env-file), never an `Environment=` line of the unit (visible through `systemctl show` and `/proc/<pid>/environ`). Rotate the secret in the Cloudflare dashboard, update the env file and restart the service.
 
 ## Font host (protected serving)
@@ -251,6 +257,61 @@ The **Atelier -> Carrd Upload** admin tab makes per-project folders under the da
 
 The FFXIV plugin's custom Dalamud repository is `https://apps.senpan.cafe/plugin/pluginmaster.json`, whose download links are `https://apps.senpan.cafe/plugin/SenpanCompanionAdmin/latest.zip?v=<version>`. The app serves those two files from the data folder's `plugin/`, read on every request and sent `no-store`: Cloudflare would otherwise keep an old `latest.zip` while the index already names the new version, and Dalamud refuses a package whose version differs from the index's. The `?v=` on the links is the second guard. `task deploy:plugin` publishes the folder (see [Each deploy](#each-deploy)).
 
+## OneDrive (the MCDF library)
+
+The MCDF library (Atelier Yao -> MCDF Library) keeps the `.mcdf` files people send through a folder's upload link in the owner's OneDrive, in the app's folder there: `Apps/Senpan/<folder>/<name>.mcdf`, with its screenshot beside it. The droplet keeps the records, in the database, and a thumbnail of each screenshot, in the data folder's `mcdf-thumbs/`; never an MCDF. The server reaches OneDrive through a Microsoft app the owner registered once, on the owner's sign-in, which an owner connects on the page.
+
+### The Microsoft app
+
+Registered by the owner on 2026-12-07, in the Microsoft Entra admin center, signed in with the Microsoft account whose OneDrive keeps the library. To register it again (a new account, or one lost):
+
+1. App registrations, New registration: name **Senpan** (the consent screen shows it, and OneDrive names the app's folder after it), Personal Microsoft accounts only, redirect URI (Web) `https://apps.senpan.cafe/api/v1/onedrive/callback`, exactly.
+2. The Application (client) ID goes in `APPSUITE_ONEDRIVE_CLIENT_ID` in [the env file](#the-env-file).
+3. Certificates & secrets: a client secret of 730 days; its Value goes in `APPSUITE_ONEDRIVE_CLIENT_SECRET`, and its expiry under [Credential rotation](#credential-rotation). **The secret in use expires on 2028-12-06.**
+4. API permissions: remove User.Read; add Microsoft Graph, Delegated: `Files.ReadWrite.AppFolder`, `Files.ReadWrite` and `offline_access`, and nothing else. `Files.ReadWrite` is what deletes past the recycle bin and reads the drive's free space on a personal account (Kindred Nights' finding of 2026-12-05), and what the server makes a folder's view-only link under; it opens every file in that OneDrive, and the server works in its own folder alone.
+
+If it is the same Microsoft account as Kindred Nights', the two apps' folders sit side by side (`Apps/Kindred Nights`, `Apps/Senpan`) and share the drive's free space; the library's 20 GiB is Senpan's own limit within it. A dev server needs no redirect URI of its own: the tests use a fake Microsoft (`onedrivetest`).
+
+### Connecting
+
+An owner (`APPSUITE_OWNERS`), signed in to the app with a password, passkey or Discord rather than a token, presses Connect on the MCDF Library page, which opens `https://apps.senpan.cafe/api/v1/onedrive/connect`, and signs in to Microsoft with the account above. The page then says how it went (`?onedrive=` in its address):
+
+| Says | Means |
+| --- | --- |
+| `connected` | Connected; the daily check runs at once |
+| `denied` | Consent was refused at Microsoft |
+| `failed` | The way back came without the start this browser made, more than ten minutes later, or with a code Microsoft refused; connect again |
+| `forbidden` | The account isn't an owner |
+| `otherdrive` | The account's OneDrive isn't the one the library's folders are in; connect with that account |
+| `unset` | The env file lacks the app's two variables or the seal key |
+
+Disconnect forgets the sign-in; the folders and records stay, and an owner connects again. The consent stays on the Microsoft account until it is withdrawn there, which ends the sign-in at the next renewal.
+
+### What the page says when it stops
+
+The server renews the sign-in on demand and once a day in its check. The page shows the check's last outcome:
+
+- **"Microsoft no longer accepts the sign-in"**: a changed password or a withdrawn consent. The sign-in is dropped; an owner connects again.
+- **"Microsoft refused the server's app secret"**: the secret has expired or was deleted. Make a new one ([Credential rotation](#credential-rotation)); the sign-in is kept.
+- **"The saved sign-in could not be opened"**: `APPSUITE_SEAL_KEY` changed after it was saved. An owner connects again.
+- **"OneDrive answered ..."** or out of reach: Microsoft was busy or down when the check ran; it tries again the next day, or when an owner connects.
+
+While OneDrive isn't connected, the page and the upload links still open, and anything that would reach Microsoft (a new folder, an upload, a download, a delete) answers that the library can't be reached.
+
+### The daily check
+
+At start, every 24 hours and when an owner connects (`RunOneDriveScheduler`): it renews the sign-in and records the drive's free space, gives up uploads nobody has sent a piece of for a day (freeing the room they held), holds each folder and file to its record (a name changed by hand is put back, a folder deleted by hand is made again, a file deleted or moved away by hand is let go of, with a log line), notes a folder's view-only link removed by hand (the page offers a new one), and makes a missing thumbnail again from its screenshot.
+
+### Limits and the uploads
+
+The library holds at most 20 GiB, counting every MCDF and screenshot and every upload under way with 32 MiB for its screenshot; an MCDF is at most 2 GiB, a screenshot 32 MiB. An MCDF arrives in pieces of 30 MiB, each passed straight through to Microsoft without being held whole, so an upload adds little to the service's memory; screenshots are checked one at a time, which keeps the worst case where the unit's `MemoryMax=` was measured.
+
+**Never name the file's size when opening an upload session.** A personal OneDrive answers 400 `invalidRequest` to an upload session whose `item` names a `fileSize` (Kindred Nights' finding of 2026-12-07, after its uploads stopped). The server opens the session without one, so a drive without the room refuses the first piece instead (507), and the upload ends with "The owner's OneDrive has no room for this file"; the fake Microsoft in the tests refuses a session that names a size.
+
+### Not backed up
+
+The MCDFs and their screenshots live in OneDrive alone: no backup of the droplet's holds them, and a delete from the page is for good while the connection has `Files.ReadWrite` (without it, Microsoft sends it to the recycle bin, kept 30 days). The thumbnails are in the uploads archive ([Backups](#the-uploads)).
+
 ## Backups
 
 What lives only on the host is the database and the data folder's uploads; everything else is the release (the binary, the unit, the vhost), which the repo and its tags hold, or is rebuilt (`fonts/.woff2/` at start, `plugin/` by the plugin deploy, `google-fonts/` whenever a font is asked for again). The deploy installs every backup timer and checks it after the smoke check: shared-tooling's `Install-BackupTimer`, whose units and job scripts the deploy rewrites, so change them in `scripts/deploy.ps1`, never on the host. A new or changed timer runs once while the deploy waits; if that run fails, the previous units come back (or none are left) and the deploy fails, saying the site is live but its backup is not. The copies stay on the droplet; the copies that leave it are the dev-machine pulls of each deploy, below.
@@ -274,7 +335,7 @@ The data folder's `images/`, `fonts/` (less its `.woff2/` copies), `carrd/` and 
 Measured on 2026-11-15 (`du`): `images/` 203 MB (111 files), `fonts/` 7.6 MB without its 4 MB of WOFF2 copies (73 files with them), `carrd/` 16.6 MB (79 files), `sounds/` 0.2 MB (4 files): about 233 MB together, so they are archived on the host. Measure again as festivals add pictures; once they pass 250 MB, the deploy moves to `Sync-LiveFolder` for them.
 
 - **Units:** `<service>-uploads-backup.service` and `<service>-uploads-backup.timer`, with the job `/usr/local/libexec/shared-deploy/<service>-uploads-backup`, run as the service's account at the database backup's time.
-- **What:** one `.tar.gz` of the data folder, its top entry `data/`, leaving out the live database and its `-wal`, `-shm`, snapshots and pull (`database.sqlite*`), `backups/`, `plugin/` and `plugin.old/` (the plugin deploy rebuilds them) and `fonts/.woff2/` (the app rebuilds it at start) and `google-fonts/` (the app fetches a family again when it is missing) and `gpose-photos/` (each is deleted a day after its upload, which a seven-day archive would outlive). Checked with gzip and a full `tar` listing before it takes the day's name.
+- **What:** one `.tar.gz` of the data folder, its top entry `data/`, leaving out the live database and its `-wal`, `-shm`, snapshots and pull (`database.sqlite*`), `backups/`, `plugin/` and `plugin.old/` (the plugin deploy rebuilds them) and `fonts/.woff2/` (the app rebuilds it at start) and `google-fonts/` (the app fetches a family again when it is missing) and `gpose-photos/` (each is deleted a day after its upload, which a seven-day archive would outlive). `mcdf-thumbs/` is in it, though the deploy pulls no copy (the daily check makes a missing thumbnail again from its screenshot); the MCDFs and their screenshots are in OneDrive alone, in no backup of the droplet's. Checked with gzip and a full `tar` listing before it takes the day's name.
 - **Where:** `<opt dir>/uploads-backups/` (`0700`, the service's account's), one archive per UTC day, `<service>-uploads-YYYY-MM-DD.tar.gz`. **7 days** are kept, not 28: pictures barely compress, so each archive is about the folders' size, and seven are about 1.6 GB of the droplet's disk.
 - **Off the droplet:** each app deploy (unless `-NoDbPull`) also pulls a fresh archive of each of the four folders into `devdata/uploads/<folder>/` on the dev machine, three of each kept (`Copy-LiveFolder`).
 

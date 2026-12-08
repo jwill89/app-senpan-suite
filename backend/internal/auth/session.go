@@ -29,6 +29,12 @@ const (
 	SessionDiscordVerifier = "discord_verifier"
 	SessionDiscordNext     = "discord_next"
 	SessionDiscordInvite   = "discord_invite"
+	// An owner connecting OneDrive keeps, between the start and Microsoft sending the
+	// browser back: the state it sent and when that expires, and the PKCE verifier
+	// whose challenge went with it.
+	SessionOneDriveState    = "onedrive_state"
+	SessionOneDriveUntil    = "onedrive_state_until"
+	SessionOneDriveVerifier = "onedrive_verifier"
 )
 
 // SignIn makes the request's session u's: it moves to a new id first (so a session

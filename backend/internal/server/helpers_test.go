@@ -63,6 +63,11 @@ func TestAdminMutationResource(t *testing.T) {
 		"/api/v1/forms/3/link":                          "forms",
 		"/api/v1/forms/3/responses/all":                 "forms",
 		"/api/v1/forms/3/responses/8":                   "forms",
+		"/api/v1/mcdf-folders":                          "mcdf",
+		"/api/v1/mcdf-folders/3/links":                  "mcdf",
+		"/api/v1/mcdf-folders/3/share-link":             "mcdf",
+		"/api/v1/mcdf-links/4":                          "mcdf",
+		"/api/v1/mcdf-files/5":                          "mcdf",
 	}
 	for path, want := range mapped {
 		got, ok := server.AdminMutationResourceForTest(path)
@@ -78,6 +83,10 @@ func TestAdminMutationResource(t *testing.T) {
 		"/api/v1/stamp-cards/lookup",          // public lookup - changes nothing
 		"/api/v1/stamp-rallies/5/sign-up",     // public sign-up - its operation tells its pages
 		"/api/v1/forms/3/responses",           // a public response - its operation tells forms
+		"/api/v1/mcdf-links/4/uploads",        // an upload started through a link
+		"/api/v1/mcdf-uploads/7",              // a piece, or an upload given up
+		"/api/v1/mcdf-uploads/7/finish",       // its operation tells mcdf
+		"/api/v1/onedrive",                    // the connection tells mcdf itself
 		"/api/v1/festivals/7/dashboard",       // a public read, though a POST
 		"/api/v1/festivals/7/ema-plaques",     // public - its operation tells ema-boards
 		"/api/v1/festivals/7/ema-requests",    // public - its operation tells ema-boards

@@ -393,6 +393,71 @@ type GposeType struct {
 	CreatedAt string
 }
 
+type McdfFile struct {
+	ID               int64
+	FolderID         int64
+	LinkID           sql.NullInt64
+	LinkLabel        string
+	Name             string
+	McdfItemID       string
+	McdfBytes        int64
+	ScreenshotItemID string
+	ScreenshotBytes  int64
+	ScreenshotType   string
+	Thumbnail        string
+	Comment          string
+	UploadedAt       string
+}
+
+type McdfFolder struct {
+	ID                int64
+	Name              string
+	ItemID            string
+	ShareSealed       string
+	SharePermissionID string
+	ShareMissing      int64
+	CreatedAt         string
+}
+
+type McdfLink struct {
+	ID          int64
+	FolderID    int64
+	Label       string
+	TokenHash   string
+	TokenSealed string
+	UploadsOpen int64
+	CreatedAt   string
+	LastUsedAt  *string
+}
+
+type McdfUpload struct {
+	ID           int64
+	FolderID     int64
+	LinkID       int64
+	FileName     string
+	FileModified int64
+	Bytes        int64
+	Session      string
+	Received     int64
+	FileID       string
+	ItemName     string
+	StartedAt    string
+	UpdatedAt    string
+}
+
+type Onedrive struct {
+	ID          int64
+	Token       sql.NullString
+	ConnectedAt *string
+	ConnectedBy sql.NullInt64
+	DriveID     string
+	FolderID    string
+	FullAccess  int64
+	CheckedAt   *string
+	FreeBytes   sql.NullInt64
+	Error       string
+}
+
 type Pattern struct {
 	ID          int64
 	Name        string

@@ -23,6 +23,7 @@ import (
 	"app-suite/internal/live"
 	"app-suite/internal/media"
 	"app-suite/internal/model"
+	"app-suite/internal/onedrive"
 	"app-suite/internal/seal"
 	"app-suite/internal/store"
 	"app-suite/internal/version"
@@ -92,6 +93,10 @@ type Server struct {
 	gilLotteryEntryLimiter, gilLotteryLookupLimiter *rateLimiter
 	// formSubmitLimiter counts every response sent to a form, by client address.
 	formSubmitLimiter *rateLimiter
+	// mcdfUploadLimiter counts every MCDF upload started or carried on, by client
+	// address. A person uploading a handful of files, each carried on a few times over
+	// a poor line, stays well under it.
+	mcdfUploadLimiter *rateLimiter
 	// Discord sign-ins started and admins' Discord links opened. Each start leaves a
 	// state in the session store until it expires, so every one counts; a person who
 	// cancels at Discord and tries again a few times stays well under it.
@@ -142,6 +147,11 @@ type Server struct {
 	// gposePhotos is the gposes staff upload for completed gpose booth sign-ups, each
 	// kept a day under dataDir; the API serves them and the sweep deletes them.
 	gposePhotos *media.GposePhotos
+	// oneDrive is the owner's OneDrive, where the MCDF library keeps its files; off
+	// until SetOneDrive gives it the Microsoft application. mcdfThumbs is the
+	// thumbnails of the library's screenshots, kept under dataDir.
+	oneDrive   *onedrive.Service
+	mcdfThumbs *media.McdfThumbs
 
 	// Consecutive failed Discord posts per announcement id, used to stop the
 	// scheduler retrying a permanently-broken webhook every 30 seconds forever (see
@@ -170,6 +180,19 @@ func (s *Server) SetTurnstile(secret, siteKey string) {
 func (s *Server) SetDiscordSignIn(clientID, clientSecret string) {
 	s.discordOAuth.ClientID = strings.TrimSpace(clientID)
 	s.discordOAuth.ClientSecret = strings.TrimSpace(clientSecret)
+}
+
+// SetOneDrive gives the MCDF library the Microsoft application it reaches the owner's
+// OneDrive through. Without the application's id and secret, the library is off.
+// Called before the server serves.
+func (s *Server) SetOneDrive(cfg onedrive.Config) {
+	s.oneDrive.Configure(cfg)
+}
+
+// OneDriveEnabled reports whether the MCDF library can reach OneDrive: the Microsoft
+// application and a seal key.
+func (s *Server) OneDriveEnabled() bool {
+	return s.oneDrive.Enabled()
 }
 
 // SetSealer gives the server the sealer on the host's key. nil, as without a key,
@@ -258,6 +281,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		sounds:         media.NewSounds(dataDir),
 		googleFonts:    media.NewGoogleFonts(dataDir, api.Prefix+"/google-fonts/files/"),
 		gposePhotos:    media.NewGposePhotos(dataDir),
+		mcdfThumbs:     media.NewMcdfThumbs(dataDir),
 		allowedOrigins: origins,
 		mux:            http.NewServeMux(),
 		limiter:        newRateLimiter(5, 15*time.Minute),  // 5 failed logins per 15 minutes
@@ -288,11 +312,16 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		gilLotteryEntryLimiter:  newRateLimiter(20, 10*time.Minute),
 		gilLotteryLookupLimiter: newRateLimiter(150, 10*time.Minute),
 		formSubmitLimiter:       newRateLimiter(20, 10*time.Minute),
+		mcdfUploadLimiter:       newRateLimiter(30, 10*time.Minute),
 		discordLimiter:          newRateLimiter(30, 10*time.Minute),
 		googleFontLimiter:       newRateLimiter(30, 10*time.Minute),
 		linkOpenLimiter:         newRateLimiter(30, 10*time.Minute),
 		discordOAuth:            &discord.OAuth{},
 	}
+
+	s.oneDrive = onedrive.New(ctx, st, func() *seal.Sealer { return s.sealer }, s.mcdfThumbs, slog.Default())
+	// The connection and the daily check aren't a request's, so the pages are told here.
+	s.oneDrive.Changed = func() { s.resourceChanged("mcdf") }
 
 	// The operations (internal/api) are mounted on the mux, which sits behind the
 	// session, CSRF and access-log layers.
@@ -331,6 +360,9 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		Fonts:                 s.fonts,
 		GoogleFonts:           s.googleFonts,
 		GposePhotos:           s.gposePhotos,
+		OneDrive:              s.oneDrive,
+		McdfThumbs:            s.mcdfThumbs,
+		McdfUploadLimit:       s.mcdfUploadLimiter,
 		GoogleFontLimit:       s.googleFontLimiter,
 		Turnstile: func(ctx context.Context, response, ip string) bool {
 			return !s.turnstileEnabled() || s.verifyTurnstile(ctx, response, ip)
@@ -343,6 +375,8 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 	s.siteRoutes()
 	// A form's link opens it, for answering (links.go).
 	s.openLinksAt("/f/", s.findFormLink)
+	// An upload link opens its folder's upload page (links.go).
+	s.openLinksAt("/u/", s.findUploadLink)
 	// Bring the image-category manifest to its current version, adding the default
 	// categories an older one lacks (a current one is left alone).
 	s.images.MigrateManifest()
@@ -822,6 +856,15 @@ func adminMutationResource(path string) (string, bool) {
 			return "", false
 		}
 		return "gpose-booths", true
+	case "mcdf-folders", "mcdf-files":
+		return "mcdf", true
+	case "mcdf-links":
+		// An upload started from a link's page changes nothing staff see until it
+		// finishes, which tells the page itself.
+		if strings.HasSuffix(path, "/uploads") {
+			return "", false
+		}
+		return "mcdf", true
 	case "forms":
 		// A visitor's response tells the page itself.
 		if strings.HasSuffix(path, "/responses") {
