@@ -10,6 +10,23 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.18.0] - 2026-12-08
+
+### Added
+
+- Forms, a new page in the Atelier Yao section: staff build a form of sections and questions (short and long text, single and multiple choice, dropdowns, yes or no, numbers, scales, dates, a character's name and world, and blocks of text). Sections and questions drag into order, any of them can show only when an earlier answer says so, and Preview shows the form as a visitor sees it.
+- Forms: a form is shared by its link alone. Staff can copy the link again at any time, or make a new one, which stops the old one opening the form. A link that is mistyped or replaced opens a page that says so.
+- Forms: a form opens and closes by hand, and can also take responses only between two dates or up to a number of responses. Visitors see every section on one page, and each answer is checked before the form is sent.
+- Forms: the responses are a table on the form's page, each opening in full, and export as CSV or Excel. Editing a form that already has responses keeps each response as it was answered, and a removed question's answers stay in a column of their own.
+
+### Changed
+
+- The deploy adds a key to the server's settings, the first time it runs on a host without one, which each form's link is kept sealed under (docs/ops.md, Upgrading to 5.18.0).
+
+### Security
+
+- A form's link is left out of the server's logs, Apache's included, since anyone holding it can open the form.
+
 ## [5.17.0] - 2026-12-07
 
 ### Added
@@ -823,7 +840,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...HEAD
+[5.18.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...v5.17.0
 [5.16.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.14.1...v5.15.0

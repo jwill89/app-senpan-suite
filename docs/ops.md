@@ -212,7 +212,7 @@ W^X is safe because the binary is pure Go (no cgo, `CGO_ENABLED=0`) and so is it
 - **When nobody can sign in** (the owner's password is lost, or every admin is locked out): run the [host command](#host-setup) for the account, `sudo -u <service user> <opt dir>/app-suite admin -db <opt dir>/data/database.sqlite <username>`. On an existing account it activates it, makes it an admin and sets the new password it prints, signing out every session it had and revoking its access token; its permissions, passkeys and Discord link stay.
 - **Sessions** are kept in the database (the `sessions` table, under a hash of each token), so a restart signs nobody out. To sign every browser out at once: `systemctl stop <service> && sqlite3 <opt dir>/data/database.sqlite 'DELETE FROM sessions' && systemctl start <service>`. The FFXIV plugin signs in with its personal access token, not a session, so it is unaffected.
 - **`APPSUITE_SESSION_SECRET` - keep it set and unchanged.** This version reads nothing from it, and the `-secret` flag is gone (a unit still passing it fails to start). The Discord bot release seals the bot's token under a key derived from it, so changing or removing it after that release would leave the stored token unreadable.
-- **`APPSUITE_SEAL_KEY` - never change it.** Every value sealed under it (the Atelier's OneDrive connection, once that is built) becomes unreadable with another key, and would have to be made again. If it is ever exposed, make a new one and make those values again.
+- **`APPSUITE_SEAL_KEY` - never change it.** Every value sealed under it (each form's link, and the Atelier's OneDrive connection once that is built) becomes unreadable with another key, and would have to be made again: a form's link keeps opening the form, but staff can't copy it until they make a new one. If the key is ever exposed, make a new one and make those values again. A database restored on another host is in the same place, since the key never leaves this one.
 - **`APPSUITE_TURNSTILE_SECRET` / `APPSUITE_TURNSTILE_SITEKEY`.** The Cloudflare Turnstile pair (also settable as `-turnstile-secret`/`-turnstile-sitekey`) turns on the bot check on the public POST paths: sign-in, registration, raffle sign-up, custom card requests, stamp-rally sign-up and ema submissions. With the secret empty the check is off entirely (the server logs `Turnstile not configured` at start and the page skips the widget), so a bad or rotated secret degrades to no bot check, not a lockout. The secret is sensitive; the site key is public (served at `GET /api/v1/config`). Both are variables of [the env file](#the-env-file), never an `Environment=` line of the unit (visible through `systemctl show` and `/proc/<pid>/environ`). Rotate the secret in the Cloudflare dashboard, update the env file and restart the service.
 
 ## Font host (protected serving)
@@ -344,6 +344,17 @@ What only the live site can show, checked after every deploy in a fresh browser 
 - **Enterprise with Bot Management:** the "Add bot protection headers" managed transform; the app also reads its `cf-verified-bot` and `cf-verified-bot-category` headers.
 
 It is a logging hint, never a security decision: like any header, a client that reaches the origin without going through Cloudflare can send it.
+
+## Upgrading to 5.18.0
+
+5.18.0 adds Forms, whose links are kept sealed under `APPSUITE_SEAL_KEY` and left out of Apache's access log. The deploy does both itself, so nothing is done by hand before it: it adds the key to [the env file](#the-env-file) when the file has none, and installs the vhost with the secret links' log exclusion (`env=!secretlink`). Migration 93 adds three tables and changes no row. After the deploy, on the host, as root:
+
+```bash
+grep -c '^APPSUITE_SEAL_KEY=.' <env file>                # 1: a count, never the key
+journalctl -u <service> -b --no-pager | grep -c 'no seal key'   # 0
+```
+
+Then, in Atelier Yao -> Forms, make a form, open it and make its link, open the link in a private window, and check that the page opens and that `tail -n 20 /var/log/apache2/access.log` shows the `/forms/<id>` page it landed on and no `/f/` line. Delete the form afterwards.
 
 ## Upgrading to 5.7.1
 
