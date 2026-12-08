@@ -25,7 +25,6 @@ The tables, their columns and their indexes are in [AGENTS.md](AGENTS.md#databas
 
 ## Phases
 
-1. **Done:** the suite's features through 5.4.0, and its move onto shared-tooling's standards ([plans/shared-tooling-rollout.md](plans/shared-tooling-rollout.md), complete 2026-11-15).
-2. **Now:** Atelier Yao's Forms, released in 5.18.0, and its MCDF Library, uploads into the owner's OneDrive by secret link, released in 5.19.0 and checked on the owner's OneDrive after its deploy ([plans/atelier-forms-and-mcdf.md](plans/atelier-forms-and-mcdf.md)).
-3. **Next:** the Discord bot in place of webhooks, rebuilt on `main` from the `bot-replacement` branch ([plans/discord-bot.md](plans/discord-bot.md)).
-4. **Later:** what more Discord sign-in could do ([plans/discord-sign-in-later.md](plans/discord-sign-in-later.md)).
+1. **Done:** the suite's features through 5.19.0, Atelier Yao's Forms and MCDF Library the last of them ([plans/atelier-forms-and-mcdf.md](plans/atelier-forms-and-mcdf.md)), and its move onto shared-tooling's standards ([plans/shared-tooling-rollout.md](plans/shared-tooling-rollout.md), complete 2026-11-15).
+2. **Next:** the Discord bot in place of webhooks, rebuilt on `main` from the `bot-replacement` branch ([plans/discord-bot.md](plans/discord-bot.md)).
+3. **Later:** what more Discord sign-in could do ([plans/discord-sign-in-later.md](plans/discord-sign-in-later.md)).
