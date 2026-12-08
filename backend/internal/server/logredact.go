@@ -10,8 +10,9 @@ import (
 // Capability tokens travel in the URL path: /api/v1/garapon-players/{token},
 // /api/v1/stamp-cards/{token}, /api/v1/fonts/pub/f/{token}, an admin's Discord link
 // /api/v1/auth/discord/invite/{token}, a visitor's gpose /api/v1/gpose-photos/{token},
-// and the SPA referer forms /garapon/{token},
-// /stamp-card/{token}. Those tokens are bearer
+// the SPA referer forms /garapon/{token},
+// /stamp-card/{token}, and the secret links /f/{token} and /u/{token} (links.go),
+// which answer with a redirect but could still be a Referer. Those tokens are bearer
 // credentials, so the request logger must not write them verbatim to the rotating
 // file, the /api/v1/logs viewer, or the admins' live log events. The trailing
 // slash on each prefix keeps the admin routes (/api/v1/garapons/{id}, integer
@@ -24,6 +25,8 @@ var tokenPathPrefixes = []string{
 	"/api/v1/gpose-photos/",
 	"/garapon/",
 	"/stamp-card/",
+	"/f/",
+	"/u/",
 }
 
 // redactSensitivePath replaces a capability-token path segment with a short,

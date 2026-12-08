@@ -330,6 +330,9 @@ const routes: RouteRecordRaw[] = [
     name: 'stamp-lookup',
     component: () => import('@/views/StampLookupView.vue'),
   },
+  // Where a secret link (/f/<token>, /u/<token>) that opens nothing sends the browser,
+  // with the reason; the server opens the links themselves.
+  { path: '/link', name: 'link', component: () => import('@/views/LinkView.vue') },
   // Public Garapon player view - reached only via a per-player drawing link
   // (an unguessable token). No admin auth; the token is the capability.
   {

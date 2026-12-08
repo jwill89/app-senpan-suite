@@ -20,6 +20,7 @@ import (
 	"app-suite/internal/api"
 	"app-suite/internal/live"
 	"app-suite/internal/logging"
+	"app-suite/internal/seal"
 	"app-suite/internal/server"
 	"app-suite/internal/store"
 	"app-suite/internal/web"
@@ -66,6 +67,7 @@ func run() error {
 	webhookDryRun := flag.Bool("webhook-dry-run", false, "Log outbound Discord posts instead of sending them (env APPSUITE_WEBHOOK_DRY_RUN=1); wins over -webhook-override")
 	cspReportOnly := flag.Bool("csp-report-only", false, "Send the Content-Security-Policy as report-only: browsers report what it would block and block nothing (env APPSUITE_CSP_REPORT_ONLY=1)")
 	ownersFlag := flag.String("owners", "", "Comma-separated usernames of the owner accounts, which nobody deactivates, demotes, renames or deletes (env APPSUITE_OWNERS)")
+	sealKeyFile := flag.String("seal-key-file", "", "For a development server: the file holding the seal key, made there when missing (a host takes env APPSUITE_SEAL_KEY, which wins)")
 	flag.Parse()
 
 	// Logging: install the JSON slog handler before anything logs. Always writes
@@ -127,6 +129,13 @@ func run() error {
 	discordClientID := strings.TrimSpace(os.Getenv("APPSUITE_DISCORD_APPLICATION_ID"))
 	discordClientSecret := strings.TrimSpace(os.Getenv("APPSUITE_DISCORD_CLIENT_SECRET"))
 
+	// The key the secrets kept in the database are sealed under (internal/seal). A key
+	// that is there but malformed stops the start rather than leaving them unreadable.
+	sealer, err := loadSealer(os.Getenv("APPSUITE_SEAL_KEY"), *sealKeyFile)
+	if err != nil {
+		return err
+	}
+
 	// The SPA, from the build embedded at compile time. A binary built without it
 	// stops here rather than serving a site with no pages.
 	site, err := web.New(web.Dist())
@@ -145,6 +154,7 @@ func run() error {
 	srv.SetSite(site)
 	srv.SetTurnstile(tsSecret, tsSiteKey)
 	srv.SetDiscordSignIn(discordClientID, discordClientSecret)
+	srv.SetSealer(sealer)
 	srv.SetLogFile(*logFile) // GET /api/v1/logs tails this file
 
 	// The owner accounts: flag > env. Each is made on the host first (`app-suite admin`).
@@ -198,6 +208,9 @@ func run() error {
 		slog.Info("Discord sign-in enabled")
 	} else {
 		slog.Warn("Discord sign-in not configured (APPSUITE_DISCORD_APPLICATION_ID, APPSUITE_DISCORD_CLIENT_SECRET); it is off")
+	}
+	if sealer == nil {
+		slog.Warn("no seal key (APPSUITE_SEAL_KEY); nothing that must be kept sealed can be saved")
 	}
 
 	httpServer := &http.Server{
@@ -323,6 +336,22 @@ func run() error {
 
 	slog.Info("server stopped")
 	return fatal
+}
+
+// loadSealer is the sealer on key, the host's APPSUITE_SEAL_KEY, or else on the
+// development key in file (made there when it is missing); nil when neither is given.
+func loadSealer(key, file string) (*seal.Sealer, error) {
+	if strings.TrimSpace(key) != "" {
+		s, err := seal.New(key)
+		if err != nil {
+			return nil, fmt.Errorf("APPSUITE_SEAL_KEY: %w", err)
+		}
+		return s, nil
+	}
+	if file != "" {
+		return seal.FromFile(file)
+	}
+	return nil, nil
 }
 
 // openapi prints the API's OpenAPI document.

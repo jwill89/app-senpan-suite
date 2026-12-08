@@ -333,11 +333,10 @@ var (
 	regexpLiteral = regexp.MustCompile(`/((?:\\.|[^/\\])+)/[a-z]*`)
 )
 
-// The service worker answers a navigation it doesn't deny with its precached page and
-// the headers kept with it, which refuse every framer. So the worker in the binary's
-// own build must leave an embed's page to this handler, or once a visitor has the
-// worker, every allowed site's frame of the embed is refused.
-func TestTheServiceWorkerLeavesAnEmbedsPageToTheServer(t *testing.T) {
+// serviceWorkerDenies reports whether the service worker in the binary's own build
+// leaves a navigation to target to the server, by its navigation fallback's denylist.
+func serviceWorkerDenies(t *testing.T) func(target string) bool {
+	t.Helper()
 	sw, err := fs.ReadFile(Dist(), "sw.js")
 	if err != nil {
 		t.Fatalf("the embedded build has no service worker: %v", err)
@@ -354,7 +353,7 @@ func TestTheServiceWorkerLeavesAnEmbedsPageToTheServer(t *testing.T) {
 		}
 		denylist = append(denylist, re)
 	}
-	denied := func(target string) bool {
+	return func(target string) bool {
 		for _, re := range denylist {
 			if re.MatchString(target) {
 				return true
@@ -362,11 +361,35 @@ func TestTheServiceWorkerLeavesAnEmbedsPageToTheServer(t *testing.T) {
 		}
 		return false
 	}
+}
 
+// The service worker answers a navigation it doesn't deny with its precached page and
+// the headers kept with it, which refuse every framer. So the worker in the binary's
+// own build must leave an embed's page to this handler, or once a visitor has the
+// worker, every allowed site's frame of the embed is refused.
+func TestTheServiceWorkerLeavesAnEmbedsPageToTheServer(t *testing.T) {
+	denied := serviceWorkerDenies(t)
 	if target := embedPrefix + "festival-maps/obon-2026"; !denied(target) {
 		t.Errorf("the service worker answers %s from its precache: add %s to navigateFallbackDenylist in vite.config.ts", target, embedPrefix)
 	}
 	if denied("/festival-maps/obon-2026") {
 		t.Error("the service worker leaves the app's own pages to the network, so they no longer open offline")
+	}
+}
+
+// A secret link (/f/<token>, /u/<token>) is opened by the server, which records it in
+// the session and redirects (internal/server/links.go). Answered from the worker's
+// precache instead, it would open nothing for a visitor who has been here before.
+func TestTheServiceWorkerLeavesASecretLinkToTheServer(t *testing.T) {
+	denied := serviceWorkerDenies(t)
+	for _, target := range []string{"/f/AbC-dEf_123", "/u/AbC-dEf_123"} {
+		if !denied(target) {
+			t.Errorf("the service worker answers %s from its precache: add its prefix to navigateFallbackDenylist in vite.config.ts", target)
+		}
+	}
+	for _, page := range []string{"/forms/7", "/festival-maps/obon-2026", "/link"} {
+		if denied(page) {
+			t.Errorf("the service worker leaves %s to the network, so it no longer opens offline", page)
+		}
 	}
 }

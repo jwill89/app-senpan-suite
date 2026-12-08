@@ -135,6 +135,24 @@ test.describe('with the service worker installed', () => {
       page.frameLocator('iframe').getByRole('heading', { level: 1, name: 'Senpan App Suite' }),
     ).toBeAttached()
   })
+
+  // The server opens a secret link and redirects from it (internal/server/links.go);
+  // answered from the worker's precache, it would open nothing.
+  test('a secret link still goes to the server', async ({ page }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    expect((await page.goto('/festival-maps/1'))?.fromServiceWorker()).toBe(true)
+
+    for (const prefix of ['/f/', '/u/']) {
+      const answer = await page.goto(`${prefix}${'A'.repeat(43)}`)
+      // The link's own answer, before any redirect it gave.
+      let opened = answer?.request()
+      while (opened?.redirectedFrom()) {
+        opened = opened.redirectedFrom() ?? undefined
+      }
+      expect((await opened?.response())?.fromServiceWorker(), prefix).toBe(false)
+    }
+  })
 })
 
 const publicPages: { path: string; heading: string }[] = [

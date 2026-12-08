@@ -31,8 +31,10 @@ tasks:
     deps: [build:web]
     dir: backend
     cmds:
-      # devdata is a copy of the live database, real webhook URLs included.
-      - go run . -addr :8080 -db ../devdata/database.sqlite -data ../devdata/webroot -webhook-dry-run
+      # devdata is a copy of the live database, real webhook URLs included. The seal key
+      # is the dev machine's own, made on the first run; what production sealed can't be
+      # opened with it.
+      - go run . -addr :8080 -db ../devdata/database.sqlite -data ../devdata/webroot -webhook-dry-run -seal-key-file ../devdata/seal.key
 
   dev:frontend:
     dir: frontend

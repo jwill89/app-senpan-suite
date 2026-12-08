@@ -332,10 +332,12 @@ export default defineConfig({
         // `frame-ancestors 'none'` and `X-Frame-Options: DENY` among them. So the
         // worker never takes the API, /images/ or an embed's page: the server answers
         // /embed/ with a framing policy of its own (internal/web), and from here the
-        // allowed sites' frames would be refused. internal/web's tests read the built
-        // sw.js for the embed's entry.
+        // allowed sites' frames would be refused. Nor a secret link (/f/, /u/), which
+        // the server opens and redirects from (internal/server/links.go): answered from
+        // here, it would open nothing. internal/web's tests read the built sw.js for
+        // these entries.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/images\//, /^\/embed\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/images\//, /^\/embed\//, /^\/f\//, /^\/u\//],
         cleanupOutdatedCaches: true,
       },
     }),

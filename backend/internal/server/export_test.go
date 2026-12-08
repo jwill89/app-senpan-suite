@@ -4,6 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
+
+	"app-suite/internal/links"
 )
 
 // RouteAnilistForTest points the server's AniList client at targetURL (a test
@@ -44,6 +47,26 @@ func (s *Server) RouteDiscordSignInForTest(baseURL string) {
 func (s *Server) RouteGoogleFontsForTest(baseURL string) {
 	s.googleFonts.CSSURL = baseURL + "/css2"
 	s.googleFonts.FileURL = baseURL + "/s/"
+}
+
+// OpenLinksAtForTest opens the links find finds at prefix, as a feature opens its own.
+func (s *Server) OpenLinksAtForTest(prefix string, find func(ctx context.Context, hash string) (links.Grant, string, bool, error)) {
+	s.openLinksAt(prefix, find)
+}
+
+// ServeGrantsForTest answers GET /test-grants/{kind}/{id}/{generation} with "held" when
+// the session holds that grant and "not held" when it doesn't, as a page's reads will
+// check it.
+func (s *Server) ServeGrantsForTest() {
+	s.siteMux.Handle("GET /test-grants/{kind}/{id}/{generation}", s.sessions.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		generation, _ := strconv.ParseInt(r.PathValue("generation"), 10, 64)
+		if links.Holds(r.Context(), s.sessions, links.Grant{Kind: r.PathValue("kind"), ID: id, Generation: generation}) {
+			_, _ = w.Write([]byte("held"))
+			return
+		}
+		_, _ = w.Write([]byte("not held"))
+	})))
 }
 
 // The following expose pure, unexported helpers to the external server_test

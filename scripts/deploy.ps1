@@ -478,7 +478,23 @@ try {
         Vhost                     = 'apache-vhost.conf'
         NoBackup                  = $NoBackup
     }
-    $steps = @(Install-ServiceBinary -AsStep @install)
+    # The key the app seals what it keeps secret in the database under (internal/seal),
+    # made on the host the first time the env file has none, so it never leaves the host.
+    # It is appended, so a file saved without a newline at its end gets one first: the
+    # key would otherwise join the file's last line and change that line's value. A key
+    # line with nothing after it counts as none.
+    $sealKey = Format-RemoteScript -Value @{ ENVFILE = $envFile } -Template @'
+envfile='__ENVFILE__'
+if ! grep -q '^APPSUITE_SEAL_KEY=[^[:space:]]' "$envfile"; then
+  if [ -s "$envfile" ] && [ -n "$(tail -c 1 "$envfile")" ]; then
+    echo >> "$envfile"
+  fi
+  sed -i '/^APPSUITE_SEAL_KEY=[[:space:]]*$/d' "$envfile"
+  printf 'APPSUITE_SEAL_KEY=%s\n' "$(head -c 32 /dev/urandom | base64 -w 0)" >> "$envfile"
+  echo "seal key made in $envfile"
+fi
+'@
+    $steps = @($sealKey) + @(Install-ServiceBinary -AsStep @install)
     # The smoke check's way back, built now so a mistake in it shows before anything changes.
     $rollbackScript = @(
         Restore-ServiceBinary -ServiceName $service -Binary $remoteBinary -Owner $serviceOwner -Unit $unitFile -Database $db -AsScript

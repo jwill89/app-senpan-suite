@@ -23,6 +23,7 @@ import (
 	"app-suite/internal/live"
 	"app-suite/internal/media"
 	"app-suite/internal/model"
+	"app-suite/internal/seal"
 	"app-suite/internal/store"
 	"app-suite/internal/version"
 )
@@ -97,6 +98,13 @@ type Server struct {
 	// fetches the family from Google. A visitor trying fonts in the plaque designer
 	// asks for a few; a family kept already is never counted.
 	googleFontLimiter *rateLimiter
+	// Secret links opened (/f/<token>, /u/<token>; links.go) whose token opens nothing.
+	// A token is 32 random bytes, so this is defense in depth: only a miss counts, and
+	// an address out of budget is answered without a lookup.
+	linkOpenLimiter *rateLimiter
+	// sealer seals the secrets kept in the database (internal/seal); nil while the
+	// host has no key (SetSealer), and then nothing that must be sealed is saved.
+	sealer *seal.Sealer
 	// discordOAuth signs people in with Discord; off until SetDiscordSignIn gives it
 	// the application's credentials.
 	discordOAuth *discord.OAuth
@@ -160,6 +168,12 @@ func (s *Server) SetTurnstile(secret, siteKey string) {
 func (s *Server) SetDiscordSignIn(clientID, clientSecret string) {
 	s.discordOAuth.ClientID = strings.TrimSpace(clientID)
 	s.discordOAuth.ClientSecret = strings.TrimSpace(clientSecret)
+}
+
+// SetSealer gives the server the sealer on the host's key. nil, as without a key,
+// leaves nothing that must be sealed to be saved. Called before the server serves.
+func (s *Server) SetSealer(sealer *seal.Sealer) {
+	s.sealer = sealer
 }
 
 // SetWebhookPolicy installs the outbound-Discord safety valves used when the
@@ -273,6 +287,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		gilLotteryLookupLimiter: newRateLimiter(150, 10*time.Minute),
 		discordLimiter:          newRateLimiter(30, 10*time.Minute),
 		googleFontLimiter:       newRateLimiter(30, 10*time.Minute),
+		linkOpenLimiter:         newRateLimiter(30, 10*time.Minute),
 		discordOAuth:            &discord.OAuth{},
 	}
 

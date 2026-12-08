@@ -54,6 +54,8 @@ func TestRedactSensitivePath(t *testing.T) {
 		"/api/v1/gpose-photos/MNO",        // a visitor's gpose
 		"/stamp-card/DEF",                 // SPA referer form
 		"/garapon/GHI",                    // SPA referer form
+		"/f/PQR",                          // a form's secret link
+		"/u/STU",                          // an MCDF upload link
 	} {
 		if redactSensitivePath(p) == p {
 			t.Errorf("redactSensitivePath(%q) left the token unredacted", p)
