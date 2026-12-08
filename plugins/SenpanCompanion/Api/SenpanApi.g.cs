@@ -13840,8 +13840,8 @@ namespace SenpanCompanion.Api
         /// <summary>
         /// Its MCDFs, newest first.
         /// </summary>
-        [Newtonsoft.Json.JsonProperty("files", Required = Newtonsoft.Json.Required.AllowNull)]
-        public System.Collections.Generic.IReadOnlyList<McdfFile>? Files { get; set; } = default!;
+        [Newtonsoft.Json.JsonProperty("files", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<McdfFile> Files { get; set; } = new System.Collections.Generic.List<McdfFile>();
 
         /// <summary>
         /// The folder's id.
@@ -13852,8 +13852,8 @@ namespace SenpanCompanion.Api
         /// <summary>
         /// Its upload links, oldest first.
         /// </summary>
-        [Newtonsoft.Json.JsonProperty("links", Required = Newtonsoft.Json.Required.AllowNull)]
-        public System.Collections.Generic.IReadOnlyList<McdfUploadLink>? Links { get; set; } = default!;
+        [Newtonsoft.Json.JsonProperty("links", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<McdfUploadLink> Links { get; set; } = new System.Collections.Generic.List<McdfUploadLink>();
 
         /// <summary>
         /// Its name, here and in OneDrive.
@@ -13894,8 +13894,8 @@ namespace SenpanCompanion.Api
         /// <summary>
         /// Every folder, by name.
         /// </summary>
-        [Newtonsoft.Json.JsonProperty("folders", Required = Newtonsoft.Json.Required.AllowNull)]
-        public System.Collections.Generic.IReadOnlyList<McdfFolder>? Folders { get; set; } = default!;
+        [Newtonsoft.Json.JsonProperty("folders", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<McdfFolder> Folders { get; set; } = new System.Collections.Generic.List<McdfFolder>();
 
         /// <summary>
         /// The most the library may take (20 GiB).

@@ -34,4 +34,9 @@ describe('formatSize', () => {
   it('formats MiB with one decimal', () => {
     expect(formatSize(3 * 1024 * 1024)).toBe('3.0 MB')
   })
+  it('formats GiB with one decimal, from a whole GiB', () => {
+    expect(formatSize(1024 ** 3 - 1)).toBe('1024.0 MB')
+    expect(formatSize(20 * 1024 ** 3)).toBe('20.0 GB')
+    expect(formatSize(1.5 * 1024 ** 3)).toBe('1.5 GB')
+  })
 })

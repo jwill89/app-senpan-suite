@@ -30,7 +30,7 @@ import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
 import FormField from '@/components/common/ui/FormField.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
-import FestivalDashSection from '@/components/player/FestivalDashSection.vue'
+import FoldSection from '@/components/common/ui/FoldSection.vue'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
 import FestivalVisitorBand from '@/components/player/FestivalVisitorBand.vue'
 import FestivalRaffleCard from '@/components/player/FestivalRaffleCard.vue'
@@ -476,13 +476,14 @@ function goBack(): void {
 
         <div class="festival-dash-sections">
           <!-- The plan -->
-          <FestivalDashSection
-            id="map"
+          <FoldSection
+            id="festival-map"
+            class="festival-dash-section"
             title="Festival Map"
-            icon="map-location-dot"
+            :icon="['fad', 'map-location-dot']"
             :summary="tally.map"
             :collapsed="collapsed.has('map')"
-            :current="current === 'map'"
+            :class="{ 'is-current': current === 'map' }"
             @toggle="toggle('map')"
           >
             <FestivalMapWidget
@@ -561,17 +562,18 @@ function goBack(): void {
                 </button>
               </template>
             </FestivalMapWidget>
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- The stamp rally -->
-          <FestivalDashSection
+          <FoldSection
             v-if="rally"
-            id="stamps"
+            id="festival-stamps"
+            class="festival-dash-section"
             :title="rally.title"
-            icon="stamp"
+            :icon="['fad', 'stamp']"
             :summary="tally.stamps"
             :collapsed="collapsed.has('stamps')"
-            :current="current === 'stamps'"
+            :class="{ 'is-current': current === 'stamps' }"
             @toggle="toggle('stamps')"
           >
             <StampCardPanel v-if="store.card" :token="store.cardToken" :show-details="false" />
@@ -648,17 +650,18 @@ function goBack(): void {
                 </FormSection>
               </div>
             </template>
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- The garapon -->
-          <FestivalDashSection
+          <FoldSection
             v-if="garapon"
-            id="garapon"
+            id="festival-garapon"
+            class="festival-dash-section"
             :title="garapon.garapon.title"
-            icon="ferris-wheel"
+            :icon="['fad', 'ferris-wheel']"
             :summary="tally.garapon"
             :collapsed="collapsed.has('garapon')"
-            :current="current === 'garapon'"
+            :class="{ 'is-current': current === 'garapon' }"
             @toggle="toggle('garapon')"
           >
             <!-- Without the drawing link there is nothing to spin: say why, and
@@ -682,21 +685,22 @@ function goBack(): void {
               <span v-else>Draws come with a stamp card from staff.</span>
             </p>
             <GaraponPanel :token="store.garaponToken" :show-details="!garapon.player" />
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- Gil lotteries -->
-          <FestivalDashSection
+          <FoldSection
             v-if="store.gilLotteries.length"
-            id="gil-lotteries"
+            id="festival-gil-lotteries"
+            class="festival-dash-section"
             :title="
               store.gilLotteries.length === 1
                 ? store.gilLotteries[0]!.lottery.title
                 : 'Gil Lotteries'
             "
-            icon="sack-dollar"
+            :icon="['fad', 'sack-dollar']"
             :summary="tally['gil-lotteries']"
             :collapsed="collapsed.has('gil-lotteries')"
-            :current="current === 'gil-lotteries'"
+            :class="{ 'is-current': current === 'gil-lotteries' }"
             @toggle="toggle('gil-lotteries')"
           >
             <div class="festival-raffle-grid">
@@ -712,17 +716,18 @@ function goBack(): void {
                 @entered="onGilLotteryEntered"
               />
             </div>
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- The raffles -->
-          <FestivalDashSection
+          <FoldSection
             v-if="raffles.length"
-            id="raffles"
+            id="festival-raffles"
+            class="festival-dash-section"
             title="Raffles"
-            icon="ticket"
+            :icon="['fad', 'ticket']"
             :summary="tally.raffles"
             :collapsed="collapsed.has('raffles')"
-            :current="current === 'raffles'"
+            :class="{ 'is-current': current === 'raffles' }"
             @toggle="toggle('raffles')"
           >
             <div class="festival-raffle-grid">
@@ -733,19 +738,20 @@ function goBack(): void {
                 :turnstile-site-key="turnstileSiteKey"
               />
             </div>
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- Gpose booths -->
-          <FestivalDashSection
+          <FoldSection
             v-if="store.gposeBooths.length"
-            id="gpose"
+            id="festival-gpose"
+            class="festival-dash-section"
             :title="
               store.gposeBooths.length === 1 ? store.gposeBooths[0]!.booth.title : 'Gpose Booths'
             "
-            icon="camera-retro"
+            :icon="['fad', 'camera-retro']"
             :summary="tally.gpose"
             :collapsed="collapsed.has('gpose')"
-            :current="current === 'gpose'"
+            :class="{ 'is-current': current === 'gpose' }"
             @toggle="toggle('gpose')"
           >
             <p class="text-sm text-muted m-0">
@@ -766,17 +772,18 @@ function goBack(): void {
                 @signed-up="onGposeSignedUp"
               />
             </div>
-          </FestivalDashSection>
+          </FoldSection>
 
           <!-- Ema plaques -->
-          <FestivalDashSection
+          <FoldSection
             v-if="data?.ema"
-            id="ema"
+            id="festival-ema"
+            class="festival-dash-section"
             :title="data.ema.title || 'Ema Plaques'"
-            icon="torii-gate"
+            :icon="['fad', 'torii-gate']"
             :summary="tally.ema"
             :collapsed="collapsed.has('ema')"
-            :current="current === 'ema'"
+            :class="{ 'is-current': current === 'ema' }"
             @toggle="toggle('ema')"
           >
             <FestivalEmaSection
@@ -787,7 +794,7 @@ function goBack(): void {
               @sent="store.refresh()"
               @stale="store.refresh()"
             />
-          </FestivalDashSection>
+          </FoldSection>
         </div>
       </template>
     </div>

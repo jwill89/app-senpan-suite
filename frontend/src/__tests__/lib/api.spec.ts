@@ -28,6 +28,9 @@ class FakeXHR {
   onerror: (() => void) | null = null
   ontimeout: (() => void) | null = null
   onabort: (() => void) | null = null
+  requestHeaders: Record<string, string> = {}
+  responseHeaders: Record<string, string> = {}
+  body: unknown = null
   constructor() {
     FakeXHR.instances.push(this)
   }
@@ -38,7 +41,14 @@ class FakeXHR {
   abort() {
     this.onabort?.()
   }
-  send() {
+  setRequestHeader(name: string, value: string) {
+    this.requestHeaders[name] = value
+  }
+  getResponseHeader(name: string): string | null {
+    return this.responseHeaders[name] ?? null
+  }
+  send(body: unknown) {
+    this.body = body
     FakeXHR.onSend?.(this)
   }
   /** Fire a progress event with the given fraction (as apiUpload expects it). */
@@ -133,6 +143,48 @@ describe('apiUpload()', () => {
       apiUpload('image-categories/raffles/images', new FormData(), { skipAuthRedirect: true }),
     ).rejects.toBeInstanceOf(ApiError)
     expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('PUTs raw bytes as application/octet-stream, leaving a form to the browser', async () => {
+    FakeXHR.onSend = (xhr) => {
+      xhr.status = 200
+      xhr.responseText = '{"received":3}'
+      xhr.onload?.()
+    }
+    const piece = new Blob(['abc'])
+    const res = await apiUpload<{ received: number }>('mcdf-uploads/7?offset=0', piece, {
+      method: 'PUT',
+    })
+    expect(res.received).toBe(3)
+    const xhr = FakeXHR.instances[0]!
+    expect(xhr.method).toBe('PUT')
+    expect(xhr.requestHeaders['Content-Type']).toBe('application/octet-stream')
+    expect(xhr.body).toBe(piece)
+
+    await apiUpload('image-categories/raffles/images', new FormData())
+    expect(FakeXHR.instances[1]!.requestHeaders['Content-Type']).toBeUndefined()
+  })
+
+  it('carries the wait a refusal asks for', async () => {
+    FakeXHR.onSend = (xhr) => {
+      xhr.status = 503
+      xhr.responseHeaders['Retry-After'] = '12'
+      xhr.responseText = JSON.stringify({ status: 503, detail: 'OneDrive is busy.' })
+      xhr.onload?.()
+    }
+    await expect(apiUpload('mcdf-uploads/7', new Blob(['x']))).rejects.toMatchObject({
+      status: 503,
+      message: 'OneDrive is busy.',
+      retryAfter: 12,
+    })
+    FakeXHR.onSend = (xhr) => {
+      xhr.status = 409
+      xhr.responseText = JSON.stringify({ status: 409, detail: 'Paused.' })
+      xhr.onload?.()
+    }
+    await expect(apiUpload('mcdf-uploads/7', new Blob(['x']))).rejects.toMatchObject({
+      retryAfter: 0,
+    })
   })
 
   it('rejects with a network-error ApiError when the transfer fails', async () => {

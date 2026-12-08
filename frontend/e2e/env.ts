@@ -52,6 +52,9 @@ export const serverEnv: Record<string, string> = {
   APPSUITE_WEBHOOK_DRY_RUN: '1',
   // The key file above, not one from the shell.
   APPSUITE_SEAL_KEY: '',
+  // No OneDrive: the MCDF library's pages are held as a server without the app has them.
+  APPSUITE_ONEDRIVE_CLIENT_ID: '',
+  APPSUITE_ONEDRIVE_CLIENT_SECRET: '',
   APPSUITE_OWNERS: STAFF.username,
   // The policy is enforced, so the run's pages are held to it.
   APPSUITE_CSP_REPORT_ONLY: '',

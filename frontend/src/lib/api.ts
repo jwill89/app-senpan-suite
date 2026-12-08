@@ -15,11 +15,14 @@ export class ApiError extends Error {
    * validation.
    */
   body?: unknown
-  constructor(message: string, status: number, body?: unknown) {
+  /** The seconds a 429 or 503 asks to wait (`Retry-After`); 0 when it asks none. */
+  retryAfter: number
+  constructor(message: string, status: number, body?: unknown, retryAfter = 0) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.body = body
+    this.retryAfter = retryAfter
   }
 }
 
@@ -105,10 +108,13 @@ export interface UploadOptions {
   signal?: AbortSignal
   // Skip the global 401 -> "session expired" handler.
   skipAuthRedirect?: boolean
+  // The request's method: POST unless said.
+  method?: 'POST' | 'PUT'
 }
 
 /**
- * Uploads a multipart form via XMLHttpRequest and returns the parsed JSON.
+ * Uploads a multipart form, or raw bytes (a Blob, sent as application/octet-stream), via
+ * XMLHttpRequest and returns the parsed JSON.
  *
  * Uploads go through XHR rather than the API client's fetch for two reasons that
  * matter for large files:
@@ -127,12 +133,16 @@ export interface UploadOptions {
  */
 export function apiUpload<T = unknown>(
   endpoint: string,
-  form: FormData,
+  body: FormData | Blob,
   options: UploadOptions = {},
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${API_V1_BASE}/${endpoint}`)
+    xhr.open(options.method ?? 'POST', `${API_V1_BASE}/${endpoint}`)
+    if (!(body instanceof FormData)) {
+      // The browser sets a multipart form's type itself, with its boundary.
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    }
     xhr.withCredentials = true // send the admin session cookie, like fetch's credentials:'include'
     xhr.timeout = 0 // never abort on our side; large uploads can take minutes
 
@@ -163,10 +173,14 @@ export function apiUpload<T = unknown>(
         onUnauthorized?.()
       }
       const serverMsg = errorMessage(data)
-      fail(
-        serverMsg || (xhr.status ? `Upload failed (HTTP ${xhr.status})` : 'Upload failed'),
-        xhr.status,
-        data,
+      const wait = Number(xhr.getResponseHeader('Retry-After'))
+      reject(
+        new ApiError(
+          serverMsg || (xhr.status ? `Upload failed (HTTP ${xhr.status})` : 'Upload failed'),
+          xhr.status,
+          data,
+          Number.isFinite(wait) && wait > 0 ? wait : 0,
+        ),
       )
     }
     xhr.onerror = () => fail('Network error during upload. Please try again.', 0)
@@ -181,6 +195,6 @@ export function apiUpload<T = unknown>(
       options.signal.addEventListener('abort', () => xhr.abort(), { once: true })
     }
 
-    xhr.send(form)
+    xhr.send(body)
   })
 }

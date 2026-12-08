@@ -7769,14 +7769,14 @@ export interface components {
       /** @description When it was made, RFC 3339 in UTC. */
       createdAt: string
       /** @description Its MCDFs, newest first. */
-      files: components['schemas']['McdfFile'][] | null
+      files: components['schemas']['McdfFile'][]
       /**
        * Format: int64
        * @description The folder's id.
        */
       id: number
       /** @description Its upload links, oldest first. */
-      links: components['schemas']['McdfUploadLink'][] | null
+      links: components['schemas']['McdfUploadLink'][]
       /** @description Its name, here and in OneDrive. */
       name: string
       /** @description Its view-only link in OneDrive, which opens every file in it to anyone holding it; null when it has none. */
@@ -7790,7 +7790,7 @@ export interface components {
     }
     McdfLibrary: {
       /** @description Every folder, by name. */
-      folders: components['schemas']['McdfFolder'][] | null
+      folders: components['schemas']['McdfFolder'][]
       /**
        * Format: int64
        * @description The most the library may take (20 GiB).

@@ -241,6 +241,16 @@ export type FormQuestionSettings = Schemas['QuestionSettings']
 export type FormCondition = Schemas['Condition']
 export type FormRule = Schemas['Rule']
 
+export type OneDriveStatus = Schemas['OneDriveStatus']
+export type McdfLibrary = Schemas['McdfLibrary']
+export type McdfFolder = Schemas['McdfFolder']
+export type McdfFile = Schemas['McdfFile']
+export type McdfUploadLink = Schemas['McdfUploadLink']
+export type McdfLinkChanges = Schemas['McdfLinkChanges']
+export type PublicMcdfLink = Schemas['PublicMcdfLink']
+export type McdfUploadState = Schemas['McdfUploadState']
+export type McdfFinished = Schemas['McdfFinished']
+
 /** The message a failed call shows: the server's `detail`, which says why, else its title. */
 export function problemMessage(error: ErrorModel | undefined, response: Response): string {
   return error?.detail || error?.title || `Request failed (HTTP ${response.status})`

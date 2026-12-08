@@ -24,6 +24,7 @@ import { useAppStore } from './app'
 import { useFontsStore } from './fonts'
 import { useCarrdStore } from './carrd'
 import { useFormsStore } from './forms'
+import { useMcdfStore } from './mcdf'
 import { usePresetsStore } from './presets'
 import { usePatternsStore } from './patterns'
 import { useAnnouncementsStore } from './announcements'
@@ -59,6 +60,7 @@ export type AdminTab =
   | 'atelier-fonts'
   | 'atelier-carrd'
   | 'atelier-forms'
+  | 'atelier-mcdf'
   | 'system-settings'
   | 'system-themes'
   | 'system-images'
@@ -91,6 +93,7 @@ const TAB_RESOURCE: Partial<Record<AdminTab, string>> = {
   'atelier-fonts': 'fonts',
   'atelier-carrd': 'carrd',
   'atelier-forms': 'forms',
+  'atelier-mcdf': 'mcdf',
   'system-settings': 'integrations',
   'system-themes': 'themes',
   'system-images': 'images',
@@ -117,6 +120,7 @@ const TAB_KEYS = [
   'fonts',
   'carrd',
   'forms',
+  'mcdf',
   'winners-log',
   'patterns',
   'presets',
@@ -288,6 +292,11 @@ export const useAdminStore = defineStore('admin', () => {
       forms.closeForm()
       loadFresh('forms', () => {
         void forms.loadForms()
+      })
+    }
+    if (tab === 'atelier-mcdf') {
+      loadFresh('mcdf', () => {
+        void useMcdfStore().loadLibrary()
       })
     }
     if (tab === 'bingo-winners-log') {
@@ -464,6 +473,13 @@ export const useAdminStore = defineStore('admin', () => {
           const forms = useFormsStore()
           void forms.loadForms()
           void forms.refreshSelected()
+        })
+        break
+      case 'mcdf':
+        // An MCDF arriving, another page's change, or the OneDrive connection or its
+        // daily check moving on: read the library again, keeping what is shown meanwhile.
+        apply('mcdf', tab === 'atelier-mcdf', () => {
+          void useMcdfStore().loadLibrary(true)
         })
         break
       case 'images': {

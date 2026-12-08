@@ -6515,7 +6515,7 @@
             "items": {
               "$ref": "#/components/schemas/McdfFile"
             },
-            "type": ["array", "null"]
+            "type": "array"
           },
           "id": {
             "description": "The folder's id.",
@@ -6527,7 +6527,7 @@
             "items": {
               "$ref": "#/components/schemas/McdfUploadLink"
             },
-            "type": ["array", "null"]
+            "type": "array"
           },
           "name": {
             "description": "Its name, here and in OneDrive.",
@@ -6575,7 +6575,7 @@
             "items": {
               "$ref": "#/components/schemas/McdfFolder"
             },
-            "type": ["array", "null"]
+            "type": "array"
           },
           "limitBytes": {
             "description": "The most the library may take (20 GiB).",

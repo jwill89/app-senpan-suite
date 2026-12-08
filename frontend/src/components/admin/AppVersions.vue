@@ -56,7 +56,7 @@ const pluginVersion = computed(() => livePlugin.value ?? changelog.plugin.latest
 <template>
   <div class="app-versions" :class="{ 'app-versions--warn': behind || failed }">
     <span class="app-versions-row">
-      <span class="app-versions-label">App</span>
+      <span>App</span>
       <button
         type="button"
         class="app-versions-val app-versions-link"
@@ -67,7 +67,7 @@ const pluginVersion = computed(() => livePlugin.value ?? changelog.plugin.latest
       </button>
     </span>
     <span class="app-versions-row">
-      <span class="app-versions-label">Plugin</span>
+      <span>Plugin</span>
       <button
         v-if="pluginVersion"
         type="button"
@@ -106,15 +106,12 @@ const pluginVersion = computed(() => livePlugin.value ?? changelog.plugin.latest
 
 .app-versions-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 10px;
 }
 
-.app-versions-label {
-  opacity: 0.85;
-}
-
 .app-versions-val {
+  margin-left: auto;
   font-family: Consolas, Monaco, monospace;
   color: var(--text);
 }
@@ -125,7 +122,7 @@ const pluginVersion = computed(() => livePlugin.value ?? changelog.plugin.latest
   background: none;
   border: none;
   padding: 0;
-  margin: 0;
+  min-height: 24px; /* a target at least 24px high (WCAG 2.5.8) */
   cursor: pointer;
   text-decoration: underline;
   text-decoration-style: dotted;

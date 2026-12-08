@@ -85,8 +85,8 @@ type McdfFolder struct {
 	ShareMissing bool             `json:"shareMissing" doc:"Whether the daily check found its view-only link removed, or the folder made again, in OneDrive: make-mcdf-folder-link makes a new one."`
 	Bytes        int64            `json:"bytes" doc:"What its MCDFs and screenshots take."`
 	CreatedAt    string           `json:"createdAt" doc:"When it was made, RFC 3339 in UTC."`
-	Files        []McdfFile       `json:"files" doc:"Its MCDFs, newest first."`
-	Links        []McdfUploadLink `json:"links" doc:"Its upload links, oldest first."`
+	Files        []McdfFile       `json:"files" nullable:"false" doc:"Its MCDFs, newest first."`
+	Links        []McdfUploadLink `json:"links" nullable:"false" doc:"Its upload links, oldest first."`
 }
 
 // McdfLibrary is everything the MCDF Library page shows.
@@ -94,7 +94,7 @@ type McdfLibrary struct {
 	OneDrive   OneDriveStatus `json:"oneDrive" doc:"The connection to the owner's OneDrive."`
 	UsedBytes  int64          `json:"usedBytes" doc:"What the library takes: every MCDF and screenshot, and every upload under way with 32 MiB for its screenshot."`
 	LimitBytes int64          `json:"limitBytes" doc:"The most the library may take (20 GiB)."`
-	Folders    []McdfFolder   `json:"folders" doc:"Every folder, by name."`
+	Folders    []McdfFolder   `json:"folders" nullable:"false" doc:"Every folder, by name."`
 }
 
 // McdfFolderInput names a folder.
@@ -1158,7 +1158,7 @@ func (h handlers) sendMcdfPiece(ctx context.Context, in *mcdfPieceInput) (*mcdfU
 		return h.uploadState(u.ID, u.Received, u.Bytes), nil
 	}
 	if in.Offset != u.Received {
-		return nil, huma.Error409Conflict("That piece starts past what OneDrive has. Ask again where to carry on.")
+		return nil, huma.Error409Conflict("That piece starts past what OneDrive has. Choose the same file again to carry on from where it stopped.")
 	}
 	// What is written after OneDrive answers must be kept, whether or not the browser
 	// waits for it.
@@ -1183,7 +1183,7 @@ func (h handlers) sendMcdfPiece(ctx context.Context, in *mcdfPieceInput) (*mcdfU
 		if _, e := h.write().SetMcdfUploadReceived(keep, db.SetMcdfUploadReceivedParams{Received: next, ID: u.ID}); e != nil {
 			h.Logger.Error("note an upload's progress", "upload", u.ID, "error", e)
 		}
-		return nil, huma.Error409Conflict("OneDrive expects another piece. Ask again where to carry on.")
+		return nil, huma.Error409Conflict("OneDrive expects another piece. Choose the same file again to carry on from where it stopped.")
 	case errors.Is(err, onedrive.ErrSession):
 		h.dropMcdfUpload(keep, u.ID, "", "")
 		return nil, huma.Error404NotFound("OneDrive no longer has this upload. Start it again.")

@@ -20,6 +20,7 @@ import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import FormField from '@/components/common/ui/FormField.vue'
 import EmptyState from '@/components/common/ui/EmptyState.vue'
+import UploadProgress from '@/components/common/ui/UploadProgress.vue'
 import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
 import ModalOverlay from '@/components/common/ModalOverlay.vue'
 import { useImagesStore } from '@/stores/images'
@@ -59,7 +60,6 @@ const uploadLabel = computed(() => {
   }
   return 'Processing...'
 })
-const uploadBarWidth = computed(() => `${images.uploadProgress < 0 ? 0 : images.uploadProgress}%`)
 
 /** Keep a valid category selected as the list loads/changes. */
 watch(
@@ -306,24 +306,13 @@ onMounted(() => images.loadCategories())
         </div>
 
         <!-- Live upload progress (large uploads can take a while over a slow link). -->
-        <div
+        <UploadProgress
           v-if="images.uploading"
-          class="upload-progress"
-          role="progressbar"
-          aria-label="Upload progress"
-          :aria-valuenow="images.uploadProgress < 0 ? undefined : images.uploadProgress"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <div class="upload-progress-track">
-            <div
-              class="upload-progress-bar"
-              :class="{ 'is-processing': images.uploadProgress >= 100 }"
-              :style="{ width: uploadBarWidth }"
-            ></div>
-          </div>
-          <span class="upload-progress-label">{{ uploadLabel }}</span>
-        </div>
+          class="mb-16"
+          :percent="images.uploadProgress"
+          :label="uploadLabel"
+          :processing="images.uploadProgress >= 100"
+        />
 
         <LoadingSpinner
           v-if="images.loadingImages && currentImages.length === 0"
@@ -423,65 +412,3 @@ onMounted(() => images.loadCategories())
     </ModalOverlay>
   </div>
 </template>
-
-<style scoped>
-/* Drag-and-drop zone. */
-
-/* Upload progress bar (shown while an upload is in flight - large uploads over a
-   slow link can take a while, so a real percentage beats an idle spinner). */
-.upload-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.upload-progress-track {
-  flex: 1;
-  height: 8px;
-  background: var(--panel-raised-bg);
-  border-radius: 0;
-  overflow: hidden;
-}
-
-.upload-progress-bar {
-  height: 100%;
-  background: var(--highlight);
-  border-radius: 0;
-  transition: width 0.2s ease;
-}
-
-/* Bytes are all sent; the bar is full while the server saves the files. */
-.upload-progress-bar.is-processing {
-  animation: upload-pulse 1s ease-in-out infinite;
-}
-
-.upload-progress-label {
-  min-width: 92px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-@keyframes upload-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.55;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .upload-progress-bar {
-    transition: none;
-  }
-
-  .upload-progress-bar.is-processing {
-    animation: none;
-  }
-}
-</style>

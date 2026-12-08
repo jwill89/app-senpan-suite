@@ -31,7 +31,9 @@
  *   /admin/atelier/fonts      -> Admin: Font Upload
  *   /admin/atelier/carrd      -> Admin: Carrd Upload
  *   /admin/atelier/forms      -> Admin: Forms (cards + closed table; a form's questions, responses, settings)
+ *   /admin/atelier/mcdf       -> Admin: MCDF Library (the OneDrive connection; a fold per folder with its MCDFs and links)
  *   /forms/:id                -> One form, for answering (opened from its secret link, /f/<token>)
+ *   /mcdf-upload/:id          -> An upload link's page: send an MCDF into its folder (opened from /u/<token>)
  *   /admin/system/settings    -> Admin: App Settings
  *   /admin/system/themes      -> Admin: Themes
  *
@@ -224,6 +226,12 @@ const adminChildren: RouteRecordRaw[] = [
     component: () => import('@/components/admin/FormsTab.vue'),
     meta: { tab: 'atelier-forms' },
   },
+  {
+    path: 'atelier/mcdf',
+    name: 'admin-atelier-mcdf',
+    component: () => import('@/components/admin/McdfLibraryTab.vue'),
+    meta: { tab: 'atelier-mcdf' },
+  },
 ]
 
 const routes: RouteRecordRaw[] = [
@@ -347,6 +355,14 @@ const routes: RouteRecordRaw[] = [
     path: '/forms/:id',
     name: 'form',
     component: () => import('@/views/FormView.vue'),
+    props: true,
+  },
+  // An upload link's page: its link (/u/<token>) grants this browser's session the link
+  // and sends it here, where an MCDF, its screenshot and a comment go into the folder.
+  {
+    path: '/mcdf-upload/:id',
+    name: 'mcdf-upload',
+    component: () => import('@/views/McdfUploadView.vue'),
     props: true,
   },
   // Public Garapon player view - reached only via a per-player drawing link

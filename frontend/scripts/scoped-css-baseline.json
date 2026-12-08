@@ -1,11 +1,11 @@
 {
-  "total": 2312,
+  "total": 2276,
   "cap": 120,
   "files": {
     "frontend/src/components/admin/AffiliateFormTab.vue": 20,
     "frontend/src/components/admin/AffiliatesTab.vue": 1,
     "frontend/src/components/admin/AnnouncementsTab.vue": 55,
-    "frontend/src/components/admin/AppVersions.vue": 46,
+    "frontend/src/components/admin/AppVersions.vue": 44,
     "frontend/src/components/admin/BookClubTab.vue": 49,
     "frontend/src/components/admin/CardsTab.vue": 26,
     "frontend/src/components/admin/CarrdUploadTab.vue": 89,
@@ -15,8 +15,8 @@
     "frontend/src/components/admin/GameTab.vue": 121,
     "frontend/src/components/admin/GaraponFormTab.vue": 46,
     "frontend/src/components/admin/GaraponTab.vue": 19,
-    "frontend/src/components/admin/ImagesTab.vue": 50,
     "frontend/src/components/admin/LogsTab.vue": 156,
+    "frontend/src/components/admin/McdfFolderFiles.vue": 16,
     "frontend/src/components/admin/PresetsTab.vue": 6,
     "frontend/src/components/admin/SettingsTab.vue": 45,
     "frontend/src/components/admin/StampRalliesTab.vue": 61,
