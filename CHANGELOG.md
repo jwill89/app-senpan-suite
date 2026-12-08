@@ -10,6 +10,25 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-08
+
+Needs a one-time step after the deploy, by an owner (docs/ops.md, Upgrading to 5.19.0).
+
+### Added
+
+- MCDF Library, a new page in the Atelier Yao section: staff make a folder for a character or a project, and the MCDFs people send through its upload links go into that folder in the owner's OneDrive, each with its screenshot. The page lists each folder's MCDFs with a thumbnail of the screenshot, the comment, when it arrived and through which link, and offers Download and Delete, with a search across folders, MCDFs, links and comments.
+- MCDF Library: an owner connects OneDrive on the page, and the page says whether the library can be reached and why not, how much room OneDrive has, and how much of the library's 20 GB is in use. A daily check keeps the folders and files in step with OneDrive, putting back a name changed there by hand and making a folder deleted there again.
+- MCDF Library: each folder has a view-only link to its folder in OneDrive, which staff copy or replace, and as many upload links as it needs, each with a label saying who it is for. An upload link can be copied again at any time, paused, or revoked, and revoking it keeps the MCDFs it brought.
+- MCDF Library: an upload link opens a page where its holder sends an MCDF of up to 2 GB, a screenshot and a comment, with the upload's progress shown. A dropped connection is tried again from where it stopped, and choosing the same file again within a day carries on from there.
+
+### Fixed
+
+- The App and Plugin version buttons at the foot of the admin sidebar were smaller than a pointer or finger can reliably hit; they are now at least 24 pixels high.
+
+### Security
+
+- An upload link is left out of the server's logs, Apache's included, since anyone holding it can send files into the library.
+
 ## [5.18.0] - 2026-12-08
 
 ### Added
@@ -840,7 +859,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...HEAD
+[5.19.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...v5.17.0
 [5.16.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.15.0...v5.16.0

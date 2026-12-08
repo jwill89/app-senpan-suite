@@ -12068,7 +12068,7 @@
   "info": {
     "description": "The Senpan App Suite's API, used by the SPA and the Senpan Admin Companion plugin. Errors are RFC 9457 problem details; fields are camelCase; times are RFC 3339 in UTC.",
     "title": "Senpan App Suite",
-    "version": "5.18.0"
+    "version": "5.19.0"
   },
   "openapi": "3.1.0",
   "paths": {

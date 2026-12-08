@@ -406,6 +406,35 @@ What only the live site can show, checked after every deploy in a fresh browser 
 
 It is a logging hint, never a security decision: like any header, a client that reaches the origin without going through Cloudflare can send it.
 
+## Upgrading to 5.19.0
+
+5.19.0 adds the MCDF Library. The deploy does the server's part itself: it installs the vhost with its 48 MiB limit on a request to `/api/v1/mcdf-uploads/` ([The vhost](#the-vhost)), migration 94 adds five tables and changes no row, and the app makes `mcdf-thumbs/` in the data folder with its first thumbnail. The Microsoft app's two variables have been in [the env file](#the-env-file) since 2026-12-07, so nothing is done by hand before the deploy. After it, on the host, as root:
+
+```bash
+grep -c '^APPSUITE_ONEDRIVE_CLIENT_ID=.' <env file>       # 1: a count, never the value
+grep -c '^APPSUITE_ONEDRIVE_CLIENT_SECRET=.' <env file>   # 1
+journalctl -u <service> -b --no-pager | grep -c "MCDF library's OneDrive enabled"   # 1
+```
+
+Then an owner, signed in to the app, checks the library against the real OneDrive, which the tests never reach:
+
+1. Atelier Yao -> MCDF Library, **Connect**, and sign in to Microsoft with the account the app was registered under ([The Microsoft app](#the-microsoft-app)). The page says it is connected, with the access granted, OneDrive's free space and the check's time.
+2. **New Folder**. Copy its folder link and open it in a private window: OneDrive shows the empty folder without signing in. If the folder has no link (Microsoft refused an anonymous link on the account), the page offers Make Folder Link, and the folder's files can still be shared from OneDrive by hand.
+3. **New Link** in the folder's Links dialog. Open the link in another browser, choose a real MCDF, a screenshot and a comment, and press Upload. While it sends, read the service's memory from the owner's PC (below).
+4. Back on the page, the MCDF shows with its thumbnail and comment. Download gives a file of the same size as the one sent, and the thumbnail opens the screenshot. In OneDrive, `Apps/Senpan/<folder>/` holds the MCDF and its screenshot. `tail -n 50 /var/log/apache2/access.log` shows the `/mcdf-upload/<id>` page and the pieces' `PUT`s, and no `/u/` line.
+5. Delete the MCDF, then the folder, and check both are gone from OneDrive.
+
+The memory, from the repository on the owner's PC, during the upload and once it is done:
+
+```powershell
+Import-Module ./shared/deploy/pwsh/SharedDeploy.psd1
+$settings = Resolve-DeploySetting -ConfigPath ./scripts/deploy.config.ps1 -Value @{} -Required VpsHost, VpsUser, KeyPath, ServiceName
+$null = $settings | Open-DeployConnection
+try { Get-ServiceMemory -ServiceName $settings.ServiceName | Format-Table Service, Current, Peak, Max } finally { Close-DeployConnection }
+```
+
+The peak should stay well under the measured worst case of about 245 MiB ([Host setup](#host-setup), Memory). Record what it read there; if it passes that worst case, raise `MemoryMax=` in the unit's template and correct the AGENTS.md departure that gives the cap's reason.
+
 ## Upgrading to 5.18.0
 
 5.18.0 adds Forms, whose links are kept sealed under `APPSUITE_SEAL_KEY` and left out of Apache's access log. The deploy does both itself, so nothing is done by hand before it: it adds the key to [the env file](#the-env-file) when the file has none, and installs the vhost with the secret links' log exclusion (`env=!secretlink`). Migration 93 adds three tables and changes no row. After the deploy, on the host, as root:
