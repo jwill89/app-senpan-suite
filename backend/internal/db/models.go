@@ -183,6 +183,39 @@ type FestivalStallOccupant struct {
 	HideAffiliate int64
 }
 
+type Form struct {
+	ID             int64
+	Title          string
+	Description    string
+	Confirmation   string
+	Status         string
+	AvailableFrom  *string
+	AvailableTo    *string
+	MaxResponses   int64
+	RevisionID     sql.NullInt64
+	LinkGeneration int64
+	LinkHash       sql.NullString
+	LinkSealed     string
+	CreatedAt      string
+	UpdatedAt      string
+}
+
+type FormResponse struct {
+	ID          int64
+	FormID      int64
+	RevisionID  int64
+	Answers     string
+	SubmittedAt string
+}
+
+type FormRevision struct {
+	ID         int64
+	FormID     int64
+	Number     int64
+	Definition string
+	CreatedAt  string
+}
+
 type Game struct {
 	ID           int64
 	Status       string

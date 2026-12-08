@@ -2,12 +2,16 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"app-suite/internal/auth"
+	"app-suite/internal/db"
 	"app-suite/internal/links"
 )
 
@@ -84,4 +88,18 @@ func (s *Server) openLink(r *http.Request, find linkFinder) string {
 // browser reads "//host" and "/\host" as another site.
 func onThisSite(page string) bool {
 	return strings.HasPrefix(page, "/") && !strings.HasPrefix(page, "//") && !strings.HasPrefix(page, "/\\")
+}
+
+// findFormLink finds the form whose link's token hashes to hash, which opens its page,
+// /forms/<id>, for answering. The grant names the link's generation, so a new link, or
+// none, ends what this one granted.
+func (s *Server) findFormLink(ctx context.Context, hash string) (links.Grant, string, bool, error) {
+	f, err := db.New(s.store.ReadDB()).FindFormLink(ctx, sql.NullString{String: hash, Valid: true})
+	if errors.Is(err, sql.ErrNoRows) {
+		return links.Grant{}, "", false, nil
+	}
+	if err != nil {
+		return links.Grant{}, "", false, err
+	}
+	return links.Grant{Kind: links.Form, ID: f.ID, Generation: f.LinkGeneration}, "/forms/" + strconv.FormatInt(f.ID, 10), true, nil
 }

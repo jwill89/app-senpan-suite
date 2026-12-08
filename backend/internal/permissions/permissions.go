@@ -25,6 +25,7 @@ const (
 	FestivalGilLottery    = "festival-gil-lottery"
 	AtelierFonts          = "atelier-fonts"
 	AtelierCarrd          = "atelier-carrd"
+	AtelierForms          = "atelier-forms"
 	SystemSettings        = "system-settings"
 	SystemThemes          = "system-themes"
 	SystemImages          = "system-images"
@@ -50,7 +51,7 @@ func Valid() map[string]bool {
 		BingoGame, BingoCards, BingoWinnersLog, BingoPatterns, BingoPresets,
 		TeahouseAnnouncements, TeahouseAffiliates, TeahouseTeaRooms, TeahouseRaffles,
 		FestivalMap, FestivalGarapon, FestivalStampRally, FestivalEma, FestivalGpose, FestivalGilLottery,
-		AtelierFonts, AtelierCarrd,
+		AtelierFonts, AtelierCarrd, AtelierForms,
 		SystemSettings, SystemThemes, SystemImages,
 	}
 	set := make(map[string]bool, len(keys)+len(bookclubs.Clubs))

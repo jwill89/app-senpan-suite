@@ -12,8 +12,9 @@ import (
 	"app-suite/internal/links"
 )
 
-// linkEnv is a test server opening form links at /f/ from a set of tokens, and a
-// client that stops at each redirect, as a test of where a link sends a browser needs.
+// linkEnv is a test server opening links at /test-link/ from a set of tokens (the
+// server opens forms' links at /f/ itself), and a client that stops at each redirect,
+// as a test of where a link sends a browser needs.
 type linkEnv struct {
 	*testEnv
 	noFollow *http.Client
@@ -30,7 +31,7 @@ func newLinkEnv(t *testing.T, tokens map[string]links.Grant, failing bool) *link
 	for token, grant := range tokens {
 		byHash[auth.HashToken(token)] = grant
 	}
-	env.srv.OpenLinksAtForTest("/f/", func(_ context.Context, hash string) (links.Grant, string, bool, error) {
+	env.srv.OpenLinksAtForTest("/test-link/", func(_ context.Context, hash string) (links.Grant, string, bool, error) {
 		env.hashes = append(env.hashes, hash)
 		if failing {
 			return links.Grant{}, "", false, errors.New("the database is gone")
@@ -87,7 +88,7 @@ func TestALinkFoundGrantsItsPageAndSendsTheBrowserThere(t *testing.T) {
 		t.Fatal("a fresh browser holds the grant")
 	}
 
-	if got := env.open(t, "/f/"+token); got != "/forms/7" {
+	if got := env.open(t, "/test-link/"+token); got != "/forms/7" {
 		t.Fatalf("the link sent the browser to %q", got)
 	}
 	if len(env.hashes) != 1 || env.hashes[0] != auth.HashToken(token) {
@@ -104,9 +105,9 @@ func TestALinkFoundGrantsItsPageAndSendsTheBrowserThere(t *testing.T) {
 func TestALinkThatOpensNothingSaysSo(t *testing.T) {
 	env := newLinkEnv(t, nil, false)
 	for _, path := range []string{
-		"/f/" + newToken(t),             // no link has it
-		"/f/short",                      // not a token at all
-		"/f/" + strings.Repeat("!", 43), // a token's length, not its alphabet
+		"/test-link/" + newToken(t),             // no link has it
+		"/test-link/short",                      // not a token at all
+		"/test-link/" + strings.Repeat("!", 43), // a token's length, not its alphabet
 	} {
 		if got := env.open(t, path); got != "/link?error=invalid" {
 			t.Errorf("%s sent the browser to %q", path, got)
@@ -119,7 +120,7 @@ func TestALinkThatOpensNothingSaysSo(t *testing.T) {
 
 func TestALinkWhoseLookupFailsSaysSo(t *testing.T) {
 	env := newLinkEnv(t, nil, true)
-	if got := env.open(t, "/f/"+newToken(t)); got != "/link?error=failed" {
+	if got := env.open(t, "/test-link/"+newToken(t)); got != "/link?error=failed" {
 		t.Fatalf("a failed lookup sent the browser to %q", got)
 	}
 	if env.holds(t, links.Form, "7", "2") {
@@ -132,7 +133,7 @@ func TestALinkNeverSendsTheBrowserToAnotherSite(t *testing.T) {
 	env := newLinkEnv(t, map[string]links.Grant{token: {Kind: links.Form, ID: 7, Generation: 2}}, false)
 	for _, page := range []string{"https://elsewhere.example/", "//elsewhere.example/", `/\elsewhere.example/`, "forms/7"} {
 		env.page = page
-		if got := env.open(t, "/f/"+token); got != "/link?error=failed" {
+		if got := env.open(t, "/test-link/"+token); got != "/link?error=failed" {
 			t.Errorf("a link whose page is %q sent the browser to %q", page, got)
 		}
 	}
@@ -147,17 +148,17 @@ func TestAnAddressGuessingTokensIsStopped(t *testing.T) {
 	good := newToken(t)
 	env := newLinkEnv(t, map[string]links.Grant{good: {Kind: links.Form, ID: 7}}, false)
 	for range 5 {
-		if got := env.open(t, "/f/"+good); got != "/forms/7" {
+		if got := env.open(t, "/test-link/"+good); got != "/forms/7" {
 			t.Fatalf("the link sent the browser to %q", got)
 		}
 	}
 	for i := range 30 {
-		if got := env.open(t, "/f/"+newToken(t)); got != "/link?error=invalid" {
+		if got := env.open(t, "/test-link/"+newToken(t)); got != "/link?error=invalid" {
 			t.Fatalf("miss %d sent the browser to %q", i+1, got)
 		}
 	}
 	looked := len(env.hashes)
-	if got := env.open(t, "/f/"+good); got != "/link?error=busy" {
+	if got := env.open(t, "/test-link/"+good); got != "/link?error=busy" {
 		t.Fatalf("past the limit the link sent the browser to %q", got)
 	}
 	if len(env.hashes) != looked {

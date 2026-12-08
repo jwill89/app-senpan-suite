@@ -1409,6 +1409,27 @@
         "required": ["turnstileSiteKey", "discordSignIn"],
         "type": "object"
       },
+      "Condition": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "description": "all: every rule must hold; any: one is enough.",
+            "enum": ["all", "any"],
+            "type": "string"
+          },
+          "rules": {
+            "description": "The rules, each about a question above it.",
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": ["match", "rules"],
+        "type": "object"
+      },
       "CreateDiscordInviteInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1419,6 +1440,28 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "Definition": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "description": "The form's sections, in order. Every one shows on the one page, headed by its title.",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "v": {
+            "description": "The definition's format: 1.",
+            "format": "int64",
+            "maximum": 1,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": ["v", "sections"],
         "type": "object"
       },
       "DeletedCount": {
@@ -3225,6 +3268,395 @@
           }
         },
         "required": ["name", "type", "converted", "size", "modified", "token"],
+        "type": "object"
+      },
+      "Form": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When it starts taking responses, RFC 3339 in UTC; null for no limit.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When it stops taking responses, RFC 3339 in UTC; null for no end.",
+            "type": ["string", "null"]
+          },
+          "confirmation": {
+            "description": "Shown to whoever sends a response, once it is sent (Markdown).",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "description": {
+            "description": "Shown above its first section (Markdown).",
+            "type": "string"
+          },
+          "hasLink": {
+            "description": "Whether it has a link to open it from.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The form's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxResponses": {
+            "description": "The most responses it takes; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "refusal": {
+            "description": "Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.",
+            "enum": ["", "draft", "closed", "upcoming", "ended", "full"],
+            "type": "string"
+          },
+          "responses": {
+            "description": "How many responses it holds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "The number of its current revision of questions, which save-form-definition names.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.",
+            "enum": ["draft", "open", "closed"],
+            "type": "string"
+          },
+          "title": {
+            "description": "The form's title.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it was last changed, RFC 3339 in UTC.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "confirmation",
+          "status",
+          "availableFrom",
+          "availableTo",
+          "maxResponses",
+          "responses",
+          "revision",
+          "hasLink",
+          "refusal",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "FormChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Where the form stands: draft takes no responses, open takes them inside its window until it is full, closed takes none.",
+            "enum": ["draft", "open", "closed"],
+            "type": "string"
+          }
+        },
+        "required": ["status"],
+        "type": "object"
+      },
+      "FormCreateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "The form's title.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["title"],
+        "type": "object"
+      },
+      "FormDefinitionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/Definition",
+            "description": "The form's questions."
+          },
+          "revision": {
+            "description": "The number of the revision these questions were edited from. One no longer current is a 409: another page has saved them since.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": ["revision", "definition"],
+        "type": "object"
+      },
+      "FormDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When it starts taking responses, RFC 3339 in UTC; null for no limit.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When it stops taking responses, RFC 3339 in UTC; null for no end.",
+            "type": ["string", "null"]
+          },
+          "confirmation": {
+            "description": "Shown to whoever sends a response, once it is sent (Markdown).",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When it was made, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition",
+            "description": "Its questions, as its current revision has them."
+          },
+          "description": {
+            "description": "Shown above its first section (Markdown).",
+            "type": "string"
+          },
+          "hasLink": {
+            "description": "Whether it has a link to open it from.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The form's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "link": {
+            "description": "Its link, to copy again. Null when it has none, or when the link was made under another seal key (one pulled from production into development, say): make a new one.",
+            "type": ["string", "null"]
+          },
+          "maxResponses": {
+            "description": "The most responses it takes; 0 for no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "refusal": {
+            "description": "Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.",
+            "enum": ["", "draft", "closed", "upcoming", "ended", "full"],
+            "type": "string"
+          },
+          "responses": {
+            "description": "How many responses it holds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "The number of its current revision of questions, which save-form-definition names.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.",
+            "enum": ["draft", "open", "closed"],
+            "type": "string"
+          },
+          "title": {
+            "description": "The form's title.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it was last changed, RFC 3339 in UTC.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "link",
+          "id",
+          "title",
+          "description",
+          "confirmation",
+          "status",
+          "availableFrom",
+          "availableTo",
+          "maxResponses",
+          "responses",
+          "revision",
+          "hasLink",
+          "refusal",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "FormInput": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When it starts taking responses, RFC 3339; null or left out for no limit.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When it stops taking responses, RFC 3339; null or left out for no end.",
+            "type": ["string", "null"]
+          },
+          "confirmation": {
+            "description": "Shown to whoever sends a response, once it is sent (Markdown).",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "description": {
+            "description": "Shown above its first section (Markdown).",
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "maxResponses": {
+            "description": "The most responses it takes; 0 for no limit.",
+            "format": "int64",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "The form's title.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["title", "description", "confirmation", "maxResponses"],
+        "type": "object"
+      },
+      "FormLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "The address that opens the form for answering.",
+            "type": "string"
+          }
+        },
+        "required": ["link"],
+        "type": "object"
+      },
+      "FormList": {
+        "additionalProperties": false,
+        "properties": {
+          "forms": {
+            "description": "Every form, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/Form"
+            },
+            "type": ["array", "null"]
+          }
+        },
+        "required": ["forms"],
+        "type": "object"
+      },
+      "FormResponseColumn": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "The question's key.",
+            "type": "string"
+          },
+          "label": {
+            "description": "The question, as the current revision asks it, or as the last revision that had it.",
+            "type": "string"
+          },
+          "removed": {
+            "description": "Whether the current revision no longer has it.",
+            "type": "boolean"
+          },
+          "section": {
+            "description": "The title of the section it is in; Section N for an untitled one.",
+            "type": "string"
+          }
+        },
+        "required": ["key", "label", "section", "removed"],
+        "type": "object"
+      },
+      "FormResponseInput": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "description": "The answers, by question key: text as a string, a number, an option's key, a list of option keys for a multiple choice, true or false, a date as YYYY-MM-DD, a character as {name, world}. Answers to questions not shown are dropped.",
+            "type": "object"
+          },
+          "revision": {
+            "description": "The number of the revision of questions answered, from get-public-form. One no longer current is a 409, and the page reads the questions again.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "turnstileToken": {
+            "description": "The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": ["revision", "answers"],
+        "type": "object"
+      },
+      "FormResponseRow": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its answers as they read, by question key: a choice as its option's label, a multiple choice as A; B, yes or no as Yes or No, a character as Name @ World. A question it didn't answer has none.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The response's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "The number of the revision of questions it answered.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "submittedAt": {
+            "description": "When it was sent, RFC 3339 in UTC.",
+            "type": "string"
+          }
+        },
+        "required": ["id", "submittedAt", "revision", "cells"],
+        "type": "object"
+      },
+      "FormResponses": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "description": "A column per question of the current revision, in its order, then one per removed question that a response answered.",
+            "items": {
+              "$ref": "#/components/schemas/FormResponseColumn"
+            },
+            "type": ["array", "null"]
+          },
+          "responses": {
+            "description": "Every response, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/FormResponseRow"
+            },
+            "type": ["array", "null"]
+          }
+        },
+        "required": ["columns", "responses"],
+        "type": "object"
+      },
+      "FormSent": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "description": "The form's confirmation (Markdown); empty for none.",
+            "type": "string"
+          }
+        },
+        "required": ["confirmation"],
         "type": "object"
       },
       "FrequentWinner": {
@@ -6073,6 +6505,24 @@
         "required": ["token", "prefix", "createdAt"],
         "type": "object"
       },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "The option's key: answers and conditions name it, so renaming the option keeps them.",
+            "pattern": "^[a-z0-9]{8}$",
+            "patternDescription": "8 lowercase letters and digits",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it says.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": ["key", "label"],
+        "type": "object"
+      },
       "Passkey": {
         "additionalProperties": false,
         "properties": {
@@ -6777,6 +7227,61 @@
           "selectionColor",
           "placement",
           "occupants"
+        ],
+        "type": "object"
+      },
+      "PublicForm": {
+        "additionalProperties": false,
+        "properties": {
+          "availableFrom": {
+            "description": "When it starts taking responses, RFC 3339 in UTC; null for no limit.",
+            "type": ["string", "null"]
+          },
+          "availableTo": {
+            "description": "When it stops taking responses, RFC 3339 in UTC; null for no end.",
+            "type": ["string", "null"]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition",
+            "description": "Its questions; left out when it takes no responses."
+          },
+          "description": {
+            "description": "Shown above its first section (Markdown).",
+            "type": "string"
+          },
+          "id": {
+            "description": "The form's id.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "refusal": {
+            "description": "Why it takes no responses now: not opened yet, closed, before or after its window, or full. Empty when it takes them.",
+            "enum": ["", "draft", "closed", "upcoming", "ended", "full"],
+            "type": "string"
+          },
+          "refusalMessage": {
+            "description": "That reason as the page says it; empty when it takes responses.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The number of the revision of questions it asks, which a response names; 0 when it takes no responses.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The form's title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "availableFrom",
+          "availableTo",
+          "refusal",
+          "refusalMessage",
+          "revision"
         ],
         "type": "object"
       },
@@ -7967,6 +8472,146 @@
         "required": ["published"],
         "type": "object"
       },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "description": "Help shown under it (Markdown); empty for none.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "key": {
+            "description": "The question's key: made by the builder, never changed by an edit, unique in the form. Answers and conditions name it.",
+            "pattern": "^[a-z0-9]{8}$",
+            "patternDescription": "8 lowercase letters and digits",
+            "type": "string"
+          },
+          "label": {
+            "description": "The question (to 500 characters), or a statement's text (Markdown, to 5,000).",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "options": {
+            "description": "The choices of a single choice, dropdown or multiple choice question, in order; dropped from any other type.",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "maxItems": 50,
+            "type": ["array", "null"]
+          },
+          "required": {
+            "description": "Whether it must be answered when it shows. Never for a statement.",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/QuestionSettings",
+            "description": "Settings its type takes; those another type takes are dropped on save."
+          },
+          "showIf": {
+            "$ref": "#/components/schemas/Condition",
+            "description": "Show the question only when this holds; left out to always show it."
+          },
+          "type": {
+            "description": "What it asks for. Once it has answers, its type can't change.",
+            "enum": [
+              "short_text",
+              "long_text",
+              "number",
+              "single_choice",
+              "dropdown",
+              "multi_choice",
+              "yes_no",
+              "scale",
+              "date",
+              "character",
+              "statement"
+            ],
+            "type": "string"
+          }
+        },
+        "required": ["key", "type", "label", "help", "required"],
+        "type": "object"
+      },
+      "QuestionSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "earliest": {
+            "description": "Date: the earliest date taken, YYYY-MM-DD.",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "from": {
+            "description": "Scale: where it starts, 0 or 1.",
+            "format": "int64",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "highLabel": {
+            "description": "Scale: the words at its high end.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "latest": {
+            "description": "Date: the latest date taken, YYYY-MM-DD.",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "lowLabel": {
+            "description": "Scale: the words at its low end.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "max": {
+            "description": "Number: the most an answer may be; null for none.",
+            "format": "double",
+            "type": ["number", "null"]
+          },
+          "maxLength": {
+            "description": "Short and long text: the most characters an answer may hold (to 500 for short text, 5,000 for long); 0 for that limit.",
+            "format": "int64",
+            "maximum": 5000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxPicks": {
+            "description": "Multiple choice: the most picks an answer may hold; 0 for no limit.",
+            "format": "int64",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min": {
+            "description": "Number: the least an answer may be; null for none.",
+            "format": "double",
+            "type": ["number", "null"]
+          },
+          "minPicks": {
+            "description": "Multiple choice: the fewest picks an answer may hold; 0 for none.",
+            "format": "int64",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "placeholder": {
+            "description": "Short text: the hint shown in the empty box.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "description": "Scale: where it ends, 2 to 10.",
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "whole": {
+            "description": "Number: whether only whole numbers are taken.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "Raffle": {
         "additionalProperties": false,
         "properties": {
@@ -8862,6 +9507,73 @@
           }
         },
         "required": ["payload", "id", "type", "gameId", "at"],
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "description": "answered and not_answered take no value. equals and not_equals: single choice, dropdown, yes/no, number, scale, date and short text (ignoring case). includes and excludes: multiple choice. more_than, less_than, at_least and at_most: number, scale and date. A rule other than not_answered holds only when the question is answered.",
+            "enum": [
+              "answered",
+              "not_answered",
+              "equals",
+              "not_equals",
+              "includes",
+              "excludes",
+              "more_than",
+              "less_than",
+              "at_least",
+              "at_most"
+            ],
+            "type": "string"
+          },
+          "question": {
+            "description": "The key of a question above the section or question this decides: in an earlier section, or above it in its own.",
+            "pattern": "^[a-z0-9]{8}$",
+            "patternDescription": "8 lowercase letters and digits",
+            "type": "string"
+          },
+          "value": {
+            "description": "What the answer is tested against: an option's key, true or false, a number, a date (YYYY-MM-DD) or text, as the question's type takes."
+          }
+        },
+        "required": ["question", "op"],
+        "type": "object"
+      },
+      "Section": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Text under its heading (Markdown); empty for none.",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "key": {
+            "description": "The section's key: made by the builder, never changed by an edit, unique in the form.",
+            "pattern": "^[a-z0-9]{8}$",
+            "patternDescription": "8 lowercase letters and digits",
+            "type": "string"
+          },
+          "questions": {
+            "description": "Its questions, in order.",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "showIf": {
+            "$ref": "#/components/schemas/Condition",
+            "description": "Show the section only when this holds; left out to always show it."
+          },
+          "title": {
+            "description": "Its heading; empty for none.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": ["key", "title", "description", "questions"],
         "type": "object"
       },
       "Settings": {
@@ -21221,6 +21933,1457 @@
         ],
         "summary": "Edit a font's family, served format or allowed sites",
         "tags": ["Fonts"]
+      }
+    },
+    "/forms": {
+      "get": {
+        "description": "Newest first, each with its responses counted.",
+        "operationId": "list-forms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Every form",
+        "tags": ["Forms"]
+      },
+      "post": {
+        "description": "A draft with one empty section, no link and no window.",
+        "operationId": "create-form",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormCreateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make a form",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}": {
+      "delete": {
+        "description": "Its revisions and responses go with it, and its link opens nothing.",
+        "operationId": "delete-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a form",
+        "tags": ["Forms"]
+      },
+      "get": {
+        "description": "With its current questions and its link, to copy again.",
+        "operationId": "get-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "One form",
+        "tags": ["Forms"]
+      },
+      "patch": {
+        "description": "Its responses are kept whatever its status.",
+        "operationId": "change-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Open, close or draft a form",
+        "tags": ["Forms"]
+      },
+      "put": {
+        "description": "Its title, description, confirmation, window and most responses. Its status, questions and link are kept: change-form, save-form-definition and make-form-link change those. A most responses below the responses it holds leaves it full.",
+        "operationId": "update-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace a form's settings",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/definition": {
+      "put": {
+        "description": "A change makes a new revision, which responses sent from then on answer; a save that changes nothing makes none. Each response keeps the revision it answered, so editing a form with responses is safe, but a question with answers can't change its type (add a new question instead). A revision no longer current is a 409: another page saved since. A problem is a 422 whose location is the path to it (body.definition.sections[1].questions[2].showIf.rules[0].question).",
+        "operationId": "save-form-definition",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormDefinitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Save a form's questions",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/duplicate": {
+      "post": {
+        "description": "A draft titled (Copy), with the same questions, settings and most responses, and no link, window or responses.",
+        "operationId": "duplicate-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Copy a form",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/link": {
+      "delete": {
+        "description": "It opens nothing from now on, and whoever opened it can no longer read the form or send a response.",
+        "operationId": "delete-form-link",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take a form's link away",
+        "tags": ["Forms"]
+      },
+      "post": {
+        "description": "The old link opens nothing from now on, and whoever opened it can no longer read the form or send a response. The link is kept sealed, so get-form gives it again. A server without a seal key (APPSUITE_SEAL_KEY) makes none (500).",
+        "operationId": "make-form-link",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormLink"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Make a form a new link",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/public": {
+      "get": {
+        "description": "For a browser whose session opened the form's current link; any other is a 404, as for a form that isn't there. Its questions come only while it takes responses; otherwise it says why not.",
+        "operationId": "get-public-form",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicForm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "A form, for answering",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/responses": {
+      "get": {
+        "description": "As a table: a column per question, and a row per response with each answer read against the revision it was answered on. The exports read the same.",
+        "operationId": "list-form-responses",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormResponses"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A form's responses",
+        "tags": ["Forms"]
+      },
+      "post": {
+        "description": "For a browser whose session opened the form's current link; any other is a 404. Answers to questions not shown are dropped; a question shown and required, or an answer that doesn't fit its question, is a 422 at body.answers.\u003ckey\u003e. A form that takes no responses now, or whose questions have changed since the revision named, is a 409. Twenty tries from one address in ten minutes, sent or not (429, with Retry-After).",
+        "operationId": "send-form-response",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormResponseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSent"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Send a response to a form",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/responses/all": {
+      "delete": {
+        "operationId": "delete-all-form-responses",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedCount"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete every response to a form",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/responses/export": {
+      "get": {
+        "description": "Every response, as a CSV file or an Excel workbook, read as list-form-responses reads them, Submitted first. A cell a spreadsheet would read as a formula is written as text.",
+        "operationId": "export-form-responses",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "csv for a CSV file, xlsx for an Excel workbook.",
+            "explode": false,
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "csv",
+              "description": "csv for a CSV file, xlsx for an Excel workbook.",
+              "enum": ["csv", "xlsx"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Download a form's responses",
+        "tags": ["Forms"]
+      }
+    },
+    "/forms/{id}/responses/{responseId}": {
+      "delete": {
+        "operationId": "delete-form-response",
+        "parameters": [
+          {
+            "description": "The form's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The form's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The response's id.",
+            "in": "path",
+            "name": "responseId",
+            "required": true,
+            "schema": {
+              "description": "The response's id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a response",
+        "tags": ["Forms"]
       }
     },
     "/game": {

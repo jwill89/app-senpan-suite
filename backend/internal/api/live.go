@@ -233,6 +233,7 @@ var resources = map[string][]string{
 	"ema-boards":    {permissions.FestivalEma},
 	"festival-maps": {permissions.FestivalMap, permissions.FestivalEma},
 	"fonts":         {permissions.AtelierFonts},
+	"forms":         {permissions.AtelierForms},
 	"garapons":      {permissions.FestivalGarapon},
 	"gil-lotteries": {permissions.FestivalGilLottery},
 	"gpose-booths":  {permissions.FestivalGpose},

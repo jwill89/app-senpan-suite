@@ -1474,6 +1474,224 @@ export interface paths {
     patch: operations['update-font']
     trace?: never
   }
+  '/forms': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Every form
+     * @description Newest first, each with its responses counted.
+     */
+    get: operations['list-forms']
+    put?: never
+    /**
+     * Make a form
+     * @description A draft with one empty section, no link and no window.
+     */
+    post: operations['create-form']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * One form
+     * @description With its current questions and its link, to copy again.
+     */
+    get: operations['get-form']
+    /**
+     * Replace a form's settings
+     * @description Its title, description, confirmation, window and most responses. Its status, questions and link are kept: change-form, save-form-definition and make-form-link change those. A most responses below the responses it holds leaves it full.
+     */
+    put: operations['update-form']
+    post?: never
+    /**
+     * Delete a form
+     * @description Its revisions and responses go with it, and its link opens nothing.
+     */
+    delete: operations['delete-form']
+    options?: never
+    head?: never
+    /**
+     * Open, close or draft a form
+     * @description Its responses are kept whatever its status.
+     */
+    patch: operations['change-form']
+    trace?: never
+  }
+  '/forms/{id}/definition': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Save a form's questions
+     * @description A change makes a new revision, which responses sent from then on answer; a save that changes nothing makes none. Each response keeps the revision it answered, so editing a form with responses is safe, but a question with answers can't change its type (add a new question instead). A revision no longer current is a 409: another page saved since. A problem is a 422 whose location is the path to it (body.definition.sections[1].questions[2].showIf.rules[0].question).
+     */
+    put: operations['save-form-definition']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/duplicate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Copy a form
+     * @description A draft titled (Copy), with the same questions, settings and most responses, and no link, window or responses.
+     */
+    post: operations['duplicate-form']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/link': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Make a form a new link
+     * @description The old link opens nothing from now on, and whoever opened it can no longer read the form or send a response. The link is kept sealed, so get-form gives it again. A server without a seal key (APPSUITE_SEAL_KEY) makes none (500).
+     */
+    post: operations['make-form-link']
+    /**
+     * Take a form's link away
+     * @description It opens nothing from now on, and whoever opened it can no longer read the form or send a response.
+     */
+    delete: operations['delete-form-link']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/public': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A form, for answering
+     * @description For a browser whose session opened the form's current link; any other is a 404, as for a form that isn't there. Its questions come only while it takes responses; otherwise it says why not.
+     */
+    get: operations['get-public-form']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/responses': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A form's responses
+     * @description As a table: a column per question, and a row per response with each answer read against the revision it was answered on. The exports read the same.
+     */
+    get: operations['list-form-responses']
+    put?: never
+    /**
+     * Send a response to a form
+     * @description For a browser whose session opened the form's current link; any other is a 404. Answers to questions not shown are dropped; a question shown and required, or an answer that doesn't fit its question, is a 422 at body.answers.<key>. A form that takes no responses now, or whose questions have changed since the revision named, is a 409. Twenty tries from one address in ten minutes, sent or not (429, with Retry-After).
+     */
+    post: operations['send-form-response']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/responses/all': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete every response to a form */
+    delete: operations['delete-all-form-responses']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/responses/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download a form's responses
+     * @description Every response, as a CSV file or an Excel workbook, read as list-form-responses reads them, Submitted first. A cell a spreadsheet would read as a formula is written as text.
+     */
+    get: operations['export-form-responses']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/forms/{id}/responses/{responseId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete a response */
+    delete: operations['delete-form-response']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/game': {
     parameters: {
       query?: never
@@ -4551,12 +4769,30 @@ export interface components {
       /** @description The Cloudflare Turnstile site key the sign-in, sign-up and public entry forms show; empty when the bot check is off. */
       turnstileSiteKey: string
     }
+    Condition: {
+      /**
+       * @description all: every rule must hold; any: one is enough.
+       * @enum {string}
+       */
+      match: 'all' | 'any'
+      /** @description The rules, each about a question above it. */
+      rules: components['schemas']['Rule'][]
+    }
     CreateDiscordInviteInputBody: {
       /**
        * Format: int64
        * @description The account the link links a Discord account to; it replaces a link made for it before, and works for a day. Left out, the link signs someone up instead: it makes an active account with no permissions, named after their Discord account, and works for a week.
        */
       userId?: number
+    }
+    Definition: {
+      /** @description The form's sections, in order. Every one shows on the one page, headed by its title. */
+      sections: components['schemas']['Section'][]
+      /**
+       * Format: int64
+       * @description The definition's format: 1.
+       */
+      v: number
     }
     DeletedCount: {
       /**
@@ -5428,6 +5664,202 @@ export interface components {
        * @enum {string}
        */
       type: 'TTF' | 'OTF' | 'WOFF' | 'WOFF2' | 'EOT'
+    }
+    Form: {
+      /** @description When it starts taking responses, RFC 3339 in UTC; null for no limit. */
+      availableFrom: string | null
+      /** @description When it stops taking responses, RFC 3339 in UTC; null for no end. */
+      availableTo: string | null
+      /** @description Shown to whoever sends a response, once it is sent (Markdown). */
+      confirmation: string
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /** @description Shown above its first section (Markdown). */
+      description: string
+      /** @description Whether it has a link to open it from. */
+      hasLink: boolean
+      /**
+       * Format: int64
+       * @description The form's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The most responses it takes; 0 for no limit.
+       */
+      maxResponses: number
+      /**
+       * @description Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.
+       * @enum {string}
+       */
+      refusal: '' | 'draft' | 'closed' | 'upcoming' | 'ended' | 'full'
+      /**
+       * Format: int64
+       * @description How many responses it holds.
+       */
+      responses: number
+      /**
+       * Format: int64
+       * @description The number of its current revision of questions, which save-form-definition names.
+       */
+      revision: number
+      /**
+       * @description draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.
+       * @enum {string}
+       */
+      status: 'draft' | 'open' | 'closed'
+      /** @description The form's title. */
+      title: string
+      /** @description When it was last changed, RFC 3339 in UTC. */
+      updatedAt: string
+    }
+    FormChanges: {
+      /**
+       * @description Where the form stands: draft takes no responses, open takes them inside its window until it is full, closed takes none.
+       * @enum {string}
+       */
+      status: 'draft' | 'open' | 'closed'
+    }
+    FormCreateInput: {
+      /** @description The form's title. */
+      title: string
+    }
+    FormDefinitionInput: {
+      /** @description The form's questions. */
+      definition: components['schemas']['Definition']
+      /**
+       * Format: int64
+       * @description The number of the revision these questions were edited from. One no longer current is a 409: another page has saved them since.
+       */
+      revision: number
+    }
+    FormDetail: {
+      /** @description When it starts taking responses, RFC 3339 in UTC; null for no limit. */
+      availableFrom: string | null
+      /** @description When it stops taking responses, RFC 3339 in UTC; null for no end. */
+      availableTo: string | null
+      /** @description Shown to whoever sends a response, once it is sent (Markdown). */
+      confirmation: string
+      /** @description When it was made, RFC 3339 in UTC. */
+      createdAt: string
+      /** @description Its questions, as its current revision has them. */
+      definition: components['schemas']['Definition']
+      /** @description Shown above its first section (Markdown). */
+      description: string
+      /** @description Whether it has a link to open it from. */
+      hasLink: boolean
+      /**
+       * Format: int64
+       * @description The form's id.
+       */
+      id: number
+      /** @description Its link, to copy again. Null when it has none, or when the link was made under another seal key (one pulled from production into development, say): make a new one. */
+      link: string | null
+      /**
+       * Format: int64
+       * @description The most responses it takes; 0 for no limit.
+       */
+      maxResponses: number
+      /**
+       * @description Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.
+       * @enum {string}
+       */
+      refusal: '' | 'draft' | 'closed' | 'upcoming' | 'ended' | 'full'
+      /**
+       * Format: int64
+       * @description How many responses it holds.
+       */
+      responses: number
+      /**
+       * Format: int64
+       * @description The number of its current revision of questions, which save-form-definition names.
+       */
+      revision: number
+      /**
+       * @description draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.
+       * @enum {string}
+       */
+      status: 'draft' | 'open' | 'closed'
+      /** @description The form's title. */
+      title: string
+      /** @description When it was last changed, RFC 3339 in UTC. */
+      updatedAt: string
+    }
+    FormInput: {
+      /** @description When it starts taking responses, RFC 3339; null or left out for no limit. */
+      availableFrom?: string | null
+      /** @description When it stops taking responses, RFC 3339; null or left out for no end. */
+      availableTo?: string | null
+      /** @description Shown to whoever sends a response, once it is sent (Markdown). */
+      confirmation: string
+      /** @description Shown above its first section (Markdown). */
+      description: string
+      /**
+       * Format: int64
+       * @description The most responses it takes; 0 for no limit.
+       */
+      maxResponses: number
+      /** @description The form's title. */
+      title: string
+    }
+    FormLink: {
+      /** @description The address that opens the form for answering. */
+      link: string
+    }
+    FormList: {
+      /** @description Every form, newest first. */
+      forms: components['schemas']['Form'][] | null
+    }
+    FormResponseColumn: {
+      /** @description The question's key. */
+      key: string
+      /** @description The question, as the current revision asks it, or as the last revision that had it. */
+      label: string
+      /** @description Whether the current revision no longer has it. */
+      removed: boolean
+      /** @description The title of the section it is in; Section N for an untitled one. */
+      section: string
+    }
+    FormResponseInput: {
+      /** @description The answers, by question key: text as a string, a number, an option's key, a list of option keys for a multiple choice, true or false, a date as YYYY-MM-DD, a character as {name, world}. Answers to questions not shown are dropped. */
+      answers: {
+        [key: string]: unknown
+      }
+      /**
+       * Format: int64
+       * @description The number of the revision of questions answered, from get-public-form. One no longer current is a 409, and the page reads the questions again.
+       */
+      revision: number
+      /** @description The Cloudflare Turnstile response, when the check is on (GET /config gives its site key). */
+      turnstileToken?: string
+    }
+    FormResponseRow: {
+      /** @description Its answers as they read, by question key: a choice as its option's label, a multiple choice as A; B, yes or no as Yes or No, a character as Name @ World. A question it didn't answer has none. */
+      cells: {
+        [key: string]: string
+      }
+      /**
+       * Format: int64
+       * @description The response's id.
+       */
+      id: number
+      /**
+       * Format: int64
+       * @description The number of the revision of questions it answered.
+       */
+      revision: number
+      /** @description When it was sent, RFC 3339 in UTC. */
+      submittedAt: string
+    }
+    FormResponses: {
+      /** @description A column per question of the current revision, in its order, then one per removed question that a response answered. */
+      columns: components['schemas']['FormResponseColumn'][] | null
+      /** @description Every response, newest first. */
+      responses: components['schemas']['FormResponseRow'][] | null
+    }
+    FormSent: {
+      /** @description The form's confirmation (Markdown); empty for none. */
+      confirmation: string
     }
     FrequentWinner: {
       /** @description The player's name, as their cards gave it. */
@@ -6972,6 +7404,12 @@ export interface components {
       /** @description The token. Shown this once: send it as an Authorization: Bearer header. */
       token: string
     }
+    Option: {
+      /** @description The option's key: answers and conditions name it, so renaming the option keeps them. */
+      key: string
+      /** @description What it says. */
+      label: string
+    }
     Passkey: {
       /** @description When it was added, RFC 3339 in UTC. */
       createdAt: string
@@ -7338,6 +7776,35 @@ export interface components {
       shape: 'circle' | 'rect'
       /** @description Its label's color; empty for the default. */
       textColor: string
+    }
+    PublicForm: {
+      /** @description When it starts taking responses, RFC 3339 in UTC; null for no limit. */
+      availableFrom: string | null
+      /** @description When it stops taking responses, RFC 3339 in UTC; null for no end. */
+      availableTo: string | null
+      /** @description Its questions; left out when it takes no responses. */
+      definition?: components['schemas']['Definition']
+      /** @description Shown above its first section (Markdown). */
+      description: string
+      /**
+       * Format: int64
+       * @description The form's id.
+       */
+      id: number
+      /**
+       * @description Why it takes no responses now: not opened yet, closed, before or after its window, or full. Empty when it takes them.
+       * @enum {string}
+       */
+      refusal: '' | 'draft' | 'closed' | 'upcoming' | 'ended' | 'full'
+      /** @description That reason as the page says it; empty when it takes responses. */
+      refusalMessage: string
+      /**
+       * Format: int64
+       * @description The number of the revision of questions it asks, which a response names; 0 when it takes no responses.
+       */
+      revision: number
+      /** @description The form's title. */
+      title: string
     }
     PublicGarapon: {
       /** @description What it is about (Markdown). */
@@ -7936,6 +8403,87 @@ export interface components {
        */
       published: number
     }
+    Question: {
+      /** @description Help shown under it (Markdown); empty for none. */
+      help: string
+      /** @description The question's key: made by the builder, never changed by an edit, unique in the form. Answers and conditions name it. */
+      key: string
+      /** @description The question (to 500 characters), or a statement's text (Markdown, to 5,000). */
+      label: string
+      /** @description The choices of a single choice, dropdown or multiple choice question, in order; dropped from any other type. */
+      options?: components['schemas']['Option'][] | null
+      /** @description Whether it must be answered when it shows. Never for a statement. */
+      required: boolean
+      /** @description Settings its type takes; those another type takes are dropped on save. */
+      settings?: components['schemas']['QuestionSettings']
+      /** @description Show the question only when this holds; left out to always show it. */
+      showIf?: components['schemas']['Condition']
+      /**
+       * @description What it asks for. Once it has answers, its type can't change.
+       * @enum {string}
+       */
+      type:
+        | 'short_text'
+        | 'long_text'
+        | 'number'
+        | 'single_choice'
+        | 'dropdown'
+        | 'multi_choice'
+        | 'yes_no'
+        | 'scale'
+        | 'date'
+        | 'character'
+        | 'statement'
+    }
+    QuestionSettings: {
+      /** @description Date: the earliest date taken, YYYY-MM-DD. */
+      earliest?: string
+      /**
+       * Format: int64
+       * @description Scale: where it starts, 0 or 1.
+       */
+      from?: number
+      /** @description Scale: the words at its high end. */
+      highLabel?: string
+      /** @description Date: the latest date taken, YYYY-MM-DD. */
+      latest?: string
+      /** @description Scale: the words at its low end. */
+      lowLabel?: string
+      /**
+       * Format: double
+       * @description Number: the most an answer may be; null for none.
+       */
+      max?: number | null
+      /**
+       * Format: int64
+       * @description Short and long text: the most characters an answer may hold (to 500 for short text, 5,000 for long); 0 for that limit.
+       */
+      maxLength?: number
+      /**
+       * Format: int64
+       * @description Multiple choice: the most picks an answer may hold; 0 for no limit.
+       */
+      maxPicks?: number
+      /**
+       * Format: double
+       * @description Number: the least an answer may be; null for none.
+       */
+      min?: number | null
+      /**
+       * Format: int64
+       * @description Multiple choice: the fewest picks an answer may hold; 0 for none.
+       */
+      minPicks?: number
+      /** @description Short text: the hint shown in the empty box. */
+      placeholder?: string
+      /**
+       * Format: int64
+       * @description Scale: where it ends, 2 to 10.
+       */
+      to?: number
+      /** @description Number: whether only whole numbers are taken. */
+      whole?: boolean
+    }
     Raffle: {
       /** @description When it opens, RFC 3339 in UTC; null for always. */
       availableFrom: string | null
@@ -8387,6 +8935,39 @@ export interface components {
        * @enum {string}
        */
       type: 'resync'
+    }
+    Rule: {
+      /**
+       * @description answered and not_answered take no value. equals and not_equals: single choice, dropdown, yes/no, number, scale, date and short text (ignoring case). includes and excludes: multiple choice. more_than, less_than, at_least and at_most: number, scale and date. A rule other than not_answered holds only when the question is answered.
+       * @enum {string}
+       */
+      op:
+        | 'answered'
+        | 'not_answered'
+        | 'equals'
+        | 'not_equals'
+        | 'includes'
+        | 'excludes'
+        | 'more_than'
+        | 'less_than'
+        | 'at_least'
+        | 'at_most'
+      /** @description The key of a question above the section or question this decides: in an earlier section, or above it in its own. */
+      question: string
+      /** @description What the answer is tested against: an option's key, true or false, a number, a date (YYYY-MM-DD) or text, as the question's type takes. */
+      value?: unknown
+    }
+    Section: {
+      /** @description Text under its heading (Markdown); empty for none. */
+      description: string
+      /** @description The section's key: made by the builder, never changed by an edit, unique in the form. */
+      key: string
+      /** @description Its questions, in order. */
+      questions: components['schemas']['Question'][]
+      /** @description Show the section only when this holds; left out to always show it. */
+      showIf?: components['schemas']['Condition']
+      /** @description Its heading; empty for none. */
+      title: string
     }
     Settings: {
       /** @description The AniList GraphQL endpoint book clubs look titles up at: https, under anilist.co. Empty for the default. */
@@ -16722,6 +17303,1099 @@ export interface operations {
       }
       /** @description Conflict */
       409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'list-forms': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormList']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'create-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormCreateInput']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'update-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'change-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormChanges']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'save-form-definition': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormDefinitionInput']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'duplicate-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormDetail']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'make-form-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormLink']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-form-link': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'get-public-form': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicForm']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'list-form-responses': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormResponses']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'send-form-response': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormResponseInput']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormSent']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-all-form-responses': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DeletedCount']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'export-form-responses': {
+    parameters: {
+      query?: {
+        /** @description csv for a CSV file, xlsx for an Excel workbook. */
+        format?: 'csv' | 'xlsx'
+      }
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The file. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string
+          'text/csv': string
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
+  'delete-form-response': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The form's id. */
+        id: number
+        /** @description The response's id. */
+        responseId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Not Found */
+      404: {
         headers: {
           [name: string]: unknown
         }

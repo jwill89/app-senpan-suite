@@ -31,6 +31,7 @@ import (
 	"app-suite/internal/live"
 	"app-suite/internal/media"
 	"app-suite/internal/model"
+	"app-suite/internal/seal"
 	"app-suite/internal/store"
 )
 
@@ -90,6 +91,11 @@ type Deps struct {
 	// GilLotteryLookupLimit every look a visitor takes at their own entry, each by
 	// client address.
 	GilLotteryEntryLimit, GilLotteryLookupLimit Limiter
+	// FormSubmitLimit counts every response sent to a form, by client address.
+	FormSubmitLimit Limiter
+	// Sealer is the sealer on the host's key (internal/seal), for the form links staff
+	// copy again; it answers nil while the host has no key, and then no link is made.
+	Sealer func() *seal.Sealer
 	// DataDir is the folder the uploads live under; the plaques waiting for review are
 	// kept in images/ema_plaques within it.
 	DataDir string
@@ -236,6 +242,7 @@ func New(mux *http.ServeMux, d Deps) huma.API {
 	h.registerEma(api)
 	h.registerGpose(api)
 	h.registerGilLotteries(api)
+	h.registerForms(api)
 	h.registerImages(api)
 	h.registerCarrd(api)
 	h.registerFonts(api)

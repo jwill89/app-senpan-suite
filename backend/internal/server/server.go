@@ -90,6 +90,8 @@ type Server struct {
 	// Public gil lottery sign-ups, every one counted, and a visitor's look at their own
 	// entry, which the lottery page and the festival dashboard read as its pot moves.
 	gilLotteryEntryLimiter, gilLotteryLookupLimiter *rateLimiter
+	// formSubmitLimiter counts every response sent to a form, by client address.
+	formSubmitLimiter *rateLimiter
 	// Discord sign-ins started and admins' Discord links opened. Each start leaves a
 	// state in the session store until it expires, so every one counts; a person who
 	// cancels at Discord and tries again a few times stays well under it.
@@ -285,6 +287,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		gposeLookupLimiter:      newRateLimiter(150, 10*time.Minute),
 		gilLotteryEntryLimiter:  newRateLimiter(20, 10*time.Minute),
 		gilLotteryLookupLimiter: newRateLimiter(150, 10*time.Minute),
+		formSubmitLimiter:       newRateLimiter(20, 10*time.Minute),
 		discordLimiter:          newRateLimiter(30, 10*time.Minute),
 		googleFontLimiter:       newRateLimiter(30, 10*time.Minute),
 		linkOpenLimiter:         newRateLimiter(30, 10*time.Minute),
@@ -320,6 +323,8 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		GposeLookupLimit:      s.gposeLookupLimiter,
 		GilLotteryEntryLimit:  s.gilLotteryEntryLimiter,
 		GilLotteryLookupLimit: s.gilLotteryLookupLimiter,
+		FormSubmitLimit:       s.formSubmitLimiter,
+		Sealer:                func() *seal.Sealer { return s.sealer },
 		DataDir:               dataDir,
 		Images:                s.images,
 		Carrd:                 s.carrd,
@@ -336,6 +341,8 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 	})
 	// Everything outside /api/: GET /healthz and the SPA (site.go).
 	s.siteRoutes()
+	// A form's link opens it, for answering (links.go).
+	s.openLinksAt("/f/", s.findFormLink)
 	// Bring the image-category manifest to its current version, adding the default
 	// categories an older one lacks (a current one is left alone).
 	s.images.MigrateManifest()
@@ -815,6 +822,12 @@ func adminMutationResource(path string) (string, bool) {
 			return "", false
 		}
 		return "gpose-booths", true
+	case "forms":
+		// A visitor's response tells the page itself.
+		if strings.HasSuffix(path, "/responses") {
+			return "", false
+		}
+		return seg, true
 	case "announcements", "announcement-types", "announcement-roles":
 		return "announcements", true
 	case "book-clubs":

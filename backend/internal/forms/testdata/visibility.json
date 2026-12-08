@@ -1,0 +1,206 @@
+{
+  "about": "One form and the answers given to it, with what shows, what is kept and what is wrong. backend/internal/forms and frontend/src/lib/formLogic.ts both test against this file, so the two can't drift apart. visible is every section and question key that shows, kept the answers a response keeps (in their stored form), problems the paths of what is wrong, each in any order.",
+  "definition": {
+    "v": 1,
+    "sections": [
+      {
+        "key": "s1aaaaaa",
+        "title": "About you",
+        "description": "",
+        "questions": [
+          { "key": "qchar001", "type": "character", "label": "Who are you?", "help": "", "required": true },
+          {
+            "key": "qposed01", "type": "single_choice", "label": "Have you posed before?", "help": "", "required": true,
+            "options": [{ "key": "oyes0001", "label": "Yes" }, { "key": "ono00001", "label": "No" }]
+          },
+          {
+            "key": "qtell001", "type": "long_text", "label": "Tell us about it", "help": "", "required": true,
+            "settings": { "maxLength": 20 },
+            "showIf": { "match": "all", "rules": [{ "question": "qposed01", "op": "equals", "value": "oyes0001" }] }
+          },
+          {
+            "key": "qelse001", "type": "short_text", "label": "Anything else?", "help": "", "required": false,
+            "showIf": { "match": "all", "rules": [{ "question": "qtell001", "op": "answered" }] }
+          }
+        ]
+      },
+      {
+        "key": "s2bbbbbb",
+        "title": "Your shoot",
+        "description": "",
+        "showIf": { "match": "all", "rules": [{ "question": "qposed01", "op": "answered" }] },
+        "questions": [
+          {
+            "key": "qtypes01", "type": "multi_choice", "label": "Which kinds?", "help": "", "required": true,
+            "options": [
+              { "key": "osolo001", "label": "Solo" },
+              { "key": "ocouple1", "label": "Couple" },
+              { "key": "ogroup01", "label": "Group" }
+            ],
+            "settings": { "minPicks": 1, "maxPicks": 2 }
+          },
+          {
+            "key": "qcount01", "type": "number", "label": "How many people?", "help": "", "required": true,
+            "settings": { "min": 3, "max": 8, "whole": true },
+            "showIf": { "match": "all", "rules": [{ "question": "qtypes01", "op": "includes", "value": "ogroup01" }] }
+          },
+          {
+            "key": "qscale01", "type": "scale", "label": "How excited are you?", "help": "", "required": false,
+            "settings": { "from": 1, "to": 5, "lowLabel": "A little", "highLabel": "Very" }
+          },
+          { "key": "qfirst01", "type": "yes_no", "label": "First time at the venue?", "help": "", "required": false },
+          {
+            "key": "qstmt001", "type": "statement", "label": "We can't wait either!", "help": "", "required": false,
+            "showIf": { "match": "all", "rules": [{ "question": "qscale01", "op": "at_least", "value": 4 }] }
+          },
+          {
+            "key": "qdate001", "type": "date", "label": "Which day?", "help": "", "required": false,
+            "settings": { "earliest": "2026-12-01", "latest": "2026-12-31" },
+            "showIf": { "match": "all", "rules": [{ "question": "qfirst01", "op": "equals", "value": false }] }
+          },
+          {
+            "key": "qtime001", "type": "dropdown", "label": "What time of day?", "help": "", "required": false,
+            "options": [{ "key": "oday0001", "label": "Day" }, { "key": "onight01", "label": "Night" }],
+            "showIf": {
+              "match": "any",
+              "rules": [
+                { "question": "qdate001", "op": "more_than", "value": "2026-12-20" },
+                { "question": "qscale01", "op": "less_than", "value": 2 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "key": "s3cccccc",
+        "title": "",
+        "description": "Shown until something else is said.",
+        "showIf": { "match": "all", "rules": [{ "question": "qelse001", "op": "not_answered" }] },
+        "questions": [
+          {
+            "key": "qnotes01", "type": "short_text", "label": "Notes", "help": "", "required": false,
+            "showIf": {
+              "match": "any",
+              "rules": [
+                { "question": "qposed01", "op": "not_equals", "value": "oyes0001" },
+                { "question": "qtypes01", "op": "excludes", "value": "osolo001" }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "nothing answered",
+      "answers": {},
+      "visible": ["qchar001", "qposed01", "s1aaaaaa", "s3cccccc"],
+      "kept": {},
+      "problems": ["answers.qchar001", "answers.qposed01"]
+    },
+    {
+      "name": "a first answer opens the next section and a question below it",
+      "answers": {
+        "qchar001": { "name": " Yao Shi ", "world": "Balmung" },
+        "qposed01": "ono00001"
+      },
+      "visible": ["qchar001", "qnotes01", "qposed01", "qfirst01", "qscale01", "qtypes01", "s1aaaaaa", "s2bbbbbb", "s3cccccc"],
+      "kept": { "qchar001": { "name": "Yao Shi", "world": "Balmung" }, "qposed01": "ono00001" },
+      "problems": ["answers.qtypes01"]
+    },
+    {
+      "name": "a chain: each answer shows the next",
+      "answers": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "oyes0001",
+        "qtell001": "Twice before",
+        "qelse001": "hello",
+        "qtypes01": ["osolo001", "ogroup01"],
+        "qcount01": 4,
+        "qscale01": 5,
+        "qfirst01": false,
+        "qdate001": "2026-12-24",
+        "qtime001": "onight01"
+      },
+      "visible": [
+        "qchar001", "qcount01", "qdate001", "qelse001", "qfirst01", "qposed01", "qscale01", "qstmt001", "qtell001",
+        "qtime001", "qtypes01", "s1aaaaaa", "s2bbbbbb"
+      ],
+      "kept": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "oyes0001",
+        "qtell001": "Twice before",
+        "qelse001": "hello",
+        "qtypes01": ["osolo001", "ogroup01"],
+        "qcount01": 4,
+        "qscale01": 5,
+        "qfirst01": false,
+        "qdate001": "2026-12-24",
+        "qtime001": "onight01"
+      },
+      "problems": []
+    },
+    {
+      "name": "answers to questions that don't show are dropped, and empty answers count as none",
+      "answers": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "ono00001",
+        "qtell001": "Never shown",
+        "qelse001": "Not shown either",
+        "qtypes01": ["ocouple1"],
+        "qcount01": 5,
+        "qscale01": 1,
+        "qfirst01": true,
+        "qdate001": "2026-12-24",
+        "qnotes01": "   "
+      },
+      "visible": ["qchar001", "qfirst01", "qnotes01", "qposed01", "qscale01", "qtime001", "qtypes01", "s1aaaaaa", "s2bbbbbb", "s3cccccc"],
+      "kept": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "ono00001",
+        "qtypes01": ["ocouple1"],
+        "qscale01": 1,
+        "qfirst01": true
+      },
+      "problems": []
+    },
+    {
+      "name": "answers that don't fit their questions",
+      "answers": {
+        "qchar001": { "name": "Yao Shi", "world": "" },
+        "qposed01": "omaybe01",
+        "qtypes01": ["osolo001", "ocouple1", "ogroup01"],
+        "qscale01": 7,
+        "qfirst01": "no",
+        "qzzzzzzz": "no such question"
+      },
+      "visible": ["qchar001", "qposed01", "s1aaaaaa", "s3cccccc"],
+      "kept": {},
+      "problems": ["answers.qchar001", "answers.qposed01", "answers.qzzzzzzz"]
+    },
+    {
+      "name": "limits on numbers, dates, picks and text",
+      "answers": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "oyes0001",
+        "qtell001": "This is far more than twenty characters",
+        "qtypes01": ["ogroup01"],
+        "qcount01": 2.5,
+        "qfirst01": false,
+        "qdate001": "2027-01-02"
+      },
+      "visible": [
+        "qchar001", "qcount01", "qdate001", "qfirst01", "qnotes01", "qposed01", "qscale01", "qtell001", "qtypes01",
+        "s1aaaaaa", "s2bbbbbb", "s3cccccc"
+      ],
+      "kept": {
+        "qchar001": { "name": "Yao Shi", "world": "Balmung" },
+        "qposed01": "oyes0001",
+        "qtypes01": ["ogroup01"],
+        "qfirst01": false
+      },
+      "problems": ["answers.qcount01", "answers.qdate001", "answers.qtell001"]
+    }
+  ]
+}

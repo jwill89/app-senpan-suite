@@ -8600,6 +8600,25 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Condition
+    {
+
+        /// <summary>
+        /// all: every rule must hold; any: one is enough.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("match", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public ConditionMatch Match { get; set; } = default!;
+
+        /// <summary>
+        /// The rules, each about a question above it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("rules", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<Rule> Rules { get; set; } = new System.Collections.Generic.List<Rule>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class CreateDiscordInviteInputBody
     {
 
@@ -8608,6 +8627,24 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("userId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public long? UserId { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Definition
+    {
+
+        /// <summary>
+        /// The form's sections, in order. Every one shows on the one page, headed by its title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("sections", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<Section> Sections { get; set; } = new System.Collections.Generic.List<Section>();
+
+        /// <summary>
+        /// The definition's format: 1.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("v", Required = Newtonsoft.Json.Required.Always)]
+        public long V { get; set; } = default!;
 
     }
 
@@ -10472,6 +10509,425 @@ namespace SenpanCompanion.Api
         [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public FontVariantType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Form
+    {
+
+        /// <summary>
+        /// When it starts taking responses, RFC 3339 in UTC; null for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking responses, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// Shown to whoever sends a response, once it is sent (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("confirmation", Required = Newtonsoft.Json.Required.Always)]
+        public string Confirmation { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// Shown above its first section (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it has a link to open it from.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hasLink", Required = Newtonsoft.Json.Required.Always)]
+        public bool HasLink { get; set; } = default!;
+
+        /// <summary>
+        /// The form's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The most responses it takes; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxResponses", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxResponses { get; set; } = default!;
+
+        /// <summary>
+        /// Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("refusal", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public FormRefusal Refusal { get; set; } = default!;
+
+        /// <summary>
+        /// How many responses it holds.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("responses", Required = Newtonsoft.Json.Required.Always)]
+        public long Responses { get; set; } = default!;
+
+        /// <summary>
+        /// The number of its current revision of questions, which save-form-definition names.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+        /// <summary>
+        /// draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public FormStatus Status { get; set; } = default!;
+
+        /// <summary>
+        /// The form's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// When it was last changed, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("updatedAt", Required = Newtonsoft.Json.Required.Always)]
+        public string UpdatedAt { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormChanges
+    {
+
+        /// <summary>
+        /// Where the form stands: draft takes no responses, open takes them inside its window until it is full, closed takes none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public FormChangesStatus Status { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormCreateInput
+    {
+
+        /// <summary>
+        /// The form's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormDefinitionInput
+    {
+
+        /// <summary>
+        /// The form's questions.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("definition", Required = Newtonsoft.Json.Required.Always)]
+        public Definition Definition { get; set; } = new Definition();
+
+        /// <summary>
+        /// The number of the revision these questions were edited from. One no longer current is a 409: another page has saved them since.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormDetail
+    {
+
+        /// <summary>
+        /// When it starts taking responses, RFC 3339 in UTC; null for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking responses, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// Shown to whoever sends a response, once it is sent (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("confirmation", Required = Newtonsoft.Json.Required.Always)]
+        public string Confirmation { get; set; } = default!;
+
+        /// <summary>
+        /// When it was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.Always)]
+        public string CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// Its questions, as its current revision has them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("definition", Required = Newtonsoft.Json.Required.Always)]
+        public Definition Definition { get; set; } = new Definition();
+
+        /// <summary>
+        /// Shown above its first section (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it has a link to open it from.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("hasLink", Required = Newtonsoft.Json.Required.Always)]
+        public bool HasLink { get; set; } = default!;
+
+        /// <summary>
+        /// The form's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// Its link, to copy again. Null when it has none, or when the link was made under another seal key (one pulled from production into development, say): make a new one.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("link", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? Link { get; set; } = default!;
+
+        /// <summary>
+        /// The most responses it takes; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxResponses", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxResponses { get; set; } = default!;
+
+        /// <summary>
+        /// Why it takes no responses now: a draft, closed, before or after its window, or full. Empty when it takes them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("refusal", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public FormDetailRefusal Refusal { get; set; } = default!;
+
+        /// <summary>
+        /// How many responses it holds.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("responses", Required = Newtonsoft.Json.Required.Always)]
+        public long Responses { get; set; } = default!;
+
+        /// <summary>
+        /// The number of its current revision of questions, which save-form-definition names.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+        /// <summary>
+        /// draft is being built and takes no responses; open takes them inside its window until it is full; closed takes none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("status", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public FormDetailStatus Status { get; set; } = default!;
+
+        /// <summary>
+        /// The form's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+        /// <summary>
+        /// When it was last changed, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("updatedAt", Required = Newtonsoft.Json.Required.Always)]
+        public string UpdatedAt { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormInput
+    {
+
+        /// <summary>
+        /// When it starts taking responses, RFC 3339; null or left out for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking responses, RFC 3339; null or left out for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// Shown to whoever sends a response, once it is sent (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("confirmation", Required = Newtonsoft.Json.Required.Always)]
+        public string Confirmation { get; set; } = default!;
+
+        /// <summary>
+        /// Shown above its first section (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The most responses it takes; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxResponses", Required = Newtonsoft.Json.Required.Always)]
+        public long MaxResponses { get; set; } = default!;
+
+        /// <summary>
+        /// The form's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormLink
+    {
+
+        /// <summary>
+        /// The address that opens the form for answering.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("link", Required = Newtonsoft.Json.Required.Always)]
+        public string Link { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormList
+    {
+
+        /// <summary>
+        /// Every form, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("forms", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<Form>? Forms { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormResponseColumn
+    {
+
+        /// <summary>
+        /// The question's key.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("key", Required = Newtonsoft.Json.Required.Always)]
+        public string Key { get; set; } = default!;
+
+        /// <summary>
+        /// The question, as the current revision asks it, or as the last revision that had it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+        /// <summary>
+        /// Whether the current revision no longer has it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("removed", Required = Newtonsoft.Json.Required.Always)]
+        public bool Removed { get; set; } = default!;
+
+        /// <summary>
+        /// The title of the section it is in; Section N for an untitled one.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("section", Required = Newtonsoft.Json.Required.Always)]
+        public string Section { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormResponseInput
+    {
+
+        /// <summary>
+        /// The answers, by question key: text as a string, a number, an option's key, a list of option keys for a multiple choice, true or false, a date as YYYY-MM-DD, a character as {name, world}. Answers to questions not shown are dropped.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("answers", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IDictionary<string, object> Answers { get; set; } = new System.Collections.Generic.Dictionary<string, object>();
+
+        /// <summary>
+        /// The number of the revision of questions answered, from get-public-form. One no longer current is a 409, and the page reads the questions again.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+        /// <summary>
+        /// The Cloudflare Turnstile response, when the check is on (GET /config gives its site key).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("turnstileToken", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? TurnstileToken { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormResponseRow
+    {
+
+        /// <summary>
+        /// Its answers as they read, by question key: a choice as its option's label, a multiple choice as A; B, yes or no as Yes or No, a character as Name @ World. A question it didn't answer has none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("cells", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IDictionary<string, string> Cells { get; set; } = new System.Collections.Generic.Dictionary<string, string>();
+
+        /// <summary>
+        /// The response's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// The number of the revision of questions it answered.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+        /// <summary>
+        /// When it was sent, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("submittedAt", Required = Newtonsoft.Json.Required.Always)]
+        public string SubmittedAt { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormResponses
+    {
+
+        /// <summary>
+        /// A column per question of the current revision, in its order, then one per removed question that a response answered.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("columns", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<FormResponseColumn>? Columns { get; set; } = default!;
+
+        /// <summary>
+        /// Every response, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("responses", Required = Newtonsoft.Json.Required.AllowNull)]
+        public System.Collections.Generic.IReadOnlyList<FormResponseRow>? Responses { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormSent
+    {
+
+        /// <summary>
+        /// The form's confirmation (Markdown); empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("confirmation", Required = Newtonsoft.Json.Required.Always)]
+        public string Confirmation { get; set; } = default!;
 
     }
 
@@ -13367,6 +13823,24 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Option
+    {
+
+        /// <summary>
+        /// The option's key: answers and conditions name it, so renaming the option keeps them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("key", Required = Newtonsoft.Json.Required.Always)]
+        public string Key { get; set; } = default!;
+
+        /// <summary>
+        /// What it says.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Passkey
     {
 
@@ -14084,6 +14558,67 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("textColor", Required = Newtonsoft.Json.Required.Always)]
         public string TextColor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PublicForm
+    {
+
+        /// <summary>
+        /// When it starts taking responses, RFC 3339 in UTC; null for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableFrom", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableFrom { get; set; } = default!;
+
+        /// <summary>
+        /// When it stops taking responses, RFC 3339 in UTC; null for no end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("availableTo", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? AvailableTo { get; set; } = default!;
+
+        /// <summary>
+        /// Its questions; left out when it takes no responses.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("definition", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public Definition? Definition { get; set; } = default!;
+
+        /// <summary>
+        /// Shown above its first section (Markdown).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The form's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// Why it takes no responses now: not opened yet, closed, before or after its window, or full. Empty when it takes them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("refusal", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PublicFormRefusal Refusal { get; set; } = default!;
+
+        /// <summary>
+        /// That reason as the page says it; empty when it takes responses.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("refusalMessage", Required = Newtonsoft.Json.Required.Always)]
+        public string RefusalMessage { get; set; } = default!;
+
+        /// <summary>
+        /// The number of the revision of questions it asks, which a response names; 0 when it takes no responses.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("revision", Required = Newtonsoft.Json.Required.Always)]
+        public long Revision { get; set; } = default!;
+
+        /// <summary>
+        /// The form's title.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
 
     }
 
@@ -15338,6 +15873,145 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Question
+    {
+
+        /// <summary>
+        /// Help shown under it (Markdown); empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("help", Required = Newtonsoft.Json.Required.Always)]
+        public string Help { get; set; } = default!;
+
+        /// <summary>
+        /// The question's key: made by the builder, never changed by an edit, unique in the form. Answers and conditions name it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("key", Required = Newtonsoft.Json.Required.Always)]
+        public string Key { get; set; } = default!;
+
+        /// <summary>
+        /// The question (to 500 characters), or a statement's text (Markdown, to 5,000).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.Always)]
+        public string Label { get; set; } = default!;
+
+        /// <summary>
+        /// The choices of a single choice, dropdown or multiple choice question, in order; dropped from any other type.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("options", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.IReadOnlyList<Option>? Options { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it must be answered when it shows. Never for a statement.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("required", Required = Newtonsoft.Json.Required.Always)]
+        public bool Required { get; set; } = default!;
+
+        /// <summary>
+        /// Settings its type takes; those another type takes are dropped on save.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("settings", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public QuestionSettings? Settings { get; set; } = default!;
+
+        /// <summary>
+        /// Show the question only when this holds; left out to always show it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("showIf", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public Condition? ShowIf { get; set; } = default!;
+
+        /// <summary>
+        /// What it asks for. Once it has answers, its type can't change.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public QuestionType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class QuestionSettings
+    {
+
+        /// <summary>
+        /// Date: the earliest date taken, YYYY-MM-DD.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("earliest", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? Earliest { get; set; } = default!;
+
+        /// <summary>
+        /// Scale: where it starts, 0 or 1.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("from", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? From { get; set; } = default!;
+
+        /// <summary>
+        /// Scale: the words at its high end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("highLabel", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? HighLabel { get; set; } = default!;
+
+        /// <summary>
+        /// Date: the latest date taken, YYYY-MM-DD.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("latest", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? Latest { get; set; } = default!;
+
+        /// <summary>
+        /// Scale: the words at its low end.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lowLabel", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? LowLabel { get; set; } = default!;
+
+        /// <summary>
+        /// Number: the most an answer may be; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("max", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? Max { get; set; } = default!;
+
+        /// <summary>
+        /// Short and long text: the most characters an answer may hold (to 500 for short text, 5,000 for long); 0 for that limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxLength", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? MaxLength { get; set; } = default!;
+
+        /// <summary>
+        /// Multiple choice: the most picks an answer may hold; 0 for no limit.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("maxPicks", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? MaxPicks { get; set; } = default!;
+
+        /// <summary>
+        /// Number: the least an answer may be; null for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("min", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? Min { get; set; } = default!;
+
+        /// <summary>
+        /// Multiple choice: the fewest picks an answer may hold; 0 for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("minPicks", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? MinPicks { get; set; } = default!;
+
+        /// <summary>
+        /// Short text: the hint shown in the empty box.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("placeholder", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? Placeholder { get; set; } = default!;
+
+        /// <summary>
+        /// Scale: where it ends, 2 to 10.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("to", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public long? To { get; set; } = default!;
+
+        /// <summary>
+        /// Number: whether only whole numbers are taken.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("whole", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool? Whole { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Raffle
     {
 
@@ -16247,6 +16921,67 @@ namespace SenpanCompanion.Api
         [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public ResyncEventType Type { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Rule
+    {
+
+        /// <summary>
+        /// answered and not_answered take no value. equals and not_equals: single choice, dropdown, yes/no, number, scale, date and short text (ignoring case). includes and excludes: multiple choice. more_than, less_than, at_least and at_most: number, scale and date. A rule other than not_answered holds only when the question is answered.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("op", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public RuleOp Op { get; set; } = default!;
+
+        /// <summary>
+        /// The key of a question above the section or question this decides: in an earlier section, or above it in its own.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("question", Required = Newtonsoft.Json.Required.Always)]
+        public string Question { get; set; } = default!;
+
+        /// <summary>
+        /// What the answer is tested against: an option's key, true or false, a number, a date (YYYY-MM-DD) or text, as the question's type takes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("value", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public object? Value { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Section
+    {
+
+        /// <summary>
+        /// Text under its heading (Markdown); empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.Always)]
+        public string Description { get; set; } = default!;
+
+        /// <summary>
+        /// The section's key: made by the builder, never changed by an edit, unique in the form.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("key", Required = Newtonsoft.Json.Required.Always)]
+        public string Key { get; set; } = default!;
+
+        /// <summary>
+        /// Its questions, in order.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("questions", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<Question> Questions { get; set; } = new System.Collections.Generic.List<Question>();
+
+        /// <summary>
+        /// Show the section only when this holds; left out to always show it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("showIf", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public Condition? ShowIf { get; set; } = default!;
+
+        /// <summary>
+        /// Its heading; empty for none.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("title", Required = Newtonsoft.Json.Required.Always)]
+        public string Title { get; set; } = default!;
 
     }
 
@@ -18452,6 +19187,18 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConditionMatch
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"all")]
+        All = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"any")]
+        Any = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum DrawDelayEventType
     {
 
@@ -18688,6 +19435,99 @@ namespace SenpanCompanion.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"EOT")]
         EOT = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FormRefusal
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"")]
+        Empty = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"upcoming")]
+        Upcoming = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ended")]
+        Ended = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"full")]
+        Full = 5,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FormStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FormChangesStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FormDetailRefusal
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"")]
+        Empty = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"upcoming")]
+        Upcoming = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ended")]
+        Ended = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"full")]
+        Full = 5,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum FormDetailStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"open")]
+        Open = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
 
     }
 
@@ -19067,6 +19907,30 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PublicFormRefusal
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"")]
+        Empty = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"draft")]
+        Draft = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"closed")]
+        Closed = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"upcoming")]
+        Upcoming = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ended")]
+        Ended = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"full")]
+        Full = 5,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum PublicGaraponStatus
     {
 
@@ -19175,6 +20039,45 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum QuestionType
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"short_text")]
+        Short_text = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"long_text")]
+        Long_text = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"number")]
+        Number = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"single_choice")]
+        Single_choice = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"dropdown")]
+        Dropdown = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"multi_choice")]
+        Multi_choice = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"yes_no")]
+        Yes_no = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"scale")]
+        Scale = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"date")]
+        Date = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"character")]
+        Character = 9,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"statement")]
+        Statement = 10,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum RaffleEntryMode
     {
 
@@ -19261,6 +20164,42 @@ namespace SenpanCompanion.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"resync")]
         Resync = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum RuleOp
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"answered")]
+        Answered = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"not_answered")]
+        Not_answered = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"equals")]
+        Equals = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"not_equals")]
+        Not_equals = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"includes")]
+        Includes = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"excludes")]
+        Excludes = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"more_than")]
+        More_than = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"less_than")]
+        Less_than = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"at_least")]
+        At_least = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"at_most")]
+        At_most = 9,
 
     }
 

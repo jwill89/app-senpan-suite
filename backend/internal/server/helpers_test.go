@@ -58,6 +58,11 @@ func TestAdminMutationResource(t *testing.T) {
 		"/api/v1/image-categories":                      "images",
 		"/api/v1/image-categories/raffles/images":       "images",
 		"/api/v1/image-categories/raffles/images/a.png": "images",
+		"/api/v1/forms":                                 "forms",
+		"/api/v1/forms/3/definition":                    "forms",
+		"/api/v1/forms/3/link":                          "forms",
+		"/api/v1/forms/3/responses/all":                 "forms",
+		"/api/v1/forms/3/responses/8":                   "forms",
 	}
 	for path, want := range mapped {
 		got, ok := server.AdminMutationResourceForTest(path)
@@ -72,6 +77,7 @@ func TestAdminMutationResource(t *testing.T) {
 		"/api/v1/stamp-cards/abc123/stamp",    // public stamp - its operation tells stamp-rallies
 		"/api/v1/stamp-cards/lookup",          // public lookup - changes nothing
 		"/api/v1/stamp-rallies/5/sign-up",     // public sign-up - its operation tells its pages
+		"/api/v1/forms/3/responses",           // a public response - its operation tells forms
 		"/api/v1/festivals/7/dashboard",       // a public read, though a POST
 		"/api/v1/festivals/7/ema-plaques",     // public - its operation tells ema-boards
 		"/api/v1/festivals/7/ema-requests",    // public - its operation tells ema-boards

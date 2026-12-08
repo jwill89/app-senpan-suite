@@ -5,7 +5,7 @@ Written 2026-12-07 against app 5.17.0 / plugin 4.3.0.0 / schema v92. Two new pag
 1. **Forms**: staff build a form (sections, question types, questions that show only when an earlier answer says so), share it by a link only, and read the responses in a table they can export as CSV or Excel.
 2. **MCDF Library**: staff make a folder (a character or a project) and one or more upload links for it. A link opens a page where anyone holding it sends an MCDF, a screenshot and a comment, straight into that folder in the owner's OneDrive, as Kindred Nights keeps its staff MCDFs. Staff browse, download and delete; uploaders only upload.
 
-**Status:** ready to build. Nothing is built yet. The owner settled every decision below on 2026-12-07; PLAN.md and docs/decisions.md take them at release.
+**Status:** building. Phase 1 (groundwork) and phase 2 (Forms, server) are built; the front end is next. The owner settled every decision below on 2026-12-07; PLAN.md and docs/decisions.md take them at release.
 
 ## Decisions (settled by the owner, 2026-12-07)
 
@@ -73,7 +73,6 @@ A form's questions are one JSON document, versioned (`"v": 1`), held in a revisi
   "sections": [
     {
       "key": "s7k2m9qa", "title": "About your character", "description": "",
-      "showIf": null,
       "questions": [
         { "key": "q4x8p2nd", "type": "character", "label": "Who are you?", "help": "", "required": true },
         { "key": "q9b3t6we", "type": "single_choice", "label": "Have you posed before?", "required": true,
@@ -105,7 +104,7 @@ A form's questions are one JSON document, versioned (`"v": 1`), held in a revisi
 
 Every question has a label (required), help text (optional, Markdown), and required. Options are reordered by drag and by Up and Down, like questions.
 
-**Conditions ("show this only when..."):** a question or a whole section may carry `showIf`: rules joined by all or any. A rule names a question **earlier in the form** (in an earlier section or above it in the same one), which keeps conditions free of loops and lets one pass in form order decide what shows. A hidden question counts as unanswered, so a chain (C shows when B is answered, B shows when A is "Yes") works.
+**Conditions ("show this only when..."):** a question or a whole section may carry `showIf` (left out when there is none; the API can't mark a nested object nullable): rules joined by all or any. A rule names a question **earlier in the form** (in an earlier section or above it in the same one), which keeps conditions free of loops and lets one pass in form order decide what shows. A hidden question counts as unanswered, so a chain (C shows when B is answered, B shows when A is "Yes") works.
 
 | Operator | Applies to |
 |---|---|
@@ -139,32 +138,33 @@ Every question has a label (required), help text (optional, Markdown), and requi
 
 ### API (huma, `internal/api/forms.go`, `db/queries/forms.sql`)
 
-Staff (`atelier-forms`):
+As built in phase 2. Staff (`atelier-forms`):
 
 | Operation | Method and path | Notes |
 |---|---|---|
-| `list-forms` | `GET /forms` | with each form's response count |
+| `list-forms` | `GET /forms` | `{forms}`, newest first, each with its response count and `refusal` (why it takes no responses now: `draft`, `closed`, `upcoming`, `ended`, `full`, or empty) |
 | `create-form` | `POST /forms` `{title}` | 201: a draft with one empty section; the page then lands on it |
-| `get-form` | `GET /forms/{id}` | the form, its current definition and revision number, its link (unsealed) |
-| `update-form` | `PATCH /forms/{id}` | title, description, confirmation, window, max responses, status |
-| `save-form-definition` | `PUT /forms/{id}/definition` `{definition, revision}` | 409 when `revision` is no longer current (another console saved); a new revision only when the definition changed; 422 with the path to the problem |
-| `duplicate-form` | `POST /forms/{id}/duplicate` | 201: "(Copy)", a draft, the same questions, no link, no responses, no window |
+| `get-form` | `GET /forms/{id}` | the form, its current definition and revision number, its link (unsealed; null when this server's key can't open it) |
+| `update-form` | `PUT /forms/{id}` | title, description, confirmation, window, max responses |
+| `change-form` | `PATCH /forms/{id}` `{status}` | draft, open or closed, as the festival map's publish step is apart from its form |
+| `save-form-definition` | `PUT /forms/{id}/definition` `{definition, revision}` | 409 when `revision` is no longer current (another console saved); a new revision only when the definition changed; 422 with the path to the problem; a type change on a question with answers is a 422 at its `type`, judged against the current revision |
+| `duplicate-form` | `POST /forms/{id}/duplicate` | 201: "(Copy)", a draft, the same questions and settings, no link, no responses, no window |
 | `delete-form` | `DELETE /forms/{id}` | its responses go with it (the dialog says how many) |
-| `make-form-link` | `POST /forms/{id}/link` | a new link, ending the old one; answers the URL |
+| `make-form-link` | `POST /forms/{id}/link` | 201 `{link}`: a new link, ending the old one; a 500 without a seal key |
 | `delete-form-link` | `DELETE /forms/{id}/link` | no link at all |
-| `list-form-responses` | `GET /forms/{id}/responses` | every response with its revision number, and each revision's questions, so the table can label removed ones |
+| `list-form-responses` | `GET /forms/{id}/responses` | the table as the server reads it (`forms.Table`): `columns` (key, label, section, removed) and `responses` (id, submitted, revision, `cells` by key). Built server-side rather than sending each revision's questions, so the page and both exports can't read an answer differently |
 | `delete-form-response` | `DELETE /forms/{id}/responses/{responseId}` | |
-| `delete-form-responses` | `DELETE /forms/{id}/responses/all` | `{deleted}` |
-| `export-form-responses` | `GET /forms/{id}/responses/export?format=csv\|xlsx` | a file download |
+| `delete-all-form-responses` | `DELETE /forms/{id}/responses/all` | `{deleted}`, named as `delete-all-cards` and `delete-all-winners` are |
+| `export-form-responses` | `GET /forms/{id}/responses/export?format=csv\|xlsx` | a file download, `no-store` |
 
-Public, each checking the session's grant:
+Public, each checking the session's grant (a 404 without it, as for a form that isn't there):
 
 | Operation | Method and path | Notes |
 |---|---|---|
-| `get-public-form` | `GET /forms/{id}/public` | its own type: title, description, the definition, and whether it takes responses now and why not (closed, not open yet, over, full). Never the link, counts or confirmation before sending. |
-| `submit-form-response` | `POST /forms/{id}/responses` `{answers, turnstileToken}` | Turnstile, `FormSubmitLimit` per address, a 256 KiB body; 409 when closed, outside its window or full; answers 201 with the confirmation. Publishes `resource_changed` `forms` itself. |
+| `get-public-form` | `GET /forms/{id}/public` | its own type: title, description, window, `refusal` and `refusalMessage`, and while it takes responses its definition and `revision`. Never the link, counts or confirmation before sending. `no-store`: it depends on the session |
+| `send-form-response` | `POST /forms/{id}/responses` `{revision, answers, turnstileToken}` | Turnstile, `FormSubmitLimit` (20 per address in 10 minutes, every try counted), a 256 KiB body; 409 when it takes no responses or `revision` is no longer current (the page reads the form again and keeps the answers by key); answers 201 with the confirmation. Publishes `resource_changed` `forms` itself |
 
-`adminMutationResource` maps `forms` to `resource_changed` `forms`, so open Forms pages read again after any staff change.
+`adminMutationResource` maps `forms` to `resource_changed` `forms` (the public response excepted), so open Forms pages read again after any staff change. `max_responses`, the status, the window, the grant and the revision are all checked inside the response's write transaction (`BEGIN IMMEDIATE`), so the last place can't be taken twice.
 
 ### Admin page
 
@@ -331,9 +331,9 @@ A refused sign-in is dropped (an owner connects again), a refused app secret is 
 Each phase lands on `main` with `task check` green. Forms ships first and alone: it needs no Microsoft account.
 
 1. **Groundwork** (built 2026-12-07): the sealer and `APPSUITE_SEAL_KEY` (the deploy step, the dev key file), the link opener and session grants (`internal/links`, `server/links.go`; each feature registers its own prefix and lookup), `linkOpenLimiter`, the `/link` page, the service worker's denylist with its end-to-end test, log redaction and the vhost's log exclusion.
-2. **Forms, server:** migration 00093, `internal/forms` with its tests and the shared fixture, `db/queries/forms.sql`, the operations, the CSV writer and `internal/xlsx`, `task gen`.
+2. **Forms, server** (built 2026-12-07): migration 00093, `internal/forms` with its tests and the shared fixture (`forms.Settings` became `QuestionSettings`, since the API has a `Settings` schema), `db/queries/forms.sql`, the operations, the CSV writer and `internal/xlsx`, `task gen`. AGENTS.md and API.md took the packages, tables and operations with the code.
 3. **Forms, front end:** the store, the Forms page (manager, builder, responses, settings), `FormRenderer` and the public page, `lib/formLogic.ts` on the shared fixture, specs with axe for every component and state, and an end-to-end run: make a form with a condition, open its link, answer both ways, see the responses, export both formats.
-4. **Release 5.18.0** (Forms): CHANGELOG, AGENTS.md (tables, routes, permissions, the Atelier list, the link rules), PLAN.md and docs/decisions.md, API.md (`resource_changed` `forms`), docs/ops.md (the seal key; Upgrading to 5.18.0: the vhost and the key, both by the deploy).
+4. **Release 5.18.0** (Forms): CHANGELOG, AGENTS.md (routes, the admin tab and its permission, the Atelier list; the tables, packages and link rules came with phases 1 and 2), PLAN.md and docs/decisions.md, docs/ops.md (the seal key; Upgrading to 5.18.0: the vhost and the key, both by the deploy).
 5. **MCDF, server:** the OneDrive package from Kindred, adapted; migration 00094; the operations; the scheduler; the thumbnails; tests over `onedrivetest`, including a resumed upload, a full library, two uploads racing for the last room, a revoked link mid-upload and a refused sign-in.
 6. **MCDF, front end:** `FoldSection` from `FestivalDashSection`, the MCDF Library page, the upload page with progress and resume, specs with axe, and an end-to-end run of the not-connected page (and of an upload, if the fake Graph runs beside the test server).
 7. **The owner's part, then release 5.19.0:** the Entra app and the two env lines (done 2026-12-07), then deploy, Connect, make a folder and a link, send a real MCDF through it from another browser, download it, delete it. Measure memory during the upload.
