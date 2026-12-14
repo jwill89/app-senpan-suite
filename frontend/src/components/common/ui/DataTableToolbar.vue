@@ -26,10 +26,17 @@ const props = defineProps<{
   plural?: string
   /** Page-size options. Omit to leave the per-page control out. */
   perPageOptions?: number[]
+  /** Page size, when `perPageOptions` is given. */
+  perPage?: number
 }>()
+const emit = defineEmits<{ 'update:perPage': [perPage: number] }>()
 
-/** Page size, when `perPageOptions` is given. */
-const perPage = defineModel<number>('perPage')
+const pageSize = computed({
+  get: () => props.perPage,
+  set: (size: number) => {
+    emit('update:perPage', size)
+  },
+})
 
 const label = computed(() => (props.count === 1 ? props.noun : (props.plural ?? `${props.noun}s`)))
 
@@ -50,7 +57,7 @@ const countText = computed(() =>
     <div class="data-table-toolbar__end">
       <label v-if="perPageOptions" class="data-table-toolbar__perpage">
         <span class="text-muted text-xs">Per page:</span>
-        <select v-model.number="perPage" aria-label="Rows per page">
+        <select v-model.number="pageSize" aria-label="Rows per page">
           <option v-for="n in perPageOptions" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>

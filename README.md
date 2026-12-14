@@ -14,7 +14,7 @@ A self-hosted suite of community tools for the **Senpan Tea House** and **Atelie
 ## Stack
 
 - **Frontend:** Vue 3 (SFC, `<script setup>`) - TypeScript (strict) - Pinia - Vue Router (history mode, lazy routes) - Vite 8 - PWA - Vitest
-- **Backend:** Go 1.27.4+ (stdlib HTTP, method-pattern routing) - SQLite (WAL, pure-Go `modernc.org/sqlite`) - `alexedwards/scs` sessions - argon2id + `go-webauthn` passkeys - structured JSON logging (`slog` + `timberjack` rotation)
+- **Backend:** Go 1.27.5+ (stdlib HTTP, method-pattern routing) - SQLite (WAL, pure-Go `modernc.org/sqlite`) - `alexedwards/scs` sessions - argon2id + `go-webauthn` passkeys - structured JSON logging (`slog` + `timberjack` rotation)
 - **Tooling:** openapi-typescript (the SPA's types) and NSwag (the plugin's client), both from the API's OpenAPI document - ESLint + Stylelint + Prettier - golangci-lint - GitHub Actions CI - Dependabot. The lint configs, the CI workflows and the deploy module come from [shared-tooling](https://github.com/jwill89/shared-tooling), a git submodule at `shared/`.
 
 ## Quick start

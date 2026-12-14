@@ -10,6 +10,12 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+## [5.19.1] - 2026-12-13
+
+### Security
+
+- The server is built with Go 1.27.5, which fixes ways a request could make it spend too much memory or time.
+
 ## [5.19.0] - 2026-12-08
 
 Needs a one-time step after the deploy, by an owner (docs/ops.md, Upgrading to 5.19.0).
@@ -859,7 +865,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...HEAD
+[5.19.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...v5.19.1
 [5.19.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.16.0...v5.17.0

@@ -29,11 +29,11 @@ updates:
       # Held on purpose: TypeScript stays on 6.x until vue-tsc supports TypeScript 7.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
-      # vue-tsc 3.3.14 turns a `//` in a static attribute (placeholder="https://") into
-      # broken virtual code, which stops it checking the rest of that template, so it is
-      # held at 3.3.13. Only that version is skipped, so a fix comes through.
-      - dependency-name: vue-tsc
-        versions: ['3.3.14']
+      # Held on purpose: marked stays on 17 until @tiptap/markdown takes 18. The Markdown
+      # editor gives it a parser made here, so the two have to share one copy
+      # (ueberdosis/tiptap#8836).
+      - dependency-name: marked
+        update-types: ['version-update:semver-major']
       # The lint tools in shared/lint/web change major version together with the plugins
       # and configs that must match them, and arrive with `task shared:update`; a plugin
       # of our own for one moves with it. Minors and patches still come here.

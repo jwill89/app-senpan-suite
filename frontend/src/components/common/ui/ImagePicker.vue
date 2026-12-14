@@ -38,13 +38,20 @@ const props = withDefaults(
     max?: number
     /** With `v-model:list`, what each picture is called in its alt text and button. */
     itemLabel?: string
+    /** Several pictures, in order: binding it puts the picker in list mode. */
+    list?: string[]
   }>(),
-  { valueKey: 'path', extensions: undefined, max: 0, itemLabel: 'Image' },
+  { valueKey: 'path', extensions: undefined, max: 0, itemLabel: 'Image', list: undefined },
 )
+const emit = defineEmits<{ 'update:list': [list: string[]] }>()
 
 const model = defineModel<string>({ default: '' })
-/** Several pictures, in order: binding it puts the picker in list mode. */
-const list = defineModel<string[]>('list')
+const list = computed({
+  get: () => props.list,
+  set: (values: string[]) => {
+    emit('update:list', values)
+  },
+})
 const listMode = computed(() => list.value !== undefined)
 const atMax = computed(() => props.max > 0 && (list.value?.length ?? 0) >= props.max)
 
