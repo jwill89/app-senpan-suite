@@ -357,7 +357,6 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
         :day="selectedDay"
         :festival-days="days"
         :collected-occupant-ids="collectedOccupantIds"
-        :fill="embedded"
         @select="selected = $event"
         @frame-aspect="frameAspect = $event"
       />
