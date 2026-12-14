@@ -56,6 +56,11 @@ updates:
     groups:
       go:
         patterns: ['*']
+    ignore:
+      # Moved by hand: this module has no tagged release, so Dependabot takes the old
+      # v1.4.1 of the module above it, which doesn't hold it, for its newest, and the
+      # weekly run fails. `go list -m -u` sees the real ones.
+      - dependency-name: github.com/alexedwards/scs/sqlite3store
 
   - package-ecosystem: nuget
     directory: /plugins/SenpanCompanion
