@@ -21,7 +21,7 @@ jobs:
   # docs always, and every job when CI's own files, shared/ or the Taskfile change
   # (changes.yml). `task shared:ci:changes` shows what a push would run.
   changes:
-    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.3.1
     permissions:
       contents: read
       actions: read
@@ -29,20 +29,22 @@ jobs:
       ignore: '**/*.md LICENSE LICENSE.* .gitignore .gitmodules .markdownlint-cli2.jsonc .vscode/** .claude/** .idea/** plans/** docs/**'
       areas: |
         app: frontend/** backend/** plugins/*/Api/** plugins/*/nswag.json plugins/dotnet-tools.json !**/*.md
+        generated: backend/** frontend/src/api/** frontend/package.json frontend/package-lock.json frontend/prettier.config.js plugins/*/Api/** plugins/*/nswag.json plugins/dotnet-tools.json !**/*.md
         plugin: plugins/** !**/*.md
 
-  # Lint is lint:check, which never rewrites; test:coverage fails below the floor in
-  # vite.config.ts. web.yml runs the audit itself. The API types it compiles against
-  # are the committed ones, which the generated job checks. The build is uploaded for
-  # the backend job, since the binary embeds it.
+  # Lint is lint:check, which never rewrites, and runs beside the other checks that only
+  # read the source; test:coverage fails below the floor in vite.config.ts. web.yml runs
+  # the audit itself. The API types it compiles against are the committed ones, which the
+  # generated job checks. The build is uploaded for the backend job, since the binary
+  # embeds it and a Go test reads its service worker, so both are one area.
   frontend:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.3.1
     with:
       dir: frontend
       fontawesome: true
-      scripts: lint:check format:check lint:conventions typecheck test:coverage build
+      scripts: lint:check+format:check+lint:conventions+typecheck test:coverage build
       artifact-path: backend/internal/web/dist
     secrets:
       FONTAWESOME_TOKEN: ${{ secrets.FONTAWESOME_NPM_TOKEN }}
@@ -50,10 +52,11 @@ jobs:
   # The committed generated code matches what the generators produce (task gen): sqlc's
   # queries (backend/internal/db), the OpenAPI document huma renders
   # (frontend/src/api/openapi.json), the SPA's types from it (schema.d.ts), and the
-  # plugin's client from it (NSwag, plugins/SenpanCompanion/Api).
+  # plugin's client from it (NSwag, plugins/SenpanCompanion/Api). Its area holds only
+  # files that are in app too, so the frontend job it needs always runs when it does.
   generated:
     needs: [changes, frontend]
-    if: fromJSON(needs.changes.outputs.areas).app
+    if: fromJSON(needs.changes.outputs.areas).generated
     # Another repo's pull request, and Dependabot's branches, run on GitHub's runners, never
     # on a self-hosted one.
     runs-on: ${{ (github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref || github.ref_name, 'dependabot/')) && 'ubuntu-24.04' || vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -131,7 +134,7 @@ jobs:
   backend:
     needs: [changes, frontend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.3.1
     with:
       dir: backend
       download-artifact: web-dist
@@ -151,7 +154,7 @@ jobs:
   plugin:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).plugin
-    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.3.1
     with:
       projects: plugins/SenpanCompanion
       test-project: plugins/SenpanCompanion.Tests
@@ -165,7 +168,7 @@ jobs:
   e2e:
     needs: [changes, frontend, backend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.3.1
     with:
       dir: frontend
       go-version-file: backend/go.mod
@@ -177,11 +180,11 @@ jobs:
   scripts:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).scripts
-    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.3.1
 
   # The app's, the plugin's and the backend's closed CHANGELOG, each with its compare links.
   docs:
-    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.3.1
     with:
       changelogs: CHANGELOG.md plugins/CHANGELOG.md backend/CHANGELOG.md
 
@@ -190,7 +193,7 @@ jobs:
   osv:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).lockfiles
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.3.1
 
   # On a push to main, AFTER the whole gate passes, tag + release a version with no
   # release yet: the app as v<version> (which the deploy ships) and the plugin as
@@ -221,7 +224,7 @@ jobs:
   report:
     needs: [changes, frontend, generated, backend, plugin, e2e, scripts, docs, osv, release]
     if: failure()
-    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.2.0
+    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.3.1
     permissions:
       contents: read
       actions: read
