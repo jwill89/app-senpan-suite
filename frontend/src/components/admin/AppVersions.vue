@@ -87,6 +87,13 @@ const pluginVersion = computed(() => livePlugin.value ?? changelog.plugin.latest
       <font-awesome-icon :icon="['fas', 'triangle-exclamation']" /> server runs v{{ server }}:
       reload
     </span>
+    <span
+      v-else-if="failed"
+      class="app-versions-flag"
+      title="The server didn't answer with its version, so this tab can't tell whether it runs the same one."
+    >
+      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" /> server version unknown
+    </span>
 
     <ChangelogModal v-if="openComponent" :component="openComponent" @close="openComponent = null" />
   </div>

@@ -28,13 +28,24 @@ export const useStylesStore = defineStore('styles', () => {
   /** True while the current theme is being saved (drives the Save button). */
   const savingStyle = ref(false)
 
+  /**
+   * Reads the theme list again. The theme in the editor stays open, unsaved changes and all,
+   * since a save of any theme reloads the list on every page showing it; it closes only when
+   * a list read after it was open no longer holds it, so a theme created while the list was
+   * being read stays open.
+   */
   async function loadStyles(): Promise<void> {
-    editingStyle.value = null
     stylesLoading.value = true
+    const askedId = editingStyle.value?.id
     try {
       const data = await unwrap(api.GET('/styles'))
       styles.value = data.styles
       activeStyleId.value = data.activeStyleId
+      const openId = editingStyle.value?.id
+      if (openId && openId === askedId && !data.styles.some((s) => s.id === openId)) {
+        editingStyle.value = null
+        ui.notify('The theme you were editing has been deleted.', 'info')
+      }
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     } finally {
@@ -72,10 +83,11 @@ export const useStylesStore = defineStore('styles', () => {
   }
 
   async function saveStyle(): Promise<void> {
-    if (!editingStyle.value) {
+    const editing = editingStyle.value
+    if (!editing) {
       return
     }
-    const { id, ...style } = editingStyle.value
+    const { id, ...style } = editing
     const name = style.name.trim()
     if (!name) {
       ui.notify('Theme name is required', 'error')
@@ -89,7 +101,9 @@ export const useStylesStore = defineStore('styles', () => {
         ui.notify('Theme saved', 'success')
       } else {
         const made = await unwrap(api.POST('/styles', { body }))
-        editingStyle.value.id = made.id
+        // The theme that was sent, which another theme may have replaced in the editor
+        // while the save was out.
+        editing.id = made.id
         ui.notify('Theme created', 'success')
       }
       await loadStyles()

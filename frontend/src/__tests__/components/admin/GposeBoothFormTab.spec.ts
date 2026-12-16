@@ -115,11 +115,7 @@ describe('a booth form', () => {
     expect(picked[0]!.attributes('src')).toBe(`/${SAVED}`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    // Every picture in the library is named alike: only its title says which file it is.
-    const lantern = allByRole(wrapper, 'button', { name: 'Use this image' }).find(
-      (t) => t.attributes('title') === 'lantern.webp',
-    )!
-    await lantern.trigger('click')
+    await byRole(wrapper, 'button', { name: 'Use lantern.webp' }).trigger('click')
     expect(store.boothForm!.examples).toEqual([SAVED, 'images/gpose_examples/lantern.webp'])
 
     await byRole(wrapper, 'button', { name: 'Remove example gpose 1' }).trigger('click')

@@ -158,9 +158,9 @@ async function revealInPreview(id: string): Promise<void> {
           <!-- Surfaces & text: the real panel object, real body/muted/link
                inheritance, and a real nested .subpanel. -->
           <section class="admin-panel theme-preview-panel">
-            <h5 class="section-heading" data-pair="heading-panel heading-page">
+            <h4 class="section-heading" data-pair="heading-panel heading-page">
               Heading &amp; highlight
-            </h5>
+            </h4>
             <p data-pair="body-panel body-page">Primary body text on a panel surface.</p>
             <p class="text-muted text-sm" data-pair="muted-panel muted-page">
               Muted secondary text.
@@ -187,7 +187,7 @@ async function revealInPreview(id: string): Promise<void> {
           <!-- Buttons & status: the six real button intents, real badges and the
                real winner chip. Hover is live because the intents ship :hover. -->
           <section class="admin-panel theme-preview-panel">
-            <h5 class="section-heading">Buttons</h5>
+            <h4 class="section-heading">Buttons</h4>
             <div class="form-actions">
               <button
                 type="button"
@@ -239,7 +239,7 @@ async function revealInPreview(id: string): Promise<void> {
                (spans the grid so the cells fit) plus the real tracker. The
                pattern-hit cell is the one carrier of --highlight-glow. -->
           <section class="admin-panel theme-preview-panel theme-preview-panel--wide">
-            <h5 class="section-heading">Bingo board</h5>
+            <h4 class="section-heading">Bingo board</h4>
             <div class="bingo-board theme-preview-board">
               <div class="bingo-board__header" data-pair="bingo-top bingo-bottom">
                 <span>B</span><span>I</span><span>N</span><span>G</span><span>O</span>
@@ -319,11 +319,11 @@ async function revealInPreview(id: string): Promise<void> {
 
         <!-- Findings: errors first, then AA-only warnings, then (optionally) passes. -->
         <div v-if="report.errors.length" class="wcag-group">
-          <h5 class="wcag-heading wcag-heading--error">
+          <h4 class="wcag-heading wcag-heading--error">
             <font-awesome-icon :icon="['fas', 'circle-xmark']" /> Fails AA - fix these ({{
               report.errors.length
             }})
-          </h5>
+          </h4>
           <ul class="list-stack">
             <li
               v-for="r in report.errors"
@@ -358,10 +358,10 @@ async function revealInPreview(id: string): Promise<void> {
         </div>
 
         <div v-if="report.warnings.length" class="wcag-group">
-          <h5 class="wcag-heading wcag-heading--warn">
+          <h4 class="wcag-heading wcag-heading--warn">
             <font-awesome-icon :icon="['fas', 'triangle-exclamation']" /> Passes AA, short of AAA
             ({{ report.warnings.length }})
-          </h5>
+          </h4>
           <ul class="list-stack">
             <li
               v-for="r in report.warnings"

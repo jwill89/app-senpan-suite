@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 describe('loading', () => {
-  it('loadStyles populates list + active id and clears the editor', async () => {
+  it('loadStyles populates list + active id and keeps the theme in the editor', async () => {
     api.GET.mockResolvedValueOnce(
       list({
         styles: [{ id: 1, name: 'Dusk', isPublic: false, createdAt: '2026-11-09T10:00:00Z' }],
@@ -41,11 +41,40 @@ describe('loading', () => {
     )
     const s = useStylesStore()
     s.newStyle()
+    s.editingStyle!.name = 'Unsaved'
     await s.loadStyles()
     expect(api.GET).toHaveBeenCalledWith('/styles')
     expect(s.styles).toHaveLength(1)
     expect(s.activeStyleId).toBe(1)
+    expect(s.editingStyle).toMatchObject({ id: 0, name: 'Unsaved' })
+  })
+
+  it('loadStyles closes the editor when its theme is gone from the list', async () => {
+    api.GET.mockResolvedValueOnce(
+      list({
+        styles: [{ id: 1, name: 'Dusk', isPublic: false, createdAt: '2026-11-09T10:00:00Z' }],
+      }),
+    )
+    const notify = vi.spyOn(useUiStore(), 'notify')
+    const s = useStylesStore()
+    s.newStyle()
+    s.editingStyle!.id = 4
+    await s.loadStyles()
     expect(s.editingStyle).toBeNull()
+    expect(notify).toHaveBeenCalledWith('The theme you were editing has been deleted.', 'info')
+  })
+
+  it('loadStyles keeps a theme created while the list was being read', async () => {
+    // The list was read before the theme existed, so its absence says nothing.
+    let answer: (value: unknown) => void = () => undefined
+    api.GET.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const s = useStylesStore()
+    s.newStyle()
+    const loading = s.loadStyles()
+    s.editingStyle!.id = 11
+    answer(list())
+    await loading
+    expect(s.editingStyle).toMatchObject({ id: 11 })
   })
 
   it('loadStyle merges saved tokens over the defaults', async () => {
@@ -87,8 +116,13 @@ describe('saveStyle', () => {
     expect(api.POST).not.toHaveBeenCalled()
   })
 
-  it('creates a new theme with its tokens, then reloads (closing the editor)', async () => {
+  it('creates a new theme with its tokens, then reloads and keeps it open', async () => {
     api.POST.mockResolvedValueOnce(ok({ id: 11 }, 201))
+    api.GET.mockResolvedValueOnce(
+      list({
+        styles: [{ id: 11, name: 'Midnight', isPublic: false, createdAt: '2026-12-15T10:00:00Z' }],
+      }),
+    )
     const s = useStylesStore()
     s.newStyle()
     s.editingStyle!.name = ' Midnight '
@@ -106,11 +140,39 @@ describe('saveStyle', () => {
     expect(init.body.tokens['page-bg']).toBe('#000')
     expect(init.body).not.toHaveProperty('id')
     expect(api.GET).toHaveBeenCalledWith('/styles')
-    expect(s.editingStyle).toBeNull()
+    expect(s.editingStyle).toMatchObject({ id: 11, name: ' Midnight ' })
   })
 
-  it('updates an existing theme with its tokens', async () => {
+  it('survives the list reload its own save sends before it answers', async () => {
+    // The server tells every page the themes changed, and that reload can land while the
+    // save is still waiting for its answer.
+    let answer: (value: unknown) => void = () => undefined
+    api.POST.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const notify = vi.spyOn(useUiStore(), 'notify')
+    const s = useStylesStore()
+    s.newStyle()
+    s.editingStyle!.name = 'Midnight'
+    const saving = s.saveStyle()
+    await s.loadStyles()
+    answer(ok({ id: 11 }, 201))
+    api.GET.mockResolvedValueOnce(
+      list({
+        styles: [{ id: 11, name: 'Midnight', isPublic: false, createdAt: '2026-12-15T10:00:00Z' }],
+      }),
+    )
+    await saving
+    expect(notify).toHaveBeenCalledWith('Theme created', 'success')
+    expect(notify).not.toHaveBeenCalledWith(expect.anything(), 'error')
+    expect(s.editingStyle).toMatchObject({ id: 11, name: 'Midnight' })
+  })
+
+  it('updates an existing theme with its tokens and keeps it open', async () => {
     api.PUT.mockResolvedValueOnce(ok({}))
+    api.GET.mockResolvedValueOnce(
+      list({
+        styles: [{ id: 5, name: 'New', isPublic: false, createdAt: '2026-11-09T10:00:00Z' }],
+      }),
+    )
     const s = useStylesStore()
     s.editingStyle = {
       id: 5,
@@ -133,6 +195,7 @@ describe('saveStyle', () => {
       },
     })
     expect(api.POST).not.toHaveBeenCalled()
+    expect(s.editingStyle).toMatchObject({ id: 5, name: 'New' })
   })
 
   it("shows the server's reason when a save is refused", async () => {

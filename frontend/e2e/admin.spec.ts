@@ -227,12 +227,9 @@ test.describe('the theme editor', () => {
     expect(await axeAAA(admin)).toEqual([])
   })
 
-  // Bug, not the kit's to fix: saving a new theme drops the editor and toasts "Cannot set
-  // properties of null (setting 'id')", though the theme is saved. The save's own
-  // `resource_changed` themes event reaches loadStyles() (stores/admin.ts), which clears the
-  // theme being edited before saveStyle() sets its new id (stores/styles.ts). A follow-up fixes
-  // the store; this check turns on with it.
-  test.fixme('saves a new theme and keeps it open', async ({ admin, staff }) => {
+  // The save's own `resource_changed` themes event reloads the list while the save waits for
+  // its answer, which once closed the editor and failed the save's last step.
+  test('saves a new theme and keeps it open', async ({ admin, staff }) => {
     await admin.goto('/admin/system/themes')
     await admin.getByRole('button', { name: /New Theme$/ }).click()
     await admin.getByRole('textbox', { name: 'Theme name' }).fill(THEME)
@@ -245,20 +242,15 @@ test.describe('the theme editor', () => {
 
     const { styles } = await json<StyleList>(staff.get('/api/v1/styles'))
     const id = styles.find((s) => s.name === THEME)?.id
-    const { style } = await json<{ style: { tokens: Record<string, string> } }>(
+    const { tokens } = await json<{ tokens: Record<string, string> }>(
       staff.get(`/api/v1/styles/${String(id)}`),
     )
-    expect(Object.entries(style.tokens)).toContainEqual([
-      expect.stringMatching(/^(--)?accent$/),
-      '#c9a27e',
-    ])
+    expect(tokens).toMatchObject({ accent: '#c9a27e' })
   })
 
-  // Finding: the editor's live preview puts an h5 straight under the page's h3 (heading-order),
-  // in `.theme-preview-panel--wide` and the pair named "heading-panel heading-page". No kit
-  // component replaces the preview: it is Senpan's own, to fix with the editor's WCAG check
-  // (the plan's step 5).
-  test.fixme('shows its live preview and WCAG check, and passes axe at AAA', async ({ admin }) => {
+  // The preview is Senpan's own, as no kit component replaces it; its headings once skipped
+  // from the page's h3 to h5.
+  test('shows its live preview and WCAG check, and passes axe at AAA', async ({ admin }) => {
     await admin.goto('/admin/system/themes')
     await admin.getByRole('button', { name: /New Theme$/ }).click()
     await admin.getByRole('button', { name: /^Live preview/ }).click()

@@ -10,6 +10,13 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+### Fixed
+
+- Themes: saving a new theme no longer closes the editor with an error, and a saved theme stays open, ready to set active. Another admin saving a theme no longer closes yours and loses your unsaved changes; the editor closes only if its theme is deleted.
+- Image picker: screen readers hear each picture by its file name and which one is chosen.
+- The changelog tells screen readers which version is shown, and the theme editor's preview and WCAG check keep their headings in order.
+- The sidebar's versions say "server version unknown" in words when the server's version can't be read, instead of only turning amber.
+
 ## [5.19.1] - 2026-12-13
 
 ### Security

@@ -12,6 +12,8 @@ import { allByText, byText } from '@/__tests__/queries'
 
 /** The flag telling a tab the server runs another version than the one it loaded. */
 const FLAG = /server runs v/
+/** The flag saying the server's version couldn't be read. */
+const UNKNOWN = /server version unknown/
 
 describe('AppVersions', () => {
   beforeEach(() => versionFn.mockReset())
@@ -34,8 +36,7 @@ describe('AppVersions', () => {
 
     const flag = byText(wrapper, FLAG)
     expect(flag.text()).toContain('v999.0.0')
-    // The warning color has no role, state or text of its own to find it by, so its class does.
-    expect(wrapper.classes()).toContain('app-versions--warn')
+    expect(allByText(wrapper, UNKNOWN)).toHaveLength(0)
   })
 
   it("marks the server's version unknown when the call fails", async () => {
@@ -44,14 +45,22 @@ describe('AppVersions', () => {
     await flushPromises()
 
     expect(allByText(wrapper, FLAG)).toHaveLength(0)
-    // A failed check shows only as the warning color: no text, role or state says so.
-    expect(wrapper.classes()).toContain('app-versions--warn')
+    // Said in words, not by the warning color alone (WCAG 1.4.1).
+    expect(byText(wrapper, UNKNOWN).exists()).toBe(true)
   })
 
   it('has nothing axe flags, with the version flag shown', async () => {
     versionFn.mockResolvedValue({ data: { version: '999.0.0' } })
     const wrapper = mount(AppVersions)
     await flushPromises()
+    expect(await axeFindings(wrapper.element)).toEqual([])
+  })
+
+  it('has nothing axe flags, with the version unknown', async () => {
+    versionFn.mockResolvedValue({ data: undefined, error: { title: 'Bad Gateway', status: 502 } })
+    const wrapper = mount(AppVersions)
+    await flushPromises()
+    expect(byText(wrapper, UNKNOWN).exists()).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 })

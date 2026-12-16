@@ -35,17 +35,14 @@ function category(wrapper: VueWrapper) {
   return byRole(wrapper, 'combobox', { name: 'Image category' })
 }
 
-/**
- * The library's thumbnails, in order. Each is a button named "Use this image"; only its
- * `title` says which file it is, so the specs read that.
- */
+/** The library's thumbnails, in order, each a button named "Use" and its file's name. */
 function thumbs(wrapper: VueWrapper) {
-  return allByRole(wrapper, 'button', { name: 'Use this image' })
+  return allByRole(wrapper, 'button', { name: /^Use / })
 }
 
 /** The one thumbnail showing. */
 function thumb(wrapper: VueWrapper) {
-  return byRole(wrapper, 'button', { name: 'Use this image' })
+  return byRole(wrapper, 'button', { name: /^Use / })
 }
 
 /** The Upload button, there only for those who may upload. */
@@ -101,13 +98,14 @@ describe('ImagePicker', () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
     expect((category(wrapper).element as HTMLSelectElement).value).toBe('raffles')
-    // Only a class marks the current image: a single picker sets no aria-pressed on it.
-    expect(thumb(wrapper).classes()).toContain('is-active')
+    expect(nameOf(thumb(wrapper))).toBe('Use prize.png')
+    expect(thumb(wrapper).attributes('aria-pressed')).toBe('true')
   })
 
   it('emits the path by default when an image is clicked', async () => {
     const wrapper = mountPicker('images/raffles/other.png')
     await flushPromises()
+    expect(thumb(wrapper).attributes('aria-pressed')).toBe('false')
     await thumb(wrapper).trigger('click')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['images/raffles/prize.png'])
   })
@@ -135,7 +133,7 @@ describe('ImagePicker', () => {
     await flushPromises()
     const shown = thumbs(wrapper)
     expect(shown).toHaveLength(1)
-    expect(shown[0]!.attributes('title')).toBe('swirl.svg')
+    expect(nameOf(shown[0]!)).toBe('Use swirl.svg')
   })
 
   it('clears the value via the Remove button', async () => {
@@ -159,11 +157,11 @@ describe('ImagePicker', () => {
     )
     const wrapper = mountPicker('images/raffles/apple.png')
     await flushPromises()
-    expect(thumbs(wrapper).map((t) => t.attributes('title'))).toEqual([
-      'apple.png',
-      'img2.png',
-      'img10.png',
-      'Zebra.png',
+    expect(thumbs(wrapper).map(nameOf)).toEqual([
+      'Use apple.png',
+      'Use img2.png',
+      'Use img10.png',
+      'Use Zebra.png',
     ])
   })
 

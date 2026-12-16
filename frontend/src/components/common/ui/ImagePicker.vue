@@ -289,8 +289,8 @@ onMounted(async () => {
               class="image-picker__thumb"
               :class="{ 'is-active': chosen(img[valueKey]) }"
               :title="img.name"
-              aria-label="Use this image"
-              :aria-pressed="listMode ? chosen(img[valueKey]) : undefined"
+              :aria-label="`Use ${img.name}`"
+              :aria-pressed="chosen(img[valueKey])"
               :disabled="atMax && !chosen(img[valueKey])"
               @click="pick(img[valueKey])"
             >

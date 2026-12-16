@@ -23,6 +23,9 @@ const rail = () => byRole(dialog(), ['navigation', 'tablist'], { name: 'Versions
 const railItems = () => allByRole(rail(), RAIL_ITEM)
 const INSTALL = 'How to install'
 const versionItems = () => railItems().filter((item) => nameOf(item) !== INSTALL)
+/** Whether a rail item is the one shown: `aria-current` today, `aria-selected` as a tab. */
+const isCurrent = (item: DOMWrapper<Element>) =>
+  item.attributes('aria-current') === 'true' || item.attributes('aria-selected') === 'true'
 
 /** The release shown: its entry, an article titled by its version. */
 const entry = () => byRole(dialog(), 'article')
@@ -54,9 +57,11 @@ describe('ChangelogModal', () => {
   it('navigates to an older version when its rail item is clicked', async () => {
     open('app')
     const versions = changelog.app.entries
+    expect(railItems().map(isCurrent).slice(0, 2)).toEqual([true, false])
     // Click the second-newest version.
     await railItems()[1]!.trigger('click')
     expect(entryTitle()).toContain(`v${versions[1]!.version}`)
+    expect(railItems().filter(isCurrent).map(nameOf)).toEqual([nameOf(railItems()[1]!)])
   })
 
   it('opens the plugin on a distinct install view with the copyable repo URL', () => {
@@ -64,6 +69,7 @@ describe('ChangelogModal', () => {
 
     // The install rail item exists and the install view is shown by default.
     expect(hasRole(rail(), RAIL_ITEM, { name: INSTALL })).toBe(true)
+    expect(railItems().filter(isCurrent).map(nameOf)).toEqual([INSTALL])
     expect(hasRole(dialog(), 'heading', { name: INSTALL_HEADING })).toBe(true)
     expect(dialog().text()).toContain('https://apps.senpan.cafe/plugin/pluginmaster.json')
     // Numbered steps render (from PLUGIN_INSTALL_STEPS), not dumped as prose.
@@ -79,6 +85,7 @@ describe('ChangelogModal', () => {
     open('plugin')
     // First non-install rail item = newest plugin version.
     await versionItems()[0]!.trigger('click')
+    expect(railItems().filter(isCurrent).map(nameOf)).toEqual([nameOf(versionItems()[0]!)])
     expect(hasRole(dialog(), 'heading', { name: INSTALL_HEADING })).toBe(false)
     expect(hasRole(dialog(), 'article')).toBe(true)
     expect(entryTitle()).toContain(`v${changelog.plugin.latest}`)

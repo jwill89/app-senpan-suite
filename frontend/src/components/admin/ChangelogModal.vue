@@ -82,6 +82,7 @@ async function copyRepoUrl(): Promise<void> {
             type="button"
             class="changelog-rail-item changelog-rail-item--install"
             :class="{ 'is-active': showInstall }"
+            :aria-current="showInstall || undefined"
             @click="selected = 'install'"
           >
             <font-awesome-icon :icon="['fas', 'download']" />
@@ -95,6 +96,7 @@ async function copyRepoUrl(): Promise<void> {
             type="button"
             class="changelog-rail-item"
             :class="{ 'is-active': selected === e.version }"
+            :aria-current="selected === e.version || undefined"
             @click="selected = e.version"
           >
             <span class="changelog-rail-version">v{{ e.version }}</span>
