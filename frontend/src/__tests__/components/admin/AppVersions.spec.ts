@@ -8,6 +8,10 @@ vi.mock('@/api/client', () => ({ api: { GET: () => versionFn() } }))
 import AppVersions from '@/components/admin/AppVersions.vue'
 import { axeFindings } from '@/__tests__/axe'
 import { APP_VERSION } from '@/lib/version'
+import { allByText, byText } from '@/__tests__/queries'
+
+/** The flag telling a tab the server runs another version than the one it loaded. */
+const FLAG = /server runs v/
 
 describe('AppVersions', () => {
   beforeEach(() => versionFn.mockReset())
@@ -20,7 +24,7 @@ describe('AppVersions', () => {
     expect(wrapper.text()).toContain(`v${APP_VERSION}`)
     expect(wrapper.text()).toContain('App')
     expect(wrapper.text()).not.toContain('Backend')
-    expect(wrapper.find('.app-versions-flag').exists()).toBe(false)
+    expect(allByText(wrapper, FLAG)).toHaveLength(0)
   })
 
   it('tells a tab opened before a deploy that the server runs another version', async () => {
@@ -28,9 +32,9 @@ describe('AppVersions', () => {
     const wrapper = mount(AppVersions)
     await flushPromises()
 
-    const flag = wrapper.find('.app-versions-flag')
-    expect(flag.exists()).toBe(true)
+    const flag = byText(wrapper, FLAG)
     expect(flag.text()).toContain('v999.0.0')
+    // The warning color has no role, state or text of its own to find it by, so its class does.
     expect(wrapper.classes()).toContain('app-versions--warn')
   })
 
@@ -39,7 +43,8 @@ describe('AppVersions', () => {
     const wrapper = mount(AppVersions)
     await flushPromises()
 
-    expect(wrapper.find('.app-versions-flag').exists()).toBe(false)
+    expect(allByText(wrapper, FLAG)).toHaveLength(0)
+    // A failed check shows only as the warning color: no text, role or state says so.
     expect(wrapper.classes()).toContain('app-versions--warn')
   })
 

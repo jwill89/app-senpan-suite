@@ -1,11 +1,16 @@
-import { describe, it, expect, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { FormDefinition } from '@/api/client'
 import FormRenderer from '@/components/player/FormRenderer.vue'
 import type { Answers } from '@/lib/formLogic'
 import { axeFindings } from '@/__tests__/axe'
 import { everyTypeDefinition, formDefinition } from '@/__tests__/formFixtures'
+import { allByRole, byRole, byText, hasRole, nameOf } from '@/__tests__/queries'
 import { soon } from '../../../../../shared/test/web/wait.js'
+
+// Each test's renderer leaves the page after it, so no two hold the same ids (and so the same
+// labels) at once.
+enableAutoUnmount(afterEach)
 
 /** Mounts the renderer with its answers held the way a page holds them. */
 async function mountRenderer(
@@ -27,21 +32,32 @@ async function mountRenderer(
 
 const answers = (w: VueWrapper): Answers => (w.vm.$props as { answers: Answers }).answers
 
+/** A question answered with several controls: a group named by its question. */
+const question = (w: VueWrapper, name: string | RegExp) => byRole(w, 'group', { name })
+
+/** The one line set in bold (strong emphasis) in the Markdown shown: the text inside `**`. */
+function bold(w: VueWrapper, text: string): string {
+  const found = byText(w, text)
+  return found.element.tagName === 'STRONG' ? found.text() : ''
+}
+
 describe('FormRenderer', () => {
   it('shows a conditional question only while its condition holds', async () => {
     const wrapper = await mountRenderer(formDefinition())
-    expect(wrapper.find('h3').text()).toBe('About You')
+    expect(nameOf(byRole(wrapper, 'heading', { level: 3 }))).toBe('About You')
     expect(wrapper.text()).toContain('Have you commissioned us before?')
     expect(wrapper.text()).not.toContain('Who drew it?')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await wrapper.find('input[value="oyes0001"]').setValue(true)
+    const before = question(wrapper, /^Have you commissioned us before\?/)
+    await byRole(before, 'radio', { name: 'Yes' }).setValue(true)
     expect(answers(wrapper)).toEqual({ qbefore1: 'oyes0001' })
-    expect(wrapper.find('label[for$="-qartist1"]').text()).toContain('Who drew it?')
+    // Shown, and labeled by its question.
+    const artist = byRole(wrapper, 'textbox', { name: 'Who drew it?' })
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await wrapper.find('input[type="text"]').setValue('Yao Shi')
-    await wrapper.find('input[value="ono00001"]').setValue(true)
+    await artist.setValue('Yao Shi')
+    await byRole(before, 'radio', { name: 'No' }).setValue(true)
     expect(wrapper.text()).not.toContain('Who drew it?')
     // A hidden question keeps its answer, for if it shows again; the page sends only what shows.
     expect(answers(wrapper)).toEqual({ qbefore1: 'ono00001', qartist1: 'Yao Shi' })
@@ -52,7 +68,7 @@ describe('FormRenderer', () => {
       props: { definition: formDefinition(), answers: {}, headingLevel: 4 },
     })
     await flushPromises()
-    expect(wrapper.find('h4').text()).toBe('About You')
+    expect(nameOf(byRole(wrapper, 'heading', { level: 4 }))).toBe('About You')
   })
 
   it('shows each problem beside its question and focuses the first', async () => {
@@ -60,12 +76,10 @@ describe('FormRenderer', () => {
       answers: { qbefore1: 'oyes0001' },
       problems: { qartist1: 'Answer this question.' },
     })
-    const artist = wrapper.find('[data-question="qartist1"]')
-    expect(artist.classes()).toContain('is-invalid')
-    const input = artist.find('input')
+    // Marked invalid as assistive technology reads it, with the problem in its description.
+    const input = byRole(wrapper, 'textbox', { name: 'Who drew it?' })
     expect(input.attributes('aria-invalid')).toBe('true')
-    const problem = artist.find('.form-question-problem')
-    expect(problem.text()).toBe('Answer this question.')
+    const problem = byText(wrapper, 'Answer this question.')
     expect(input.attributes('aria-describedby')).toContain(problem.attributes('id'))
     expect(await axeFindings(wrapper.element)).toEqual([])
 
@@ -77,13 +91,19 @@ describe('FormRenderer', () => {
 
   it('renders every question type, labeled, and an untitled section without a heading', async () => {
     const wrapper = await mountRenderer(everyTypeDefinition())
-    expect(wrapper.find('.form-renderer-group').exists()).toBe(true)
-    expect(wrapper.find('h3').exists()).toBe(false)
-    await soon(() => expect(wrapper.find('.form-question--statement strong').text()).toBe('first'))
-    expect(wrapper.find('input[placeholder="Your name"]').exists()).toBe(true)
-    expect(wrapper.find('textarea').exists()).toBe(true)
-    expect(wrapper.find('[data-question="qscale"]').text()).toContain('1: Bad')
-    expect(wrapper.find('[data-question="qscale"]').text()).toContain('5: Good')
+    // The untitled section holds its questions with no heading and no group around them.
+    expect(hasRole(wrapper, 'heading')).toBe(false)
+    const shortText = byRole(wrapper, 'textbox', { name: 'A short text question' })
+    expect(allByRole(wrapper, 'group').some((g) => g.element.contains(shortText.element))).toBe(
+      false,
+    )
+    await soon(() => expect(bold(wrapper, 'first')).toBe('first'))
+    expect(shortText.attributes('placeholder')).toBe('Your name')
+    expect(byRole(wrapper, 'textbox', { name: 'A long text question' }).element.tagName).toBe(
+      'TEXTAREA',
+    )
+    expect(question(wrapper, 'A scale question').text()).toContain('1: Bad')
+    expect(question(wrapper, 'A scale question').text()).toContain('5: Good')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 })
@@ -91,21 +111,23 @@ describe('FormRenderer', () => {
 describe('FormRendererQuestion answers', () => {
   it('holds each answer as the server reads it', async () => {
     const wrapper = await mountRenderer(everyTypeDefinition())
-    const q = (key: string) => wrapper.find(`[data-question="${key}"]`)
+    const field = (role: string, name: string) => byRole(wrapper, role, { name })
+    const choice = (q: string, role: string, name: string) =>
+      byRole(question(wrapper, q), role, { name })
 
-    await q('qshortte').find('input').setValue('Tara')
-    await q('qlongtex').find('textarea').setValue('Long words')
-    await q('qnumber').find('input').setValue('7')
-    await q('qsinglec').find('input[value="singopt2"]').setValue(true)
-    await q('qdropdow').find('select').setValue('dropopt1')
+    await field('textbox', 'A short text question').setValue('Tara')
+    await field('textbox', 'A long text question').setValue('Long words')
+    await field('spinbutton', 'A number question').setValue('7')
+    await choice('A single choice question', 'radio', 'Coffee').setValue(true)
+    await field('combobox', 'A dropdown question').setValue('dropopt1')
     // Picked out of order, kept in the options' order.
-    await q('qmultich').find('input[value="multopt2"]').setValue(true)
-    await q('qmultich').find('input[value="multopt1"]').setValue(true)
-    await q('qyesno').findAll('input')[1]!.setValue(true)
-    await q('qscale').find('input[value="4"]').setValue(true)
-    await q('qdate').find('input').setValue('2026-12-24')
-    await q('qcharact').find('input').setValue('Y’shtola')
-    await q('qcharact').find('select').setValue('Balmung')
+    await choice('A multi choice question', 'checkbox', 'Coffee').setValue(true)
+    await choice('A multi choice question', 'checkbox', 'Tea').setValue(true)
+    await choice('A yes no question', 'radio', 'No').setValue(true)
+    await choice('A scale question', 'radio', '4').setValue(true)
+    await field('textbox', 'A date question').setValue('2026-12-24')
+    await choice('A character question', 'textbox', 'Character Name').setValue('Y’shtola')
+    await byRole(question(wrapper, 'A character question'), 'combobox').setValue('Balmung')
 
     expect(answers(wrapper)).toEqual({
       qshortte: 'Tara',
@@ -121,8 +143,8 @@ describe('FormRendererQuestion answers', () => {
     })
 
     // Unpicking an option and clearing a number.
-    await q('qmultich').find('input[value="multopt1"]').setValue(false)
-    await q('qnumber').find('input').setValue('')
+    await choice('A multi choice question', 'checkbox', 'Tea').setValue(false)
+    await field('spinbutton', 'A number question').setValue('')
     expect(answers(wrapper).qmultich).toEqual(['multopt2'])
     expect(answers(wrapper).qnumber).toBeNull()
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -130,8 +152,10 @@ describe('FormRendererQuestion answers', () => {
 
   it('marks a required question and keeps the mark from its name', async () => {
     const wrapper = await mountRenderer(formDefinition())
-    const legend = wrapper.find('[data-question="qbefore1"] legend')
-    expect(legend.find('[aria-hidden="true"]').text()).toBe('*')
-    expect(legend.find('.sr-only').text()).toBe('(required)')
+    // Named as a screen reader reads it: "(required)", and not the mark.
+    const before = question(wrapper, 'Have you commissioned us before? (required)')
+    expect(byText(before, '*').attributes('aria-hidden')).toBe('true')
+    // Read but not shown: visually hidden text has no ARIA state to test, only its class.
+    expect(byText(before, '(required)').classes()).toContain('sr-only')
   })
 })

@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { FestivalEma, PublicEmaPlaque } from '@/api/client'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, allByText, byRole, hasRole } from '@/__tests__/queries'
 
 function plaque(over: Partial<PublicEmaPlaque> = {}): PublicEmaPlaque {
   return {
@@ -72,6 +73,26 @@ function mountSection(board: FestivalEma) {
 
 const warning = 'Your plaque was not approved by staff. Please design another one.'
 
+/**
+ * The bars that tell the visitor something, as their tools hear them: a status today, an
+ * alert in the component kit, so either counts.
+ */
+const NOTICE = ['status', 'alert']
+
+/** What each notice bar in the scope says. */
+function notices(scope: Parameters<typeof allByRole>[0]): string[] {
+  return allByRole(scope, NOTICE).map((b) => b.text())
+}
+
+/** The visitor's own plaques, listed. */
+function myPlaques(wrapper: VueWrapper) {
+  return allByRole(wrapper, 'listitem')
+}
+
+function designButton(wrapper: VueWrapper) {
+  return byRole(wrapper, 'button', { name: 'Open the Designer' })
+}
+
 describe('FestivalEmaSection', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -79,11 +100,10 @@ describe('FestivalEmaSection', () => {
 
   it("says in a warning bar that today's plaque was turned down, rather than listing it", async () => {
     const wrapper = mountSection(ema({ plaques: [plaque({ status: 'rejected' })] }))
-    expect(wrapper.find('.form-alert-warning').text()).toBe(warning)
-    expect(wrapper.findAll('.festival-ema-mine')).toHaveLength(0)
+    expect(notices(wrapper)).toEqual([warning])
+    expect(myPlaques(wrapper)).toHaveLength(0)
     expect(wrapper.text()).not.toContain('Not approved')
-    const design = wrapper.findAll('button').find((b) => b.text().includes('Open the Designer'))
-    expect(design?.attributes('disabled')).toBeUndefined()
+    expect(designButton(wrapper).attributes('disabled')).toBeUndefined()
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -94,9 +114,10 @@ describe('FestivalEmaSection', () => {
         plaques: [plaque({ id: 2, status: 'posted' }), plaque({ status: 'rejected' })],
       }),
     )
-    expect(wrapper.find('.form-alert-warning').exists()).toBe(false)
-    expect(wrapper.find('.callout').text()).toContain("You've hung your plaque for Day 2")
-    const listed = wrapper.findAll('.festival-ema-mine')
+    expect(notices(wrapper)).not.toContain(warning)
+    expect(allByText(wrapper, warning)).toHaveLength(0)
+    expect(allByText(wrapper, /You've hung your plaque for Day 2/)).toHaveLength(1)
+    const listed = myPlaques(wrapper)
     expect(listed).toHaveLength(1)
     expect(listed[0]!.text()).toContain('Posted to Discord')
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -106,27 +127,33 @@ describe('FestivalEmaSection', () => {
     const wrapper = mountSection(
       ema({ plaques: [plaque({ windowId: 1, windowLabel: 'Day 1', status: 'rejected' })] }),
     )
-    expect(wrapper.find('.form-alert-warning').exists()).toBe(false)
-    expect(wrapper.findAll('.festival-ema-mine')).toHaveLength(0)
+    expect(notices(wrapper)).not.toContain(warning)
+    expect(allByText(wrapper, warning)).toHaveLength(0)
+    expect(myPlaques(wrapper)).toHaveLength(0)
   })
 
   describe('with the artist away', () => {
-    /** The request option's own card. */
+    /**
+     * The request option's own card: the section its heading names. The section carries no
+     * name of its own, so it is not a region a role query could reach.
+     */
     const askCard = (wrapper: ReturnType<typeof mountSection>) =>
-      wrapper.findAll('.festival-ema-option').find((s) => s.text().includes('Ask Tara'))!
+      wrapper.findAll('section').find((s) => hasRole(s, 'heading', { name: 'Ask Tara' }))!
+
+    const away =
+      'Tara has stepped away for now and will be back to take requests later. Please check back in a little while!'
 
     it('says the artist will be back later, and takes no request meanwhile', async () => {
       const wrapper = mountSection(ema({ allowArtist: true, artistAway: true }))
       const card = askCard(wrapper)
-      expect(card.get('.form-alert-info').text()).toBe(
-        'Tara has stepped away for now and will be back to take requests later. Please check back in a little while!',
-      )
-      expect(card.get('textarea').attributes('disabled')).toBeDefined()
-      const send = card.findAll('button').find((b) => b.text() === 'Send to Tara')!
+      expect(notices(card)).toEqual([away])
+      expect(
+        byRole(card, 'textbox', { name: 'Your request for Tara' }).attributes('disabled'),
+      ).toBeDefined()
+      const send = byRole(card, 'button', { name: 'Send to Tara' })
       expect(send.attributes('disabled')).toBeDefined()
       // Designing on the site is the artist's business only when asked of them.
-      const design = wrapper.findAll('button').find((b) => b.text().includes('Open the Designer'))
-      expect(design?.attributes('disabled')).toBeUndefined()
+      expect(designButton(wrapper).attributes('disabled')).toBeUndefined()
       expect(await axeFindings(wrapper.element)).toEqual([])
     })
 
@@ -135,14 +162,18 @@ describe('FestivalEmaSection', () => {
       board.windows[1]!.artistLimit = 3
       board.windows[1]!.artistLeft = 0
       const card = askCard(mountSection(board))
-      expect(card.find('.form-alert-warning').exists()).toBe(false)
+      // The away line alone: no bar saying the day's requests are full.
+      expect(notices(card)).toEqual([away])
+      expect(allByText(card, /are full/)).toHaveLength(0)
       expect(card.text()).toContain('stepped away')
     })
 
     it('takes requests again once the artist is back', () => {
       const card = askCard(mountSection(ema({ allowArtist: true, artistAway: false })))
-      expect(card.find('.form-alert-info').exists()).toBe(false)
-      expect(card.get('textarea').attributes('disabled')).toBeUndefined()
+      expect(hasRole(card, NOTICE)).toBe(false)
+      expect(
+        byRole(card, 'textbox', { name: 'Your request for Tara' }).attributes('disabled'),
+      ).toBeUndefined()
     })
   })
 })

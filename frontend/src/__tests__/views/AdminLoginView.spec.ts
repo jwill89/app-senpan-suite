@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
@@ -15,12 +15,23 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import AdminLoginView from '@/views/AdminLoginView.vue'
 import { useAuthStore } from '@/stores/auth'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole, hasRole } from '@/__tests__/queries'
 
 // Stub the real Turnstile widget so its script-loading onMounted never runs.
 const stubs = {
-  TurnstileWidget: { name: 'TurnstileWidget', template: '<div class="turnstile-stub" />' },
+  TurnstileWidget: { name: 'TurnstileWidget', template: '<div />' },
   LoadingSpinner: true,
   FormField: { template: '<div class="ff"><slot /></div>' },
+}
+
+/** The form's submit button, by the name it reads. */
+function loginButton(wrapper: VueWrapper) {
+  return byRole(wrapper, 'button', { name: 'Login' })
+}
+
+/** Whether the bot check is drawn: the widget itself, since Cloudflare's frame has no role here. */
+function hasChallenge(wrapper: VueWrapper): boolean {
+  return wrapper.findComponent({ name: 'TurnstileWidget' }).exists()
 }
 
 describe('AdminLoginView Turnstile', () => {
@@ -34,13 +45,13 @@ describe('AdminLoginView Turnstile', () => {
     const wrapper = mount(AdminLoginView, { global: { stubs } })
     await flushPromises()
 
-    expect(wrapper.find('.turnstile-stub').exists()).toBe(true)
+    expect(hasChallenge(wrapper)).toBe(true)
     // Login stays disabled until a token arrives.
-    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(loginButton(wrapper).attributes('disabled')).toBeDefined()
 
     // Simulate a completed challenge -> login enables.
     await wrapper.findComponent({ name: 'TurnstileWidget' }).vm.$emit('verified', 'tok')
-    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    expect(loginButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
   it('shows no challenge and leaves login enabled when Turnstile is disabled', async () => {
@@ -48,8 +59,8 @@ describe('AdminLoginView Turnstile', () => {
     const wrapper = mount(AdminLoginView, { global: { stubs } })
     await flushPromises()
 
-    expect(wrapper.find('.turnstile-stub').exists()).toBe(false)
-    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    expect(hasChallenge(wrapper)).toBe(false)
+    expect(loginButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
   it('has nothing axe flags, with the Discord sign-in and an error shown', async () => {
@@ -62,7 +73,8 @@ describe('AdminLoginView Turnstile', () => {
     useAuthStore().authError = 'Invalid username or password.'
     await flushPromises()
 
-    expect(wrapper.find('.error-msg').exists()).toBe(true)
+    expect(hasRole(wrapper, 'alert')).toBe(true)
+    expect(byRole(wrapper, 'alert').text()).toBe('Invalid username or password.')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 })

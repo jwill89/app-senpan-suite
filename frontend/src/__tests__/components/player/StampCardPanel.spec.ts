@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -11,6 +11,7 @@ import StampCardPanel from '@/components/player/StampCardPanel.vue'
 import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole, byText } from '@/__tests__/queries'
 import type { PublicPrize, PublicStamp, PublicStampCard } from '@/api/client'
 
 const box = { x: 0, y: 0, width: 10, height: 10, rotation: 0 }
@@ -87,6 +88,22 @@ function mountPanel(card: PublicStampCard) {
   })
 }
 
+/**
+ * The completion banner, by its opening line. It has no status role (StampCardPanel.vue
+ * doesn't announce it), so it is found by what it says.
+ */
+function completionBanner(wrapper: VueWrapper) {
+  return byText(wrapper, /Your card is complete!/)
+}
+
+/**
+ * The prizes shown, in order. They are a run of <div>s with no list role, and a prize not
+ * yet revealed has no name to find it by, so they are found by the panel's class.
+ */
+function shownPrizes(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('.stamp-prize').map((p) => p.text())
+}
+
 describe('StampCardPanel', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -94,13 +111,12 @@ describe('StampCardPanel', () => {
 
   it('lists the prizes the count won and asks for every stamp for the one that waits', async () => {
     const wrapper = mountPanel(countsCard())
-    const banner = wrapper.find('.callout')
+    const banner = completionBanner(wrapper)
     expect(banner.text()).toContain('Your prizes are revealed below.')
     expect(banner.text()).toContain('Collect every stamp to reveal one more prize.')
-    const prizes = wrapper.findAll('.stamp-prize')
-    expect(prizes.map((p) => p.text())).toEqual(['Fan'])
+    expect(shownPrizes(wrapper)).toEqual(['Fan'])
     // The stall left can still be stamped.
-    expect(wrapper.find('input[aria-label="Stamp password"]').exists()).toBe(true)
+    expect(byRole(wrapper, 'textbox', { name: 'Stamp password' }).exists()).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -110,7 +126,7 @@ describe('StampCardPanel', () => {
         stamps: [stamp(1, { collected: true }), stamp(2, { available: false, expired: true })],
       }),
     )
-    expect(wrapper.find('.callout').text()).not.toContain('Collect every stamp')
+    expect(completionBanner(wrapper).text()).not.toContain('Collect every stamp')
   })
 
   it('shows every prize once the card holds every stamp', () => {
@@ -120,18 +136,18 @@ describe('StampCardPanel', () => {
         prizes: [prize(10, 'Fan'), prize(11, 'Lantern', { requiresAllStamps: true })],
       }),
     )
-    expect(wrapper.find('.callout').text()).not.toContain('Collect every stamp')
-    expect(wrapper.findAll('.stamp-prize').map((p) => p.text())).toEqual(['Fan', 'Lantern'])
+    expect(completionBanner(wrapper).text()).not.toContain('Collect every stamp')
+    expect(shownPrizes(wrapper)).toEqual(['Fan', 'Lantern'])
   })
 
   it("doesn't promise prizes below when every one still waits", () => {
     const wrapper = mountPanel(
       countsCard({ prizes: [prize(11, '', { requiresAllStamps: true, revealed: false })] }),
     )
-    const banner = wrapper.find('.callout').text()
+    const banner = completionBanner(wrapper).text()
     expect(banner).not.toContain('revealed below')
     expect(banner).toContain('Collect every stamp to reveal one more prize.')
-    expect(wrapper.findAll('.stamp-prize')).toHaveLength(0)
+    expect(shownPrizes(wrapper)).toHaveLength(0)
   })
 
   it("draws the not-stamped overlay as one-size placeholders, at the rally's size", () => {

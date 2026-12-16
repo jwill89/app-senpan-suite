@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Editor, type JSONContent } from '@tiptap/core'
+import { DOMWrapper } from '@vue/test-utils'
 import {
   createMarkdownEditor,
   markdownExtensions,
   setMarkdown,
   toMarkdown,
 } from '@/lib/markdownEditor'
+import { byRole } from '@/__tests__/queries'
 
 const editors: Editor[] = []
 
@@ -225,10 +227,9 @@ describe('createMarkdownEditor', () => {
     })
     editors.push(editor)
 
-    const surface = element.querySelector('.markdown-editor__surface')
-    expect(surface?.getAttribute('role')).toBe('textbox')
-    expect(surface?.getAttribute('aria-multiline')).toBe('true')
-    expect(surface?.getAttribute('aria-label')).toBe('Describe the raffle')
+    // A multi-line text box, named by the placeholder.
+    const surface = byRole(new DOMWrapper(element), 'textbox', { name: 'Describe the raffle' })
+    expect(surface.attributes('aria-multiline')).toBe('true')
     expect(toMarkdown(editor)).toBe('')
   })
 })

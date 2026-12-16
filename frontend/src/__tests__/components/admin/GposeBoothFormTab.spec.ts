@@ -14,6 +14,8 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GposeBoothFormTab from '@/components/admin/GposeBoothFormTab.vue'
 import { useGposeStore } from '@/stores/gpose'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole } from '@/__tests__/queries'
+import { controlLabeled } from '@/__tests__/labels'
 
 const SAVED = 'images/gpose_examples/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'
 
@@ -107,18 +109,20 @@ describe('a booth form', () => {
 
     // No upload of its own: the shared picker over the library.
     expect(wrapper.find('input[type="file"]').exists()).toBe(false)
-    const tiles = wrapper.findAll('.thumb-grid-item')
-    expect(tiles).toHaveLength(1)
-    expect(tiles[0]!.get('img').attributes('src')).toBe(`/${SAVED}`)
+    // The examples picked, each a picture named by its place.
+    const picked = allByRole(wrapper, 'img', { name: /^Example gpose \d+$/ })
+    expect(picked).toHaveLength(1)
+    expect(picked[0]!.attributes('src')).toBe(`/${SAVED}`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    const lantern = wrapper
-      .findAll('.image-picker__thumb')
-      .find((t) => t.attributes('title') === 'lantern.webp')!
+    // Every picture in the library is named alike: only its title says which file it is.
+    const lantern = allByRole(wrapper, 'button', { name: 'Use this image' }).find(
+      (t) => t.attributes('title') === 'lantern.webp',
+    )!
     await lantern.trigger('click')
     expect(store.boothForm!.examples).toEqual([SAVED, 'images/gpose_examples/lantern.webp'])
 
-    await wrapper.get('button[aria-label="Remove example gpose 1"]').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Remove example gpose 1' }).trigger('click')
     expect(store.boothForm!.examples).toEqual(['images/gpose_examples/lantern.webp'])
     wrapper.unmount()
   })
@@ -128,9 +132,9 @@ describe('a booth form', () => {
     store.editBoothForm({ ...booth, availableFrom: '2026-08-01T17:00:00Z' })
     const wrapper = mountForm()
     await flushPromises()
-    const from = wrapper.get<HTMLInputElement>('input[aria-label="Available from"]')
-    expect(from.element.value).not.toBe('')
-    await wrapper.get('input[aria-label="Available to"]').setValue('2026-08-02T23:00')
+    const from = controlLabeled(wrapper, 'Available From')
+    expect((from.element as HTMLInputElement).value).not.toBe('')
+    await controlLabeled(wrapper, 'Available To').setValue('2026-08-02T23:00')
     expect(store.boothForm!.availableTo).toBe('2026-08-02T23:00')
     wrapper.unmount()
   })
@@ -141,10 +145,9 @@ describe('a booth form', () => {
     store.editBoothForm({ ...booth, webhookUrl: hook })
     const wrapper = mountForm()
     await flushPromises()
-    const input = wrapper.get<HTMLInputElement>('input[type="url"]')
-    expect(input.element.value).toBe(hook)
-    const label = wrapper.get(`label[for="${input.attributes('id')}"]`)
-    expect(label.text()).toContain('Discord Webhook')
+    // Named by its label as a Discord webhook.
+    const input = byRole(wrapper, 'textbox', { name: 'Discord Webhook' })
+    expect((input.element as HTMLInputElement).value).toBe(hook)
     await input.setValue('')
     expect(store.boothForm!.webhookUrl).toBe('')
     expect(await axeFindings(wrapper.element)).toEqual([])

@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import {
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type DOMWrapper,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { EmaBoard, EmaPlaque } from '@/api/client'
 
@@ -22,6 +28,47 @@ import EmaRequestPostModal from '@/components/admin/EmaRequestPostModal.vue'
 import EmaBoardFormTab from '@/components/admin/EmaBoardFormTab.vue'
 import { useEmaStore } from '@/stores/ema'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, hasRole, nameOf, type Role } from '@/__tests__/queries'
+
+type Scope = VueWrapper | DOMWrapper<Element>
+
+/**
+ * What sits under one heading and before the next named one, with `role`: a part of the
+ * page as a screen reader reads on from a heading.
+ */
+function between(scope: Scope, from: string, to: string, role: Role): DOMWrapper<Element>[] {
+  const start = byRole(scope, 'heading', { name: from }).element
+  const end = byRole(scope, 'heading', { name: to }).element
+  return allByRole(scope, role).filter(
+    ({ element }) =>
+      (start.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (end.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+  )
+}
+
+/**
+ * The current boards' cards: a button each today, a link once the list is drawn with the
+ * component kit's link cards.
+ */
+function boardCards(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  return between(wrapper, 'Current Boards', 'Closed Boards', ['button', 'link'])
+}
+
+/** A table's rows of data, its heading row left out. */
+function bodyRows(table: Scope): DOMWrapper<Element>[] {
+  return allByRole(table, 'row').filter((row) => hasRole(row, 'cell'))
+}
+
+/** The table whose columns include one headed `column`, or none. */
+function tableWithColumn(scope: Scope, column: string): DOMWrapper<Element> | undefined {
+  return allByRole(scope, 'table').find((table) => hasRole(table, 'columnheader', { name: column }))
+}
+
+/** The artist-requests table's rows: the table that says what each visitor asked for. */
+function requestTableRows(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  const table = tableWithColumn(wrapper, 'What they asked for')
+  return table ? bodyRows(table) : []
+}
 
 function window(id: number, label: string, artistLimit: number, artistCount: number) {
   return {
@@ -117,11 +164,24 @@ const closedBoard: EmaBoard = {
   requestedCount: 0,
 }
 
+// Each test's tab leaves the page: the switch's label has a fixed id, which a tab left
+// behind would answer for.
+enableAutoUnmount(afterEach)
+
 /** The tab with the boards loaded, as the admin shell leaves it. */
 async function mountTab(): Promise<VueWrapper> {
   // The admin shell loads the boards when the tab opens; the tab only shows them.
   await useEmaStore().loadBoards()
-  const wrapper = mount(EmaPlaquesTab, { attachTo: document.body })
+  const wrapper = mount(EmaPlaquesTab, {
+    attachTo: document.body,
+    // The board form's editor loads Tiptap on demand, which can still be loading when the
+    // file ends; no test here types into it.
+    global: {
+      stubs: {
+        MarkdownEditor: { props: ['modelValue'], template: '<textarea :value="modelValue" />' },
+      },
+    },
+  })
   await flushPromises()
   return wrapper
 }
@@ -129,19 +189,19 @@ async function mountTab(): Promise<VueWrapper> {
 /** Opens the board from the list, the way staff do. */
 async function openBoard(): Promise<VueWrapper> {
   const wrapper = await mountTab()
-  await wrapper.get('.media-card').trigger('click')
+  await byRole(wrapper, ['button', 'link'], { name: /Wishes/ }).trigger('click')
   await flushPromises()
   return wrapper
 }
 
 /** The detail toolbar's button reading `text`. */
 function toolbarButton(wrapper: VueWrapper, text: string) {
-  return wrapper.findAll('.flex-toolbar button').find((b) => b.text() === text)!
+  return byRole(wrapper, 'button', { name: text })
 }
 
 /** What the artist-requests table lists, as one string per row. */
 function requestRows(wrapper: VueWrapper): string[] {
-  return wrapper.findAll('.ema-request-text').map((cell) => cell.element.closest('tr')!.textContent)
+  return requestTableRows(wrapper).map((row) => row.text())
 }
 
 beforeEach(() => {
@@ -166,11 +226,11 @@ beforeEach(() => {
 describe('the list of boards', () => {
   it('shows the open boards as cards and the closed ones in a table', async () => {
     const wrapper = await mountTab()
-    const cards = wrapper.findAll('.media-card')
+    const cards = boardCards(wrapper)
     expect(cards).toHaveLength(1)
     expect(cards[0]!.text()).toContain('Wishes')
     expect(cards[0]!.text()).toContain('2 with the artist')
-    const rows = wrapper.findAll('table tbody tr')
+    const rows = bodyRows(byRole(wrapper, 'table'))
     expect(rows).toHaveLength(1)
     expect(rows[0]!.text()).toContain('Last Year')
     expect(rows[0]!.text()).toContain('Tanabata')
@@ -181,12 +241,12 @@ describe('the list of boards', () => {
       ok(path === '/ema-boards' ? { boards: [{ ...board, artistAway: true }] } : { maps: [] }),
     )
     const wrapper = await mountTab()
-    expect(wrapper.get('.media-card').text()).toContain('Tara away')
+    expect(byRole(wrapper, ['button', 'link'], { name: /Wishes/ }).text()).toContain('Tara away')
   })
 
   it('copies a closed board into a new one, read whole first', async () => {
     const wrapper = await mountTab()
-    await wrapper.get('button[aria-label="Copy Last Year to a new board"]').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Copy Last Year to a new board' }).trigger('click')
     await flushPromises()
     expect(api.GET).toHaveBeenCalledWith('/ema-boards/{id}', { params: { path: { id: 5 } } })
     expect(wrapper.findComponent(EmaBoardFormTab).exists()).toBe(true)
@@ -203,7 +263,7 @@ describe('the list of boards', () => {
     useEmaStore().cancelBoardForm()
     wrapper.findComponent(EmaBoardFormTab).vm.$emit('cancel')
     await flushPromises()
-    expect(wrapper.findAll('.media-card')).toHaveLength(1)
+    expect(boardCards(wrapper)).toHaveLength(1)
   })
 })
 
@@ -229,9 +289,9 @@ describe("a board's toolbar", () => {
 
   it('switches the artist away and back, from a switch that says where it stands', async () => {
     const wrapper = await openBoard()
-    const toggle = wrapper.get('button[role="switch"]')
+    const toggle = byRole(wrapper, 'switch')
     expect(toggle.attributes('aria-checked')).toBe('false')
-    expect(wrapper.get('#ema-artist-away-label').text()).toBe('Tara is away')
+    expect(nameOf(toggle)).toBe('Tara is away')
 
     api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: true }))
     await toggle.trigger('click')
@@ -240,18 +300,22 @@ describe("a board's toolbar", () => {
       params: { path: { id: 4 } },
       body: { artistAway: true },
     })
-    expect(wrapper.get('button[role="switch"]').attributes('aria-checked')).toBe('true')
+    expect(byRole(wrapper, 'switch', { name: 'Tara is away' }).attributes('aria-checked')).toBe(
+      'true',
+    )
     expect(wrapper.text()).toContain('Requests are paused')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: false }))
-    await wrapper.get('button[role="switch"]').trigger('click')
+    await byRole(wrapper, 'switch', { name: 'Tara is away' }).trigger('click')
     await flushPromises()
     expect(api.PATCH).toHaveBeenLastCalledWith('/ema-boards/{id}', {
       params: { path: { id: 4 } },
       body: { artistAway: false },
     })
-    expect(wrapper.get('button[role="switch"]').attributes('aria-checked')).toBe('false')
+    expect(byRole(wrapper, 'switch', { name: 'Tara is away' }).attributes('aria-checked')).toBe(
+      'false',
+    )
   })
 
   it('has no away switch on a board that takes no requests', async () => {
@@ -267,7 +331,7 @@ describe("a board's toolbar", () => {
       ),
     )
     const wrapper = await openBoard()
-    expect(wrapper.find('button[role="switch"]').exists()).toBe(false)
+    expect(hasRole(wrapper, 'switch', { hidden: true })).toBe(false)
   })
 })
 
@@ -287,16 +351,16 @@ describe("a board's artist requests", () => {
 
   it('bring the finished ones back on request', async () => {
     const wrapper = await openBoard()
-    await wrapper.find('.checkbox-inline input').setValue(true)
+    await byRole(wrapper, 'checkbox', { name: 'Show finished' }).setValue(true)
     expect(requestRows(wrapper).join(' ')).toContain('Bea')
     expect(wrapper.text()).toContain('3 requests')
   })
 
   it("narrow to one of the board's days", async () => {
     const wrapper = await openBoard()
-    const day = wrapper.find('select[aria-label="Show the requests for a day"]')
+    const day = byRole(wrapper, 'combobox', { name: 'Show the requests for a day' })
     // Each day says how many requests it has taken, and its limit when it has one.
-    expect(day.findAll('option').map((o) => o.text())).toEqual([
+    expect(allByRole(day, 'option').map((o) => o.text())).toEqual([
       'All days',
       'Day 1 (2 of 5)',
       'Day 2 (1)',
@@ -311,9 +375,7 @@ describe("a board's artist requests", () => {
   it('open the dialog that posts the finished plaque', async () => {
     const wrapper = await openBoard()
     expect(wrapper.findComponent(EmaRequestPostModal).exists()).toBe(false)
-    const first = wrapper.find('.ema-request-text').element.closest('tr')!
-    const post = [...first.querySelectorAll('button')].find((b) => b.textContent.includes('Post'))!
-    post.click()
+    await byRole(requestTableRows(wrapper)[0]!, 'button', { name: 'Post Plaque' }).trigger('click')
     await flushPromises()
     const modal = wrapper.findComponent(EmaRequestPostModal)
     expect(modal.exists()).toBe(true)
@@ -332,43 +394,40 @@ describe("a board's artist requests", () => {
     )
     const wrapper = await openBoard()
     expect(wrapper.text()).toContain('No plaque requests yet.')
-    expect(wrapper.find('.ema-request-text').exists()).toBe(false)
+    expect(tableWithColumn(wrapper, 'What they asked for')).toBeUndefined()
   })
 })
 
 describe('the review queue', () => {
   it('opens a plaque larger and approves it from there', async () => {
     const wrapper = await openBoard()
-    await wrapper.get('button.zoom-thumb').trigger('click')
-    const lightbox = wrapper.get('.image-lightbox')
-    expect(lightbox.get('[role="dialog"]').attributes('aria-label')).toBe("Eve @ Balmung's plaque")
-    expect(lightbox.get('img').attributes('src')).toContain('images/ema_plaques/eve.png')
+    await byRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" }).trigger('click')
+    const lightbox = byRole(wrapper, 'dialog')
+    expect(nameOf(lightbox)).toBe("Eve @ Balmung's plaque")
+    expect(byRole(lightbox, 'img', { name: "Eve @ Balmung's plaque" }).attributes('src')).toContain(
+      'images/ema_plaques/eve.png',
+    )
     expect(lightbox.text()).toContain('Day 1 - sent')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     api.POST.mockResolvedValueOnce(ok({ ...plaques[4]!, status: 'posted' }))
-    const approve = lightbox.findAll('button').find((b) => b.text() === 'Approve')!
-    await approve.trigger('click')
+    await byRole(lightbox, 'button', { name: 'Approve' }).trigger('click')
     await flushPromises()
     expect(api.POST).toHaveBeenCalledWith('/ema-boards/{id}/plaques/{plaqueId}/approve', {
       params: { path: { id: 4, plaqueId: 5 } },
     })
     // Decided, it leaves the queue, and its larger view goes with it.
-    expect(wrapper.find('.image-lightbox').exists()).toBe(false)
-    expect(wrapper.find('button.zoom-thumb').exists()).toBe(false)
+    expect(hasRole(wrapper, 'dialog', { hidden: true })).toBe(false)
+    expect(hasRole(wrapper, 'button', { name: /plaque larger$/, hidden: true })).toBe(false)
   })
 
   it('closes the larger view without deciding', async () => {
     const wrapper = await openBoard()
-    await wrapper.get('button.zoom-thumb').trigger('click')
-    const close = wrapper
-      .get('.image-lightbox')
-      .findAll('button')
-      .find((b) => b.text() === 'Close')!
-    await close.trigger('click')
-    expect(wrapper.find('.image-lightbox').exists()).toBe(false)
+    await byRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" }).trigger('click')
+    await byRole(byRole(wrapper, 'dialog'), 'button', { name: 'Close' }).trigger('click')
+    expect(hasRole(wrapper, 'dialog', { hidden: true })).toBe(false)
     expect(api.POST).not.toHaveBeenCalled()
-    expect(wrapper.find('button.zoom-thumb').exists()).toBe(true)
+    expect(hasRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" })).toBe(true)
   })
 })
 
@@ -385,9 +444,7 @@ describe('the Ema Plaques tab', () => {
 
   it('has nothing axe flags with the post dialog open', async () => {
     const wrapper = await openBoard()
-    const first = wrapper.find('.ema-request-text').element.closest('tr')!
-    const post = [...first.querySelectorAll('button')].find((b) => b.textContent.includes('Post'))!
-    post.click()
+    await byRole(requestTableRows(wrapper)[0]!, 'button', { name: 'Post Plaque' }).trigger('click')
     await flushPromises()
     expect(wrapper.findComponent(EmaRequestPostModal).exists()).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])

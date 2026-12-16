@@ -11,9 +11,20 @@
  * devdata/ is a copy of the live data, real webhook URLs and all.
  */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { DATABASE, DATA_DIR, ROOT, SERVER, SERVER_DATA, STAFF, serverFlags } from '../env.ts'
+import {
+  ADMIN_FILE,
+  ADMIN_USERNAME,
+  DATABASE,
+  DATA_DIR,
+  ROOT,
+  SERVER,
+  SERVER_DATA,
+  STAFF,
+  serverFlags,
+} from '../env.ts'
 
 function inside(folder: string, path: string): boolean {
   const rel = relative(folder, path)
@@ -24,7 +35,7 @@ const devdata = resolve(ROOT, 'devdata')
 if (resolve(DATA_DIR) === ROOT || inside(ROOT, DATA_DIR) || inside(DATA_DIR, ROOT)) {
   throw new Error(`The run's data folder ${DATA_DIR} overlaps the checkout; nothing was changed.`)
 }
-for (const [name, path] of Object.entries({ ...serverFlags, SERVER })) {
+for (const [name, path] of Object.entries({ ...serverFlags, SERVER, ADMIN_FILE })) {
   if (name === '-addr') {
     continue
   }
@@ -58,3 +69,12 @@ execFileSync(SERVER, ['admin', '-db', DATABASE, '-password-stdin', STAFF.usernam
   input: `${STAFF.password}\n`,
   stdio: ['pipe', 'inherit', 'inherit'],
 })
+
+// The run's temporary admin, made the same way with a password made for this run. Only the
+// run's folder keeps it, and the next run empties that folder before anything else.
+const admin = { username: ADMIN_USERNAME, password: randomBytes(24).toString('base64url') }
+execFileSync(SERVER, ['admin', '-db', DATABASE, '-password-stdin', admin.username], {
+  input: `${admin.password}\n`,
+  stdio: ['pipe', 'inherit', 'inherit'],
+})
+writeFileSync(ADMIN_FILE, JSON.stringify(admin), { mode: 0o600 })

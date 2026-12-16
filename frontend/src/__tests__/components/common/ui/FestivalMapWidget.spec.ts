@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, allByText, byRole, byText, hasRole, nameOf } from '@/__tests__/queries'
 import type { PublicFestivalMap } from '@/api/client'
 
 /**
@@ -83,6 +84,41 @@ function festivalMap(): PublicFestivalMap {
   }
 }
 
+/** The one pitch on the plan, by the end of the name every pitch reads. */
+function pitch(wrapper: VueWrapper) {
+  return byRole(wrapper, 'button', { name: /open details$/ })
+}
+
+/** The panel a tapped pitch opens. */
+function stallPanel(wrapper: VueWrapper) {
+  return byRole(wrapper, 'dialog', { name: 'Details for the selected stall' })
+}
+
+/**
+ * One block of the stall panel (a raffle, a booth, a lottery, the ema board, the rally), by
+ * what it says. A block has no role, name or heading of its own (its title is a <strong>), so
+ * it is found by the panel's class and picked by its text rather than by its position.
+ */
+function panelBlock(wrapper: VueWrapper, text: string) {
+  return wrapper.findAll('.festival-map-widget__stall-rally').find((b) => b.text().includes(text))
+}
+
+/**
+ * The usage hint over the plan, found by what it says: the element around that line that is
+ * hidden from assistive technology, since the hint is told about and never touched.
+ */
+function hint(wrapper: VueWrapper): Element | null {
+  return byText(wrapper, /Drag to move around the map/).element.closest('[aria-hidden="true"]')
+}
+
+/**
+ * Whether the hint has cleared. It fades by a class alone: it is hidden from assistive
+ * technology throughout, so there is no ARIA state for a person's tools to read.
+ */
+function hintDismissed(wrapper: VueWrapper): boolean {
+  return hint(wrapper)?.classList.contains('is-dismissed') ?? false
+}
+
 async function widget(embedded: boolean, map = festivalMap(), slots: Record<string, string> = {}) {
   const r = router()
   await r.push('/')
@@ -93,7 +129,7 @@ async function widget(embedded: boolean, map = festivalMap(), slots: Record<stri
     global: { plugins: [r] },
   })
   // Open the pitch, which is where the two in-app links live.
-  await wrapper.find('.map-stall').trigger('pointerup')
+  await pitch(wrapper).trigger('pointerup')
   return wrapper
 }
 
@@ -108,8 +144,9 @@ describe('festival map widget: embedded links', () => {
    */
   it('opens its in-app links in a new tab when embedded', async () => {
     const wrapper = await widget(true)
-    const links = wrapper.findAll('.festival-map-widget__stall-rally a')
-    expect(links.length).toBe(2) // the raffle, and the stamp card sign-up
+    const links = allByRole(stallPanel(wrapper), 'link')
+    // The raffle, and the stamp card sign-up.
+    expect(links.map(nameOf)).toEqual(['View the raffle', 'Get a stamp card'])
 
     for (const link of links) {
       expect(link.attributes('target')).toBe('_blank')
@@ -125,16 +162,17 @@ describe('festival map widget: embedded links', () => {
    */
   it('navigates in place on our own page', async () => {
     const wrapper = await widget(false)
-    const links = wrapper.findAll('.festival-map-widget__stall-rally a')
-    expect(links.length).toBe(2)
+    const links = allByRole(stallPanel(wrapper), 'link')
+    expect(links.map(nameOf)).toEqual(['View the raffle', 'Get a stamp card'])
     for (const link of links) {
       expect(link.attributes('target')).toBeUndefined()
     }
   })
 
+  // Filling the frame is layout alone, a modifier on the widget itself with no ARIA state.
   it('fills its frame only when embedded', async () => {
-    expect((await widget(true)).find('.festival-map-widget').classes()).toContain('is-framed')
-    expect((await widget(false)).find('.festival-map-widget').classes()).not.toContain('is-framed')
+    expect((await widget(true)).classes()).toContain('is-framed')
+    expect((await widget(false)).classes()).not.toContain('is-framed')
   })
 })
 
@@ -150,15 +188,16 @@ describe('festival map widget: the usage hint', () => {
       props: { map: festivalMap() },
       global: { plugins: [router()] },
     })
-    expect(wrapper.find('.festival-map-widget__hint').classes()).not.toContain('is-dismissed')
+    expect(hint(wrapper)).not.toBeNull()
+    expect(hintDismissed(wrapper)).toBe(false)
 
     vi.advanceTimersByTime(6999)
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.festival-map-widget__hint').classes()).not.toContain('is-dismissed')
+    expect(hintDismissed(wrapper)).toBe(false)
 
     vi.advanceTimersByTime(1)
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.festival-map-widget__hint').classes()).toContain('is-dismissed')
+    expect(hintDismissed(wrapper)).toBe(true)
   })
 
   it.each(['pointerdown', 'wheel', 'keydown'])(
@@ -168,8 +207,10 @@ describe('festival map widget: the usage hint', () => {
         props: { map: festivalMap() },
         global: { plugins: [router()] },
       })
-      await wrapper.find('.festival-map-widget__stage').trigger(event)
-      expect(wrapper.find('.festival-map-widget__hint').classes()).toContain('is-dismissed')
+      // On the map: the pitch drawn on the plan, which takes all three.
+      expect(hintDismissed(wrapper)).toBe(false)
+      await pitch(wrapper).trigger(event)
+      expect(hintDismissed(wrapper)).toBe(true)
     },
   )
 
@@ -182,8 +223,9 @@ describe('festival map widget: the usage hint', () => {
       props: { map: festivalMap() },
       global: { plugins: [router()] },
     })
-    await wrapper.find('.festival-map-widget__toolbar').trigger('pointerdown')
-    expect(wrapper.find('.festival-map-widget__hint').classes()).toContain('is-dismissed')
+    expect(hintDismissed(wrapper)).toBe(false)
+    await byRole(wrapper, 'button', { name: 'Zoom in' }).trigger('pointerdown')
+    expect(hintDismissed(wrapper)).toBe(true)
   })
 
   /** It is told about, never touched - so it must not be read out as a control. */
@@ -192,7 +234,8 @@ describe('festival map widget: the usage hint', () => {
       props: { map: festivalMap() },
       global: { plugins: [router()] },
     })
-    expect(wrapper.find('.festival-map-widget__hint').attributes('aria-hidden')).toBe('true')
+    // The line it shows sits inside something hidden from assistive technology.
+    expect(hint(wrapper)).not.toBeNull()
   })
 })
 
@@ -204,11 +247,9 @@ describe('festival map widget: the usage hint', () => {
 describe('festival map widget: the stamp artwork', () => {
   it('shows the stamp artwork in the panel, where it is explained', async () => {
     const wrapper = await widget(false)
-    // Two blocks share this class - the raffle running here, and the rally. Pick
+    // Two blocks sit in the panel - the raffle running here, and the rally. Pick
     // the rally's by what it says rather than by its position.
-    const rally = wrapper
-      .findAll('.festival-map-widget__stall-rally')
-      .find((b) => b.text().includes('Lantern Rally'))
+    const rally = panelBlock(wrapper, 'Lantern Rally')
     expect(rally).toBeDefined()
     expect(rally?.find('img').attributes('src')).toContain('onigiri')
   })
@@ -224,26 +265,27 @@ describe("festival map widget: the stall's ema board", () => {
     map.stalls[0]!.occupants[0]!.emaBoard = { id: 4, title: 'Wishing Wall' }
     return map
   }
-  const emaBlock = (wrapper: Awaited<ReturnType<typeof widget>>) =>
-    wrapper
-      .findAll('.festival-map-widget__stall-rally')
-      .find((b) => b.text().includes('Wishing Wall'))
+  const emaBlock = (wrapper: VueWrapper) => panelBlock(wrapper, 'Wishing Wall')
 
   it("links to the festival's plaques, out of the frame when embedded", async () => {
-    const link = emaBlock(await widget(true, withBoard()))?.find('a')
-    expect(link?.text()).toBe('Hang a plaque')
-    expect(link?.attributes('href')).toBe('/festival/summer#festival-ema')
-    expect(link?.attributes('target')).toBe('_blank')
+    const wrapper = await widget(true, withBoard())
+    const link = byRole(wrapper, 'link', { name: 'Hang a plaque' })
+    expect(emaBlock(wrapper)?.element.contains(link.element)).toBe(true)
+    expect(link.attributes('href')).toBe('/festival/summer#festival-ema')
+    expect(link.attributes('target')).toBe('_blank')
   })
 
   it("gives way to the page's own action, and shows nothing without a board", async () => {
     const own = await widget(false, withBoard(), {
       'ema-action': '<button>Go to the plaques</button>',
     })
-    expect(emaBlock(own)?.find('a').exists()).toBe(false)
-    expect(emaBlock(own)?.text()).toContain('Go to the plaques')
+    const block = emaBlock(own)
+    expect(block).toBeDefined()
+    expect(hasRole(block!, 'link')).toBe(false)
+    const action = byRole(own, 'button', { name: 'Go to the plaques' })
+    expect(block!.element.contains(action.element)).toBe(true)
     expect(await axeFindings(own.element)).toEqual([])
-    expect(emaBlock(await widget(false))).toBeUndefined()
+    expect(allByText(await widget(false), /Wishing Wall/)).toHaveLength(0)
   })
 })
 

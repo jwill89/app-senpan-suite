@@ -1,8 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import FormField from '@/components/common/ui/FormField.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, hasRole } from '@/__tests__/queries'
+
+/**
+ * What describes an element, as a screen reader follows its `aria-describedby` to the
+ * line it reads after the name: the elements named there, in order.
+ */
+function describedBy(
+  wrapper: VueWrapper,
+  element: DOMWrapper<Element>,
+): Omit<DOMWrapper<Element>, 'exists'>[] {
+  const ids = element.attributes('aria-describedby')?.split(/\s+/).filter(Boolean) ?? []
+  return ids.map((id) => wrapper.get(`#${CSS.escape(id)}`))
+}
 
 describe('FormSection', () => {
   it('is a fieldset named by its heading', () => {
@@ -10,36 +23,34 @@ describe('FormSection', () => {
       props: { title: 'Signing Up' },
       slots: { default: '<input aria-label="Probe" />' },
     })
-    const fieldset = wrapper.find('fieldset.form-section')
-    expect(fieldset.exists()).toBe(true)
-    const heading = wrapper.find('h4.section-heading')
+    const group = byRole(wrapper, 'group', { name: 'Signing Up' })
+    const heading = byRole(wrapper, 'heading', { name: 'Signing Up', level: 4 })
     expect(heading.text()).toBe('Signing Up')
     expect(heading.attributes('id')).toBeTruthy()
-    expect(fieldset.attributes('aria-labelledby')).toBe(heading.attributes('id'))
-    expect(wrapper.find('input').exists()).toBe(true)
+    expect(group.attributes('aria-labelledby')).toBe(heading.attributes('id'))
+    expect(hasRole(group, 'textbox', { name: 'Probe' })).toBe(true)
   })
 
   it('renders the heading at the level it is given', () => {
     const wrapper = mount(FormSection, { props: { title: 'Days', level: 5 } })
-    expect(wrapper.find('h5').text()).toBe('Days')
-    expect(wrapper.find('h4').exists()).toBe(false)
+    expect(byRole(wrapper, 'heading', { level: 5 }).text()).toBe('Days')
+    expect(hasRole(wrapper, 'heading', { level: 4 })).toBe(false)
   })
 
   it('has no description, and points at none, unless given one', () => {
     const wrapper = mount(FormSection, { props: { title: 'Booth' } })
-    expect(wrapper.find('.form-section__description').exists()).toBe(false)
-    expect(wrapper.find('fieldset').attributes('aria-describedby')).toBeUndefined()
+    const group = byRole(wrapper, 'group', { name: 'Booth' })
+    // Nothing is said in the group beyond its heading.
+    expect(group.text()).toBe('Booth')
+    expect(group.attributes('aria-describedby')).toBeUndefined()
   })
 
   it('describes the group with the description prop', () => {
     const wrapper = mount(FormSection, {
       props: { title: 'Days', description: 'Days cannot overlap.' },
     })
-    const description = wrapper.find('.form-section__description')
-    expect(description.text()).toBe('Days cannot overlap.')
-    expect(wrapper.find('fieldset').attributes('aria-describedby')).toBe(
-      description.attributes('id'),
-    )
+    const description = describedBy(wrapper, byRole(wrapper, 'group', { name: 'Days' }))
+    expect(description.map((d) => d.text())).toEqual(['Days cannot overlap.'])
   })
 
   it('takes the description slot over the prop, markup and all', () => {
@@ -47,12 +58,9 @@ describe('FormSection', () => {
       props: { title: 'Find Your Card', description: 'plain' },
       slots: { description: 'Open <strong>the card link</strong>.' },
     })
-    const description = wrapper.find('.form-section__description')
-    expect(description.find('strong').text()).toBe('the card link')
-    expect(description.text()).not.toContain('plain')
-    expect(wrapper.find('fieldset').attributes('aria-describedby')).toBe(
-      description.attributes('id'),
-    )
+    const [description] = describedBy(wrapper, byRole(wrapper, 'group', { name: 'Find Your Card' }))
+    expect(description!.find('strong').text()).toBe('the card link')
+    expect(description!.text()).not.toContain('plain')
   })
 
   it('gives two sections on one page ids of their own', () => {
@@ -60,7 +68,9 @@ describe('FormSection', () => {
       components: { FormSection },
       template: '<div><FormSection title="One" /><FormSection title="Two" /></div>',
     })
-    const ids = wrapper.findAll('fieldset').map((f) => f.attributes('aria-labelledby'))
+    const groups = allByRole(wrapper, 'group')
+    expect(groups.map((g) => g.text())).toEqual(['One', 'Two'])
+    const ids = groups.map((g) => g.attributes('aria-labelledby'))
     expect(ids).toHaveLength(2)
     expect(new Set(ids).size).toBe(2)
   })

@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import FestivalMapCanvas from '@/components/common/ui/FestivalMapCanvas.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole } from '@/__tests__/queries'
 import type { PublicFestivalStall, PublicStallOccupant } from '@/api/client'
 
 /**
@@ -25,7 +26,8 @@ function rect(width: number, height: number): DOMRect {
 }
 
 /**
- * Gives the two elements the component measures a believable size.
+ * Gives the two elements the component measures a believable size. They are the canvas's own
+ * frame and plan, which no role or name reaches, so the stub knows them by their classes.
  *
  * The frame takes its shape from `--map-aspect`, exactly as the stylesheet does,
  * so the stub reproduces the real dependency: the frame is the WRONG shape until
@@ -65,7 +67,7 @@ async function openMap() {
   const wrapper = mount(FestivalMapCanvas, {
     props: { mapImage: '/images/plan.png', stalls: [] },
   })
-  const img = wrapper.find('.map-canvas-bg')
+  const img = byRole(wrapper, 'img', { name: 'Festival map' })
   Object.defineProperty(img.element, 'naturalWidth', { value: PLAN_W })
   Object.defineProperty(img.element, 'naturalHeight', { value: PLAN_H })
   await img.trigger('load')
@@ -152,6 +154,14 @@ function stall(over: Partial<PublicStallOccupant> = {}, id = 1): PublicFestivalS
   }
 }
 
+/**
+ * The rally mark: drawn on the pitch and hidden from assistive technology, with no role or
+ * name (the pitch's own name does not say it is on the rally), so it is found by its class.
+ */
+function rallyMark(wrapper: VueWrapper) {
+  return wrapper.find('.festival-map-canvas__stamp')
+}
+
 describe('festival map canvas: the stamp rally mark', () => {
   it('draws an icon on the plan and never the stamp artwork', () => {
     const wrapper = mount(FestivalMapCanvas, {
@@ -160,11 +170,12 @@ describe('festival map canvas: the stamp rally mark', () => {
         stalls: [stall({ inStampRally: true, stampImage: '/images/onigiri.png' })],
       },
     })
-    const badge = wrapper.find('.festival-map-canvas__stamp')
+    const badge = rallyMark(wrapper)
     expect(badge.exists()).toBe(true)
     expect(badge.find('[data-icon="stamp"]').exists()).toBe(true)
-    // The artwork must not reach the plan in any form.
-    expect(wrapper.find('.map-canvas img.festival-map-canvas__stamp').exists()).toBe(false)
+    // The artwork must not reach the plan in any form: the plan is its one picture.
+    expect(wrapper.findAll('img')).toHaveLength(1)
+    expect(byRole(wrapper, 'img', { name: 'Festival map' }).exists()).toBe(true)
     expect(wrapper.html()).not.toContain('onigiri')
   })
 
@@ -177,14 +188,14 @@ describe('festival map canvas: the stamp rally mark', () => {
     const wrapper = mount(FestivalMapCanvas, {
       props: { mapImage: '/images/plan.png', stalls: [stall({ inStampRally: true })] },
     })
-    expect(wrapper.find('.festival-map-canvas__stamp').exists()).toBe(true)
+    expect(rallyMark(wrapper).exists()).toBe(true)
   })
 
   it('leaves a stall that is not on the rally unmarked', () => {
     const wrapper = mount(FestivalMapCanvas, {
       props: { mapImage: '/images/plan.png', stalls: [stall()] },
     })
-    expect(wrapper.find('.festival-map-canvas__stamp').exists()).toBe(false)
+    expect(rallyMark(wrapper).exists()).toBe(false)
   })
 
   /**
@@ -196,7 +207,8 @@ describe('festival map canvas: the stamp rally mark', () => {
     const wrapper = mount(FestivalMapCanvas, {
       props: { mapImage: '/images/plan.png', stalls: [stall({ inStampRally: true })] },
     })
-    expect(wrapper.find('.map-stall').attributes('style')).toContain('--stall-text: #2d1b12')
+    const pitch = byRole(wrapper, 'button', { name: 'Tea Bar - open details' })
+    expect(pitch.attributes('style')).toContain('--stall-text: #2d1b12')
   })
 })
 

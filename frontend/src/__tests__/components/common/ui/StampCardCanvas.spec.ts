@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole } from '@/__tests__/queries'
 
 /** A stamp slot and a much larger prize slot, the way a card lays them out. */
 const items: CanvasItem[] = [
@@ -26,12 +27,16 @@ const items: CanvasItem[] = [
 
 /** Loads the card image as a picture `width` by `height`, as the browser would. */
 async function load(wrapper: VueWrapper, width: number, height: number): Promise<void> {
-  const img = wrapper.get('img.stamp-card-canvas__bg')
+  const img = byRole(wrapper, 'img', { name: 'Stamp card' })
   Object.defineProperty(img.element, 'naturalWidth', { value: width })
   Object.defineProperty(img.element, 'naturalHeight', { value: height })
   await img.trigger('load')
 }
 
+/**
+ * A slot's placement, as drawn. A slot is a positioned piece of the card with only decorative
+ * art in it (no role or name), so it is found by the canvas's own class.
+ */
 function itemStyle(wrapper: VueWrapper, index: number): CSSStyleDeclaration {
   return (wrapper.findAll('.stamp-card-canvas__item')[index]!.element as HTMLElement).style
 }

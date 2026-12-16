@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlacementEditor, { type PlaceItem } from '@/components/admin/PlacementEditor.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, nameOf } from '@/__tests__/queries'
 
 /**
  * The placement editors (stamp rally cards and, in their twin MapStallEditor,
@@ -38,17 +39,17 @@ describe('PlacementEditor accessibility', () => {
     const wrapper = mount(PlacementEditor, {
       props: { cardImage: '', items: items(), selectedKey: null },
     })
-    const els = wrapper.findAll('.placement-item')
+    // Each item is a button: the editor holds no other.
+    const els = allByRole(wrapper, 'button')
     expect(els).toHaveLength(2)
 
     for (const el of els) {
-      expect(el.attributes('role')).toBe('button')
       expect(el.attributes('tabindex')).toBe('0')
-      expect(el.attributes('aria-label')).toBeTruthy()
+      expect(nameOf(el)).toBeTruthy()
     }
     // Named per item, so one row's control is distinguishable from the next when
     // tabbing or listing controls - not a repeated generic label.
-    const labels = els.map((e) => e.attributes('aria-label'))
+    const labels = els.map(nameOf)
     expect(new Set(labels).size).toBe(labels.length)
     expect(labels[0]).toContain('Flora Teahouse')
     expect(labels[1]).toContain('Grand Prize')
@@ -58,7 +59,7 @@ describe('PlacementEditor accessibility', () => {
     const wrapper = mount(PlacementEditor, {
       props: { cardImage: '', items: items(), selectedKey: null },
     })
-    const els = wrapper.findAll('.placement-item')
+    const els = allByRole(wrapper, 'button')
 
     await els[0]!.trigger('keydown.enter')
     await els[1]!.trigger('keydown.space')
@@ -72,7 +73,7 @@ describe('PlacementEditor accessibility', () => {
     const wrapper = mount(PlacementEditor, {
       props: { cardImage: '', items: items(), selectedKey: 'p1' },
     })
-    const els = wrapper.findAll('.placement-item')
+    const els = allByRole(wrapper, 'button')
     expect(els[0]!.attributes('aria-pressed')).toBe('false')
     expect(els[1]!.attributes('aria-pressed')).toBe('true')
   })

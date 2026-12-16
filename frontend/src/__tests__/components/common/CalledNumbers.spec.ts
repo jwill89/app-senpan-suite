@@ -1,22 +1,29 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import CalledNumbers from '@/components/common/CalledNumbers.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByText } from '@/__tests__/queries'
 
 const noneCalled = () => false
+
+/** The column headings, in order: each a lone letter. */
+function columnHeadings(w: VueWrapper) {
+  return allByText(w, /^\s*[A-Z]\s*$/)
+}
+
+/** Every number on the grid, in order, by the number it reads. */
+function numberCells(w: VueWrapper) {
+  return allByText(w, /^\s*\d+\s*$/)
+}
 
 describe('CalledNumbers', () => {
   it('renders five columns headed B-I-N-G-O', () => {
     const w = mount(CalledNumbers, { props: { count: 0, isCalled: noneCalled } })
-    expect(w.findAll('.called-numbers__col-header').map((h) => h.text())).toEqual([
-      'B',
-      'I',
-      'N',
-      'G',
-      'O',
-    ])
+    expect(columnHeadings(w).map((h) => h.text())).toEqual(['B', 'I', 'N', 'G', 'O'])
   })
 
+  // A dimmed column is drawn so and nothing else: no role reaches a column and no ARIA state
+  // says it is out of play, so these two read the board's own classes.
   it('dims only the columns marked inactive by activeColumns', () => {
     const w = mount(CalledNumbers, {
       props: { count: 0, isCalled: noneCalled, activeColumns: [true, false, false, false, true] },
@@ -34,7 +41,10 @@ describe('CalledNumbers', () => {
 
   it('highlights a called number', () => {
     const w = mount(CalledNumbers, { props: { count: 1, isCalled: (n: number) => n === 5 } })
-    const called = w.findAll('.called-numbers__num-cell.is-called')
+    const cells = numberCells(w)
+    expect(cells).toHaveLength(75)
+    // Being called is drawn, not said (no ARIA state on the cell), so the state class is read.
+    const called = cells.filter((c) => c.classes().includes('is-called'))
     expect(called).toHaveLength(1)
     expect(called[0]!.text()).toBe('5')
   })

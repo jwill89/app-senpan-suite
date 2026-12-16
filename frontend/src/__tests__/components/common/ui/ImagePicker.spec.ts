@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Image, ImageCategory } from '@/api/client'
 
@@ -27,7 +27,29 @@ function listedDirs(): string[] {
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
 import { useAuthStore } from '@/stores/auth'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, hasRole, nameOf } from '@/__tests__/queries'
 import type { Account } from '@/api/client'
+
+/** The category being browsed. */
+function category(wrapper: VueWrapper) {
+  return byRole(wrapper, 'combobox', { name: 'Image category' })
+}
+
+/**
+ * The library's thumbnails, in order. Each is a button named "Use this image"; only its
+ * `title` says which file it is, so the specs read that.
+ */
+function thumbs(wrapper: VueWrapper) {
+  return allByRole(wrapper, 'button', { name: 'Use this image' })
+}
+
+/** The one thumbnail showing. */
+function thumb(wrapper: VueWrapper) {
+  return byRole(wrapper, 'button', { name: 'Use this image' })
+}
+
+/** The Upload button, there only for those who may upload. */
+const UPLOAD = { name: 'Upload images into this category' }
 
 function cat(name: string, dir: string): ImageCategory {
   return { name, dir, fileCount: 0, totalSize: 0 }
@@ -70,30 +92,30 @@ describe('ImagePicker', () => {
   it('loads categories on mount and offers them sorted by name', async () => {
     const wrapper = mountPicker()
     await flushPromises()
-    const options = wrapper.findAll('option')
-    expect(options.map((o) => o.text())).toEqual(['Flourishes', 'Raffle'])
+    const options = allByRole(category(wrapper), 'option')
+    expect(options.map(nameOf)).toEqual(['Flourishes', 'Raffle'])
     expect(api.GET.mock.calls.filter(([p]) => p === '/image-categories')).toHaveLength(1)
   })
 
   it("starts in the current value's category and highlights it", async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    const select = wrapper.find('select').element
-    expect(select.value).toBe('raffles')
-    expect(wrapper.find('.image-picker__thumb.is-active').exists()).toBe(true)
+    expect((category(wrapper).element as HTMLSelectElement).value).toBe('raffles')
+    // Only a class marks the current image: a single picker sets no aria-pressed on it.
+    expect(thumb(wrapper).classes()).toContain('is-active')
   })
 
   it('emits the path by default when an image is clicked', async () => {
     const wrapper = mountPicker('images/raffles/other.png')
     await flushPromises()
-    await wrapper.find('.image-picker__thumb').trigger('click')
+    await thumb(wrapper).trigger('click')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['images/raffles/prize.png'])
   })
 
   it('emits the absolute URL with value-key="url"', async () => {
     const wrapper = mountPicker('https://h/images/raffles/other.png', { valueKey: 'url' })
     await flushPromises()
-    await wrapper.find('.image-picker__thumb').trigger('click')
+    await thumb(wrapper).trigger('click')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
       'https://h/images/raffles/prize.png',
     ])
@@ -102,24 +124,24 @@ describe('ImagePicker', () => {
   it('switches categories and loads their images on select change', async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    await wrapper.find('select').setValue('flourishes')
+    await category(wrapper).setValue('flourishes')
     await flushPromises()
     expect(listedDirs()).toContain('flourishes')
-    expect(wrapper.findAll('.image-picker__thumb')).toHaveLength(2)
+    expect(thumbs(wrapper)).toHaveLength(2)
   })
 
   it('filters the grid by the extensions prop', async () => {
     const wrapper = mountPicker('images/flourishes/swirl.svg', { extensions: ['.svg'] })
     await flushPromises()
-    const thumbs = wrapper.findAll('.image-picker__thumb')
-    expect(thumbs).toHaveLength(1)
-    expect(thumbs[0]!.attributes('title')).toBe('swirl.svg')
+    const shown = thumbs(wrapper)
+    expect(shown).toHaveLength(1)
+    expect(shown[0]!.attributes('title')).toBe('swirl.svg')
   })
 
   it('clears the value via the Remove button', async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    await wrapper.find('button.btn-neutral').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Remove' }).trigger('click')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
   })
 
@@ -137,7 +159,7 @@ describe('ImagePicker', () => {
     )
     const wrapper = mountPicker('images/raffles/apple.png')
     await flushPromises()
-    expect(wrapper.findAll('.image-picker__thumb').map((t) => t.attributes('title'))).toEqual([
+    expect(thumbs(wrapper).map((t) => t.attributes('title'))).toEqual([
       'apple.png',
       'img2.png',
       'img10.png',
@@ -163,17 +185,21 @@ describe('ImagePicker', () => {
     it('shows the pictures picked, in order, each with a remove button', async () => {
       const wrapper = mountList(['images/raffles/prize.png', 'images/flourishes/photo.png'])
       await flushPromises()
-      const tiles = wrapper.findAll('.thumb-grid-item')
-      expect(tiles.map((t) => t.get('img').attributes('src'))).toEqual([
+      const tiles = allByRole(byRole(wrapper, 'list'), 'listitem')
+      expect(tiles.map((t) => byRole(t, 'img').attributes('src'))).toEqual([
         '/images/raffles/prize.png',
         '/images/flourishes/photo.png',
       ])
+      expect(tiles.map((t) => nameOf(byRole(t, 'img')))).toEqual([
+        'Example gpose 1',
+        'Example gpose 2',
+      ])
       // It opens on the first picture's category, with that one pressed.
-      expect(wrapper.find('select').element.value).toBe('raffles')
-      expect(wrapper.get('.image-picker__thumb').attributes('aria-pressed')).toBe('true')
+      expect((category(wrapper).element as HTMLSelectElement).value).toBe('raffles')
+      expect(thumb(wrapper).attributes('aria-pressed')).toBe('true')
       expect(await axeFindings(wrapper.element)).toEqual([])
 
-      await wrapper.get('button[aria-label="Remove example gpose 1"]').trigger('click')
+      await byRole(wrapper, 'button', { name: 'Remove example gpose 1' }).trigger('click')
       expect(wrapper.emitted('update:list')?.at(-1)).toEqual([['images/flourishes/photo.png']])
     })
 
@@ -181,13 +207,13 @@ describe('ImagePicker', () => {
       const wrapper = mountList([])
       await flushPromises()
       expect(wrapper.text()).toContain('None picked yet.')
-      await wrapper.find('select').setValue('raffles')
+      await category(wrapper).setValue('raffles')
       await flushPromises()
-      await wrapper.get('.image-picker__thumb').trigger('click')
+      await thumb(wrapper).trigger('click')
       expect(wrapper.emitted('update:list')?.at(-1)).toEqual([['images/raffles/prize.png']])
 
       await wrapper.setProps({ list: ['images/raffles/prize.png'] })
-      await wrapper.get('.image-picker__thumb').trigger('click')
+      await thumb(wrapper).trigger('click')
       expect(wrapper.emitted('update:list')?.at(-1)).toEqual([[]])
       expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     })
@@ -196,11 +222,11 @@ describe('ImagePicker', () => {
       const wrapper = mountList(['images/flourishes/photo.png'], { max: 1 })
       await flushPromises()
       expect(wrapper.text()).toContain('(1 of 1)')
-      await wrapper.find('select').setValue('raffles')
+      await category(wrapper).setValue('raffles')
       await flushPromises()
-      const thumb = wrapper.get('.image-picker__thumb')
-      expect(thumb.attributes('disabled')).toBeDefined()
-      await thumb.trigger('click')
+      const full = thumb(wrapper)
+      expect(full.attributes('disabled')).toBeDefined()
+      await full.trigger('click')
       expect(wrapper.emitted('update:list')).toBeUndefined()
     })
   })
@@ -222,7 +248,7 @@ describe('ImagePicker', () => {
       signIn('teahouse-affiliates')
       const wrapper = mountPicker()
       await flushPromises()
-      expect(wrapper.find('.image-picker__upload').exists()).toBe(false)
+      expect(hasRole(wrapper, 'button', UPLOAD)).toBe(false)
       expect(wrapper.find('input[type="file"]').exists()).toBe(false)
     })
 
@@ -230,7 +256,7 @@ describe('ImagePicker', () => {
       signIn('system-images')
       const wrapper = mountPicker()
       await flushPromises()
-      expect(wrapper.find('.image-picker__upload').exists()).toBe(true)
+      expect(hasRole(wrapper, 'button', UPLOAD)).toBe(true)
     })
 
     it('uploads dropped files into the category being browsed', async () => {
@@ -238,7 +264,9 @@ describe('ImagePicker', () => {
       const wrapper = mountPicker('images/raffles/prize.png')
       await flushPromises()
       const file = new File(['x'], 'new.png', { type: 'image/png' })
-      await wrapper.find('.image-picker__drop').trigger('drop', { dataTransfer: { files: [file] } })
+      // Dropped on the thumbnail grid, as a person drops files there: the drop zone around the
+      // grid has no role of its own (the Upload button is the way in without a pointer).
+      await thumb(wrapper).trigger('drop', { dataTransfer: { files: [file] } })
       await flushPromises()
 
       expect(apiUpload).toHaveBeenCalledTimes(1)
@@ -253,7 +281,9 @@ describe('ImagePicker', () => {
       const wrapper = mountPicker('images/raffles/prize.png')
       await flushPromises()
       const file = new File(['x'], 'new.png', { type: 'image/png' })
-      await wrapper.find('.image-picker__drop').trigger('drop', { dataTransfer: { files: [file] } })
+      // Dropped on the thumbnail grid, as a person drops files there: the drop zone around the
+      // grid has no role of its own (the Upload button is the way in without a pointer).
+      await thumb(wrapper).trigger('drop', { dataTransfer: { files: [file] } })
       await flushPromises()
       expect(apiUpload).not.toHaveBeenCalled()
     })

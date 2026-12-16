@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import FormField from '@/components/common/ui/FormField.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole, hasRole } from '@/__tests__/queries'
 
 // jsdom lays nothing out, and ProseMirror measures the selection to scroll it into
 // view whenever the editor takes focus.
@@ -61,16 +62,42 @@ async function mountEditor(modelValue: string, placeholder = 'Describe the raffl
   await vi.waitFor(
     async () => {
       await flushPromises()
-      expect(wrapper.find('button[aria-label="Bold"]').attributes('disabled')).toBeUndefined()
+      expect(tool(wrapper, 'Bold').attributes('disabled')).toBeUndefined()
     },
     { timeout: 10_000 },
   )
   return wrapper
 }
 
-function surface(wrapper: VueWrapper): HTMLElement {
-  const element = wrapper.find('.markdown-editor__surface').element
-  return element as HTMLElement
+/** A toolbar button, by its name. */
+function tool(wrapper: VueWrapper, name: string) {
+  return byRole(byRole(wrapper, 'toolbar', { name: 'Formatting' }), 'button', { name })
+}
+
+/** The text being edited: a multi-line text box named by the placeholder. */
+function surface(wrapper: VueWrapper, name = 'Describe the raffle'): HTMLElement {
+  const box = byRole(wrapper, 'textbox', { name })
+  expect(box.attributes('aria-multiline')).toBe('true')
+  return box.element as HTMLElement
+}
+
+/** The text-style picker, a select today. */
+function textStyle(wrapper: VueWrapper) {
+  return byRole(wrapper, 'combobox', { name: 'Text style' })
+}
+
+/** The link row's address box. */
+function linkAddress(wrapper: VueWrapper) {
+  return byRole(wrapper, 'textbox', { name: 'Link address' })
+}
+
+/**
+ * What describes a control, as a screen reader reads it after the name: the text of the
+ * elements its `aria-describedby` names.
+ */
+function description(control: DOMWrapper<Element>): string {
+  const ids = control.attributes('aria-describedby')?.split(/\s+/).filter(Boolean) ?? []
+  return ids.map((id) => document.getElementById(id)?.textContent.trim() ?? '').join(' ')
 }
 
 /** The values the editor has emitted, newest last. */
@@ -90,18 +117,16 @@ describe('MarkdownEditor', () => {
   it('reports Markdown when a toolbar button changes the text', async () => {
     const wrapper = await mountEditor('First line')
 
-    await wrapper.find('button[aria-label="Bulleted list"]').trigger('click')
+    await tool(wrapper, 'Bulleted list').trigger('click')
 
     expect(emitted(wrapper).at(-1)).toBe('- First line')
-    expect(wrapper.find('button[aria-label="Bulleted list"]').attributes('aria-pressed')).toBe(
-      'true',
-    )
+    expect(tool(wrapper, 'Bulleted list').attributes('aria-pressed')).toBe('true')
   })
 
   it('sets a heading from the text-style picker', async () => {
     const wrapper = await mountEditor('Rules')
 
-    await wrapper.find('select[aria-label="Text style"]').setValue('h2')
+    await textStyle(wrapper).setValue('h2')
 
     expect(emitted(wrapper).at(-1)).toBe('## Rules')
   })
@@ -112,14 +137,15 @@ describe('MarkdownEditor', () => {
     await wrapper.setProps({ modelValue: '# New title\n\nNew body' })
     await flushPromises()
 
-    expect(surface(wrapper).querySelector('h1')?.textContent).toBe('New title')
+    const box = new DOMWrapper(surface(wrapper))
+    expect(byRole(box, 'heading', { level: 1 }).text()).toBe('New title')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
   it('inserts a picked emoji as the character itself', async () => {
     const wrapper = await mountEditor('Party')
 
-    await wrapper.find('button[aria-label="Emoji"]').trigger('click')
+    await tool(wrapper, 'Emoji').trigger('click')
     const picker = wrapper.findComponent(EmojiPickerStub)
     expect(picker.exists()).toBe(true)
     picker.vm.$emit('select', '🎉')
@@ -133,24 +159,28 @@ describe('MarkdownEditor', () => {
   it('adds a typed address as a link', async () => {
     const wrapper = await mountEditor('')
 
-    await wrapper.find('button[aria-label="Link"]').trigger('click')
-    await wrapper.find('input[aria-label="Link address"]').setValue('example.com/shop')
-    await wrapper.find('form.markdown-editor__link').trigger('submit')
+    await tool(wrapper, 'Link').trigger('click')
+    await linkAddress(wrapper).setValue('example.com/shop')
+    await byRole(wrapper, 'button', { name: 'Apply' }).trigger('click')
 
     expect(emitted(wrapper).at(-1)).toBe('<https://example.com/shop>')
-    expect(wrapper.find('form.markdown-editor__link').exists()).toBe(false)
+    // The link row has closed.
+    expect(hasRole(wrapper, 'textbox', { name: 'Link address' })).toBe(false)
+    expect(hasRole(wrapper, 'button', { name: 'Apply' })).toBe(false)
   })
 
   it('refuses an address that is not a web or email address', async () => {
     const wrapper = await mountEditor('Click')
 
-    await wrapper.find('button[aria-label="Link"]').trigger('click')
-    const input = wrapper.find('input[aria-label="Link address"]')
+    await tool(wrapper, 'Link').trigger('click')
+    const input = linkAddress(wrapper)
     await input.setValue('javascript:alert(1)')
-    await wrapper.find('form.markdown-editor__link').trigger('submit')
+    await byRole(wrapper, 'button', { name: 'Apply' }).trigger('click')
 
     expect(input.attributes('aria-invalid')).toBe('true')
-    expect(wrapper.find('.markdown-editor__link-note').exists()).toBe(true)
+    expect(description(input)).toBe(
+      'Use a web address (https://...) or an email address (mailto:...).',
+    )
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
@@ -175,13 +205,15 @@ describe('MarkdownEditor', () => {
     await flushPromises()
 
     expect(wrapper.find('label').attributes('for')).toBeUndefined()
-    expect(wrapper.find('select[aria-label="Text style"]').attributes('id')).toBeUndefined()
+    expect(textStyle(wrapper).attributes('id')).toBeUndefined()
   })
 
   it('has nothing axe flags, with the link row open', async () => {
     const wrapper = await mountEditor('Some **text**')
-    await wrapper.find('button[aria-label="Link"]').trigger('click')
+    await tool(wrapper, 'Link').trigger('click')
+    expect(hasRole(wrapper, 'textbox', { name: 'Link address' })).toBe(true)
 
-    expect(await axeFindings(wrapper.find('.markdown-editor').element)).toEqual([])
+    // The editor's roots and the host they are mounted in.
+    expect(await axeFindings(wrapper.element)).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 // The builder saves through the API client; only its calls are faked (unwrap is the real one).
@@ -15,6 +15,7 @@ import { useFormsStore } from '@/stores/forms'
 import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
 import { formDetail } from '@/__tests__/formFixtures'
+import { allByRole, allByText, byRole, controlledBy, hasRole, nameOf } from '@/__tests__/queries'
 
 const MarkdownEditor = {
   props: ['modelValue'],
@@ -34,16 +35,44 @@ async function mountBuilder(): Promise<VueWrapper> {
   return wrapper
 }
 
-const button = (w: VueWrapper | DOMWrapper<Element>, label: string) =>
-  w.find(`button[aria-label="${label}"]`)
-const byText = (w: VueWrapper | DOMWrapper<Element>, text: string) => {
-  const found = w.findAll('button').find((b) => b.text().includes(text))
-  if (!found) {
-    throw new Error(`no button "${text}"`)
+type Scope = VueWrapper | DOMWrapper<Element>
+
+/** The page the builder is in: the component kit draws a dialog outside it, in a portal. */
+const page = () => new DOMWrapper(document.body)
+
+const button = (w: Scope, name: string) => byRole(w, 'button', { name })
+
+/** The question cards, in order, each named by its number and its question. */
+const questions = (w: Scope) => allByRole(w, 'article')
+
+/** What opens and closes a question card's editor: the one control in it saying whether it is expanded. */
+function toggleOf(question: DOMWrapper<Element>): DOMWrapper<Element> {
+  const [toggle] = allByRole(question, 'button').filter(
+    (b) => b.attributes('aria-expanded') !== undefined,
+  )
+  if (!toggle) {
+    throw new Error(`${nameOf(question)} has no control opening it`)
   }
-  return found
+  return toggle
 }
-const questions = (w: VueWrapper) => w.findAll('.form-builder-question')
+
+const isExpanded = (question: DOMWrapper<Element>) =>
+  toggleOf(question).attributes('aria-expanded') === 'true'
+
+/** Whether a question's editor, the part its toggle controls, is on the page. */
+function editorShown(w: Scope, question: DOMWrapper<Element>): boolean {
+  const id = toggleOf(question).attributes('aria-controls')
+  if (!id) {
+    throw new Error(`${nameOf(question)}'s toggle controls nothing (no aria-controls)`)
+  }
+  return w.find(`#${CSS.escape(id)}`).exists()
+}
+
+/** A question's open editor, as its toggle names it. */
+const editorOf = (w: Scope, question: DOMWrapper<Element>) => controlledBy(w, toggleOf(question))
+
+/** How many lines read `text` (whole, or matching a pattern): the save state, an alert. */
+const shown = (w: Scope, text: string | RegExp) => allByText(w, text).length
 
 describe('FormBuilderCanvas', () => {
   beforeEach(() => {
@@ -53,40 +82,44 @@ describe('FormBuilderCanvas', () => {
 
   it('shows each section and its questions, closed, with what marks them', async () => {
     const wrapper = await mountBuilder()
-    expect(wrapper.find('h4').text()).toBe('Section 1: About You')
+    expect(allByRole(wrapper, 'heading', { level: 4 }).map(nameOf)).toEqual([
+      'Section 1: About You',
+    ])
     const [first, second] = questions(wrapper)
     expect(first!.text()).toContain('1. Have you commissioned us before?')
     expect(first!.text()).toContain('Single choice')
     expect(first!.text()).toContain('Required')
     expect(second!.text()).toContain('2. Who drew it?')
     expect(second!.text()).toContain('Conditional')
-    expect(wrapper.find('.form-builder-question-editor').exists()).toBe(false)
-    expect(wrapper.find('.form-builder-bar').text()).toContain('Saved')
-    expect(byText(wrapper, 'Save Questions').attributes('disabled')).toBeDefined()
+    for (const q of questions(wrapper)) {
+      expect(isExpanded(q)).toBe(false)
+      expect(editorShown(wrapper, q)).toBe(false)
+    }
+    expect(shown(wrapper, 'Saved')).toBe(1)
+    expect(button(wrapper, 'Save Questions').attributes('disabled')).toBeDefined()
     expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
 
   it('opens a question and edits it in place', async () => {
     const wrapper = await mountBuilder()
-    const toggle = wrapper.find('.form-builder-question-toggle')
-    await toggle.trigger('click')
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    const editor = wrapper.find('.form-builder-question-editor')
-    expect(
-      editor
-        .findAll('.form-builder-option input')
-        .map((i) => (i.element as HTMLInputElement).value),
-    ).toEqual(['Yes', 'No'])
+    const first = questions(wrapper)[0]!
+    await toggleOf(first).trigger('click')
+    expect(toggleOf(first).attributes('aria-expanded')).toBe('true')
+    const editor = editorOf(wrapper, first)
+    const options = byRole(editor, 'group', { name: 'Options' })
+    expect(allByRole(options, 'textbox').map((i) => (i.element as HTMLInputElement).value)).toEqual(
+      ['Yes', 'No'],
+    )
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await editor.find('input[type="text"]').setValue('Commissioned us before?')
+    await byRole(editor, 'textbox', { name: 'Question' }).setValue('Commissioned us before?')
     const forms = useFormsStore()
     expect(forms.draft?.sections[0]?.questions[0]?.label).toBe('Commissioned us before?')
-    expect(wrapper.find('.form-builder-bar').text()).toContain('Unsaved changes')
-    expect(byText(wrapper, 'Save Questions').attributes('disabled')).toBeUndefined()
+    expect(shown(wrapper, 'Unsaved changes')).toBe(1)
+    expect(button(wrapper, 'Save Questions').attributes('disabled')).toBeUndefined()
 
-    await byText(editor, 'Add Option').trigger('click')
+    await button(editor, 'Add Option').trigger('click')
     expect(forms.draft?.sections[0]?.questions[0]?.options?.map((o) => o.label)).toEqual([
       'Yes',
       'No',
@@ -97,54 +130,58 @@ describe('FormBuilderCanvas', () => {
 
   it('adds a question of the picked type at the end of its section, open', async () => {
     const wrapper = await mountBuilder()
-    await wrapper.find('#form-section-sabout01-new-type').setValue('dropdown')
-    await byText(wrapper, 'Add Question').trigger('click')
+    await byRole(wrapper, 'combobox', { name: 'Type of the new question' }).setValue('dropdown')
+    await button(wrapper, 'Add Question').trigger('click')
     const added = useFormsStore().draft!.sections[0]!.questions[2]!
     expect(added.type).toBe('dropdown')
     expect(added.options).toHaveLength(2)
-    expect(questions(wrapper)[2]!.classes()).toContain('is-expanded')
+    expect(isExpanded(questions(wrapper)[2]!)).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
 
   it('changes the type of a question, fitting what it holds', async () => {
     const wrapper = await mountBuilder()
-    await questions(wrapper)[1]!.find('.form-builder-question-toggle').trigger('click')
-    await wrapper.find('.form-builder-question-editor select').setValue('scale')
+    await toggleOf(questions(wrapper)[1]!).trigger('click')
+    const editor = editorOf(wrapper, questions(wrapper)[1]!)
+    await byRole(editor, 'combobox', { name: 'Type' }).setValue('scale')
     const q = useFormsStore().draft!.sections[0]!.questions[1]!
     expect(q.type).toBe('scale')
     expect(q.settings).toMatchObject({ from: 1, to: 5 })
-    expect(wrapper.find('.form-builder-question-editor').text()).toContain('Low end')
+    expect(editorOf(wrapper, questions(wrapper)[1]!).text()).toContain('Low end')
     wrapper.unmount()
   })
 
   it('shows a question’s condition and changes it', async () => {
     const wrapper = await mountBuilder()
     // Nothing is above the first question, so it can't be made conditional.
-    await wrapper.find('.form-builder-question-toggle').trigger('click')
-    const firstEditor = questions(wrapper)[0]!.find('.form-builder-question-editor')
-    expect(byText(firstEditor, 'Show this question only when').attributes('disabled')).toBeDefined()
+    await toggleOf(questions(wrapper)[0]!).trigger('click')
+    const firstEditor = editorOf(wrapper, questions(wrapper)[0]!)
+    expect(
+      button(firstEditor, 'Show this question only when...').attributes('disabled'),
+    ).toBeDefined()
 
-    await questions(wrapper)[1]!.find('.form-builder-question-toggle').trigger('click')
+    await toggleOf(questions(wrapper)[1]!).trigger('click')
     const second = questions(wrapper)[1]!
-    const rules = second.find('.form-builder-condition-rules')
-    expect(rules.find('legend').text()).toBe('Show this question only when')
-    expect((rules.find('#qartist1-rule-0-question').element as HTMLSelectElement).value).toBe(
-      'qbefore1',
-    )
-    expect((rules.find('#qartist1-rule-0-op').element as HTMLSelectElement).value).toBe('equals')
+    const rules = byRole(second, 'group', { name: 'Show this question only when' })
+    expect(nameOf(rules)).toBe('Show this question only when')
+    const ruleControl = (name: string) => byRole(rules, 'combobox', { name })
+    expect((ruleControl('Rule 1: question').element as HTMLSelectElement).value).toBe('qbefore1')
+    expect((ruleControl('Rule 1: test').element as HTMLSelectElement).value).toBe('equals')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     const rule = () => useFormsStore().draft!.sections[0]!.questions[1]!.showIf?.rules[0]
-    await rules.find('#qartist1-rule-0-value').setValue('ono00001')
+    await ruleControl('Rule 1: value').setValue('ono00001')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'equals', value: 'ono00001' })
-    await rules.find('#qartist1-rule-0-op').setValue('answered')
+    await ruleControl('Rule 1: test').setValue('answered')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'answered' })
-    expect(rules.find('#qartist1-rule-0-value').exists()).toBe(false)
+    expect(hasRole(rules, ['combobox', 'textbox', 'spinbutton'], { name: 'Rule 1: value' })).toBe(
+      false,
+    )
 
-    await byText(rules, 'Always Show').trigger('click')
+    await button(rules, 'Always Show').trigger('click')
     expect(useFormsStore().draft!.sections[0]!.questions[1]!.showIf).toBeUndefined()
-    await byText(second, 'Show this question only when').trigger('click')
+    await button(second, 'Show this question only when...').trigger('click')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'equals', value: 'oyes0001' })
     wrapper.unmount()
   })
@@ -164,7 +201,7 @@ describe('FormBuilderCanvas', () => {
   it('asks before removing an option a condition tests', async () => {
     const wrapper = await mountBuilder()
     const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false)
-    await wrapper.find('.form-builder-question-toggle').trigger('click')
+    await toggleOf(questions(wrapper)[0]!).trigger('click')
     await button(wrapper, 'Remove option 1').trigger('click')
     await flushPromises()
     expect(confirm.mock.calls[0]?.[0]).toContain('A condition tests this option.')
@@ -181,8 +218,8 @@ describe('FormBuilderCanvas', () => {
 
   it('moves a question into the next section at the end of its own', async () => {
     const wrapper = await mountBuilder()
-    await byText(wrapper, 'Add Section').trigger('click')
-    expect(wrapper.findAll('h4').map((h) => h.text())).toEqual([
+    await button(wrapper, 'Add Section').trigger('click')
+    expect(allByRole(wrapper, 'heading', { level: 4 }).map(nameOf)).toEqual([
       'Section 1: About You',
       'Section 2',
     ])
@@ -202,40 +239,41 @@ describe('FormBuilderCanvas', () => {
     const wrapper = await mountBuilder()
     vi.spyOn(useUiStore(), 'notify')
     await button(wrapper, 'Move question 1 down').trigger('click')
-    await byText(wrapper, 'Save Questions').trigger('click')
+    await button(wrapper, 'Save Questions').trigger('click')
     await flushPromises()
     expect(api.PUT).not.toHaveBeenCalled()
-    expect(wrapper.find('.form-alert-danger').text()).toContain('Some questions need another look')
+    expect(shown(wrapper, /Some questions need another look/)).toBe(1)
     const flagged = questions(wrapper)[0]!
-    expect(flagged.classes()).toContain('is-invalid')
+    // Marked as a screen reader hears it: in the name of the control that opens it.
+    expect(nameOf(toggleOf(flagged))).toContain('Needs a look')
     expect(flagged.text()).toContain('Needs a look')
-    expect(flagged.classes()).toContain('is-expanded')
+    expect(isExpanded(flagged)).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
 
   it('saves the questions', async () => {
     const wrapper = await mountBuilder()
-    await wrapper.find('input[type="text"]').setValue('Who You Are')
+    await byRole(wrapper, 'textbox', { name: 'Title' }).setValue('Who You Are')
     api.PUT.mockResolvedValueOnce(ok(formDetail({ revision: 3 })))
-    await byText(wrapper, 'Save Questions').trigger('click')
+    await button(wrapper, 'Save Questions').trigger('click')
     await flushPromises()
     expect(api.PUT).toHaveBeenCalledOnce()
-    expect(wrapper.find('.form-builder-bar').text()).toContain('Saved')
+    expect(shown(wrapper, 'Saved')).toBe(1)
     wrapper.unmount()
   })
 
   it('previews the form as a visitor answers it', async () => {
     const wrapper = await mountBuilder()
-    await byText(wrapper, 'Preview').trigger('click')
-    const dialog = wrapper.find('[role="dialog"]')
-    expect(dialog.find('h3').text()).toBe('Preview: Commission Request')
+    await button(wrapper, 'Preview').trigger('click')
+    const dialog = byRole(page(), 'dialog', { name: 'Preview of the form' })
+    expect(nameOf(byRole(dialog, 'heading', { level: 3 }))).toBe('Preview: Commission Request')
     expect(dialog.text()).not.toContain('Who drew it?')
-    await dialog.find('input[value="oyes0001"]').setValue(true)
+    await byRole(dialog, 'radio', { name: 'Yes' }).setValue(true)
     expect(dialog.text()).toContain('Who drew it?')
     expect(await axeFindings(wrapper.element)).toEqual([])
-    await byText(dialog, 'Close').trigger('click')
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    await button(dialog, 'Close').trigger('click')
+    expect(hasRole(page(), 'dialog')).toBe(false)
     wrapper.unmount()
   })
 
@@ -243,12 +281,12 @@ describe('FormBuilderCanvas', () => {
     const wrapper = await mountBuilder()
     useFormsStore().changedElsewhere = true
     await flushPromises()
-    expect(wrapper.find('.form-alert-warning').text()).toContain('saved from another page')
+    expect(shown(wrapper, /saved from another page/)).toBe(1)
     api.GET.mockResolvedValueOnce(ok(formDetail({ revision: 4 })))
-    await byText(wrapper, 'Read Them Again').trigger('click')
+    await button(wrapper, 'Read Them Again').trigger('click')
     await flushPromises()
     expect(useFormsStore().draftRevision).toBe(4)
-    expect(wrapper.find('.form-alert-warning').exists()).toBe(false)
+    expect(shown(wrapper, /saved from another page/)).toBe(0)
     wrapper.unmount()
   })
 })

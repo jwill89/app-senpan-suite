@@ -1,15 +1,54 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import ThemeTokenEditor from '@/components/admin/ThemeTokenEditor.vue'
-import { THEME_TOKENS, defaultTokens } from '@/lib/theme-tokens'
+import { THEME_TOKENS, defaultTokens, type ThemeTokenMeta } from '@/lib/theme-tokens'
 import { auditTheme } from '@/lib/wcag'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, byText, hasRole, nameOf, type Role } from '@/__tests__/queries'
+
+type Scope = VueWrapper | DOMWrapper<Element>
+
+/** A token's value field: the text box its label names. */
+function valueField(wrapper: VueWrapper, token: ThemeTokenMeta): DOMWrapper<Element> {
+  return byRole(wrapper, 'textbox', { name: token.label })
+}
+
+/** What a control's `aria-describedby` says about it: its help, as a screen reader reads it. */
+function descriptionOf(scope: Scope, control: DOMWrapper<Element>): string {
+  const ids = control.attributes('aria-describedby')?.split(/\s+/) ?? []
+  return ids.map((id) => scope.get(`#${CSS.escape(id)}`).text()).join(' ')
+}
+
+/** Whether an element itself has `role` (not just something inside it). */
+function isRole(element: DOMWrapper<Element>, role: Role): boolean {
+  return allByRole(element, role, { hidden: true }).some(
+    (found) => found.element === element.element,
+  )
+}
+
+/** The first list after a heading: the items the heading introduces. */
+function listAfter(scope: Scope, heading: DOMWrapper<Element>): DOMWrapper<Element> {
+  const list = allByRole(scope, 'list').find(
+    ({ element }) =>
+      (heading.element.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  )
+  if (!list) {
+    throw new Error(`No list follows the heading ${nameOf(heading)}`)
+  }
+  return list
+}
+
+/** The WCAG report's toggle: it names the report and carries its verdict. */
+function reportToggle(wrapper: VueWrapper): DOMWrapper<Element> {
+  return byRole(wrapper, 'button', { name: /^Check WCAG compliance/ })
+}
 
 describe('ThemeTokenEditor', () => {
   it('renders one row per token plus the live preview', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: defaultTokens() } })
-    expect(wrapper.findAll('.token-row')).toHaveLength(THEME_TOKENS.length)
-    expect(wrapper.find('.token-preview').exists()).toBe(true)
+    // Each token has one value field, named by its own label.
+    expect(THEME_TOKENS.map((t) => valueField(wrapper, t))).toHaveLength(THEME_TOKENS.length)
+    expect(hasRole(wrapper, 'button', { name: /^Live preview/ })).toBe(true)
   })
 
   it('emits an updated token map when a value field changes', async () => {
@@ -17,7 +56,7 @@ describe('ThemeTokenEditor', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: model } })
 
     // The first value field corresponds to the first token (page-bg).
-    const firstValue = wrapper.find('.token-row-value')
+    const firstValue = valueField(wrapper, THEME_TOKENS[0]!)
     await firstValue.setValue('#123456')
 
     const emits = wrapper.emitted('update:modelValue')
@@ -30,18 +69,19 @@ describe('ThemeTokenEditor', () => {
 
   it('shows a WCAG compliance verdict (AAA for the default token set)', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: defaultTokens() } })
-    const verdict = wrapper.find('.wcag-verdict')
-    expect(verdict.exists()).toBe(true)
-    expect(verdict.text()).toBe('WCAG AAA')
+    // The verdict is read out with the report's toggle.
+    expect(byText(reportToggle(wrapper), 'WCAG AAA').exists()).toBe(true)
   })
 
   it('shows help text (the usage description) under every token', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: defaultTokens() } })
-    const descs = wrapper.findAll('.token-row-desc')
+    // Each token's value field is described by its help, as a screen reader reads it.
+    const descs = THEME_TOKENS.map((t) => descriptionOf(wrapper, valueField(wrapper, t)))
     expect(descs).toHaveLength(THEME_TOKENS.length)
+    expect(descs).toEqual(THEME_TOKENS.map((t) => t.desc))
     // The first token (page-bg) shows its description.
-    expect(descs[0]!.text()).toBe(THEME_TOKENS[0]!.desc)
-    expect(descs[0]!.text().length).toBeGreaterThan(0)
+    expect(descs[0]).toBe(THEME_TOKENS[0]!.desc)
+    expect(descs[0]!.length).toBeGreaterThan(0)
   })
 
   it('has a preview element for every audited pairing (so "Find" always lands)', () => {
@@ -56,29 +96,45 @@ describe('ThemeTokenEditor', () => {
 
   it('includes the neutral button, link, and winner chip in the preview', () => {
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: defaultTokens() } })
-    // Anchored on the pairing id (what "Find in preview" queries) plus the real
-    // global object, so each assertion tests the UI kind rather than a preview-only
-    // class name. The preview is built from the app's own objects, so asserting
-    // the real class is also what proves it looks like the app.
-    expect(wrapper.find('button.btn-neutral[data-pair~="neutral-btn"]').exists()).toBe(true)
-    expect(wrapper.find('a[data-pair~="link-panel"]').exists()).toBe(true)
-    expect(wrapper.find('.winner-chip[data-pair~="winner-chip"]').exists()).toBe(true)
+    // Anchored on the pairing id (what "Find in preview" queries), then held to the
+    // kind of thing it is by its role. The preview is built from the app's own
+    // objects, so the real global class is also asserted: that is what proves it
+    // looks like the app, a look no role or state carries.
+    const pair = (id: string) => {
+      const found = wrapper.find(`[data-pair~="${id}"]`)
+      expect(found.exists(), `the preview has nothing for "${id}"`).toBe(true)
+      return found
+    }
+    const neutral = pair('neutral-btn')
+    expect(isRole(neutral, 'button')).toBe(true)
+    expect(neutral.classes()).toContain('btn-neutral')
+    expect(isRole(pair('link-panel'), 'link')).toBe(true)
+    const chip = pair('winner-chip')
+    expect(chip.text()).toBe('ABC123')
+    expect(chip.classes()).toContain('winner-chip')
   })
 
-  it('renders detailed findings with a live contrast chip for a failing theme', () => {
+  it('renders detailed findings with a live contrast chip for a failing theme', async () => {
     // text == page-bg fails the body/page pairing.
     const broken = { ...defaultTokens(), text: '#1a1c17', 'page-bg': '#1a1c17' }
     const wrapper = mount(ThemeTokenEditor, { props: { modelValue: broken } })
+    // Opened, as a person reads it: the failures are listed under their heading.
+    await reportToggle(wrapper).trigger('click')
+    const failing = byRole(wrapper, 'heading', { name: /^Fails AA/ })
+    const findings = allByRole(listAfter(wrapper, failing), 'listitem')
+    expect(findings.length).toBeGreaterThan(0)
     // `--fail` is the class a failing pairing actually produces (PairStatus is
     // 'fail' | 'aa' | 'aaa'). Assert the modifier the stylesheet really styles, or
-    // the test would pass while every error row rendered untinted.
-    const findings = wrapper.findAll('.wcag-finding--fail')
-    expect(findings.length).toBeGreaterThan(0)
-    // Each finding carries a chip and a Find-in-preview button.
+    // the test would pass while every error row rendered untinted: a tint is a look
+    // alone, with no role or state to read instead.
+    expect(findings.every((f) => f.classes('wcag-finding--fail'))).toBe(true)
+    // Each finding carries a chip (its sample glyph in the pairing's colors) and a
+    // Find-in-preview button.
     const first = findings[0]!
-    expect(first.find('.wcag-chip').exists()).toBe(true)
-    expect(first.find('.wcag-find').exists()).toBe(true)
-    expect(first.find('.wcag-tokens').text()).toContain('--')
+    const error = auditTheme(broken).errors[0]!
+    expect(byText(first, error.sample).exists()).toBe(true)
+    expect(hasRole(first, 'button', { name: 'Find' })).toBe(true)
+    expect(byText(first, /--/).text()).toContain('--')
   })
 
   it('uses a native color input for solid tokens and a picker button for alpha tokens', () => {
@@ -88,7 +144,9 @@ describe('ThemeTokenEditor', () => {
     // Solid tokens get the lightweight native picker; alpha tokens get a swatch
     // button that opens the cross-browser (alpha-capable) Chrome picker.
     expect(wrapper.findAll('input[type="color"]')).toHaveLength(solid)
-    expect(wrapper.findAll('.token-row-color--btn')).toHaveLength(alpha)
+    expect(
+      allByRole(wrapper, 'button', { name: /^Choose .+ color and opacity$/ }).map(nameOf),
+    ).toEqual(THEME_TOKENS.filter((t) => t.alpha).map((t) => `Choose ${t.label} color and opacity`))
     expect(alpha).toBeGreaterThan(0)
   })
 

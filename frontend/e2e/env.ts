@@ -26,6 +26,14 @@ export const SERVER = join(DATA_DIR, process.platform === 'win32' ? 'app-suite.e
 export const STAFF = { username: 'e2e-owner', password: 'e2e owner password' }
 
 /**
+ * The run's temporary admin, as an admin who is not an owner signs in: made by prepare.ts with
+ * the host's command, on the run's throwaway database, with a password made for the run and
+ * kept only in this file beside that database (never in the checkout), so both go together.
+ */
+export const ADMIN_USERNAME = 'e2e-admin'
+export const ADMIN_FILE = join(DATA_DIR, 'admin.json')
+
+/**
  * The flags `task dev:backend` runs the API with, every path the run's own. The server's
  * defaults point at the production layout, and devdata/ is a copy of the live data, so
  * each one is given. `-webhook-dry-run` logs every Discord post instead of sending it.

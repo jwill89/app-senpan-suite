@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { PublicGposeBooth } from '@/api/client'
 
@@ -17,6 +17,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import GposeBoothsView from '@/views/GposeBoothsView.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole, hasRole } from '@/__tests__/queries'
 
 function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
   return {
@@ -45,6 +46,14 @@ function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
   }
 }
 
+/**
+ * A booth's card, by its title in the card's name: a button today, a link once the list is
+ * drawn with the component kit's link cards.
+ */
+function card(wrapper: VueWrapper, title: RegExp) {
+  return byRole(wrapper, ['button', 'link'], { name: title })
+}
+
 describe('GposeBoothsView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -58,15 +67,16 @@ describe('GposeBoothsView', () => {
     ]
     const wrapper = mount(GposeBoothsView)
     await flushPromises()
-    const [first, plain] = wrapper.findAll('.media-card')
-    expect(first!.get('img.media-card-image').attributes('src')).toBe(
+    const first = card(wrapper, /Lantern Gpose/)
+    const plain = card(wrapper, /Plain Gpose/)
+    expect(byRole(first, 'img', { name: 'Example gpose' }).attributes('src')).toBe(
       '/images/gpose_examples/a.webp',
     )
-    expect(plain!.text()).toContain('Plain Gpose')
-    expect(plain!.find('img').exists()).toBe(false)
+    expect(plain.text()).toContain('Plain Gpose')
+    expect(hasRole(plain, 'img', { hidden: true })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await first!.trigger('click')
+    await first.trigger('click')
     expect(push).toHaveBeenCalledWith({ name: 'gpose-booth', params: { id: '3' } })
   })
 })

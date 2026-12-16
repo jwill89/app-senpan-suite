@@ -1,10 +1,61 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import DataTable, {
   type DataColumn,
   type DataTableView,
 } from '@/components/common/ui/DataTable.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, allByText, byRole, byText, closestRole, hasRole } from '@/__tests__/queries'
+
+/** A cell: a cell in a table, a gridcell in a grid. */
+const CELL = ['cell', 'gridcell']
+
+/** The column headers, in order. */
+function headers(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  return allByRole(wrapper, 'columnheader')
+}
+
+/** The rows that hold data: rows with cells, so not the header row. */
+function dataRows(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  return allByRole(wrapper, 'row').filter((row) => hasRole(row, CELL))
+}
+
+/** A row's cells, in order. */
+function cells(row: DOMWrapper<Element>): DOMWrapper<Element>[] {
+  return allByRole(row, CELL)
+}
+
+/** The first cell of every data row, as read down the table. */
+function names(wrapper: VueWrapper): string[] {
+  return dataRows(wrapper).map((row) => cells(row)[0]!.text())
+}
+
+/**
+ * Sorts by a column as a person does: with the button in its header where there is one,
+ * as the kit draws it, or the header itself, which takes the click here.
+ */
+async function sortBy(header: DOMWrapper<Element>): Promise<void> {
+  const [button] = allByRole(header, 'button')
+  await (button ?? header).trigger('click')
+}
+
+/**
+ * The controls that open and close a row's details, as assistive technology finds them: a
+ * button that says whether it is expanded. Each is the row itself here, and a button in the
+ * row in the kit.
+ */
+function expanders(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  return allByRole(wrapper, 'button').filter((b) => b.attributes('aria-expanded') !== undefined)
+}
+
+/** The detail slot's text, once per open detail row. */
+const DETAIL = 'Row details'
+
+/**
+ * The sort chevron a sorted header draws. Found by its class: the header carries no
+ * `aria-sort`, so nothing tells assistive technology which column the table is sorted by.
+ */
+const SORT_ICON = '.data-table__sort-icon'
 
 interface Row {
   id: number
@@ -25,35 +76,33 @@ const rows: Row[] = [
 describe('DataTable', () => {
   it('renders a header per column and a row per item', () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    expect(wrapper.findAll('thead th')).toHaveLength(2)
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(headers(wrapper).map((h) => h.text())).toEqual(['Name', 'Count'])
+    expect(dataRows(wrapper)).toHaveLength(2)
   })
 
   it('renders default cell values from the row keys', () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    const firstRow = wrapper.findAll('tbody tr')[0]!.findAll('td')
+    const firstRow = cells(dataRows(wrapper)[0]!)
     expect(firstRow[0]!.text()).toBe('Alpha')
     expect(firstRow[1]!.text()).toBe('3')
   })
 
-  const names = (w: ReturnType<typeof mount>) =>
-    w.findAll('tbody tr').map((tr) => tr.findAll('td')[0]!.text())
-
   it('marks sortable headers and sorts the rows itself on click', async () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    const headers = wrapper.findAll('thead th')
-    expect(headers[0]!.classes()).toContain('is-sortable')
-    expect(headers[1]!.classes()).not.toContain('is-sortable')
-    await headers[0]!.trigger('click')
+    const [name, count] = headers(wrapper)
+    // Only a class marks a header sortable: it is no button and has no `aria-sort`.
+    expect(name!.classes()).toContain('is-sortable')
+    expect(count!.classes()).not.toContain('is-sortable')
+    await sortBy(name!)
     expect(names(wrapper)).toEqual(['Alpha', 'Beta'])
-    await headers[0]!.trigger('click')
+    await sortBy(name!)
     expect(names(wrapper)).toEqual(['Beta', 'Alpha'])
   })
 
   it('does not sort on a non-sortable column', async () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    await wrapper.findAll('thead th')[1]!.trigger('click')
-    expect(wrapper.find('.data-table__sort-icon').exists()).toBe(false)
+    await sortBy(byRole(wrapper, 'columnheader', { name: 'Count' }))
+    expect(wrapper.find(SORT_ICON).exists()).toBe(false)
     expect(names(wrapper)).toEqual(['Alpha', 'Beta'])
   })
 
@@ -62,9 +111,9 @@ describe('DataTable', () => {
       props: { columns, rows, rowKey: 'id', defaultSort: { key: 'name', dir: 'desc' as const } },
     })
     expect(names(wrapper)).toEqual(['Beta', 'Alpha'])
-    const headers = wrapper.findAll('thead th')
-    expect(headers[0]!.find('.data-table__sort-icon').exists()).toBe(true)
-    expect(headers[1]!.find('.data-table__sort-icon').exists()).toBe(false)
+    const [name, count] = headers(wrapper)
+    expect(name!.find(SORT_ICON).exists()).toBe(true)
+    expect(count!.find(SORT_ICON).exists()).toBe(false)
   })
 
   it('points the sort icon in the sorted direction', () => {
@@ -75,8 +124,8 @@ describe('DataTable', () => {
       props: { columns, rows, rowKey: 'id', defaultSort: { key: 'name', dir: 'desc' as const } },
     })
     // The global stub exposes the rendered icon name as `data-icon`.
-    expect(asc.find('.data-table__sort-icon').attributes('data-icon')).toBe('chevron-up')
-    expect(desc.find('.data-table__sort-icon').attributes('data-icon')).toBe('chevron-down')
+    expect(asc.find(SORT_ICON).attributes('data-icon')).toBe('chevron-up')
+    expect(desc.find(SORT_ICON).attributes('data-icon')).toBe('chevron-down')
   })
 
   it('sorts numerically, not lexically, on a numeric column', async () => {
@@ -87,8 +136,8 @@ describe('DataTable', () => {
     ]
     const cols: DataColumn[] = [{ key: 'count', label: 'Count', sortable: true }]
     const wrapper = mount(DataTable, { props: { columns: cols, rows: many, rowKey: 'id' } })
-    await wrapper.findAll('thead th')[0]!.trigger('click')
-    expect(wrapper.findAll('tbody tr').map((tr) => tr.text())).toEqual(['9', '10', '100'])
+    await sortBy(byRole(wrapper, 'columnheader', { name: 'Count' }))
+    expect(dataRows(wrapper).map((row) => row.text())).toEqual(['9', '10', '100'])
   })
 
   it('filters rows, and reports the filtered total rather than the page size', async () => {
@@ -147,7 +196,8 @@ describe('DataTable', () => {
 
   it('applies alignment classes from the column align option', () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    expect(wrapper.findAll('thead th')[1]!.classes()).toContain('ta-center')
+    // The table's own class API: alignment is for the eye, with no ARIA to read.
+    expect(byRole(wrapper, 'columnheader', { name: 'Count' }).classes()).toContain('ta-center')
   })
 
   it('applies a per-row class from the rowClass function', () => {
@@ -159,81 +209,92 @@ describe('DataTable', () => {
         rowClass: (r: unknown) => ({ 'row-selected': (r as Row).id === 2 }),
       },
     })
-    const trs = wrapper.findAll('tbody tr')
-    expect(trs[0]!.classes()).not.toContain('row-selected')
-    expect(trs[1]!.classes()).toContain('row-selected')
+    // The table's own class API: the class is the caller's, on each row.
+    const [alpha, beta] = dataRows(wrapper)
+    expect(alpha!.classes()).not.toContain('row-selected')
+    expect(beta!.classes()).toContain('row-selected')
   })
 
   it('applies a static rowClass string to every row', () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id', rowClass: 'zebra' },
     })
-    expect(wrapper.findAll('tbody tr').every((tr) => tr.classes().includes('zebra'))).toBe(true)
+    const all = dataRows(wrapper)
+    expect(all).toHaveLength(2)
+    expect(all.every((row) => row.classes().includes('zebra'))).toBe(true)
   })
 
   it('renders the empty slot when there are no rows', () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows: [] as Row[], rowKey: 'id' },
-      slots: { empty: '<p class="none">Nothing</p>' },
+      slots: { empty: '<p>Nothing</p>' },
     })
-    expect(wrapper.find('.none').exists()).toBe(true)
-    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    expect(byText(wrapper, 'Nothing').exists()).toBe(true)
+    expect(dataRows(wrapper)).toHaveLength(0)
   })
 
   it('is not expandable and rows are inert without a #detail slot', async () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    const firstRow = wrapper.findAll('tbody tr')[0]!
-    expect(firstRow.classes()).not.toContain('data-table__expandable')
+    expect(expanders(wrapper)).toEqual([])
+    const firstRow = dataRows(wrapper)[0]!
+    expect(firstRow.attributes('aria-expanded')).toBeUndefined()
     await firstRow.trigger('click')
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2) // no detail row inserted
+    expect(dataRows(wrapper)).toHaveLength(2) // no detail row inserted
   })
 
   it('toggles an expandable detail row on click when a #detail slot is provided', async () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id' },
-      slots: { detail: '<span class="detail">D</span>' },
+      slots: { detail: `<span>${DETAIL}</span>` },
     })
-    expect(wrapper.findAll('tbody tr')[0]!.classes()).toContain('data-table__expandable')
-    expect(wrapper.findAll('.detail')).toHaveLength(0)
-    await wrapper.findAll('tbody tr')[0]!.trigger('click')
-    expect(wrapper.findAll('.detail')).toHaveLength(1)
-    await wrapper.findAll('tbody tr')[0]!.trigger('click') // collapse
-    expect(wrapper.findAll('.detail')).toHaveLength(0)
+    // Each row is expandable, and says so.
+    expect(expanders(wrapper)).toHaveLength(2)
+    expect(expanders(wrapper)[0]!.attributes('aria-expanded')).toBe('false')
+    expect(allByText(wrapper, DETAIL)).toHaveLength(0)
+    await expanders(wrapper)[0]!.trigger('click')
+    expect(allByText(wrapper, DETAIL)).toHaveLength(1)
+    await expanders(wrapper)[0]!.trigger('click') // collapse
+    expect(allByText(wrapper, DETAIL)).toHaveLength(0)
   })
 
   it('applies a fixed column width from the column width option', () => {
     const wide: DataColumn[] = [{ key: 'name', label: 'Name', width: '120px' }]
     const wrapper = mount(DataTable, { props: { columns: wide, rows, rowKey: 'id' } })
-    expect(wrapper.find('thead th').attributes('style')).toContain('width: 120px')
+    expect(byRole(wrapper, 'columnheader', { name: 'Name' }).attributes('style')).toContain(
+      'width: 120px',
+    )
   })
 
   it('exposes expandable rows as keyboard-operable buttons with aria-expanded', async () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id' },
-      slots: { detail: '<span class="detail">D</span>' },
+      slots: { detail: `<span>${DETAIL}</span>` },
     })
-    const firstRow = wrapper.findAll('tbody tr')[0]!
-    expect(firstRow.attributes('role')).toBe('button')
-    expect(firstRow.attributes('tabindex')).toBe('0')
-    expect(firstRow.attributes('aria-expanded')).toBe('false')
-    await firstRow.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.findAll('.detail')).toHaveLength(1)
-    expect(wrapper.findAll('tbody tr')[0]!.attributes('aria-expanded')).toBe('true')
+    // One button per row, reached by Tab.
+    const opener = expanders(wrapper)[0]!
+    expect(expanders(wrapper)).toHaveLength(2)
+    expect((opener.element as HTMLElement).tabIndex).toBe(0)
+    expect(opener.attributes('aria-expanded')).toBe('false')
+    await opener.trigger('keydown', { key: 'Enter' })
+    expect(allByText(wrapper, DETAIL)).toHaveLength(1)
+    expect(expanders(wrapper)[0]!.attributes('aria-expanded')).toBe('true')
   })
 
   it('toggles an expandable row on Space', async () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id' },
-      slots: { detail: '<span class="detail">D</span>' },
+      slots: { detail: `<span>${DETAIL}</span>` },
     })
-    await wrapper.findAll('tbody tr')[0]!.trigger('keydown', { key: ' ' })
-    expect(wrapper.findAll('.detail')).toHaveLength(1)
+    await expanders(wrapper)[0]!.trigger('keydown', { key: ' ' })
+    expect(allByText(wrapper, DETAIL)).toHaveLength(1)
   })
 
   it('does not add button semantics to rows without a #detail slot', () => {
     const wrapper = mount(DataTable, { props: { columns, rows, rowKey: 'id' } })
-    const tr = wrapper.findAll('tbody tr')[0]!
-    expect(tr.attributes('role')).toBeUndefined()
+    // Each row stays a row, out of the Tab order, with nothing to expand.
+    const tr = dataRows(wrapper)[0]!
+    expect(dataRows(wrapper)).toHaveLength(2)
+    expect(expanders(wrapper)).toEqual([])
     expect(tr.attributes('tabindex')).toBeUndefined()
     expect(tr.attributes('aria-expanded')).toBeUndefined()
   })
@@ -242,24 +303,24 @@ describe('DataTable', () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id' },
       slots: {
-        'cell-name': '<button class="inner">Act</button>',
-        detail: '<span class="detail">D</span>',
+        'cell-name': '<button type="button">Act</button>',
+        detail: `<span>${DETAIL}</span>`,
       },
     })
-    await wrapper.find('.inner').trigger('click')
-    expect(wrapper.findAll('.detail')).toHaveLength(0) // row stayed collapsed
+    await allByRole(wrapper, 'button', { name: 'Act' })[0]!.trigger('click')
+    expect(allByText(wrapper, DETAIL)).toHaveLength(0) // row stayed collapsed
   })
 
   it('does not toggle when a keydown originates from an inner control', async () => {
     const wrapper = mount(DataTable, {
       props: { columns, rows, rowKey: 'id' },
       slots: {
-        'cell-name': '<button class="inner">Act</button>',
-        detail: '<span class="detail">D</span>',
+        'cell-name': '<button type="button">Act</button>',
+        detail: `<span>${DETAIL}</span>`,
       },
     })
-    await wrapper.find('.inner').trigger('keydown', { key: 'Enter' })
-    expect(wrapper.findAll('.detail')).toHaveLength(0)
+    await allByRole(wrapper, 'button', { name: 'Act' })[0]!.trigger('keydown', { key: 'Enter' })
+    expect(allByText(wrapper, DETAIL)).toHaveLength(0)
   })
 })
 
@@ -274,8 +335,7 @@ describe('DataTable opt-in features', () => {
     { key: 'name', label: 'Name', sortable: true, facetable: true },
     { key: 'count', label: 'Count', sortable: true },
   ]
-  const lastView = (w: ReturnType<typeof mount>) =>
-    w.emitted('update:view')?.at(-1)?.[0] as DataTableView
+  const lastView = (w: VueWrapper) => w.emitted('update:view')?.at(-1)?.[0] as DataTableView
 
   /** Capture the CSV text a call to exportCsv would download. */
   function captureCsv(run: () => void): string {
@@ -302,7 +362,7 @@ describe('DataTable opt-in features', () => {
     }
     return csv
   }
-  const exportFrom = (w: ReturnType<typeof mount>, name?: string): string =>
+  const exportFrom = (w: VueWrapper, name?: string): string =>
     captureCsv(() => (w.vm as unknown as { exportCsv: (n?: string) => void }).exportCsv(name))
 
   // -- grouping ---------------------------------------------------------------
@@ -310,12 +370,11 @@ describe('DataTable opt-in features', () => {
     const wrapper = mount(DataTable, {
       props: { columns: cols, rows: many, rowKey: 'id', groupBy: 'name' },
     })
-    const names = () => wrapper.findAll('tbody tr').map((tr) => tr.findAll('td')[0]!.text())
-    expect(names()).toEqual(['Ann', 'Ann', 'Bob', 'Cid'])
+    expect(names(wrapper)).toEqual(['Ann', 'Ann', 'Bob', 'Cid'])
     // Sorting by count must not scatter the two Anns.
-    await wrapper.findAll('thead th')[1]!.trigger('click')
-    expect(names()).toEqual(['Ann', 'Ann', 'Bob', 'Cid'])
-    const counts = wrapper.findAll('tbody tr').map((tr) => tr.findAll('td')[1]!.text())
+    await sortBy(byRole(wrapper, 'columnheader', { name: 'Count' }))
+    expect(names(wrapper)).toEqual(['Ann', 'Ann', 'Bob', 'Cid'])
+    const counts = dataRows(wrapper).map((row) => cells(row)[1]!.text())
     expect(counts.slice(0, 2)).toEqual(['1', '3'])
   })
 
@@ -324,8 +383,9 @@ describe('DataTable opt-in features', () => {
     const wrapper = mount(DataTable, {
       props: { columns: cols, rows: many, rowKey: 'id', selectable: true, selected: [] },
     })
-    expect(wrapper.findAll('thead th')).toHaveLength(3)
-    const boxes = wrapper.findAll('tbody input[type="checkbox"]')
+    expect(headers(wrapper)).toHaveLength(3)
+    // A box in each row, which is that row's.
+    const boxes = dataRows(wrapper).map((row) => byRole(row, 'checkbox'))
     expect(boxes).toHaveLength(4)
     await boxes[1]!.trigger('change')
     expect(wrapper.emitted('update:selected')?.at(-1)?.[0]).toEqual([2])
@@ -344,8 +404,9 @@ describe('DataTable opt-in features', () => {
       },
     })
     // One row on screen, but two match the filter.
-    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
-    await wrapper.find('thead input[type="checkbox"]').trigger('change')
+    expect(dataRows(wrapper)).toHaveLength(1)
+    const headerRow = closestRole(wrapper, headers(wrapper)[0]!, 'row')
+    await byRole(headerRow, 'checkbox').trigger('change')
     expect(wrapper.emitted('update:selected')?.at(-1)?.[0]).toEqual([1, 3])
   })
 
@@ -363,19 +424,25 @@ describe('DataTable opt-in features', () => {
     const wrapper = mount(DataTable, {
       props: { columns: cols, rows: many, rowKey: 'id', columnFilters: { name: 'Ann' } },
     })
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(dataRows(wrapper)).toHaveLength(2)
     expect(lastView(wrapper).total).toBe(2)
   })
 
   // -- resizing ---------------------------------------------------------------
   it('resizable renders a grip per column, and only then', () => {
     const plain = mount(DataTable, { props: { columns: cols, rows: many, rowKey: 'id' } })
-    expect(plain.findAll('.data-table__resizer')).toHaveLength(0)
+    expect(allByRole(plain, 'separator')).toHaveLength(0)
 
     const wrapper = mount(DataTable, {
       props: { columns: cols, rows: many, rowKey: 'id', resizable: true },
     })
-    expect(wrapper.findAll('.data-table__resizer')).toHaveLength(2)
+    // A column edge to drag, one per column, each named for its column.
+    const grips = allByRole(wrapper, 'separator')
+    expect(grips).toHaveLength(2)
+    expect(grips.map((g) => g.attributes('aria-label'))).toEqual([
+      expect.stringContaining('Name'),
+      expect.stringContaining('Count'),
+    ])
   })
 
   it('resizable does not re-lay-out columns until one is actually dragged', () => {
@@ -390,7 +457,7 @@ describe('DataTable opt-in features', () => {
     const wrapper = mount(DataTable, {
       props: { columns: sized, rows: many, rowKey: 'id', resizable: true },
     })
-    const th = wrapper.findAll('thead th')
+    const th = headers(wrapper)
     expect(th[0]!.attributes('style')).toContain('80px')
     expect(th[1]!.attributes('style')).toBeUndefined()
   })
@@ -399,8 +466,8 @@ describe('DataTable opt-in features', () => {
     const wrapper = mount(DataTable, {
       props: { columns: cols, rows: many, rowKey: 'id', resizable: true },
     })
-    await wrapper.findAll('.data-table__resizer')[0]!.trigger('click')
-    expect(wrapper.find('.data-table__sort-icon').exists()).toBe(false)
+    await allByRole(wrapper, 'separator')[0]!.trigger('click')
+    expect(wrapper.find(SORT_ICON).exists()).toBe(false)
   })
 
   // -- CSV --------------------------------------------------------------------
@@ -490,7 +557,9 @@ describe('DataTable accessibility', () => {
       props: { columns: withActions, rows, rowKey: 'id', defaultSort: { key: 'name', dir: 'asc' } },
       slots: { 'cell-actions': '<button type="button">Delete</button>' },
     })
-    expect(wrapper.find('thead .sr-only').text()).toBe('Actions')
+    // The trailing column draws no label, and is named for assistive technology alone.
+    const actions = headers(wrapper).at(-1)!
+    expect(byRole(wrapper, 'columnheader', { name: 'Actions' }).element).toBe(actions.element)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -506,7 +575,8 @@ describe('DataTable accessibility', () => {
       props: { columns, rows, rowKey: 'id' },
       slots: { detail: '<span>Details</span>' },
     })
-    await wrapper.find('tbody tr').trigger('click')
+    await expanders(wrapper)[0]!.trigger('click')
+    expect(allByText(wrapper, 'Details')).toHaveLength(1)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 

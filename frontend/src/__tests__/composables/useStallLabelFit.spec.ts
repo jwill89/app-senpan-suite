@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref, useTemplateRef } from 'vue'
 import { fitLabel, useStallLabelFit } from '@/composables/useStallLabelFit'
+import { byText } from '@/__tests__/queries'
 
 /**
  * jsdom lays nothing out, so each label here is given a box and a content size
@@ -76,7 +77,10 @@ describe('useStallLabelFit', () => {
     wrapper = null
   })
 
-  /** A canvas holding one pitch, whose name can be changed. */
+  /**
+   * A canvas holding one pitch, whose name can be changed. Its classes are the plan's, which
+   * the composable measures by; the spec finds the label by the name it reads.
+   */
   const Canvas = defineComponent({
     props: { name: { type: String, required: true } },
     setup(props) {
@@ -96,7 +100,7 @@ describe('useStallLabelFit', () => {
     const natural = ref({ width: 160, height: 30 })
     wrapper = mount(Canvas, { props: { name: 'The Green Gaelicat' }, attachTo: document.body })
     const el = sized(
-      wrapper.get('.map-stall-label').element as HTMLElement,
+      byText(wrapper, 'The Green Gaelicat').element as HTMLElement,
       { width: 100, height: 40 },
       natural.value,
     )

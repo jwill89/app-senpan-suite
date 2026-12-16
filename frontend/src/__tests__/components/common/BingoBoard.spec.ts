@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import BingoBoard from '@/components/common/BingoBoard.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, allByText, byRole, nameOf } from '@/__tests__/queries'
 
 // BingoBoard renders CornerFlourish (player mode), which reads the app store, so
 // a Pinia instance must be active for those mounts.
@@ -19,30 +20,60 @@ function sampleBoard(): number[][] {
   ]
 }
 
+/** The column letters over the board, in order: each a lone letter. */
+function columnLetters(wrapper: VueWrapper) {
+  return allByText(wrapper, /^\s*[A-Z]\s*$/)
+}
+
+/** A preview board's squares, in order, by what each reads (a number or FREE). */
+function previewSquares(wrapper: VueWrapper) {
+  return allByText(wrapper, /^\s*(\d+|FREE)\s*$/)
+}
+
+/** A player board's square at row `ri`, column `ci`: the squares are its buttons, in order. */
+function square(wrapper: VueWrapper, ri: number, ci: number) {
+  const squares = allByRole(wrapper, 'button')
+  expect(squares).toHaveLength(25)
+  return squares[ri * 5 + ci]!
+}
+
+/**
+ * The stamp drawn on a player square: a piece of the board with no role or name of its own,
+ * and its color only a style, so it is found by its class inside the square.
+ */
+function stampMark(wrapper: VueWrapper, ri: number, ci: number) {
+  return square(wrapper, ri, ci).get('.bingo-board__stamp-mark')
+}
+
 describe('BingoBoard', () => {
   it('renders the B-I-N-G-O header', () => {
     const wrapper = mount(BingoBoard, { props: { board: sampleBoard(), mode: 'preview' } })
-    const letters = wrapper.findAll('.bingo-board__header span').map((s) => s.text())
+    const letters = columnLetters(wrapper).map((s) => s.text())
     expect(letters).toEqual(['B', 'I', 'N', 'G', 'O'])
   })
 
   it('renders all 25 cells with FREE in the center', () => {
     const wrapper = mount(BingoBoard, { props: { board: sampleBoard(), mode: 'preview' } })
-    const cells = wrapper.findAll('.bingo-board__cell')
+    const cells = previewSquares(wrapper)
     expect(cells).toHaveLength(25)
-    expect(wrapper.find('.bingo-board__cell.is-free .bingo-board__cell-num').text()).toBe('FREE')
+    expect(cells[12]!.text()).toBe('FREE')
+    // The free square's look is a state class alone (a preview square has no role to carry one).
+    expect(wrapper.get('.is-free').text()).toBe('FREE')
   })
 
+  // A purely visual modifier on the board itself: no ARIA state stands for it.
   it('applies the bingo-board--preview modifier when preview is set', () => {
     const wrapper = mount(BingoBoard, { props: { board: sampleBoard(), preview: true } })
-    expect(wrapper.find('.bingo-board').classes()).toContain('bingo-board--preview')
+    expect(wrapper.classes()).toContain('bingo-board--preview')
   })
 
   it('emits cellClick with coordinates in player mode', async () => {
     const wrapper = mount(BingoBoard, {
       props: { board: sampleBoard(), mode: 'player', cellClass: () => ['bingo-board__cell'] },
     })
-    await wrapper.findAll('.bingo-board__cell')[0]!.trigger('click')
+    const first = square(wrapper, 0, 0)
+    expect(nameOf(first)).toBe('1')
+    await first.trigger('click')
     expect(wrapper.emitted('cellClick')?.[0]).toEqual([0, 0, 1])
   })
 
@@ -58,9 +89,10 @@ describe('BingoBoard', () => {
         stampShape: 'star',
       },
     })
-    const first = wrapper.findAll('.bingo-board__cell')[0]!
-    expect(first.classes()).toContain('is-stamped')
-    expect(first.find('.bingo-board__stamp-mark').text()).toBe('⭐')
+    const first = square(wrapper, 0, 0)
+    expect(first.attributes('aria-pressed')).toBe('true')
+    expect(square(wrapper, 0, 1).attributes('aria-pressed')).toBe('false')
+    expect(nameOf(first)).toBe('1 ⭐')
   })
 
   it('renders a custom stamp image when the shape is custom', () => {
@@ -75,7 +107,7 @@ describe('BingoBoard', () => {
         customStampImage: dataUrl,
       },
     })
-    const img = wrapper.find('.bingo-board__stamp-custom-img')
+    const img = byRole(square(wrapper, 0, 0), 'img', { name: 'stamp' })
     expect(img.exists()).toBe(true)
     expect(img.attributes('src')).toBe(dataUrl)
   })
@@ -95,13 +127,13 @@ describe('BingoBoard', () => {
         isWinningPatternCell: (ri: number, ci: number) => ri === 0 && ci === 0,
       },
     })
-    const marks = wrapper.findAll('.bingo-board__stamp-mark')
     // Pattern cell (0,0): primary stamp -> shows the emoji.
-    expect(marks[0]!.text()).toBe('⭐')
-    expect(marks[0]!.attributes('style')).toContain('background: pink')
+    expect(nameOf(square(wrapper, 0, 0))).toBe('1 ⭐')
+    expect(stampMark(wrapper, 0, 0).attributes('style')).toContain('background: pink')
     // Non-pattern cell (0,1): secondary stamp -> plain circle, no emoji.
-    expect(marks[1]!.text()).toBe('')
-    expect(marks[1]!.attributes('style')).toContain('background: blue')
+    expect(nameOf(square(wrapper, 0, 1))).toBe('16')
+    expect(stampMark(wrapper, 0, 1).text()).toBe('')
+    expect(stampMark(wrapper, 0, 1).attributes('style')).toContain('background: blue')
   })
 
   it('uses the primary stamp everywhere when no secondary style is provided', () => {
@@ -116,7 +148,7 @@ describe('BingoBoard', () => {
       },
     })
     // Without secondaryStampStyle, every stamped cell keeps the primary emoji.
-    expect(wrapper.findAll('.bingo-board__stamp-mark')[1]!.text()).toBe('⭐')
+    expect(nameOf(square(wrapper, 0, 1))).toBe('16 ⭐')
   })
 
   it('has nothing axe flags as a preview', async () => {

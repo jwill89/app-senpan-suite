@@ -13,6 +13,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
 import { axeFindings } from '@/__tests__/axe'
 import { controlLabeled } from '@/__tests__/labels'
+import { allByRole } from '@/__tests__/queries'
 
 const T1 = '2026-08-01T18:00:00Z'
 const T2 = '2026-08-01T18:15:00Z'
@@ -78,6 +79,14 @@ function mountPanel(props: Record<string, unknown> = {}) {
   })
 }
 
+/**
+ * What each notice bar says, as a person's tools hear it: a status today, an alert in the
+ * component kit, so either counts.
+ */
+function notices(wrapper: ReturnType<typeof mountPanel>): string[] {
+  return allByRole(wrapper, ['status', 'alert']).map((b) => b.text())
+}
+
 describe('GposeBoothPanel', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -88,12 +97,12 @@ describe('GposeBoothPanel', () => {
   it('names the gposer, and says gposes are on hold while they are away', async () => {
     const here = mountPanel()
     expect(here.text()).toContain('Gposes by Yao Shi')
-    expect(here.find('.form-alert-info').exists()).toBe(false)
+    expect(notices(here)).toEqual([])
 
     const away = mountPanel({ booth: booth({ gposerName: 'Mira Sol', gposerAway: true }) })
-    expect(away.get('.form-alert-info').text()).toBe(
+    expect(notices(away)).toEqual([
       'Gposes are currently on hold while Mira Sol is temporarily busy with other work. Thank you for your patience!',
-    )
+    ])
     // Sign-ups go on: only the gposes wait.
     expect(away.find('form').exists()).toBe(true)
     expect(await axeFindings(away.element)).toEqual([])

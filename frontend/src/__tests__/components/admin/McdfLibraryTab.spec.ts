@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { McdfLibrary } from '@/api/client'
@@ -22,6 +22,7 @@ import { useMcdfStore } from '@/stores/mcdf'
 import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
 import { mcdfFolder, mcdfLibrary, oneDriveStatus } from '@/__tests__/mcdfFixtures'
+import { allByRole, byRole, controlledBy, hasRole } from '@/__tests__/queries'
 
 let library: McdfLibrary = mcdfLibrary()
 let router: Router
@@ -43,15 +44,38 @@ async function mountTab(path = '/admin/atelier/mcdf'): Promise<VueWrapper> {
   return wrapper
 }
 
-const button = (w: VueWrapper, name: string) => {
-  const found = w
-    .findAll('button')
-    .find((b) => (b.attributes('aria-label') ?? b.text()).trim() === name)
-  if (!found) {
-    throw new Error(`no button "${name}"`)
-  }
-  return found
+type Scope = VueWrapper | DOMWrapper<Element>
+
+/** The page the tab is in: the component kit draws a dialog outside it, in a portal. */
+const page = () => new DOMWrapper(document.body)
+
+const button = (w: Scope, name: string) => byRole(w, 'button', { name })
+
+/** The one dialog open. */
+const dialog = () => byRole(page(), 'dialog')
+
+/** The controls that fold a folder open and shut, one per folder shown. */
+const folderToggles = (w: Scope) =>
+  allByRole(w, 'button').filter((b) => b.attributes('aria-expanded') !== undefined)
+
+/** The control folding a folder, named by the folder and its tally. */
+const folderToggle = (w: Scope, folder: string) =>
+  byRole(w, 'button', { name: new RegExp(`^${folder}\\b`) })
+
+/** What a control's description reads: a refused value's problem, as a screen reader hears it. */
+function description(control: DOMWrapper<Element>): string {
+  return (control.attributes('aria-describedby') ?? '')
+    .split(/\s+/)
+    .map((id) => (id ? (document.getElementById(id)?.textContent ?? '') : ''))
+    .join(' ')
 }
+
+/** Sends a dialog's form the way a person does: with its submit button. */
+const send = (within: Scope, name: string) => button(within, name).trigger('click')
+
+/** A switch's state as assistive technology reads it ('true' or 'false'), or a checkbox's. */
+const checkedState = (control: DOMWrapper<Element>) =>
+  control.attributes('aria-checked') ?? String((control.element as HTMLInputElement).checked)
 
 describe('McdfLibraryTab', () => {
   beforeEach(() => {
@@ -65,7 +89,7 @@ describe('McdfLibraryTab', () => {
     const wrapper = await mountTab()
     expect(wrapper.text()).toContain('Connected by yao')
     expect(wrapper.text()).toContain('302.0 MB of 20.0 GB used')
-    const toggle = wrapper.find('#mcdf-folder-1 .fold-section__toggle')
+    const toggle = folderToggle(wrapper, 'Glamours')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.text()).toContain('1 file · 302.0 MB · 1 link')
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -74,10 +98,10 @@ describe('McdfLibraryTab', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.open).toBe('1')
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    const table = wrapper.find('#mcdf-folder-1-body table')
+    const table = byRole(controlledBy(wrapper, toggle), ['table', 'grid'])
     expect(table.text()).toContain('Tara Summer')
     expect(table.text()).toContain('For the summer set.')
-    expect(wrapper.find('a[aria-label="Download Tara Summer"]').attributes('href')).toBe(
+    expect(byRole(wrapper, 'link', { name: 'Download Tara Summer' }).attributes('href')).toBe(
       '/api/v1/mcdf-files/11/download',
     )
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -97,7 +121,7 @@ describe('McdfLibraryTab', () => {
       folders: [mcdfFolder({ id: 2, name: 'Armor', files: [], links: [], bytes: 0 }), mcdfFolder()],
     })
     const wrapper = await mountTab('/admin/atelier/mcdf?q=summer')
-    expect(wrapper.findAll('.fold-section').length).toBe(1)
+    expect(folderToggles(wrapper).length).toBe(1)
     expect(wrapper.text()).toContain('1 of 1 file matches')
 
     await router.replace({ query: { q: 'nothing like it' } })
@@ -116,8 +140,8 @@ describe('McdfLibraryTab', () => {
     expect(button(wrapper, 'New Folder').attributes('disabled')).toBeDefined()
     expect(button(wrapper, 'Make Folder Link for Glamours').attributes('disabled')).toBeDefined()
     expect(button(wrapper, 'Delete Glamours').attributes('disabled')).toBeDefined()
-    expect(wrapper.findAll('button').some((b) => b.text().includes('Connect'))).toBe(false)
-    expect(wrapper.find('a[aria-label="Download Tara Summer"]').exists()).toBe(false)
+    expect(hasRole(wrapper, ['button', 'link'], { name: /Connect/ })).toBe(false)
+    expect(hasRole(wrapper, ['link', 'button'], { name: 'Download Tara Summer' })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
     wrapper.unmount()
   })
@@ -126,7 +150,8 @@ describe('McdfLibraryTab', () => {
     library = mcdfLibrary({ oneDrive: oneDriveStatus({ connected: false, connectedBy: null }) })
     const wrapper = await mountTab()
     expect(wrapper.text()).toContain('Connect it with the Microsoft account the library lives in.')
-    expect(button(wrapper, 'Connect').exists()).toBe(true)
+    // A button today; it opens Microsoft's sign-in, which the kit may draw as a link.
+    expect(hasRole(wrapper, ['button', 'link'], { name: 'Connect' })).toBe(true)
     wrapper.unmount()
   })
 
@@ -136,38 +161,38 @@ describe('McdfLibraryTab', () => {
       ok(mcdfFolder({ id: 2, name: 'Armor', files: [], links: [], bytes: 0 }), 201),
     )
     await button(wrapper, 'New Folder').trigger('click')
-    const dialog = wrapper.find('[role="dialog"]')
-    expect(dialog.text()).toContain('New Folder')
-    expect(await axeFindings(dialog.element)).toEqual([])
-    await dialog.find('#mcdf-folder-name').setValue('Armor')
-    await dialog.find('form').trigger('submit')
+    const made = byRole(page(), 'dialog', { name: 'New folder' })
+    expect(made.text()).toContain('New Folder')
+    expect(await axeFindings(made.element)).toEqual([])
+    await byRole(made, 'textbox', { name: 'Name' }).setValue('Armor')
+    await send(made, 'Make Folder')
     await flushPromises()
 
     expect(api.POST).toHaveBeenCalledWith('/mcdf-folders', { body: { name: 'Armor' } })
     expect(router.currentRoute.value.query.open).toBe('2')
-    expect(wrapper.find('[role="dialog"]').text()).toContain('Links: Armor')
+    expect(byRole(page(), 'dialog', { name: 'Links of Armor' }).text()).toContain('Links: Armor')
     wrapper.unmount()
   })
 
   it('renames a folder, showing a refused name beside its field', async () => {
     const wrapper = await mountTab()
     await button(wrapper, 'Rename Glamours').trigger('click')
-    const dialog = wrapper.find('[role="dialog"]')
-    const input = dialog.find('#mcdf-folder-name')
+    const renaming = byRole(page(), 'dialog', { name: 'Rename folder' })
+    const input = byRole(renaming, 'textbox', { name: 'Name' })
     expect((input.element as HTMLInputElement).value).toBe('Glamours')
 
     await input.setValue('Glam: Summer')
-    await dialog.find('form').trigger('submit')
-    expect(dialog.find('#mcdf-folder-name-problem').text()).toContain('OneDrive takes no')
+    await send(renaming, 'Rename')
+    expect(description(input)).toContain('OneDrive takes no')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(api.PATCH).not.toHaveBeenCalled()
-    expect(await axeFindings(dialog.element)).toEqual([])
+    expect(await axeFindings(renaming.element)).toEqual([])
 
     api.PATCH.mockResolvedValueOnce(ok(mcdfFolder({ name: 'Summer Glamours' })))
     await input.setValue('Summer Glamours')
-    await dialog.find('form').trigger('submit')
+    await send(renaming, 'Rename')
     await flushPromises()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(hasRole(page(), 'dialog')).toBe(false)
     expect(wrapper.text()).toContain('Summer Glamours')
     wrapper.unmount()
   })
@@ -175,19 +200,20 @@ describe('McdfLibraryTab', () => {
   it('shows a folder’s links, makes one and pauses one', async () => {
     const wrapper = await mountTab()
     await button(wrapper, 'Links of Glamours').trigger('click')
-    const dialog = wrapper.find('[role="dialog"]')
-    expect(dialog.text()).toContain('Tara')
-    expect(dialog.find('#mcdf-folder-link').element).toHaveProperty(
+    const links = byRole(page(), 'dialog', { name: 'Links of Glamours' })
+    expect(links.text()).toContain('Tara')
+    expect(byRole(links, 'textbox', { name: 'Folder link' }).element).toHaveProperty(
       'value',
       'https://1drv.ms/f/s!example',
     )
-    expect(await axeFindings(dialog.element)).toEqual([])
+    expect(await axeFindings(links.element)).toEqual([])
 
-    await dialog.find('#mcdf-link-label').setValue('tara')
-    expect(dialog.text()).toContain('Another link has this label')
-    await dialog.find('#mcdf-link-label').setValue('')
-    await dialog.find('form').trigger('submit')
-    expect(dialog.find('#mcdf-link-label-problem').text()).toContain('Give the link a label')
+    const label = () => byRole(links, 'textbox', { name: "New link's label" })
+    await label().setValue('tara')
+    expect(links.text()).toContain('Another link has this label')
+    await label().setValue('')
+    await send(links, 'New Link')
+    expect(description(label())).toContain('Give the link a label')
 
     api.POST.mockResolvedValueOnce(
       ok(
@@ -202,27 +228,28 @@ describe('McdfLibraryTab', () => {
         201,
       ),
     )
-    await dialog.find('#mcdf-link-label').setValue('Drani')
-    await dialog.find('form').trigger('submit')
+    await label().setValue('Drani')
+    await send(links, 'New Link')
     await flushPromises()
-    expect(dialog.find('#mcdf-link-made').element).toHaveProperty(
+    expect(byRole(links, 'textbox', { name: "Drani's link" }).element).toHaveProperty(
       'value',
       'https://apps.senpan.cafe/u/new',
     )
 
     api.PATCH.mockResolvedValueOnce(ok({ ...library.folders[0]!.links[0]!, uploadsOpen: false }))
-    const pause = dialog.find('[role="switch"][aria-label="Tara accepts uploads"]')
-    expect(pause.attributes('aria-checked')).toBe('true')
+    // A switch today; the kit may draw it as a checkbox.
+    const accepting = () =>
+      byRole(dialog(), ['switch', 'checkbox'], { name: 'Tara accepts uploads' })
+    const pause = accepting()
+    expect(checkedState(pause)).toBe('true')
     await pause.trigger('click')
     await flushPromises()
     expect(api.PATCH).toHaveBeenCalledWith('/mcdf-links/{id}', {
       params: { path: { id: 21 } },
       body: { uploadsOpen: false },
     })
-    expect(
-      wrapper.find('[role="switch"][aria-label="Tara accepts uploads"]').attributes('aria-checked'),
-    ).toBe('false')
-    expect(await axeFindings(wrapper.find('[role="dialog"]').element)).toEqual([])
+    expect(checkedState(accepting())).toBe('false')
+    expect(await axeFindings(dialog().element)).toEqual([])
     wrapper.unmount()
   })
 

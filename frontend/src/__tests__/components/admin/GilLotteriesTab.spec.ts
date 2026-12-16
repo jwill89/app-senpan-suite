@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { GilLottery, GilLotteryEntry } from '@/api/client'
 
@@ -15,6 +21,36 @@ import GilLotteriesTab from '@/components/admin/GilLotteriesTab.vue'
 import { formatGil, useGilLotteriesStore } from '@/stores/gilLotteries'
 import { axeFindings } from '@/__tests__/axe'
 import { gilEntry, gilLottery } from '@/__tests__/gilLotteryFixtures'
+import { allByRole, byRole, byText, closestRole, hasRole, type Role } from '@/__tests__/queries'
+
+type Scope = VueWrapper | DOMWrapper<Element>
+
+/**
+ * What sits under one heading and before the next named one, with `role`: a part of the
+ * page as a screen reader reads on from a heading.
+ */
+function between(scope: Scope, from: string, to: string, role: Role): DOMWrapper<Element>[] {
+  const start = byRole(scope, 'heading', { name: from }).element
+  const end = byRole(scope, 'heading', { name: to }).element
+  return allByRole(scope, role).filter(
+    ({ element }) =>
+      (start.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (end.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+  )
+}
+
+/**
+ * The current lotteries' cards: a button each today, a link once the list is drawn with
+ * the component kit's link cards.
+ */
+function currentCards(wrapper: VueWrapper): DOMWrapper<Element>[] {
+  return between(wrapper, 'Current Lotteries', 'Closed Lotteries', ['button', 'link'])
+}
+
+/** The part of the page a heading heads: the box the heading opens. */
+function section(scope: Scope, heading: string | RegExp): DOMWrapper<Element> {
+  return new DOMWrapper(byRole(scope, 'heading', { name: heading }).element.parentElement)
+}
 
 let lotteries: GilLottery[] = []
 let detail: GilLottery = gilLottery()
@@ -37,6 +73,9 @@ function serve(): void {
   })
 }
 
+// Each test's tab leaves the page, so a label left behind can't name another's control.
+enableAutoUnmount(afterEach)
+
 async function mountTab(): Promise<VueWrapper> {
   // The admin shell loads the list when the tab opens; the tab only shows it.
   await useGilLotteriesStore().loadLotteries()
@@ -54,7 +93,7 @@ async function mountTab(): Promise<VueWrapper> {
 }
 
 async function openFirst(wrapper: VueWrapper): Promise<void> {
-  await wrapper.find('.media-card').trigger('click')
+  await currentCards(wrapper)[0]!.trigger('click')
   await flushPromises()
 }
 
@@ -73,10 +112,10 @@ describe('GilLotteriesTab', () => {
 
   it('lists the current lotteries as cards and the closed ones in a table', async () => {
     const wrapper = await mountTab()
-    const card = wrapper.find('.media-card')
+    const card = currentCards(wrapper)[0]!
     expect(card.text()).toContain('Lantern Lottery')
     expect(card.text()).toContain(`Pot: ${formatGil(150000)}`)
-    const closed = wrapper.find('table')
+    const closed = byRole(wrapper, 'table')
     expect(closed.text()).toContain('Spring Pot')
     expect(closed.text()).toContain('Ser @ Mateus')
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -88,10 +127,12 @@ describe('GilLotteriesTab', () => {
       gilLottery({ id: 6, title: 'Plain Pot' }),
     ]
     const wrapper = await mountTab()
-    const [withImage, without] = wrapper.findAll('.media-card')
-    expect(withImage!.get('img.media-card-image').attributes('src')).toBe('/images/raffles/pot.png')
+    const [withImage, without] = currentCards(wrapper)
+    expect(byRole(withImage!, 'img', { name: 'Lottery' }).attributes('src')).toBe(
+      '/images/raffles/pot.png',
+    )
     expect(without!.text()).toContain('Plain Pot')
-    expect(without!.find('img').exists()).toBe(false)
+    expect(hasRole(without!, 'img', { hidden: true })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -100,28 +141,32 @@ describe('GilLotteriesTab', () => {
     detail = gilLottery({ image: 'images/raffles/pot.png' })
     const wrapper = await mountTab()
     await openFirst(wrapper)
-    expect(wrapper.get('img.prize-img-sm').attributes('src')).toBe('/images/raffles/pot.png')
+    expect(byRole(wrapper, 'img', { name: 'Lottery' }).attributes('src')).toBe(
+      '/images/raffles/pot.png',
+    )
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('shows a lottery’s pot, split and entries, and adds a paid entry', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
-    const pot = wrapper.find('ul.stack')
+    // The list the pot's line is in.
+    const pot = closestRole(wrapper, byText(wrapper, 'Pot'), 'list')
     expect(pot.text()).toContain(formatGil(150000))
     expect(pot.text()).toContain('Winner (60%)')
     expect(pot.text()).toContain(formatGil(90000))
     expect(wrapper.text()).toContain('Entries (2)')
-    expect(wrapper.find('table').text()).toContain('Tara Moon @ Balmung')
+    expect(byRole(wrapper, 'table').text()).toContain('Tara Moon @ Balmung')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     api.POST.mockResolvedValueOnce(ok(gilEntry({ id: 10 }), 201))
-    await wrapper.find('input[placeholder="Character name"]').setValue('Y’shtola')
-    await wrapper.find('.subpanel select').setValue('Balmung')
-    await wrapper.find('.subpanel input[type="number"]').setValue(2)
-    expect(wrapper.find('.subpanel').text()).toContain(formatGil(20000))
-    await wrapper.find('.subpanel input[type="checkbox"]').setValue(true)
-    await wrapper.findAll('.subpanel button').at(-1)!.trigger('click')
+    const add = section(wrapper, 'Add Entry')
+    await byRole(add, 'textbox', { name: 'Character Name' }).setValue('Y’shtola')
+    await byRole(add, 'combobox', { name: 'World' }).setValue('Balmung')
+    await byRole(add, 'spinbutton', { name: 'Tickets' }).setValue(2)
+    expect(add.text()).toContain(formatGil(20000))
+    await byRole(add, 'checkbox', { name: 'Mark as paid' }).setValue(true)
+    await byRole(add, 'button', { name: 'Add Entry' }).trigger('click')
     await flushPromises()
     expect(api.POST).toHaveBeenCalledWith('/gil-lotteries/{id}/entries', {
       params: { path: { id: 4 } },
@@ -134,16 +179,21 @@ describe('GilLotteriesTab', () => {
     await openFirst(wrapper)
     api.POST.mockResolvedValueOnce(ok(gilEntry()))
     detail = gilLottery({ winnerEntryId: 8 })
-    await wrapper.find('button.btn-lg').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Pick a Winner' }).trigger('click')
     await flushPromises()
-    const panel = wrapper.find('.raffle-winner-panel')
+    const panel = section(wrapper, /^Picked:/)
     expect(panel.text()).toContain('Picked: Tara Moon @ Balmung')
     expect(panel.text()).toContain('not shown publicly until you confirm them')
-    expect(wrapper.find('tr.is-highlighted').text()).toContain('Tara Moon')
+    // The picked entry's row is tinted, a look alone: nothing tells assistive technology,
+    // which hears the pick in the heading above, so the row's class is what is checked.
+    const tinted = allByRole(byRole(wrapper, 'table'), 'row').find((row) =>
+      row.classes('is-highlighted'),
+    )
+    expect(tinted?.text()).toContain('Tara Moon')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     api.POST.mockResolvedValueOnce(ok(gilLottery({ status: 'closed', winnerEntryId: 8 })))
-    await panel.find('button.btn-action').trigger('click')
+    await byRole(panel, 'button', { name: 'Confirm Winner' }).trigger('click')
     await flushPromises()
     expect(api.POST).toHaveBeenLastCalledWith('/gil-lotteries/{id}/verify-winner', {
       params: { path: { id: 4 } },
@@ -154,43 +204,51 @@ describe('GilLotteriesTab', () => {
   it('records a part payment from the payment dialog', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
-    await wrapper.find('table button.btn-caution').trigger('click')
-    const dialog = wrapper.find('[role="dialog"]')
+    // The part-paid entry's payment button says where its payment stands.
+    await byRole(byRole(wrapper, 'table'), 'button', { name: 'Partial' }).trigger('click')
+    const dialog = byRole(wrapper, 'dialog', { name: 'Record payment' })
     expect(dialog.text()).toContain('3 tickets')
     expect(dialog.text()).toContain(`Outstanding: ${formatGil(20000)} due`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await dialog.find('input[type="number"]').setValue(2)
+    await byRole(dialog, 'spinbutton', { name: /tickets paid for in all/i }).setValue(2)
     expect(dialog.text()).toContain(`This payment: ${formatGil(10000)} due`)
     api.POST.mockResolvedValueOnce(ok(gilEntry({ paidTickets: 2 })))
-    await dialog.find('button.btn-confirm').trigger('click')
+    await byRole(dialog, 'button', { name: 'Mark Paid' }).trigger('click')
     await flushPromises()
     expect(api.POST).toHaveBeenCalledWith('/gil-lotteries/{id}/entries/{entryId}/settle', {
       params: { path: { id: 4, entryId: 8 } },
       body: { paid: 2 },
     })
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(hasRole(wrapper, 'dialog', { hidden: true })).toBe(false)
   })
 
   it('keeps a closed lottery’s entries as they are', async () => {
     lotteries = [gilLottery({ status: 'closed', winnerEntryId: 8 })]
     detail = lotteries[0]!
     const wrapper = await mountTab()
-    await wrapper.find('table button.btn-view').trigger('click')
+    await byRole(byRole(wrapper, 'table'), 'button', { name: 'View' }).trigger('click')
     await flushPromises()
-    expect(wrapper.find('.subpanel').exists()).toBe(false)
-    expect(wrapper.find('table button.btn-caution').exists()).toBe(false)
-    expect(wrapper.find('.raffle-winner-panel').text()).toContain('Winner: Tara Moon @ Balmung')
+    // No adding an entry, and no recording a payment.
+    expect(hasRole(wrapper, 'heading', { name: 'Add Entry', hidden: true })).toBe(false)
+    expect(hasRole(wrapper, 'button', { name: 'Add Entry', hidden: true })).toBe(false)
+    expect(
+      hasRole(byRole(wrapper, 'table'), 'button', {
+        name: /^(Paid|Partial|Unpaid)$/,
+        hidden: true,
+      }),
+    ).toBe(false)
+    expect(section(wrapper, /^Winner:/).text()).toContain('Winner: Tara Moon @ Balmung')
     expect(wrapper.text()).toContain('Reopen')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('opens the form to copy a closed lottery', async () => {
     const wrapper = await mountTab()
-    await wrapper.find('button[aria-label="Copy to new lottery"]').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Copy to new lottery' }).trigger('click')
     await flushPromises()
     expect(
-      (wrapper.find('input[aria-label="Lottery title"]').element as HTMLInputElement).value,
+      (byRole(wrapper, 'textbox', { name: 'Lottery title' }).element as HTMLInputElement).value,
     ).toBe('Spring Pot (Copy)')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })

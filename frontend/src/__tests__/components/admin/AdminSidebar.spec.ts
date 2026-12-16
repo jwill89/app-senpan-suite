@@ -11,6 +11,7 @@ import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Account } from '@/api/client'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, controlledBy, nameOf } from '@/__tests__/queries'
 
 function makeUser(partial: Partial<Account>): Account {
   return {
@@ -41,23 +42,37 @@ function mountAs(user: Account): VueWrapper {
   return mounted
 }
 
-/** The section wrapper whose header text contains `label` (looked up fresh). */
-function section(wrapper: VueWrapper, label: string) {
-  return wrapper
-    .findAll('.admin-nav-section')
-    .find((s) => s.find('.admin-nav-header').text().includes(label))!
+/**
+ * A section's folding heading, found by its name, as a screen reader reads the sidebar: a
+ * button that says whether it is expanded.
+ */
+function header(wrapper: VueWrapper, label: string) {
+  return byRole(wrapper, 'button', { name: label })
 }
 
-/** Whether a section is expanded - its header carries the `is-open` class, which is
- * the exact expression (`isOpen(<section>)`) that also drives the items'
- * `v-show`, so it is the source of truth for accordion state. */
+/** The section headings, in order: every control that folds a section of the navigation. */
+function headers(wrapper: VueWrapper) {
+  return allByRole(byRole(wrapper, 'navigation'), 'button').filter(
+    (b) => b.attributes('aria-expanded') !== undefined,
+  )
+}
+
+/**
+ * A section's items, as their names read: what its heading controls. Each is a button today
+ * and a link in the component kit's navigation list, so either counts.
+ */
+function items(wrapper: VueWrapper, label: string) {
+  return allByRole(controlledBy(wrapper, header(wrapper, label)), ['button', 'link'])
+}
+
+/** Whether a section is expanded, as its heading tells assistive technology. */
 function isExpanded(wrapper: VueWrapper, label: string): boolean {
-  return section(wrapper, label).find('.admin-nav-header').classes().includes('is-open')
+  return header(wrapper, label).attributes('aria-expanded') === 'true'
 }
 
 /** Clicks a section's accordion header. */
 async function clickHeader(wrapper: VueWrapper, label: string): Promise<void> {
-  await section(wrapper, label).find('.admin-nav-header').trigger('click')
+  await header(wrapper, label).trigger('click')
 }
 
 describe('AdminSidebar', () => {
@@ -71,20 +86,20 @@ describe('AdminSidebar', () => {
     mounted = undefined
   })
 
-  it('shows every section for an admin, with the active section expanded', () => {
+  it('shows every section for an admin, with the active section expanded', async () => {
     const wrapper = mountAs(makeUser({ isAdmin: true }))
     // Bingo, Senpan Tea House, Festival, Atelier Yao, System, User Options.
-    expect(wrapper.findAll('.admin-nav-section')).toHaveLength(6)
+    expect(headers(wrapper)).toHaveLength(6)
     // admin.adminSection defaults to 'bingo', so Bingo starts expanded.
     expect(isExpanded(wrapper, 'Bingo')).toBe(true)
-    expect(section(wrapper, 'Bingo').find('.admin-nav-items').isVisible()).toBe(true)
+    expect(controlledBy(wrapper, header(wrapper, 'Bingo')).isVisible()).toBe(true)
     expect(isExpanded(wrapper, 'System')).toBe(false)
-    expect(section(wrapper, 'System').find('.admin-nav-items').isVisible()).toBe(false)
+    expect(controlledBy(wrapper, header(wrapper, 'System')).isVisible()).toBe(false)
     // The Festival section carries Festival Map + Garapon + Stamp Rally + Ema Plaques
     // (which holds the artist's requests too) + Gpose Booth + Gil Lottery + Raffles.
-    const festivalText = section(wrapper, 'Festival')
-      .findAll('.admin-nav-items button')
-      .map((b) => b.text())
+    // A folded section's items may not be drawn at all, so it is opened to read them.
+    await clickHeader(wrapper, 'Festival')
+    const festivalText = items(wrapper, 'Festival').map(nameOf)
     expect(festivalText).toHaveLength(7)
     expect(festivalText.join(' ')).toContain('Festival Map')
     expect(festivalText.join(' ')).toContain('Garapon')
@@ -96,10 +111,8 @@ describe('AdminSidebar', () => {
     expect(festivalText.join(' ')).toContain('Gil Lottery')
     // The always-present User Options section carries Access Token, Change
     // Password + Logout.
-    const userText = section(wrapper, 'User Options')
-      .findAll('.admin-nav-items button')
-      .map((b) => b.text())
-      .join(' ')
+    await clickHeader(wrapper, 'User Options')
+    const userText = items(wrapper, 'User Options').map(nameOf).join(' ')
     expect(userText).toContain('Access Token')
     expect(userText).toContain('Change Password')
     expect(userText).toContain('Logout')
@@ -131,9 +144,7 @@ describe('AdminSidebar', () => {
   it('item click navigates via the router', async () => {
     const wrapper = mountAs(makeUser({ isAdmin: true }))
     await clickHeader(wrapper, 'System') // expand System to reveal its items
-    const settingsBtn = section(wrapper, 'System')
-      .findAll('.admin-nav-items button')
-      .find((b) => b.text().includes('Settings'))!
+    const settingsBtn = items(wrapper, 'System').find((b) => nameOf(b) === 'Settings')!
 
     await settingsBtn.trigger('click')
 
@@ -142,20 +153,16 @@ describe('AdminSidebar', () => {
 
   it('accordion headers carry button semantics and toggle via the keyboard', async () => {
     const wrapper = mountAs(makeUser({ isAdmin: true }))
-    const header = section(wrapper, 'System').find('.admin-nav-header')
-    expect(header.attributes('role')).toBe('button')
-    expect(header.attributes('tabindex')).toBe('0')
-    expect(header.attributes('aria-expanded')).toBe('false')
-    expect(header.attributes('aria-controls')).toBe('admin-nav-items-system')
+    const system = header(wrapper, 'System')
+    expect(system.attributes('tabindex') ?? '0').toBe('0')
+    expect(system.attributes('aria-expanded')).toBe('false')
+    expect(controlledBy(wrapper, system).exists()).toBe(true)
 
-    await header.trigger('keydown', { key: 'Enter' })
+    await system.trigger('keydown', { key: 'Enter' })
     expect(isExpanded(wrapper, 'System')).toBe(true)
-    expect(section(wrapper, 'System').find('.admin-nav-header').attributes('aria-expanded')).toBe(
-      'true',
-    )
 
     // Space collapses it again (no navigation from a header).
-    await section(wrapper, 'System').find('.admin-nav-header').trigger('keydown', { key: ' ' })
+    await header(wrapper, 'System').trigger('keydown', { key: ' ' })
     expect(isExpanded(wrapper, 'System')).toBe(false)
     expect(push).not.toHaveBeenCalled()
   })
@@ -165,13 +172,8 @@ describe('AdminSidebar', () => {
     // section (and only its Cards item) - no empty Tea House / Atelier / System -
     // plus the always-present User Options section.
     const wrapper = mountAs(makeUser({ permissions: ['bingo-cards'] }))
-    const sections = wrapper.findAll('.admin-nav-section')
-    expect(sections).toHaveLength(2)
-    expect(sections[0]!.find('.admin-nav-header').text()).toContain('Bingo')
-    expect(sections[1]!.find('.admin-nav-header').text()).toContain('User Options')
-    const buttons = sections[0]!.findAll('.admin-nav-items button')
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]!.text()).toContain('Manage Cards')
+    expect(headers(wrapper).map(nameOf)).toEqual(['Bingo', 'User Options'])
+    expect(items(wrapper, 'Bingo').map(nameOf)).toEqual([expect.stringContaining('Manage Cards')])
   })
 
   it('has nothing axe flags for an admin, or for an account with one page', async () => {

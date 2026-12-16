@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 const ok = (data: unknown, status = 200) => ({ data, response: new Response(null, { status }) })
@@ -13,6 +13,7 @@ import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { formatGil } from '@/stores/gilLotteries'
 import { axeFindings } from '@/__tests__/axe'
 import { controlLabeled } from '@/__tests__/labels'
+import { allByText, byRole, byText, hasRole } from '@/__tests__/queries'
 import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
 
 function mountPanel(props: Record<string, unknown> = {}) {
@@ -25,6 +26,19 @@ function mountPanel(props: Record<string, unknown> = {}) {
   })
 }
 
+/** A pattern matching `text` literally. */
+function literally(text: string): RegExp {
+  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+}
+
+/** The button that opens the entry form, whichever way it is worded for this visitor. */
+const ENTER = /Enter this lottery|Buy more tickets|Add to my entry/
+
+/** The amount field: tickets, or gil in a single-entry lottery, by its label. */
+function amountField(wrapper: VueWrapper) {
+  return byRole(wrapper, 'spinbutton', { name: /^(Tickets|Gil to (enter|add))/ })
+}
+
 describe('GilLotteryPanel', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -34,7 +48,7 @@ describe('GilLotteryPanel', () => {
 
   it('shows the pot, what the winner takes and how to enter', async () => {
     const wrapper = mountPanel()
-    const pot = wrapper.find('.gil-lottery-pot')
+    const pot = byRole(wrapper, 'status')
     expect(pot.text()).toContain(formatGil(150000))
     expect(pot.text()).toContain(formatGil(90000))
     expect(pot.text()).toContain('5 tickets in the draw')
@@ -44,10 +58,10 @@ describe('GilLotteryPanel', () => {
 
   it('signs a visitor up for tickets, and says what to pay and how', async () => {
     const wrapper = mountPanel()
-    await wrapper.find('button.btn-action').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Enter this lottery' }).trigger('click')
     await controlLabeled(wrapper, 'Character Name').setValue('Tara Moon')
-    await wrapper.find('select').setValue('Balmung')
-    await wrapper.find('input[type="number"]').setValue(2)
+    await byRole(wrapper, 'combobox', { name: 'World' }).setValue('Balmung')
+    await amountField(wrapper).setValue(2)
     expect(wrapper.text()).toContain(`To pay: ${formatGil(20000)}`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
@@ -65,9 +79,11 @@ describe('GilLotteryPanel', () => {
     await flushPromises()
     expect(api.POST.mock.calls[0]![1].body).toMatchObject({ tickets: 2, gil: 0 })
     expect(wrapper.emitted('entered')?.[0]?.slice(1)).toEqual(['Tara Moon', 'Balmung'])
-    const confirmation = wrapper.find('.festival-raffle-confirmation')
-    expect(confirmation.text()).toContain(formatGil(20000))
-    expect(confirmation.text()).toContain('Trade the gil')
+    // The confirmation is lines of text (it has no status role: GilLotteryPanel.vue doesn't
+    // announce it), so each is found by what it says.
+    expect(byText(wrapper, /Signed up successfully/).exists()).toBe(true)
+    expect(byText(wrapper, literally(`Amount due: ${formatGil(20000)}`)).exists()).toBe(true)
+    expect(byText(wrapper, /Trade the gil/).exists()).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -78,9 +94,9 @@ describe('GilLotteryPanel', () => {
       visitorWorld: 'Balmung',
       fixedVisitor: true,
     })
-    await wrapper.find('button.btn-action').trigger('click')
+    await byRole(wrapper, 'button', { name: 'Enter this lottery' }).trigger('click')
     expect(wrapper.text()).toContain('Entering as Tara Moon @ Balmung')
-    const input = wrapper.find('input[type="number"]')
+    const input = amountField(wrapper)
     expect(input.attributes('min')).toBe('50000')
     expect(input.attributes('max')).toBeUndefined()
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -88,32 +104,34 @@ describe('GilLotteryPanel', () => {
 
   it("shows the visitor's own entry and what they still owe", async () => {
     const wrapper = mountPanel({ entry: standing() })
-    expect(wrapper.find('.festival-raffle-mine').text()).toContain('3 tickets')
+    expect(byText(wrapper, /You've entered\s+3 tickets/).exists()).toBe(true)
     expect(wrapper.text()).toContain('Partly paid')
     expect(wrapper.text()).toContain(`${formatGil(20000)} to pay`)
-    expect(wrapper.find('button.btn-action').text()).toContain('Buy more tickets')
+    expect(byRole(wrapper, 'button', { name: ENTER }).text()).toContain('Buy more tickets')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it("shows the lottery's image beside its title, unless the page shows it itself", async () => {
     const lottery = publicGilLottery({ image: 'images/raffles/pot.png' })
     const wrapper = mountPanel({ lottery })
-    expect(wrapper.get('.festival-raffle-head img').attributes('src')).toBe(
+    expect(byRole(wrapper, 'img', { name: 'Lottery' }).attributes('src')).toBe(
       '/images/raffles/pot.png',
     )
     expect(await axeFindings(wrapper.element)).toEqual([])
     expect(mountPanel({ lottery, thumbnail: false }).find('img').exists()).toBe(false)
-    expect(mountPanel().find('.festival-raffle-head img').exists()).toBe(false)
+    expect(mountPanel().find('img').exists()).toBe(false)
   })
 
   it('sets its title at the level the page asks for', () => {
-    expect(mountPanel().find('h4').text()).toContain('Lantern Lottery')
-    expect(mountPanel({ headingLevel: 3 }).find('h3').text()).toContain('Lantern Lottery')
+    expect(byRole(mountPanel(), 'heading', { level: 4 }).text()).toContain('Lantern Lottery')
+    expect(byRole(mountPanel({ headingLevel: 3 }), 'heading', { level: 3 }).text()).toContain(
+      'Lantern Lottery',
+    )
   })
 
   it('offers nothing more once the entry is as large as allowed', () => {
     const wrapper = mountPanel({ entry: standing({ tickets: 5 }) })
-    expect(wrapper.find('button.btn-action').exists()).toBe(false)
+    expect(hasRole(wrapper, 'button', { name: ENTER })).toBe(false)
     expect(wrapper.text()).toContain('as large as this lottery allows')
   })
 
@@ -133,6 +151,6 @@ describe('GilLotteryPanel', () => {
       lottery: closed,
       entry: standing({ paymentState: 'paid', due: 0 }),
     })
-    expect(winner.find('.callout').text()).toContain(`You won ${formatGil(90000)}`)
+    expect(allByText(winner, literally(`You won ${formatGil(90000)}`))).toHaveLength(1)
   })
 })

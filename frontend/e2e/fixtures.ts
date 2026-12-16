@@ -1,5 +1,12 @@
-import { test as base, expect, type APIRequestContext, type APIResponse } from '@playwright/test'
-import { SITE_URL, STAFF } from './env.ts'
+import { readFileSync } from 'node:fs'
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type APIResponse,
+  type Page,
+} from '@playwright/test'
+import { ADMIN_FILE, SITE_URL, STAFF } from './env.ts'
 
 /** The name the run's bingo card is issued to. */
 export const PLAYER = 'Mochi Teacup'
@@ -31,6 +38,15 @@ export interface GposeBooth {
  * space, so the game calls from B, I, G and O only.
  */
 const MIDDLE_ROW = [0, 1, 2, 3, 4].map((row) => [0, 1, 2, 3, 4].map(() => row === 2))
+
+/**
+ * The run's temporary admin (env.ts): an admin who is not an owner, made on the run's throwaway
+ * database with a password made for the run.
+ */
+export interface AdminAccount {
+  username: string
+  password: string
+}
 
 /** A card issued to {@link PLAYER} in a game that has just started. */
 export interface Bingo {
@@ -71,9 +87,10 @@ async function body<T>(response: Promise<APIResponse>): Promise<T> {
  *   10,000, removed again after the test.
  * - `gposeBooth`: an open basic booth taking five sign-ups for a Solo gpose at 5,000 gil,
  *   removed again after the test.
+ * - `admin`: the test's page, signed in as the run's temporary admin ({@link AdminAccount}).
  */
 export const test = base.extend<
-  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery; gposeBooth: GposeBooth },
+  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery; gposeBooth: GposeBooth; admin: Page },
   { staff: APIRequestContext }
 >({
   staff: [
@@ -85,6 +102,13 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
+
+  admin: async ({ page }, use) => {
+    // prepare.ts wrote it beside the run's database, once the server's command had made it.
+    const account = JSON.parse(readFileSync(ADMIN_FILE, 'utf8')) as AdminAccount
+    await ok(page.request.post('/api/v1/auth/login', { data: account }))
+    await use(page)
+  },
 
   bingo: async ({ staff }, use) => {
     const { patterns } = await body<{ patterns: { id: number; name: string }[] }>(

@@ -105,7 +105,7 @@ async function copyRepoUrl(): Promise<void> {
         <!-- Detail pane -->
         <div class="changelog-detail">
           <!-- Plugin install steps -->
-          <section v-if="showInstall" class="changelog-install">
+          <section v-if="showInstall">
             <h4 class="changelog-detail-title">Installing the plugin (Dalamud)</h4>
             <p class="changelog-lead">
               <strong>Senpan Admin Companion</strong> is a Dalamud plugin for <strong>FFXIV</strong>
@@ -143,7 +143,7 @@ async function copyRepoUrl(): Promise<void> {
           </section>
 
           <!-- Version entry -->
-          <article v-else-if="currentEntry" class="changelog-entry">
+          <article v-else-if="currentEntry">
             <h4 class="changelog-detail-title">
               v{{ currentEntry.version }}
               <span v-if="currentEntry.date" class="changelog-entry-date">{{

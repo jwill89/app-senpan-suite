@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { User } from '@/api/client'
 
@@ -14,6 +20,9 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import UsersTab from '@/components/admin/UsersTab.vue'
 import { useAuthStore } from '@/stores/auth'
 import { axeFindings } from '@/__tests__/axe'
+import { allByRole, byRole, byText, closestRole, nameOf } from '@/__tests__/queries'
+
+enableAutoUnmount(afterEach)
 
 function user(overrides: Partial<User>): User {
   return {
@@ -38,23 +47,28 @@ const staff = user({ id: 3, username: 'sora', permissions: ['bingo-cards'] })
 /** Mounts the tab signed in as `me`, with the three accounts listed. */
 async function mountAs(me: User): Promise<VueWrapper> {
   useAuthStore().user = me
-  const wrapper = mount(UsersTab)
+  const wrapper = mount(UsersTab, { attachTo: document.body })
   await flushPromises()
   return wrapper
 }
 
 /** The table row naming username. */
-function row(wrapper: VueWrapper, username: string): HTMLTableRowElement {
-  const cell = wrapper.findAll('td .code-highlight').find((c) => c.text() === username)
-  if (!cell) {
-    throw new Error(`no row for ${username}`)
-  }
-  return cell.element.closest('tr')!
-}
+const row = (wrapper: VueWrapper, username: string) =>
+  closestRole(wrapper, byText(wrapper, username), 'row')
 
-/** The labels of the buttons in a row. */
-function buttons(tr: HTMLTableRowElement): string[] {
-  return [...tr.querySelectorAll('button')].map((b) => b.textContent.trim())
+/** The names of the buttons in a row, as a screen reader announces them. */
+const buttons = (tr: DOMWrapper<Element>) => allByRole(tr, 'button').map(nameOf)
+
+/** The account editor, found in the page: the component kit draws a dialog in a portal. */
+const editor = () => byRole(new DOMWrapper(document.body), 'dialog', { name: 'Edit user' })
+
+/** Whether the editor's Account active and Administrator boxes can be changed. */
+function accountBoxesDisabled(): boolean[] {
+  return ['Account active', /^Administrator/].map((name) => {
+    // A checkbox today; the component kit may draw it as a switch.
+    const box = byRole(editor(), ['checkbox', 'switch'], { name })
+    return box.attributes('disabled') !== undefined || box.attributes('aria-disabled') === 'true'
+  })
 }
 
 beforeEach(() => {
@@ -69,8 +83,8 @@ describe('the Users tab', () => {
   it("offers no way to change or delete an owner, nor another admin a link to the owner's Discord", async () => {
     const wrapper = await mountAs(otherAdmin)
     const tr = row(wrapper, 'mochi')
-    expect(tr.textContent).toContain('Owner account')
-    expect(tr.textContent).toContain('Owner')
+    expect(tr.text()).toContain('Owner account')
+    expect(tr.text()).toContain('Owner')
     expect(buttons(tr)).toEqual([])
     expect(buttons(row(wrapper, 'sora'))).toEqual(['Discord', 'Edit', 'Delete'])
   })
@@ -85,23 +99,19 @@ describe('the Users tab', () => {
     const tr = row(wrapper, 'kiri')
     expect(buttons(tr)).toEqual(['Discord', 'Edit'])
 
-    const edit = [...tr.querySelectorAll('button')].find((b) => b.textContent.includes('Edit'))!
-    edit.click()
+    await byRole(tr, 'button', { name: 'Edit' }).trigger('click')
     await flushPromises()
-    const boxes = wrapper.findAll('.perm-option input[type="checkbox"]').slice(0, 2)
-    expect(boxes.map((b) => (b.element as HTMLInputElement).disabled)).toEqual([true, true])
-    expect(wrapper.text()).toContain("another admin can deactivate or demote it, but you can't")
+    expect(accountBoxesDisabled()).toEqual([true, true])
+    expect(editor().text()).toContain("another admin can deactivate or demote it, but you can't")
   })
 
   it("leaves another admin's account open to change", async () => {
     const wrapper = await mountAs(owner)
     const tr = row(wrapper, 'kiri')
     expect(buttons(tr)).toEqual(['Discord', 'Edit', 'Delete'])
-    const edit = [...tr.querySelectorAll('button')].find((b) => b.textContent.includes('Edit'))!
-    edit.click()
+    await byRole(tr, 'button', { name: 'Edit' }).trigger('click')
     await flushPromises()
-    const boxes = wrapper.findAll('.perm-option input[type="checkbox"]').slice(0, 2)
-    expect(boxes.map((b) => (b.element as HTMLInputElement).disabled)).toEqual([false, false])
+    expect(accountBoxesDisabled()).toEqual([false, false])
   })
 
   it('has nothing axe flags', async () => {

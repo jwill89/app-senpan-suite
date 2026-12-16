@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { publicGilLottery } from '@/__tests__/gilLotteryFixtures'
 
@@ -17,6 +17,15 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import GilLotteriesView from '@/views/GilLotteriesView.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { byRole, hasRole } from '@/__tests__/queries'
+
+/**
+ * A lottery's card, by its title in the card's name: a button today, a link once the list is
+ * drawn with the component kit's link cards.
+ */
+function card(wrapper: VueWrapper, title: RegExp) {
+  return byRole(wrapper, ['button', 'link'], { name: title })
+}
 
 describe('GilLotteriesView', () => {
   beforeEach(() => {
@@ -31,13 +40,16 @@ describe('GilLotteriesView', () => {
     ]
     const wrapper = mount(GilLotteriesView)
     await flushPromises()
-    const [withImage, plain] = wrapper.findAll('.media-card')
-    expect(withImage!.get('img.media-card-image').attributes('src')).toBe('/images/raffles/pot.png')
-    expect(plain!.text()).toContain('Plain Pot')
-    expect(plain!.find('img').exists()).toBe(false)
+    const withImage = card(wrapper, /Lantern Lottery/)
+    const plain = card(wrapper, /Plain Pot/)
+    expect(byRole(withImage, 'img', { name: 'Lottery' }).attributes('src')).toBe(
+      '/images/raffles/pot.png',
+    )
+    expect(plain.text()).toContain('Plain Pot')
+    expect(hasRole(plain, 'img', { hidden: true })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await withImage!.trigger('click')
+    await withImage.trigger('click')
     expect(push).toHaveBeenCalledWith({ name: 'gil-lottery', params: { id: '4' } })
   })
 })
