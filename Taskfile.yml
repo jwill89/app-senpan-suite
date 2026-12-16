@@ -127,6 +127,23 @@ tasks:
     cmds:
       - npm run test:e2e
 
+  # The two pictures of today's app the move onto the component kit is compared with
+  # (plans/kit-rollout.md), kept in devdata/kit-baseline/, out of the repo. Neither runs in CI.
+  kit:screens:
+    desc: "Compare the screens with the baseline taken before the kit move; `-- --update-snapshots` takes it"
+    deps: [build:web]
+    dir: frontend
+    cmds:
+      - npx playwright test -c playwright.visual.config.ts {{.CLI_ARGS}}
+
+  kit:markdown:
+    desc: Capture how the Markdown editor writes back every value stored in devdata's database
+    dir: frontend
+    env:
+      KIT_BASELINE_DB: ../devdata/database.sqlite
+    cmds:
+      - npx vitest run src/__tests__/lib/markdownEditorCorpus.spec.ts
+
   test:backend:
     desc: Run the Go tests (CI adds -race, which needs gcc here)
     aliases: [tests:backend]

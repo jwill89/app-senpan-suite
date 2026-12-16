@@ -17,8 +17,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint . --fix && stylelint \"src/**/*.{css,vue}\" --fix",
     "lint:check": "eslint . && stylelint \"src/**/*.{css,vue}\"",
-    "format": "prettier --write src/ e2e/ playwright.config.ts",
-    "format:check": "prettier --check src/ e2e/ playwright.config.ts",
+    "format": "prettier --write src/ e2e/ playwright.config.ts playwright.visual.config.ts",
+    "format:check": "prettier --check src/ e2e/ playwright.config.ts playwright.visual.config.ts",
     "lint:conventions": "node scripts/check-conventions.mjs",
     "lint:conventions:baseline": "node scripts/check-conventions.mjs --update-baseline",
     "analyze": "cross-env ANALYZE=true vue-tsc -b && cross-env ANALYZE=true vite build"

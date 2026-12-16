@@ -193,6 +193,100 @@ test.describe('the raffle form', () => {
   })
 })
 
+// -- An announcement's times: on its own clock, not the admin's ------------------------------
+
+const ANNOUNCEMENT = 'Lantern Night'
+const DESTINATION = 'Lantern Night channel'
+
+interface AnnouncementList {
+  announcements: {
+    id: number
+    title: string
+    timezone: string
+    startLocal: string
+    endLocal: string
+    onceLocal: string
+    startAt: string | null
+    endAt: string | null
+    nextPostAt: string | null
+  }[]
+}
+
+interface AnnouncementTypeList {
+  types: { id: number; name: string }[]
+}
+
+test.describe('the announcement form', () => {
+  // Unlike a raffle's, an announcement's times are the wall-clock times of the zone it names,
+  // sent as typed with that zone, and the server works out the instants. An admin in Chicago
+  // sets a Tokyo evening, so a field that turned the time into the admin's own zone shows.
+  test.use({ timezoneId: 'America/Chicago' })
+
+  test.beforeEach(async ({ staff }) => {
+    // No webhook, so nothing the test schedules is ever posted, even held back.
+    const answer = await staff.post('/api/v1/announcement-types', {
+      data: { name: DESTINATION, webhookUrl: '' },
+    })
+    expect(answer.ok(), await answer.text()).toBe(true)
+  })
+
+  test.afterEach(async ({ staff }) => {
+    const { announcements } = await json<AnnouncementList>(staff.get('/api/v1/announcements'))
+    for (const a of announcements.filter((a) => a.title === ANNOUNCEMENT)) {
+      expect((await staff.delete(`/api/v1/announcements/${String(a.id)}`)).ok()).toBe(true)
+    }
+    const { types } = await json<AnnouncementTypeList>(staff.get('/api/v1/announcement-types'))
+    for (const type of types.filter((t) => t.name === DESTINATION)) {
+      expect((await staff.delete(`/api/v1/announcement-types/${String(type.id)}`)).ok()).toBe(true)
+    }
+  })
+
+  test('keeps its times on the clock of its own zone, and passes axe at AAA', async ({
+    admin,
+    staff,
+  }) => {
+    await admin.goto('/admin/teahouse/announcements')
+    await admin.getByRole('button', { name: 'New Announcement' }).click()
+    await expect(admin.getByRole('heading', { name: title('New Announcement') })).toBeVisible()
+
+    await admin.getByRole('textbox', { name: 'Announcement title' }).fill(ANNOUNCEMENT)
+    await admin.getByRole('combobox', { name: 'Announcement type' }).selectOption(DESTINATION)
+    await admin.getByRole('combobox', { name: 'Timezone' }).selectOption('Asia/Tokyo')
+    await admin.getByLabel('Start date and time').fill('2027-03-20T19:00')
+    await admin.getByLabel('End date and time').fill('2027-03-20T22:30')
+    await admin
+      .getByRole('textbox', { name: /^The announcement body/ })
+      .fill('Lanterns go up at dusk.')
+    await admin.getByRole('combobox', { name: 'Schedule kind' }).selectOption('once')
+    await admin.getByLabel('One-time post date and time').fill('2027-03-20T18:00')
+    expect(await axeAAA(admin)).toEqual([])
+    await admin.getByRole('button', { name: 'Create Announcement' }).click()
+    await expect(admin.getByText('Announcement created')).toBeVisible()
+
+    // The times arrive as typed, with the zone; Tokyo is nine hours ahead of UTC all year.
+    // Read as Chicago's (five hours behind in March), the start would be 00:00 the next day.
+    const { announcements } = await json<AnnouncementList>(staff.get('/api/v1/announcements'))
+    const saved = announcements.find((a) => a.title === ANNOUNCEMENT)
+    expect(saved).toMatchObject({
+      timezone: 'Asia/Tokyo',
+      startLocal: '2027-03-20T19:00',
+      endLocal: '2027-03-20T22:30',
+      onceLocal: '2027-03-20T18:00',
+      startAt: '2027-03-20T10:00:00Z',
+      endAt: '2027-03-20T13:30:00Z',
+      nextPostAt: '2027-03-20T09:00:00Z',
+    })
+
+    // Opened again, the form shows the times as they were typed, in Tokyo's zone.
+    await admin.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(admin.getByRole('heading', { name: title('Edit Announcement') })).toBeVisible()
+    await expect(admin.getByRole('combobox', { name: 'Timezone' })).toHaveValue('Asia/Tokyo')
+    await expect(admin.getByLabel('Start date and time')).toHaveValue('2027-03-20T19:00')
+    await expect(admin.getByLabel('End date and time')).toHaveValue('2027-03-20T22:30')
+    await expect(admin.getByLabel('One-time post date and time')).toHaveValue('2027-03-20T18:00')
+  })
+})
+
 // -- The theme editor ----------------------------------------------------------------------
 
 const THEME = 'Paper Lantern'
