@@ -6,14 +6,14 @@ The app is the Vue SPA and the Go API, built into one binary with one version. T
 
 Before 4.0.0 this version line was the SPA's own, released apart from the API, whose history is in [backend/CHANGELOG.md](backend/CHANGELOG.md).
 
-The app's major version rises for a breaking change to the JSON API or the live event streams the plugin relies on, its minor version for backward-compatible additions, and its patch version for fixes.
-
 ## [Unreleased]
+
+## [5.20.0] - 2026-12-18
 
 ### Security
 
 - The database, the uploads and the logs are closed to the server's other accounts: the service makes its files and folders readable by its own account alone, and a deploy stops if the data folder is open to others.
-- A burst of sign-ins or heavy pictures can no longer use up the server's memory and stop the site: two passwords are checked at a time and one picture is opened at a time, with the rest waiting a moment, and tries from one address are counted before their passwords are checked.
+- A burst of sign-ins or heavy pictures can no longer use up the server's memory and stop the site.
 - A picture that would take too much memory to open is refused even when it is under 40 megapixels: a very large 16-bit PNG or progressive JPEG. Saving it as an ordinary PNG or JPEG gets it through.
 - The staff note on a bingo card, and whether the card is protected, no longer reach players in the data behind their board.
 - An admin's access token can no longer change or delete accounts, so a leaked one can't reset a password or make an admin. That now takes signing in on the site.
@@ -881,7 +881,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...HEAD
+[5.20.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...v5.19.1
 [5.19.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.17.0...v5.18.0
