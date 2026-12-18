@@ -22,6 +22,10 @@ import (
 // or unlinks its Discord account but itself. Its permissions may be edited, harmlessly,
 // since an admin holds every one. An admin doesn't deactivate, demote or delete itself
 // either, so the last admin can't lock everyone out by a slip.
+//
+// Changing or deleting an account takes the browser's sign-in (h.session): an admin's
+// access token, made for a script or the plugin, can't reset a password or make an admin,
+// so a leaked one doesn't hand over the site.
 
 var userTags = []string{"Users"}
 
@@ -63,22 +67,24 @@ type updateUserInput struct {
 
 func (h handlers) registerUsers(api huma.API) {
 	admin := huma.Middlewares{h.admin(api)}
+	adminSession := huma.Middlewares{h.admin(api), h.session(api)}
 	huma.Register(api, huma.Operation{
 		OperationID: "list-users", Method: http.MethodGet, Path: "/users",
 		Summary: "Every account", Tags: userTags, Security: secured, Middlewares: admin,
 	}, h.listUsers)
 	huma.Register(api, huma.Operation{
 		OperationID: "update-user", Method: http.MethodPatch, Path: "/users/{id}",
-		Summary: "Change an account", Tags: userTags, Security: secured, Middlewares: admin,
+		Summary: "Change an account", Tags: userTags, Security: secured, Middlewares: adminSession,
 		Description: "A username another account has, or an owner's, is refused (409). An owner's username, active " +
-			"flag, admin role and password aren't changed here (403), nor does an admin deactivate or demote itself (403).",
+			"flag, admin role and password aren't changed here (403), nor does an admin deactivate or demote itself (403). Needs the site's sign-in: an access token is refused (403).",
 		Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
 	}, h.updateUser)
 	huma.Register(api, huma.Operation{
 		OperationID: "delete-user", Method: http.MethodDelete, Path: "/users/{id}",
 		Summary: "Delete an account", Tags: userTags, DefaultStatus: http.StatusNoContent,
-		Description: "An owner, or the admin's own account, is never deleted (403).",
-		Security:    secured, Middlewares: admin,
+		Description: "An owner, or the admin's own account, is never deleted (403). Needs the site's sign-in: " +
+			"an access token is refused (403).",
+		Security: secured, Middlewares: adminSession,
 		Errors: []int{http.StatusForbidden, http.StatusNotFound},
 	}, h.deleteUser)
 }

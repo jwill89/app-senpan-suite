@@ -40,7 +40,7 @@ func (h handlers) checkPicture(data []byte) (stored []byte, reason string) {
 	case errors.Is(err, uploads.ErrNotImage):
 		return nil, "Not a valid image"
 	case errors.Is(err, uploads.ErrTooLarge):
-		return nil, "Image is too large (over 40 megapixels or 16384 pixels on a side)"
+		return nil, "Image is too large: " + uploads.TooLarge
 	case err != nil:
 		h.Logger.Warn("check an uploaded image", "error", err)
 		return nil, "Failed to read"

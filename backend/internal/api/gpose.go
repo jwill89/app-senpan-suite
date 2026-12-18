@@ -1401,7 +1401,7 @@ func (h handlers) uploadGposePhoto(ctx context.Context, in *gposePhotoUploadInpu
 	checked, err := uploads.CheckImage(data, uploads.ImageRule{Types: gpose.PhotoTypes})
 	switch {
 	case errors.Is(err, uploads.ErrTooLarge):
-		return nil, fieldProblem("body.image", nil, "That gpose is too large: over 40 megapixels or 16384 pixels on a side.")
+		return nil, fieldProblem("body.image", nil, "That gpose is too large: "+uploads.TooLarge+".")
 	case errors.Is(err, uploads.ErrNotImage):
 		return nil, fieldProblem("body.image", nil, "The gpose must be a PNG, JPEG or WebP image.")
 	case err != nil:

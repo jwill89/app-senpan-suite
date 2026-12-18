@@ -148,7 +148,7 @@ func (h handlers) registerImages(api huma.API) {
 		Summary: "Add pictures to a category",
 		Description: "Each file is judged on its own, so a batch with some bad files still saves the good ones; the answer " +
 			"lists both. If none could be saved the answer is a 422 naming each file. A picture over 40 megapixels or " +
-			"16384 pixels on a side is refused.",
+			"16384 pixels on a side, or one that takes over 256 MiB to open, is refused.",
 		Tags: imageTags, DefaultStatus: http.StatusCreated, Security: secured, Middlewares: writers, MaxBodyBytes: maxUploadBody,
 		Errors: slices.Concat(notFound, []int{http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity}),
 	}, h.uploadImages)

@@ -22,6 +22,7 @@ func FitJPEG(data []byte, typ string, limit int) ([]byte, string, error) {
 	if len(data) <= limit {
 		return data, typ, nil
 	}
+	defer decodeTurn()()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, "", ErrNotImage

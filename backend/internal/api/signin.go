@@ -61,17 +61,23 @@ func (h handlers) registerSignIn(api huma.API) {
 
 func (h handlers) signIn(ctx context.Context, in *signInInput) (*meOutput, error) {
 	ip := requestOf(ctx).IP
-	if wait := retryAfter(h.SignInLimit, ip); wait > 0 {
-		h.Logger.Warn("sign-in held back", "ip", ip)
-		return nil, tooMany(wait, "Too many failed sign-ins from here. Try again later.")
+	// The try counts before the password is checked, which is costly on purpose: counted
+	// after, any number sent at the same moment would all be checked.
+	if h.SignInLimit != nil {
+		if wait := h.SignInLimit.Take(ip); wait > 0 {
+			h.Logger.Warn("sign-in held back", "ip", ip)
+			return nil, tooMany(wait, "Too many failed sign-ins from here. Try again later.")
+		}
 	}
 	if !h.turnstile(ctx, in.Body.TurnstileToken, ip) {
+		h.returnSignIn(ip)
 		h.Logger.Warn("turnstile check failed", "ip", ip)
 		return nil, huma.Error403Forbidden("The bot check didn't pass. Complete it and try again.")
 	}
 	username := strings.TrimSpace(in.Body.Username)
 	u, hash, err := h.accountByName(ctx, username)
 	if err != nil {
+		h.returnSignIn(ip)
 		return nil, h.fail("read the account signing in", err)
 	}
 	// An unknown name, or an account with no password (made with Discord), costs the
@@ -84,21 +90,26 @@ func (h handlers) signIn(ctx context.Context, in *signInInput) (*meOutput, error
 		auth.DummyVerify(in.Body.Password)
 	}
 	if !valid {
-		if h.SignInLimit != nil {
-			h.SignInLimit.Fail(ip)
-		}
 		h.Logger.Warn("sign-in failed", "ip", ip)
 		h.Logger.Debug("sign-in failed", "ip", ip, "username", username)
 		return nil, huma.Error401Unauthorized("That username and password don't match.")
 	}
 	if !u.IsActive {
 		// The password was right, so this doesn't count against the address.
+		h.returnSignIn(ip)
 		return nil, huma.Error403Forbidden("An admin hasn't activated this account yet.")
 	}
 	if err := h.startSession(ctx, u, ip); err != nil {
 		return nil, h.fail("sign in", err)
 	}
 	return &meOutput{Body: Me{Account: h.accountOf(u)}}, nil
+}
+
+// returnSignIn takes back the try signIn counted, when it wasn't a wrong password.
+func (h handlers) returnSignIn(ip string) {
+	if h.SignInLimit != nil {
+		h.SignInLimit.Return(ip)
+	}
 }
 
 func (h handlers) signOut(ctx context.Context, _ *struct{}) (*struct{}, error) {
@@ -113,12 +124,11 @@ func (h handlers) signOut(ctx context.Context, _ *struct{}) (*struct{}, error) {
 func (h handlers) signUp(ctx context.Context, in *signUpInput) (*struct{}, error) {
 	// Every try counts, made or not, so nobody can make accounts in bulk.
 	ip := requestOf(ctx).IP
-	if wait := retryAfter(h.RegisterLimit, ip); wait > 0 {
-		h.Logger.Warn("sign-up held back", "ip", ip)
-		return nil, tooMany(wait, "Too many sign-ups from here. Try again later.")
-	}
 	if h.RegisterLimit != nil {
-		h.RegisterLimit.Fail(ip)
+		if wait := h.RegisterLimit.Take(ip); wait > 0 {
+			h.Logger.Warn("sign-up held back", "ip", ip)
+			return nil, tooMany(wait, "Too many sign-ups from here. Try again later.")
+		}
 	}
 	if !h.turnstile(ctx, in.Body.TurnstileToken, ip) {
 		h.Logger.Warn("turnstile check failed", "ip", ip)

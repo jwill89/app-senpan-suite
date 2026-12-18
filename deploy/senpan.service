@@ -37,10 +37,11 @@ Restart=on-failure
 RestartSec=5
 
 # The memory cap, and the Go collector's soft limit under it, so the heap is collected
-# hard before the cap is reached instead of the kernel killing the service. Checking a
-# 40-megapixel picture holds about 160 MiB at once beside the service's own use.
-MemoryMax=384M
-Environment=GOMEMLIMIT=320MiB
+# hard before the cap is reached instead of the kernel killing the service. The worst case
+# is the heaviest picture an upload may be, open beside two password checks: about 470 MiB
+# (docs/ops.md, Memory). The app opens one picture and checks two passwords at a time.
+MemoryMax=768M
+Environment=GOMEMLIMIT=512MiB
 
 # Hardening. These sandbox the service so a compromise of the process has minimal reach:
 # no privilege escalation, a read-only filesystem except ReadWritePaths below, no access

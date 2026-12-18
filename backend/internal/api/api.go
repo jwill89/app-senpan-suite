@@ -64,7 +64,8 @@ type Deps struct {
 	// Sessions is the session manager whose session every request's context carries
 	// (the server's LoadAndSave), so signing in and out happen on it.
 	Sessions *scs.SessionManager
-	// SignInLimit counts failed sign-ins, RegisterLimit every sign-up and
+	// SignInLimit counts failed sign-ins (a password's as it starts, taken back when it
+	// works), RegisterLimit every sign-up and
 	// PasskeyLimit every passkey sign-in started, each by client address.
 	SignInLimit, RegisterLimit, PasskeyLimit Limiter
 	// CardRequestLimit counts every personal card request, by client address.
@@ -154,6 +155,12 @@ type Limiter interface {
 	RetryAfter(key string) time.Duration
 	// Fail counts an attempt against key.
 	Fail(key string)
+	// Take counts an attempt against key and answers 0, or counts nothing and answers how
+	// long until key may try again. It looks and counts in one step, so it goes before
+	// work that is itself costly.
+	Take(key string) time.Duration
+	// Return gives back an attempt Take counted.
+	Return(key string)
 	// Reset forgets key's attempts (a sign-in that worked).
 	Reset(key string)
 }

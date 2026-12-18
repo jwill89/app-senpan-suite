@@ -102,6 +102,9 @@ func TestPasskeySignIn_Ceremony(t *testing.T) {
 	if challenge, _ := options["challenge"].(string); challenge == "" {
 		t.Fatalf("the options carry no challenge: %v", options)
 	}
+	if options["userVerification"] != "required" {
+		t.Errorf("userVerification = %v; want required, so a security key alone doesn't sign in", options["userVerification"])
+	}
 
 	resp = passkeyDo(t, env, http.MethodPost, "/api/v1/auth/passkey/finish", map[string]any{"credential": map[string]any{"id": "nope"}})
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -141,6 +144,9 @@ func TestPasskeys_ListAddAndRemove(t *testing.T) {
 	user, _ := options["user"].(map[string]any)
 	if user["name"] != adminUser {
 		t.Errorf("the options name %v; want the account", user["name"])
+	}
+	if selection, _ := options["authenticatorSelection"].(map[string]any); selection["userVerification"] != "required" {
+		t.Errorf("adding asks for %v; want userVerification required", selection)
 	}
 
 	resp = passkeyDo(t, env, http.MethodPost, "/api/v1/me/passkeys", map[string]any{"name": "Phone", "credential": map[string]any{"id": "nope"}})
@@ -192,6 +198,53 @@ func TestSignInIsRateLimited(t *testing.T) {
 	}
 	if resp.Header.Get("Retry-After") == "" {
 		t.Error("the 429 should say when to try again")
+	}
+}
+
+// TestSignInsAtOnceAreCountedFirst: tries sent at the same moment are counted before any
+// password is checked, so one address gets five checks, not as many as it can send.
+func TestSignInsAtOnceAreCountedFirst(t *testing.T) {
+	env := newTestEnv(t)
+	const tries = 30
+	codes := make(chan int, tries)
+	body, _ := json.Marshal(map[string]string{"username": adminUser, "password": "wrong"})
+	start := make(chan struct{})
+	for range tries {
+		go func() {
+			<-start
+			resp, err := env.client.Post(env.url("/api/v1/auth/login"), "application/json", bytes.NewReader(body))
+			if err != nil {
+				codes <- 0
+				return
+			}
+			resp.Body.Close()
+			codes <- resp.StatusCode
+		}()
+	}
+	close(start)
+	got := map[int]int{}
+	for range tries {
+		got[<-codes]++
+	}
+	if got[http.StatusUnauthorized] != 5 || got[http.StatusTooManyRequests] != tries-5 {
+		t.Errorf("answers by status: %v; want 5 of 401 and the rest 429", got)
+	}
+}
+
+// TestRightPasswordIsntCounted: the right password for an account nobody has activated
+// yet is refused, but never holds the address back.
+func TestRightPasswordIsntCounted(t *testing.T) {
+	env := newTestEnv(t)
+	account := map[string]string{"username": "newcomer", "password": "long-enough-1"}
+	if resp := env.postJSON(t, "/api/v1/auth/register", account); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("sign up: %d; want 202", resp.StatusCode)
+	}
+	for i := range 8 {
+		resp := env.postJSON(t, "/api/v1/auth/login", account)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("try %d: %d; want 403", i+1, resp.StatusCode)
+		}
 	}
 }
 

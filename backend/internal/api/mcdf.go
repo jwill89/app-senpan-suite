@@ -1310,7 +1310,7 @@ func (h handlers) finishMcdfUpload(ctx context.Context, in *mcdfFinishRequest) (
 }
 
 // checkScreenshot judges a screenshot from its bytes and makes its thumbnail, one at a
-// time, since the memory cap was measured for one picture decoded at once.
+// time, so the screenshots waiting don't pile up in memory beside the one being decoded.
 func (h handlers) checkScreenshot(ctx context.Context, data []byte) (uploads.Checked, []byte, error) {
 	release, err := h.OneDrive.ScreenshotTurn(ctx)
 	if err != nil {
@@ -1321,7 +1321,7 @@ func (h handlers) checkScreenshot(ctx context.Context, data []byte) (uploads.Che
 	switch {
 	case errors.Is(err, uploads.ErrTooLarge):
 		return uploads.Checked{}, nil, fieldProblem("body.screenshot", nil,
-			"That screenshot is too large: over 40 megapixels or 16384 pixels on a side.")
+			"That screenshot is too large: "+uploads.TooLarge+".")
 	case errors.Is(err, uploads.ErrNotImage):
 		return uploads.Checked{}, nil, fieldProblem("body.screenshot", nil, "The screenshot must be a PNG, JPEG or WebP image.")
 	case err != nil:

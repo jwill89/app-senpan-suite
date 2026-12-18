@@ -12,13 +12,15 @@ import (
 
 // A player's board: their card, by its id, with the game running as players see it.
 // The id is all a player has, so it is public; a personal card still waiting for
-// staff to approve it is refused to anyone but the staff who review it.
+// staff to approve it is refused to anyone but the staff who review it, and staff's own
+// note and mark on a card go out blank to everyone else (the plugin's client needs the
+// fields there).
 
 var boardTags = []string{"Board"}
 
 // Board is a card and the game it plays in.
 type Board struct {
-	Card        Card       `json:"card" doc:"The card, with its numbers."`
+	Card        Card       `json:"card" doc:"The card, with its numbers. Its details are empty and protected is false to anyone but staff with the Manage Cards page."`
 	Game        *game.Game `json:"game" doc:"The game running, as players see it: its numbers once their draw delay has passed (staff with the Game page see them at once), and whether players were told about a half-time mini-game. Null when no game is running, and in a preview."`
 	GameDetails string     `json:"gameDetails" doc:"The game's details (Markdown); empty for none, and in a preview."`
 }
@@ -47,10 +49,13 @@ func (h handlers) getBoard(ctx context.Context, in *boardInput) (*boardOutput, e
 	if err != nil {
 		return nil, err
 	}
-	// A personal card plays once staff approve it; until then only they may see it,
-	// to review it.
-	if c.CustomStatus == "pending" && !Permitted(Who(ctx), permissions.BingoCards) {
-		return nil, huma.Error403Forbidden("This personal card is waiting for staff to approve it, and can't be played yet.")
+	if !Permitted(Who(ctx), permissions.BingoCards) {
+		// A personal card plays once staff approve it; until then only they may see it,
+		// to review it.
+		if c.CustomStatus == "pending" {
+			return nil, huma.Error403Forbidden("This personal card is waiting for staff to approve it, and can't be played yet.")
+		}
+		c.Details, c.Protected = "", false
 	}
 	out := Board{Card: c}
 	if in.Preview {

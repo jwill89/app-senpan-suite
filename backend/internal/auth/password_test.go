@@ -1,6 +1,9 @@
 package auth
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestHashVerifyRoundTrip(t *testing.T) {
 	encoded, err := Hash("correct horse battery staple")
@@ -47,5 +50,30 @@ func TestVerifyRejectsMalformedHash(t *testing.T) {
 		if ok, err := Verify("x", bad); ok || err == nil {
 			t.Fatalf("expected malformed hash %q to error, got ok=%v err=%v", bad, ok, err)
 		}
+	}
+}
+
+// TestDerivationsWaitTheirTurn: while every place is taken, hashing a password waits, so
+// a burst of sign-ins holds no more memory than the places allow.
+func TestDerivationsWaitTheirTurn(t *testing.T) {
+	for range cap(derivations) {
+		derivations <- struct{}{}
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := Hash("waiting")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("hashed with every place taken (%v)", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	<-derivations
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	for range cap(derivations) - 1 {
+		<-derivations
 	}
 }

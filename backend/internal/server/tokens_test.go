@@ -185,3 +185,43 @@ func TestToken_InactiveAccountDoesNotResolve(t *testing.T) {
 		t.Errorf("a deactivated account's token: %d; want 401", resp.StatusCode)
 	}
 }
+
+// TestAccountToken_CannotChangeAccounts: an admin's token reads the accounts, but
+// resetting a password, making an admin and deleting an account take the site's sign-in.
+func TestAccountToken_CannotChangeAccounts(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id := addAccount(t, env, "target", "password-1", nil)
+	token := createToken(t, env.client, env)
+	path := "/api/v1/users/" + itoa(id)
+
+	for name, body := range map[string]string{
+		"a password": `{"password":"password-2"}`,
+		"an admin":   `{"isAdmin":true}`,
+	} {
+		req, _ := http.NewRequest(http.MethodPatch, env.url(path), strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := (&http.Client{Transport: env.client.Transport}).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("a token setting %s: %d; want 403", name, resp.StatusCode)
+		}
+	}
+	resp := bearerDo(t, env, http.MethodDelete, path, token)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("a token deleting an account: %d; want 403", resp.StatusCode)
+	}
+
+	if row := userRow(t, env, "target"); row["isAdmin"] != false {
+		t.Errorf("the account changed: %v", row)
+	}
+	signInAs(t, newClient(t, env), env, "target", "password-1")
+	if resp := env.patchJSON(t, path, map[string]any{"password": "password-2"}); resp.StatusCode != http.StatusOK {
+		t.Errorf("the admin, signed in on the site: %d; want 200", resp.StatusCode)
+	}
+}

@@ -431,3 +431,45 @@ func TestBoard(t *testing.T) {
 		t.Errorf("a preview: %+v", b)
 	}
 }
+
+// Staff's note on a cardholder, and whether Delete all spares the card, reach staff with
+// the Manage Cards page alone; the fields stay for the plugin's client, blank.
+func TestBoardKeepsStaffsNoteFromEveryoneElse(t *testing.T) {
+	env := newTestEnv(t)
+	if err := env.store.SaveCard(t.Context(), "NOTE01", srvValidBoard()); err != nil {
+		t.Fatal(err)
+	}
+	env.loginAdmin(t)
+	note := "owes the bar a round"
+	if got := status(env.patchJSON(t, "/api/v1/cards/NOTE01", map[string]any{"details": note})); got >= 300 {
+		t.Fatalf("write the note: %d", got)
+	}
+	if got := status(env.postJSON(t, "/api/v1/cards/NOTE01/protect", map[string]any{"protected": true})); got >= 300 {
+		t.Fatalf("protect the card: %d", got)
+	}
+	gameStaff := makeActiveUser(t, env, "gamestaff", "correct horse battery", []string{"bingo-game"})
+	cardStaff := makeActiveUser(t, env, "cardstaff", "correct horse battery", []string{"bingo-cards"})
+	for _, tc := range []struct {
+		who  string
+		c    *http.Client
+		sees bool
+	}{
+		{"a player", newClient(t, env), false},
+		{"staff without the Manage Cards page", gameStaff, false},
+		{"card staff", cardStaff, true},
+		{"an admin", env.client, true},
+	} {
+		for _, path := range []string{"/api/v1/board/NOTE01", "/api/v1/board/NOTE01?preview=1"} {
+			var b struct{ Card map[string]any }
+			decodeInto(t, getAs(t, tc.c, env, path), http.StatusOK, &b)
+			wantNote, wantMark := any(""), any(false)
+			if tc.sees {
+				wantNote, wantMark = note, true
+			}
+			if b.Card["details"] != wantNote || b.Card["protected"] != wantMark {
+				t.Errorf("%s, %s: details %v, protected %v; want %v, %v", tc.who, path,
+					b.Card["details"], b.Card["protected"], wantNote, wantMark)
+			}
+		}
+	}
+}

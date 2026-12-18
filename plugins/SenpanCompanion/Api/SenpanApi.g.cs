@@ -8023,7 +8023,7 @@ namespace SenpanCompanion.Api
     {
 
         /// <summary>
-        /// The card, with its numbers.
+        /// The card, with its numbers. Its details are empty and protected is false to anyone but staff with the Manage Cards page.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("card", Required = Newtonsoft.Json.Required.Always)]
         public Card Card { get; set; } = new Card();

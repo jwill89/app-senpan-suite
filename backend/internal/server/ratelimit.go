@@ -177,6 +177,35 @@ func (rl *rateLimiter) RetryAfter(key string) time.Duration {
 // Fail counts an attempt against key (api.Limiter).
 func (rl *rateLimiter) Fail(key string) { rl.recordFailure(key) }
 
+// Take counts an attempt against key and answers 0, or, when key has none left, counts
+// nothing and answers how long until it may try again (api.Limiter). Looking and counting
+// are one step, so attempts sent at the same moment can't all pass before one is counted.
+func (rl *rateLimiter) Take(key string) time.Duration {
+	key = limitKey(key)
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	info, ok := rl.attempts[key]
+	if !ok || time.Since(info.windowStart) > rl.window {
+		rl.attempts[key] = &attemptInfo{count: 1, windowStart: time.Now()}
+		return 0
+	}
+	if info.count >= rl.maxFails {
+		return max(time.Until(info.windowStart.Add(rl.window)), time.Second)
+	}
+	info.count++
+	return 0
+}
+
+// Return gives back an attempt Take counted (api.Limiter).
+func (rl *rateLimiter) Return(key string) {
+	key = limitKey(key)
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	if info, ok := rl.attempts[key]; ok && info.count > 0 {
+		info.count--
+	}
+}
+
 // Reset forgets key's attempts (api.Limiter).
 func (rl *rateLimiter) Reset(key string) { rl.resetFailures(key) }
 

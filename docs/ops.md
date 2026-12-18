@@ -59,7 +59,7 @@ Port 80 redirects all three to https. All three use the certificate the `CertNam
 
 For a new host; the live one has all of it. It records nothing the deploy config doesn't already hold: the settings above name the account, the folders, the certificate and the env file, and `AppPort` the port.
 
-**Memory.** The unit caps the service at `MemoryMax=384M`, with `GOMEMLIMIT=320MiB` so Go's collector holds the heap under it. Measured on 2026-11-15: the service's peak was 83.6 MiB over the 2.7 days since it started (`Get-ServiceMemory`; twice that is 176M), and checking and re-encoding a 40-megapixel picture, the largest an upload may be, holds 161 MiB more at once (the app's own `CheckImage`, measured on the dev machine), so the service's worst case is about 245 MiB. The cap is set from that worst case rather than the quiet peak, which a large upload would pass (AGENTS.md, Departures). The droplet has 2 GB. Measured again on 2026-12-08, over the 0.6 hours after the 5.19.0 deploy, while a real MCDF went through the MCDF library: a peak of 113.4 MiB, since its pieces stream through to OneDrive. Measure again when the service's work changes, before a deploy restarts it.
+**Memory.** The unit caps the service at `MemoryMax=768M`, with `GOMEMLIMIT=512MiB` so Go's collector holds the heap under it. The service itself is small: its peak was 83.6 MiB over 2.7 days on 2026-11-15, and 113.4 MiB on 2026-12-08 while a real MCDF went through the MCDF library, since its pieces stream through to OneDrive (`Get-ServiceMemory`). Two kinds of work are heavy, and the app bounds both, so no number of requests adds to them: it opens one picture at a time, refused from its header if it would take over 256 MiB (`internal/uploads/decode.go`), and checks two passwords at a time, 64 MiB each (`internal/auth/password.go`). Measured on the dev machine on 2026-12-18 with the heaviest pictures allowed sent twice at once beside 30 sign-ins: about 470 MiB with the collector held tight. The cap is set from that worst case rather than the quiet peak (AGENTS.md, Departures). The droplet has 2 GB. Measure again when the service's work changes, before a deploy restarts it.
 
 Run this as root on the host, with the four values at the top filled in. It is safe to run again: it makes only what is missing, changes nothing that is there, and ends by saying what is left to do by hand.
 
@@ -435,7 +435,7 @@ $null = $settings | Open-DeployConnection
 try { Get-ServiceMemory -ServiceName $settings.ServiceName | Format-Table Service, Current, Peak, Max } finally { Close-DeployConnection }
 ```
 
-The peak should stay well under the measured worst case of about 245 MiB ([Host setup](#host-setup), Memory). Record what it read there; if it passes that worst case, raise `MemoryMax=` in the unit's template and correct the AGENTS.md departure that gives the cap's reason.
+The peak should stay well under the measured worst case of about 470 MiB ([Host setup](#host-setup), Memory). Record what it read there; if it passes that worst case, raise `MemoryMax=` in the unit's template and correct the AGENTS.md departure that gives the cap's reason.
 
 ## Upgrading to 5.18.0
 

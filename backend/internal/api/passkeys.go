@@ -132,7 +132,7 @@ func (h handlers) beginPasskeySignIn(ctx context.Context, _ *struct{}) (*passkey
 	if err != nil {
 		return nil, h.fail("set up WebAuthn", err)
 	}
-	assertion, ceremony, err := wa.BeginDiscoverableLogin()
+	assertion, ceremony, err := wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, h.fail("start a passkey sign-in", err)
 	}
@@ -238,8 +238,10 @@ func (h handlers) beginPasskey(ctx context.Context, in *beginPasskeyInput) (*pas
 	// authenticator already holds for this account.
 	creation, ceremony, err := wa.BeginRegistration(pu,
 		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
-			ResidentKey:      protocol.ResidentKeyRequirementPreferred,
-			UserVerification: protocol.VerificationPreferred,
+			ResidentKey: protocol.ResidentKeyRequirementPreferred,
+			// The authenticator must check it is its owner (a PIN, a fingerprint, a face):
+			// a passkey signs in on its own, so a security key alone isn't enough.
+			UserVerification: protocol.VerificationRequired,
 		}),
 		webauthn.WithExclusions(pu.exclusions()),
 	)

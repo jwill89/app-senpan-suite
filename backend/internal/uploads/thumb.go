@@ -18,15 +18,17 @@ const (
 
 // Thumbnail scales a picture to ThumbnailWidth pixels wide, never wider than it is, and
 // answers it as a JPEG, on white where it was transparent. Its size is read first and
-// held to the package's limits before any pixel is decoded.
+// held to the package's limits before any pixel is decoded, one picture at a time.
 func Thumbnail(data []byte) ([]byte, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return nil, ErrNotImage
 	}
-	if cfg.Width > MaxSide || cfg.Height > MaxSide || int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
+	if cfg.Width > MaxSide || cfg.Height > MaxSide || int64(cfg.Width)*int64(cfg.Height) > MaxPixels ||
+		tooHeavy(data, SniffImage(data), cfg) {
 		return nil, ErrTooLarge
 	}
+	defer decodeTurn()()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, ErrNotImage

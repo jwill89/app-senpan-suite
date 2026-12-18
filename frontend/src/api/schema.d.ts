@@ -2763,7 +2763,7 @@ export interface paths {
     put?: never
     /**
      * Add pictures to a category
-     * @description Each file is judged on its own, so a batch with some bad files still saves the good ones; the answer lists both. If none could be saved the answer is a 422 naming each file. A picture over 40 megapixels or 16384 pixels on a side is refused.
+     * @description Each file is judged on its own, so a batch with some bad files still saves the good ones; the answer lists both. If none could be saved the answer is a 422 naming each file. A picture over 40 megapixels or 16384 pixels on a side, or one that takes over 256 MiB to open, is refused.
      */
     post: operations['upload-images']
     delete?: never
@@ -4404,14 +4404,14 @@ export interface paths {
     post?: never
     /**
      * Delete an account
-     * @description An owner, or the admin's own account, is never deleted (403).
+     * @description An owner, or the admin's own account, is never deleted (403). Needs the site's sign-in: an access token is refused (403).
      */
     delete: operations['delete-user']
     options?: never
     head?: never
     /**
      * Change an account
-     * @description A username another account has, or an owner's, is refused (409). An owner's username, active flag, admin role and password aren't changed here (403), nor does an admin deactivate or demote itself (403).
+     * @description A username another account has, or an owner's, is refused (409). An owner's username, active flag, admin role and password aren't changed here (403), nor does an admin deactivate or demote itself (403). Needs the site's sign-in: an access token is refused (403).
      */
     patch: operations['update-user']
     trace?: never
@@ -4874,7 +4874,7 @@ export interface components {
       password?: string
     }
     Board: {
-      /** @description The card, with its numbers. */
+      /** @description The card, with its numbers. Its details are empty and protected is false to anyone but staff with the Manage Cards page. */
       card: components['schemas']['Card']
       /** @description The game running, as players see it: its numbers once their draw delay has passed (staff with the Game page see them at once), and whether players were told about a half-time mini-game. Null when no game is running, and in a preview. */
       game: components['schemas']['Game'] | null

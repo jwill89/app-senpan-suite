@@ -34,7 +34,8 @@ var (
 	// ErrNotImage means the bytes aren't a picture of an accepted type, or can't be
 	// decoded.
 	ErrNotImage = errors.New("not a valid image")
-	// ErrTooLarge means the picture has too many pixels or a side that is too long.
+	// ErrTooLarge means the picture has too many pixels, a side that is too long, or
+	// would take too much memory to open (TooLarge says it in words).
 	ErrTooLarge = errors.New("image is too large")
 )
 
@@ -58,7 +59,8 @@ type Checked struct {
 }
 
 // CheckImage judges data from its bytes and checks it in full. Its size is read first
-// and held to the limits before any pixel is decoded. A JPEG is decoded, turned
+// and held to the limits, the memory it would take included, before any pixel is
+// decoded, and one picture is decoded at a time. A JPEG is decoded, turned
 // upright by its EXIF orientation and encoded again at quality 90; a PNG is decoded
 // and encoded again (an animated PNG keeps its first frame); a GIF is decoded to
 // check every frame and kept; a WebP's header is read and kept, since Go writes no
@@ -88,9 +90,11 @@ func CheckImage(data []byte, rule ImageRule) (Checked, error) {
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return Checked{}, ErrNotImage
 	}
-	if cfg.Width > side || cfg.Height > side || int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
+	if cfg.Width > side || cfg.Height > side || int64(cfg.Width)*int64(cfg.Height) > MaxPixels ||
+		tooHeavy(data, typ, cfg) {
 		return Checked{}, ErrTooLarge
 	}
+	defer decodeTurn()()
 	out := Checked{Data: data, Type: typ, Width: cfg.Width, Height: cfg.Height}
 
 	switch typ {
@@ -200,8 +204,8 @@ func gifFrames(b []byte) (frames int, pixels int64, ok bool) {
 func orient(img image.Image, o int) image.Image {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	src := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
+	// A row at a time: a second full-size copy would double what turning a photo takes.
+	row := image.NewRGBA(image.Rect(0, 0, w, 1))
 
 	dw, dh := w, h
 	if o >= 5 {
@@ -209,6 +213,7 @@ func orient(img image.Image, o int) image.Image {
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
 	for y := range h {
+		draw.Draw(row, row.Bounds(), img, image.Pt(b.Min.X, b.Min.Y+y), draw.Src)
 		for x := range w {
 			var nx, ny int
 			switch o {
@@ -229,9 +234,8 @@ func orient(img image.Image, o int) image.Image {
 			default:
 				nx, ny = x, y
 			}
-			s := src.PixOffset(x, y)
 			d := dst.PixOffset(nx, ny)
-			copy(dst.Pix[d:d+4], src.Pix[s:s+4])
+			copy(dst.Pix[d:d+4], row.Pix[4*x:4*x+4])
 		}
 	}
 	return dst

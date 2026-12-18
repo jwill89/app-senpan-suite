@@ -26,6 +26,19 @@ const (
 	argonSaltLen = 16
 )
 
+// derivations holds a place for each argon2 derivation running. One takes argonMemory,
+// so a burst of sign-ins without a bound would take the process past its memory cap and
+// the service would be killed: two run at once and the rest wait, each a fraction of a
+// second.
+var derivations = make(chan struct{}, 2)
+
+// derive runs argon2id once one of the places is free.
+func derive(password string, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	derivations <- struct{}{}
+	defer func() { <-derivations }()
+	return argon2.IDKey([]byte(password), salt, time, memory, threads, keyLen)
+}
+
 // ErrInvalidHash is returned when an encoded hash is not a recognized
 // argon2id PHC string.
 var ErrInvalidHash = errors.New("invalid argon2id hash format")
@@ -39,7 +52,7 @@ func Hash(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key := derive(password, salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf(
 		"$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads,
@@ -95,6 +108,6 @@ func Verify(password, encoded string) (bool, error) {
 		return false, ErrInvalidHash
 	}
 
-	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want))) //nolint:gosec // a decoded stored hash, a few dozen bytes long
+	got := derive(password, salt, time, memory, threads, uint32(len(want))) //nolint:gosec // a decoded stored hash, a few dozen bytes long
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }

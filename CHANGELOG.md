@@ -13,6 +13,11 @@ The app's major version rises for a breaking change to the JSON API or the live 
 ### Security
 
 - The database, the uploads and the logs are closed to the server's other accounts: the service makes its files and folders readable by its own account alone, and a deploy stops if the data folder is open to others.
+- A burst of sign-ins or heavy pictures can no longer use up the server's memory and stop the site: two passwords are checked at a time and one picture is opened at a time, with the rest waiting a moment, and tries from one address are counted before their passwords are checked.
+- A picture that would take too much memory to open is refused even when it is under 40 megapixels: a very large 16-bit PNG or progressive JPEG. Saving it as an ordinary PNG or JPEG gets it through.
+- The staff note on a bingo card, and whether the card is protected, no longer reach players in the data behind their board.
+- An admin's access token can no longer change or delete accounts, so a leaked one can't reset a password or make an admin. That now takes signing in on the site.
+- Signing in with a passkey, or adding one, always asks for the device's PIN, fingerprint or face. A security key with no PIN needs one set first.
 
 ### Fixed
 
