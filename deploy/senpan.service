@@ -80,6 +80,13 @@ ReadWritePaths=__OPT__/data
 # ProtectSystem=strict: the folder of -log-file above. journald still gets stdout and
 # stderr below.
 LogsDirectory=__SERVICE__
+# The log folder is the service's alone (the default is 0755): the request log holds
+# visitors' addresses.
+LogsDirectoryMode=0700
+# What the service makes is closed to the host's other accounts, whatever mode the code asks
+# for. The database holds password hashes and members' data, and no other process reads the
+# data folder: the app serves its public files itself.
+UMask=0077
 
 # Logging (stdout and stderr go to journalctl)
 StandardOutput=journal

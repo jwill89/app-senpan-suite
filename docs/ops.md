@@ -92,8 +92,10 @@ if ! getent passwd "$SERVICE_USER" >/dev/null; then
 fi
 
 # The binary's folder and the data folder, the account's own; the folders the app serves
-# from and writes to, inside the data folder.
-install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 755 "$OPT" "$OPT/data"
+# from and writes to, inside the data folder. The data folder is closed to every other
+# account, since the database in it holds password hashes and members' data.
+install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 755 "$OPT"
+install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 700 "$OPT/data"
 for dir in images fonts carrd sounds; do
   [ -d "$OPT/data/$dir" ] || install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 755 "$OPT/data/$dir"
 done

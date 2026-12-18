@@ -10,6 +10,10 @@ The app's major version rises for a breaking change to the JSON API or the live 
 
 ## [Unreleased]
 
+### Security
+
+- The database, the uploads and the logs are closed to the server's other accounts: the service makes its files and folders readable by its own account alone, and a deploy stops if the data folder is open to others.
+
 ### Fixed
 
 - Themes: saving a new theme no longer closes the editor with an error, and a saved theme stays open, ready to set active. Another admin saving a theme no longer closes yours and loses your unsaved changes; the editor closes only if its theme is deleted.

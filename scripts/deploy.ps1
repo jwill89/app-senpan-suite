@@ -314,6 +314,11 @@ if [ "$have" != 'root:root 600' ]; then
   say "$envfile is $have and holds secrets; make it root:root 600 with: chown root:root '$envfile' && chmod 600 '$envfile'. Nothing was changed."
   exit 3
 fi
+have=$(stat -c '%U %a' '__DATA__')
+if [ "$have" != '__USER__ 700' ]; then
+  say "__DATA__ is $have and holds the database; close it to other accounts with: chown __USER__ '__DATA__' && chmod 700 '__DATA__'. Nothing was changed."
+  exit 3
+fi
 echo "env_names=$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$envfile" | tr '\n' ' ')"
 '@
     $template = (@($everyRun) + @(if ($ForApp) { $appOnly })) -join "`n"
