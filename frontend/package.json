@@ -41,7 +41,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "html-to-image": "^1.11.13",
     "konva": "^10.14.0",
-    "markdown-it": "^15.1.0",
+    "markdown-it": "^15.1.1",
     "marked": "^17.0.6",
     "openapi-fetch": "0.17.0",
     "pinia": "^4.1.1",
