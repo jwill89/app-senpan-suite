@@ -21,7 +21,7 @@ jobs:
   # docs always, and every job when CI's own files, shared/ or the Taskfile change
   # (changes.yml). `task shared:ci:changes` shows what a push would run.
   changes:
-    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.5.0
     permissions:
       contents: read
       actions: read
@@ -40,7 +40,7 @@ jobs:
   frontend:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.5.0
     with:
       dir: frontend
       fontawesome: true
@@ -69,10 +69,6 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: frontend/.nvmrc
-
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
@@ -83,14 +79,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The frontend job's node_modules, by the same key, so the Font Awesome kit isn't
-      # fetched again; the frontend job always saves it first.
-      - name: Frontend dependencies
-        uses: actions/cache/restore@v6
+      - uses: ./shared/.github/actions/node-install
         with:
-          path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/.nvmrc', 'shared/lint/web/*.js', 'shared/lint/web/*.json', 'shared/test/a11y/*.js', 'shared/test/a11y/*.json') }}
-          fail-on-cache-miss: true
+          dir: frontend
+          fontawesome: true
+          fontawesome-token: ${{ secrets.FONTAWESOME_NPM_TOKEN }}
 
       # The binary embeds the front end's build, so go run needs it.
       - uses: actions/download-artifact@v8
@@ -134,7 +127,7 @@ jobs:
   backend:
     needs: [changes, frontend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.5.0
     with:
       dir: backend
       download-artifact: web-dist
@@ -154,7 +147,7 @@ jobs:
   plugin:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).plugin
-    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.5.0
     with:
       projects: plugins/SenpanCompanion
       test-project: plugins/SenpanCompanion.Tests
@@ -168,7 +161,7 @@ jobs:
   e2e:
     needs: [changes, frontend, backend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.5.0
     with:
       dir: frontend
       go-version-file: backend/go.mod
@@ -180,11 +173,11 @@ jobs:
   scripts:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).scripts
-    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.5.0
 
   # The app's, the plugin's and the backend's closed CHANGELOG, each with its compare links.
   docs:
-    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.5.0
     with:
       changelogs: CHANGELOG.md plugins/CHANGELOG.md backend/CHANGELOG.md
 
@@ -193,7 +186,7 @@ jobs:
   osv:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).lockfiles
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.5.0
 
   # On a push to main, AFTER the whole gate passes, tag + release a version with no
   # release yet: the app as v<version> (which the deploy ships) and the plugin as
@@ -224,7 +217,7 @@ jobs:
   report:
     needs: [changes, frontend, generated, backend, plugin, e2e, scripts, docs, osv, release]
     if: failure()
-    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.4.0
+    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.5.0
     permissions:
       contents: read
       actions: read
