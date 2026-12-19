@@ -46,7 +46,7 @@
       5. Check the daily backups (Install-BackupTimer's shared jobs, run as the service's
          user at 10:00 UTC): the database's VACUUM INTO copy in a backups folder beside it,
          named <service>-YYYY-MM-DD.sqlite.gz, 28 days kept; and the uploads' archive (the
-         data folder less the database, its backups, the plugin repository, the fonts'
+         data folder less the database, its backups, the fonts'
          WOFF2 copies and the kept Google Fonts) in <RemoteOptDir>/uploads-backups, 7 days
          kept. Then pull an online
          snapshot of the live database into devdata/database.sqlite, keeping the three
@@ -56,9 +56,9 @@
     plugin: build the release's plugin from clean and lay out its repository (latest.zip,
     and plugins/pluginmaster.json with ?v=<version> on its download links), refuse a
     version not higher than the published one (the built version must equal
-    pluginmaster.json's), swap the plugin folder in the data folder (the previous kept as
-    plugin.old), and check the published index names it. The app serves the repository
-    with no-store.
+    pluginmaster.json's), swap the plugin folder beside the binary (root's, so the service
+    can't change it; the previous kept as plugin.old), and check the published index names
+    it. The app serves the repository with no-store.
 
     Settings resolve from the parameter, then $env:DEPLOY_*, then the git-ignored
     scripts/deploy.config.ps1 (copy scripts/deploy.config.example.ps1). Nothing about the
@@ -241,6 +241,8 @@ if ($Target -eq 'app' -and $certName -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]*$') {
 # Apache proxies to and the health check asks.
 $addr = "127.0.0.1:$port"
 $data = "$optDir/data"
+# The plugin repository, outside the data folder the service writes.
+$pluginLive = "$optDir/plugin"
 $db = "$data/database.sqlite"
 $remoteBinary = "$optDir/app-suite"
 $unitFile = "$service.service"
@@ -319,10 +321,14 @@ if [ "$have" != '__USER__ 700' ]; then
   say "__DATA__ is $have and holds the database; close it to other accounts with: chown __USER__ '__DATA__' && chmod 700 '__DATA__'. Nothing was changed."
   exit 3
 fi
+if [ -d '__DATA__/plugin' ] && [ ! -d '__PLUGIN__' ]; then
+  say "The plugin repository is still in __DATA__, and the unit this deploy installs serves it from __PLUGIN__; move it first (docs/ops.md, Upgrading to 5.21.0). Nothing was changed."
+  exit 3
+fi
 echo "env_names=$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$envfile" | tr '\n' ' ')"
 '@
     $template = (@($everyRun) + @(if ($ForApp) { $appOnly })) -join "`n"
-    $read = Format-RemoteScript -Value @{ SERVICE = $service; USER = $serviceUser; DATA = $data; ENVFILE = $envFile } -Template $template
+    $read = Format-RemoteScript -Value @{ SERVICE = $service; USER = $serviceUser; DATA = $data; PLUGIN = $pluginLive; ENVFILE = $envFile } -Template $template
     $found = @{}
     foreach ($line in @(Invoke-Remote -Script $read)) {
         if ($line -match '^([a-z_]+)=(.*)$') { $found[$Matches[1]] = $Matches[2].Trim() }
@@ -383,16 +389,15 @@ if ($Target -eq 'plugin') {
         Write-Ok ('{0} files, {1:N1} MB, one archive' -f $archive.FileCount, ($archive.Size / 1MB))
 
         $connection = $settings | Open-DeployConnection
-        # The repository is the data folder's plugin/, which the app serves.
         $null = Read-ServiceHost
 
         Write-Step 'Uploading...'
         $upload = Invoke-Upload -Path $archive.Path -Destination 'senpan-plugin.tgz' -Activity "Uploading Senpan Companion $($repo.Version)" -FileCount $archive.FileCount
         if (-not $upload.Ok) { throw "Upload failed; the published plugin is untouched.`n$($upload.Err)" }
 
-        Write-Step "Publishing Senpan Companion $($repo.Version) to $data/plugin..."
+        Write-Step "Publishing Senpan Companion $($repo.Version) to $pluginLive..."
         Invoke-DeployBundle -Archive 'senpan-plugin.tgz' -Sha256 $archive.Sha256 -ExpectedFileCount $archive.FileCount -Step @(
-            Publish-PluginRepository -AsStep -Live "$data/plugin" -Version $repo.Version -IndexPath 'pluginmaster.json' -Owner $serviceOwner -NoBackup:$NoBackup
+            Publish-PluginRepository -AsStep -Live $pluginLive -Version $repo.Version -IndexPath 'pluginmaster.json' -Owner 'root' -NoBackup:$NoBackup
         )
         $checks = @(@{ Url = "$site/plugin/pluginmaster.json"; Contains = "latest.zip?v=$($repo.Version)" })
         Write-Step "Checking $site..."
@@ -400,7 +405,7 @@ if ($Target -eq 'plugin') {
             Invoke-SmokeCheck -Check $checks -Attempts 3 -DelaySeconds 2 -NoRollback
         } else {
             Invoke-SmokeCheck -Check $checks -Attempts 3 -DelaySeconds 2 -Rollback {
-                Restore-RemoteDirectory -Live "$data/plugin"
+                Restore-RemoteDirectory -Live $pluginLive
             }
         }
     } finally {
@@ -410,7 +415,7 @@ if ($Target -eq 'plugin') {
         if ($tree) { Remove-ReleaseTree -Path $tree -Repository $repoRoot }
     }
     Write-Host "`n[OK] Published Senpan Companion $($repo.Version) to $($connection.Target)" -ForegroundColor Green
-    if (-not $NoBackup) { Write-Host "     Previous plugin repo kept at $data/plugin.old." -ForegroundColor DarkGray }
+    if (-not $NoBackup) { Write-Host "     Previous plugin repo kept at $pluginLive.old." -ForegroundColor DarkGray }
     Write-Host "     Dalamud custom repo URL: $site/plugin/pluginmaster.json (v$($repo.Version))." -ForegroundColor DarkGray
     Write-Host '     Raise AssemblyVersion + LastUpdate in plugins/pluginmaster.json for each release; a version not higher than the published one is refused.' -ForegroundColor DarkGray
     return
@@ -471,11 +476,12 @@ try {
     # migrates the live database, and the previous binary refuses a schema newer than its
     # own, so a rollback puts the snapshot back with the binary. The module writes the
     # snapshot (live accounts, tokens, webhooks) as the database's own account, readable by
-    # it alone. The binary belongs to the service's own account, not the SSH user's.
+    # it alone. The binary and its folder are root's, so the service's account can't put
+    # another program in its place.
     $install = @{
         ServiceName               = $service
         Binary                    = $remoteBinary
-        Owner                     = $serviceOwner
+        Owner                     = 'root'
         Unit                      = $unitFile
         Database                  = $db
         RestoreDatabaseOnRollback = $true
@@ -499,10 +505,11 @@ if ! grep -q '^APPSUITE_SEAL_KEY=[^[:space:]]' "$envfile"; then
   echo "seal key made in $envfile"
 fi
 '@
-    $steps = @($sealKey) + @(Install-ServiceBinary -AsStep @install)
+    $layout = Format-RemoteScript -Value @{ OPT = $optDir } -Template "chown root:root '__OPT__'`nchmod 755 '__OPT__'"
+    $steps = @($layout, $sealKey) + @(Install-ServiceBinary -AsStep @install)
     # The smoke check's way back, built now so a mistake in it shows before anything changes.
     $rollbackScript = @(
-        Restore-ServiceBinary -ServiceName $service -Binary $remoteBinary -Owner $serviceOwner -Unit $unitFile -Database $db -AsScript
+        Restore-ServiceBinary -ServiceName $service -Binary $remoteBinary -Owner 'root' -Unit $unitFile -Database $db -AsScript
     )
 
     # -- Upload, then one remote run ---------------------------------------------
@@ -526,7 +533,7 @@ fi
         @{ Url = "$site/api/v1/version?deploy=$token"; Contains = "`"$appVersion`"" }
         @{ Url = "$site/?deploy=$token"; Contains = $entryScript }
         @{ Url = "$site$entryScript" }
-        # The data folder's files, which the app serves itself.
+        # The data folder's files and the plugin repository, which the app serves itself.
         @{ Url = "$site/images/pwa-512x512.png?deploy=$token" }
         @{ Url = "$site/plugin/pluginmaster.json?deploy=$token"; Contains = '"AssemblyVersion"' }
     )
@@ -553,15 +560,15 @@ fi
         throw "Senpan $version is deployed and live, but its daily database backup is not: $($_.Exception.Message)"
     }
     # The uploads, archived whole outside the data folder. Left out: the live database
-    # (its own timer copies it online), its backups and the deploy's snapshots, the plugin
-    # repository the plugin deploy rebuilds, the WOFF2 copies the app rebuilds at start,
-    # the Google Fonts it keeps, which it fetches again when they're gone, and the gpose
-    # photos, which are deleted a day after their upload and must not outlive it here.
+    # (its own timer copies it online), its backups and the deploy's snapshots, the WOFF2
+    # copies the app rebuilds at start, the Google Fonts it keeps, which it fetches again
+    # when they're gone, and the gpose photos, which are deleted a day after their upload
+    # and must not outlive it here.
     # Seven days, since pictures barely compress.
     Write-Step 'Checking the daily uploads backup...'
     try {
         Install-BackupTimer -Name "$backupName-uploads" -Folder $data -Directory "$optDir/uploads-backups" -Owner $serviceOwner -Keep 7 `
-            -Exclude 'database.sqlite*', 'backups', 'plugin', 'plugin.old', 'plugin.failed', 'fonts/.woff2', 'google-fonts', 'gpose-photos' `
+            -Exclude 'database.sqlite*', 'backups', 'fonts/.woff2', 'google-fonts', 'gpose-photos' `
             -Description 'Senpan App Suite daily uploads backup'
     } catch {
         throw "Senpan $version is deployed and live, but its daily uploads backup is not: $($_.Exception.Message)"

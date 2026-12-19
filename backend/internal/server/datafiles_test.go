@@ -19,6 +19,30 @@ func writeDataFile(t *testing.T, dataDir, rel, content string) {
 	}
 }
 
+// The plugin repository comes from its own folder once one is set, and never from the data
+// folder, which the server's account can write.
+func TestPluginDirReplacesTheDataFoldersRepository(t *testing.T) {
+	dataDir, pluginDir := t.TempDir(), t.TempDir()
+	env := newTestEnvWithDataDir(t, dataDir)
+	writeDataFile(t, dataDir, "plugin/pluginmaster.json", "from the data folder")
+	writeDataFile(t, pluginDir, "pluginmaster.json", "from the plugin folder")
+
+	read := func() string {
+		resp := env.get(t, "/plugin/pluginmaster.json")
+		got, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return string(got)
+	}
+	env.srv.SetPluginDir("")
+	if got := read(); got != "from the data folder" {
+		t.Errorf("with no plugin folder set, served %q", got)
+	}
+	env.srv.SetPluginDir(pluginDir)
+	if got := read(); got != "from the plugin folder" {
+		t.Errorf("with a plugin folder set, served %q", got)
+	}
+}
+
 // The data folder's public files are the server's to serve, and the fonts never are:
 // they are reachable only through their tokenized links.
 func TestDataFolderServesItsPublicFilesAndNeverTheFonts(t *testing.T) {

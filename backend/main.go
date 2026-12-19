@@ -59,7 +59,8 @@ func main() {
 func run() error {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	dbPath := flag.String("db", "/opt/app-suite/data/database.sqlite", "SQLite database path")
-	dataDir := flag.String("data", "/opt/app-suite/data", "Data folder: the uploads (images/, fonts/, carrd/) and the plugin repository (plugin/), which the server serves itself (fonts/ only through its tokenized links)")
+	dataDir := flag.String("data", "/opt/app-suite/data", "Data folder: the uploads (images/, fonts/, carrd/), which the server serves itself (fonts/ only through its tokenized links)")
+	pluginDir := flag.String("plugin", "", "Folder of the plugin repository, served at /plugin/, best one the server's account can't write (empty = plugin/ in the data folder)")
 	corsOrigins := flag.String("cors-origins", "", "Comma-separated CORS allowlist of cross-origin sites (env APPSUITE_CORS_ORIGINS; empty = same-origin only, no CORS headers)")
 	turnstileSecret := flag.String("turnstile-secret", "", "Cloudflare Turnstile secret key (env APPSUITE_TURNSTILE_SECRET; empty = login bot check disabled)")
 	turnstileSiteKey := flag.String("turnstile-sitekey", "", "Cloudflare Turnstile public site key (env APPSUITE_TURNSTILE_SITEKEY)")
@@ -158,6 +159,7 @@ func run() error {
 
 	hub := live.New()
 	srv := server.New(ctx, db, hub, *dataDir, allowedOrigins)
+	srv.SetPluginDir(*pluginDir)
 	srv.SetSite(site)
 	srv.SetTurnstile(tsSecret, tsSiteKey)
 	srv.SetDiscordSignIn(discordClientID, discordClientSecret)

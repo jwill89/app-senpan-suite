@@ -78,14 +78,12 @@ func (c *Carrd) Serve(w http.ResponseWriter, r *http.Request, rel string) {
 	carrdFiles.serve(w, r, c.dir(), rel)
 }
 
-// Plugin is the Dalamud plugin repository under a data folder: the index Dalamud reads
-// and the package it downloads, both put there whole by a publish.
-type Plugin struct{ root string }
+// Plugin is the Dalamud plugin repository: the index Dalamud reads and the package it
+// downloads, both put there whole by a publish and never written by the server.
+type Plugin struct{ dir string }
 
-// NewPlugin is the plugin repository under dataDir.
-func NewPlugin(dataDir string) *Plugin { return &Plugin{root: dataDir} }
-
-func (p *Plugin) dir() string { return filepath.Join(p.root, "plugin") }
+// NewPlugin is the plugin repository in dir.
+func NewPlugin(dir string) *Plugin { return &Plugin{dir: dir} }
 
 // pluginFiles are the files a publish puts in the repository, by their path in it.
 var pluginFiles = map[string]bool{
@@ -97,7 +95,7 @@ var pluginFiles = map[string]bool{
 // refuses a package whose version is not the one the index promised.
 func (p *Plugin) Serve(w http.ResponseWriter, r *http.Request, rel string) {
 	files := publicFiles{allow: func(string) bool { return pluginFiles[rel] }, cache: noStore}
-	files.serve(w, r, p.dir(), rel)
+	files.serve(w, r, p.dir, rel)
 }
 
 // Sounds is the game's sound effects under a data folder: MP3s the player's "game"

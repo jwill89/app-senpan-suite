@@ -189,12 +189,12 @@ func TestCarrdServesToAnySite(t *testing.T) {
 }
 
 func TestPluginServesItsTwoFilesUncached(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, "plugin", "pluginmaster.json"), `[{"AssemblyVersion":"4.0.0.0"}]`)
-	write(t, filepath.Join(root, "plugin", "SenpanCompanionAdmin", "latest.zip"), "zip")
-	write(t, filepath.Join(root, "plugin", "SenpanCompanionAdmin", "other.zip"), "zip")
-	write(t, filepath.Join(root, "plugin", ".htaccess"), "Options -Indexes")
-	p := NewPlugin(root)
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "pluginmaster.json"), `[{"AssemblyVersion":"4.0.0.0"}]`)
+	write(t, filepath.Join(dir, "SenpanCompanionAdmin", "latest.zip"), "zip")
+	write(t, filepath.Join(dir, "SenpanCompanionAdmin", "other.zip"), "zip")
+	write(t, filepath.Join(dir, ".htaccess"), "Options -Indexes")
+	p := NewPlugin(dir)
 
 	for rel, wantType := range map[string]string{
 		"pluginmaster.json":               "application/json",

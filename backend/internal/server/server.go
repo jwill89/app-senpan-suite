@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -131,8 +132,8 @@ type Server struct {
 	// owners are the usernames of the owner accounts, which nobody deactivates,
 	// demotes, renames or deletes (SetOwners). Empty names none.
 	owners map[string]bool
-	// images, carrd and fonts are the uploads under dataDir, plugin the plugin
-	// repository and sounds the game's sound effects beside them. The operations in
+	// images, carrd and fonts are the uploads under dataDir, sounds the game's sound
+	// effects beside them, and plugin the plugin repository (SetPluginDir). The operations in
 	// internal/api and the startup migrations below share the uploads; site.go serves
 	// the images, the Carrd projects, the plugin repository and the sounds, and never
 	// the fonts.
@@ -239,6 +240,14 @@ func (s *Server) SetLogFile(path string) {
 	s.logFile = strings.TrimSpace(path)
 }
 
+// SetPluginDir serves the plugin repository from dir instead of the data folder's
+// plugin/, so it can sit where the server's account can't write. Empty changes nothing.
+func (s *Server) SetPluginDir(dir string) {
+	if dir = strings.TrimSpace(dir); dir != "" {
+		s.plugin = media.NewPlugin(dir)
+	}
+}
+
 // New creates a Server, registers all API routes, and returns it. allowedOrigins
 // is the CORS allowlist (exact origin strings); pass nil/empty for a same-origin
 // deployment, which sends no CORS headers.
@@ -277,7 +286,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		images:         media.NewImages(dataDir),
 		carrd:          media.NewCarrd(dataDir),
 		fonts:          media.NewFonts(dataDir, media.StoreSettings(st)),
-		plugin:         media.NewPlugin(dataDir),
+		plugin:         media.NewPlugin(filepath.Join(dataDir, "plugin")),
 		sounds:         media.NewSounds(dataDir),
 		googleFonts:    media.NewGoogleFonts(dataDir, api.Prefix+"/google-fonts/files/"),
 		gposePhotos:    media.NewGposePhotos(dataDir),

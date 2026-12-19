@@ -8,6 +8,16 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.21.0] - 2026-12-19
+
+### Added
+
+- A `-plugin` flag names the folder the plugin is served from. Without it, that is still the data folder's `plugin`.
+
+### Security
+
+- The service can no longer replace its own program, or the plugin that Dalamud downloads from it: both belong to root, outside the folder the service writes in.
+
 ## [5.20.0] - 2026-12-18
 
 ### Security
@@ -881,7 +891,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...HEAD
+[5.21.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...v5.21.0
 [5.20.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...v5.19.1
 [5.19.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.18.0...v5.19.0
