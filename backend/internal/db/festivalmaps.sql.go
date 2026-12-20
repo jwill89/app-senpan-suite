@@ -211,7 +211,7 @@ func (q *Queries) GetFestivalMapBySlug(ctx context.Context, slug string) (*GetFe
 }
 
 const getGaraponPlayerByCard = `-- name: GetGaraponPlayerByCard :one
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
@@ -222,7 +222,6 @@ WHERE p.stamp_card_id = ?
 type GetGaraponPlayerByCardRow struct {
 	ID             int64
 	GaraponID      int64
-	Token          string
 	PlayerName     string
 	World          string
 	MaxDraws       int64
@@ -238,7 +237,6 @@ func (q *Queries) GetGaraponPlayerByCard(ctx context.Context, stampCardID sql.Nu
 	err := row.Scan(
 		&i.ID,
 		&i.GaraponID,
-		&i.Token,
 		&i.PlayerName,
 		&i.World,
 		&i.MaxDraws,

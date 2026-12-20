@@ -203,9 +203,8 @@ func (s *Server) SetSealer(sealer *seal.Sealer) {
 }
 
 // SetWebhookPolicy installs the outbound-Discord safety valves used when the
-// server runs against non-production data. A development database is usually a
-// copy of the live one, so it carries REAL webhook URLs: without these, starting a
-// local server is enough for the announcement scheduler to post to production.
+// server runs for development: the announcement scheduler posts by itself to whatever
+// webhooks the database holds.
 //
 //   - dryRun blocks every outbound post and logs it instead. Strongest option:
 //     the process becomes incapable of posting anywhere.
@@ -285,7 +284,6 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		dataDir:        dataDir,
 		images:         media.NewImages(dataDir),
 		carrd:          media.NewCarrd(dataDir),
-		fonts:          media.NewFonts(dataDir, media.StoreSettings(st)),
 		plugin:         media.NewPlugin(filepath.Join(dataDir, "plugin")),
 		sounds:         media.NewSounds(dataDir),
 		googleFonts:    media.NewGoogleFonts(dataDir, api.Prefix+"/google-fonts/files/"),
@@ -328,7 +326,9 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		discordOAuth:            &discord.OAuth{},
 	}
 
-	s.oneDrive = onedrive.New(ctx, st, func() *seal.Sealer { return s.sealer }, s.mcdfThumbs, slog.Default())
+	sealer := func() *seal.Sealer { return s.sealer }
+	s.fonts = media.NewFonts(dataDir, media.StoreSettings(st, sealer))
+	s.oneDrive = onedrive.New(ctx, st, sealer, s.mcdfThumbs, slog.Default())
 	// The connection and the daily check aren't a request's, so the pages are told here.
 	s.oneDrive.Changed = func() { s.resourceChanged("mcdf") }
 
@@ -362,7 +362,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		GilLotteryEntryLimit:  s.gilLotteryEntryLimiter,
 		GilLotteryLookupLimit: s.gilLotteryLookupLimiter,
 		FormSubmitLimit:       s.formSubmitLimiter,
-		Sealer:                func() *seal.Sealer { return s.sealer },
+		Sealer:                sealer,
 		DataDir:               dataDir,
 		Images:                s.images,
 		Carrd:                 s.carrd,

@@ -43,15 +43,11 @@
          this release, the page naming its entry script, that script, a picture and the
          plugin index. If any fails, the previous binary, unit, vhost and snapshot go back.
          Once they pass, the host records the release.
-      5. Check the daily backups (Install-BackupTimer's shared jobs, run as the service's
-         user at 10:00 UTC): the database's VACUUM INTO copy in a backups folder beside it,
-         named <service>-YYYY-MM-DD.sqlite.gz, 28 days kept; and the uploads' archive (the
-         data folder less the database, its backups, the fonts'
-         WOFF2 copies and the kept Google Fonts) in <RemoteOptDir>/uploads-backups, 7 days
-         kept. Then pull an online
-         snapshot of the live database into devdata/database.sqlite, keeping the three
-         previous local copies, and a fresh archive of each upload folder into
-         devdata/uploads/<folder>, three kept (skip both with -NoDbPull).
+      5. Check the daily database backup (Install-BackupTimer's shared job, run as the
+         service's user at 10:00 UTC): a VACUUM INTO copy in a backups folder beside the
+         database, named <service>-YYYY-MM-DD.sqlite.gz, three days kept. Remove the daily
+         archive of the uploads the host used to keep, its timer and job; the archives
+         themselves stay. Both have a copy off the host (docs/ops.md, Backups).
 
     plugin: build the release's plugin from clean and lay out its repository (latest.zip,
     and plugins/pluginmaster.json with ?v=<version> on its download links), refuse a
@@ -143,9 +139,11 @@
     once the run succeeds on the host. The smoke check then has nothing to go back to, so a
     failure only stops the run. The database snapshot is still taken.
 
-.PARAMETER NoDbPull
-    Skip refreshing the local dev DB (devdata/database.sqlite) and the uploads' archives
-    (devdata/uploads/) from live after an app deploy.
+.PARAMETER PullDb
+    Deploy nothing: fetch a copy of the live database into this user's temp folder, to look
+    into a problem only the live data shows. Its sign-ins, keys and webhooks are blanked on
+    the host before it is downloaded (scripts/blank-live-copy.sql). Delete it afterwards
+    with task db:clean.
 
 .EXAMPLE
     .\scripts\deploy.ps1                         # the app's newest release
@@ -154,7 +152,7 @@
     .\scripts\deploy.ps1 -Force                  # the release again, though the host runs it
 
 .EXAMPLE
-    .\scripts\deploy.ps1 -NoDbPull               # don't refresh the dev DB
+    .\scripts\deploy.ps1 -PullDb                 # fetch a blanked copy of the live database; deploy nothing
 
 .EXAMPLE
     .\scripts\deploy.ps1 -Target plugin          # build + publish the Dalamud plugin repo
@@ -180,7 +178,7 @@ param(
     [string]$ConfigPath = (Join-Path -Path $PSScriptRoot -ChildPath 'deploy.config.ps1'),
 
     [switch]$NoBackup,
-    [switch]$NoDbPull,
+    [switch]$PullDb,
     [switch]$IfNewer,
     [switch]$Force
 )
@@ -251,12 +249,19 @@ $serviceOwner = "${serviceUser}:$serviceUser"
 $envFile = if ($settings.EnvFile) { [string]$settings.EnvFile } else { "/etc/$service/$service.env" }
 if (-not (Test-RemotePath -Path $envFile)) { throw "The env file '$envFile' is not a plain absolute path; check ServiceName and EnvFile." }
 $repoRoot = Split-Path -Path $PSScriptRoot -Parent
-# The dev database the pull refreshes; git-ignored, so this checkout's, never the release's.
-$devDb = Join-Path $repoRoot 'devdata\database.sqlite'
-# The data folder's host-only folders: the uploads and the sounds copied in by hand.
-$uploadFolders = 'images', 'fonts', 'carrd', 'sounds'
 # What the host records as running, for the next deploy to compare with.
 $record = 'senpan'
+
+if ($PullDb) {
+    $null = $settings | Open-DeployConnection
+    try {
+        $null = Copy-LiveDatabase -Database $db -Project $repoRoot -Owner $serviceOwner `
+            -Blank (Get-Content -Raw (Join-Path $PSScriptRoot 'blank-live-copy.sql'))
+    } finally {
+        Close-DeployConnection
+    }
+    return
+}
 
 # Writes a tracked template with its placeholders filled in, for the archive. Every
 # placeholder given must be in the template and none may be left over, so a renamed or
@@ -551,35 +556,17 @@ fi
     # The daily copies go in a backups folder beside the database, named
     # <service>-YYYY-MM-DD.sqlite.gz: apart from the deploy's own <db>.pre-<time>.gz snapshots,
     # whose pruning (the newest three <db>.pre-*) can never match them, and the backup's
-    # pruning touches only its own dated names.
+    # pruning touches only its own dated names. Three days stay on the host; older ones come
+    # from the copy off it.
     Write-Step 'Checking the daily database backup...'
     $backupName = ($service -replace '\.service$', '').ToLowerInvariant() -replace '[^a-z0-9-]', '-' -replace '^-+', ''
     try {
-        Install-BackupTimer -Name $backupName -Database $db -Owner $serviceOwner -Description 'Senpan App Suite daily database backup'
+        Install-BackupTimer -Name $backupName -Database $db -Owner $serviceOwner -Keep 3 -Description 'Senpan App Suite daily database backup'
     } catch {
         throw "Senpan $version is deployed and live, but its daily database backup is not: $($_.Exception.Message)"
     }
-    # The uploads, archived whole outside the data folder. Left out: the live database
-    # (its own timer copies it online), its backups and the deploy's snapshots, the WOFF2
-    # copies the app rebuilds at start, the Google Fonts it keeps, which it fetches again
-    # when they're gone, and the gpose photos, which are deleted a day after their upload
-    # and must not outlive it here.
-    # Seven days, since pictures barely compress.
-    Write-Step 'Checking the daily uploads backup...'
-    try {
-        Install-BackupTimer -Name "$backupName-uploads" -Folder $data -Directory "$optDir/uploads-backups" -Owner $serviceOwner -Keep 7 `
-            -Exclude 'database.sqlite*', 'backups', 'fonts/.woff2', 'google-fonts', 'gpose-photos' `
-            -Description 'Senpan App Suite daily uploads backup'
-    } catch {
-        throw "Senpan $version is deployed and live, but its daily uploads backup is not: $($_.Exception.Message)"
-    }
-
-    if (-not $NoDbPull) {
-        $null = Copy-LiveDatabase -Database $db -Destination $devDb
-        foreach ($folder in $uploadFolders) {
-            $null = Copy-LiveFolder -Folder "$data/$folder" -Destination (Join-Path $repoRoot "devdata\uploads\$folder") -Owner $serviceOwner
-        }
-    }
+    # The daily archive of the uploads, which the copy off the host replaced.
+    Remove-BackupTimer -Name "$backupName-uploads"
 } finally {
     Close-DeployConnection
     if ($archive) { Remove-Item -LiteralPath $archive.Path -ErrorAction SilentlyContinue }

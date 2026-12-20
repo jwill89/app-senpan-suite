@@ -3,13 +3,13 @@ package server
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"time"
 
 	"app-suite/internal/api"
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
 	"app-suite/internal/schedule"
+	"app-suite/internal/seal"
 )
 
 // announcementSchedulerInterval is how often the background scheduler checks for
@@ -121,11 +121,15 @@ func (s *Server) postDueAnnouncements(ctx context.Context) {
 			continue
 		}
 		typ, err := read.GetAnnouncementType(ctx, a.TypeID)
-		if err != nil || strings.TrimSpace(typ.WebhookUrl) == "" {
-			continue // no webhook yet; try again next tick
+		if err != nil {
+			continue
+		}
+		webhook, err := s.sealer.Read(typ.WebhookSealed, seal.AnnouncementWebhook(typ.ID))
+		if err != nil || webhook == "" {
+			continue // no webhook yet, or none this server's key opens; try again next tick
 		}
 		target := discord.Target{Kind: "announcement_scheduled", Name: a.Title}
-		err = s.discord.Post(ctx, target, typ.WebhookUrl, api.AnnouncementPayload(ctx, read, a, time.Now()))
+		err = s.discord.Post(ctx, target, webhook, api.AnnouncementPayload(ctx, read, a, time.Now()))
 		if err != nil && !discord.IsAmbiguous(err) {
 			// Definitely not delivered (HTTP error status, incl. 429 rate limit):
 			// leave the cursor where it is so the next tick retries - but only up to a

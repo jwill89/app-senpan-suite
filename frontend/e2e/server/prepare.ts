@@ -7,8 +7,8 @@
  * through the API.
  *
  * It refuses to run unless the run folder lies outside the checkout (and does not hold
- * it, since it is emptied first) and every path the API is given is inside that folder:
- * devdata/ is a copy of the live data, real webhook URLs and all.
+ * it, since it is emptied first) and every path the API is given is inside that folder,
+ * never in devdata/, the developer's own data.
  */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'

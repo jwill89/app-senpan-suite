@@ -25,7 +25,7 @@ DELETE FROM gpose_types WHERE id = ?;
 
 -- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -44,7 +44,7 @@ ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -64,7 +64,7 @@ WHERE b.id = ?;
 -- name: ListFestivalGposeBooths :many
 -- The booths filed under a festival, open or closed, oldest first.
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -83,18 +83,21 @@ WHERE b.festival_map_id = ?
 ORDER BY b.created_at ASC, b.id ASC;
 
 -- name: CreateGposeBooth :one
+-- A booth without its webhook, which is sealed for the booth's id (SetGposeBoothWebhook).
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details,
-                          webhook_url)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
+
+-- name: SetGposeBoothWebhook :exec
+UPDATE gpose_booths SET webhook_sealed = ? WHERE id = ?;
 
 -- name: UpdateGposeBooth :execrows
 -- Everything a booth's form edits; its status and whether its gposer is away are not.
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
     available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?, gposer_name = ?, turn_details = ?,
-    webhook_url = ?
+    webhook_sealed = ?
 WHERE id = ?;
 
 -- name: SetGposeBoothStatus :execrows

@@ -65,7 +65,7 @@ func run() error {
 	turnstileSecret := flag.String("turnstile-secret", "", "Cloudflare Turnstile secret key (env APPSUITE_TURNSTILE_SECRET; empty = login bot check disabled)")
 	turnstileSiteKey := flag.String("turnstile-sitekey", "", "Cloudflare Turnstile public site key (env APPSUITE_TURNSTILE_SITEKEY)")
 	logFile := flag.String("log-file", "", "Rotating JSON log file path (daily midnight rotation); empty = stdout only")
-	webhookOverride := flag.String("webhook-override", "", "Redirect EVERY outbound Discord post to this webhook URL (env APPSUITE_WEBHOOK_OVERRIDE; dev safety when running on a copy of live data)")
+	webhookOverride := flag.String("webhook-override", "", "Redirect EVERY outbound Discord post to this webhook URL (env APPSUITE_WEBHOOK_OVERRIDE; for a development server)")
 	webhookDryRun := flag.Bool("webhook-dry-run", false, "Log outbound Discord posts instead of sending them (env APPSUITE_WEBHOOK_DRY_RUN=1); wins over -webhook-override")
 	cspReportOnly := flag.Bool("csp-report-only", false, "Send the Content-Security-Policy as report-only: browsers report what it would block and block nothing (env APPSUITE_CSP_REPORT_ONLY=1)")
 	ownersFlag := flag.String("owners", "", "Comma-separated usernames of the owner accounts, which nobody deactivates, demotes, renames or deletes (env APPSUITE_OWNERS)")
@@ -105,7 +105,14 @@ func run() error {
 	ctx, cancel := context.WithCancel(sigCtx)
 	defer cancel()
 
-	db, err := store.New(ctx, *dbPath)
+	// The key the secrets kept in the database are sealed under (internal/seal). A key
+	// that is there but malformed stops the start rather than leaving them unreadable.
+	sealer, err := loadSealer(os.Getenv("APPSUITE_SEAL_KEY"), *sealKeyFile)
+	if err != nil {
+		return err
+	}
+
+	db, err := store.New(ctx, *dbPath, sealer)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
@@ -135,13 +142,6 @@ func run() error {
 	oneDrive := onedrive.Config{
 		ClientID:     strings.TrimSpace(os.Getenv("APPSUITE_ONEDRIVE_CLIENT_ID")),
 		ClientSecret: strings.TrimSpace(os.Getenv("APPSUITE_ONEDRIVE_CLIENT_SECRET")),
-	}
-
-	// The key the secrets kept in the database are sealed under (internal/seal). A key
-	// that is there but malformed stops the start rather than leaving them unreadable.
-	sealer, err := loadSealer(os.Getenv("APPSUITE_SEAL_KEY"), *sealKeyFile)
-	if err != nil {
-		return err
 	}
 
 	// The SPA, from the build embedded at compile time. A binary built without it
@@ -185,11 +185,10 @@ func run() error {
 		slog.Warn("no owner accounts named (-owners, APPSUITE_OWNERS); any admin may demote or delete another")
 	}
 
-	// Outbound-Discord safety valves. A development server is normally pointed at a
-	// COPY OF THE LIVE DATABASE, whose announcement types, book clubs, affiliates and
-	// tea rooms all carry real webhook URLs - so without one of these, simply starting
-	// the process lets the announcement scheduler post to production channels. Both
-	// are off unless asked for, so production behavior is unchanged; both are logged
+	// Outbound-Discord safety valves, for a development server: the announcement
+	// scheduler posts by itself to whatever webhooks its database holds, so a real one
+	// pasted in to try something is enough to reach a real channel. Both are off unless
+	// asked for, so production behavior is unchanged; both are logged
 	// loudly at startup, because "did that actually post?" must never be a guess.
 	hookOverride := *webhookOverride
 	if hookOverride == "" {

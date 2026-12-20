@@ -99,10 +99,27 @@ func (h handlers) signIn(ctx context.Context, in *signInInput) (*meOutput, error
 		h.returnSignIn(ip)
 		return nil, huma.Error403Forbidden("An admin hasn't activated this account yet.")
 	}
+	h.rehashPassword(ctx, u.ID, in.Body.Password, hash)
 	if err := h.startSession(ctx, u, ip); err != nil {
 		return nil, h.fail("sign in", err)
 	}
 	return &meOutput{Body: Me{Account: h.accountOf(u)}}, nil
+}
+
+// rehashPassword hashes a password that was just right again when was, the account's
+// hash, was made with weaker parameters: only a sign-in has the password to do it with.
+// Signing in goes on if it fails, and the next one tries again.
+func (h handlers) rehashPassword(ctx context.Context, id int64, password, was string) {
+	if !auth.NeedsRehash(was) {
+		return
+	}
+	hash, err := auth.Hash(password)
+	if err == nil {
+		err = h.write().RehashPassword(context.WithoutCancel(ctx), db.RehashPasswordParams{Hash: hash, ID: id, Was: was})
+	}
+	if err != nil {
+		h.Logger.Error("hash a password again", "account", id, "error", err)
+	}
 }
 
 // returnSignIn takes back the try signIn counted, when it wasn't a wrong password.

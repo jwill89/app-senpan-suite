@@ -22,7 +22,7 @@ import (
 // a test can pre-seed files before the server (and its startup migration) run.
 func newTestEnvWithDataDir(t *testing.T, dataDir string) *testEnv {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +30,8 @@ func newTestEnvWithDataDir(t *testing.T, dataDir string) *testEnv {
 	makeAdmin(t, st)
 
 	srv := server.New(t.Context(), st, live.New(), dataDir, nil)
+	sealer := newSealer(t)
+	srv.SetSealer(sealer)
 	ts := httptest.NewTLSServer(srv)
 	t.Cleanup(ts.Close)
 
@@ -37,14 +39,14 @@ func newTestEnvWithDataDir(t *testing.T, dataDir string) *testEnv {
 	client := ts.Client()
 	client.Jar = jar
 	client.Transport = apitest.Transport(t, client.Transport)
-	return &testEnv{ts: ts, client: client, store: st, srv: srv}
+	return &testEnv{ts: ts, client: client, store: st, srv: srv, sealer: sealer}
 }
 
 // newTestEnvWithStore is newTestEnvWithDataDir with settings stored before the server
 // starts, for the startup migrations that read them.
 func newTestEnvWithStore(t *testing.T, dataDir string, seed func(set func(key, value string))) *testEnv {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +59,8 @@ func newTestEnvWithStore(t *testing.T, dataDir string, seed func(set func(key, v
 	})
 
 	srv := server.New(t.Context(), st, live.New(), dataDir, nil)
+	sealer := newSealer(t)
+	srv.SetSealer(sealer)
 	ts := httptest.NewTLSServer(srv)
 	t.Cleanup(ts.Close)
 
@@ -64,7 +68,7 @@ func newTestEnvWithStore(t *testing.T, dataDir string, seed func(set func(key, v
 	client := ts.Client()
 	client.Jar = jar
 	client.Transport = apitest.Transport(t, client.Transport)
-	return &testEnv{ts: ts, client: client, store: st, srv: srv}
+	return &testEnv{ts: ts, client: client, store: st, srv: srv, sealer: sealer}
 }
 
 type testImage struct {

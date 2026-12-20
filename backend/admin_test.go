@@ -27,7 +27,7 @@ func runAdmin(t *testing.T, stdin string, args ...string) (int, string, string) 
 // password is password; nil when there is none.
 func account(t *testing.T, path, username, password string) (*db.GetUserByUsernameRow, bool) {
 	t.Helper()
-	st, err := store.New(t.Context(), path)
+	st, err := store.New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestAdminCommandMakesAnAccountWithAPassword(t *testing.T) {
 // its password, moving the epoch on and revoking its token.
 func TestAdminCommandResetsAnAccountFromStdin(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "database.sqlite")
-	st, err := store.New(t.Context(), path)
+	st, err := store.New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestAdminCommandResetsAnAccountFromStdin(t *testing.T) {
 	if row.PasswordEpoch != before.PasswordEpoch+1 {
 		t.Errorf("password epoch %d; want %d, so its sessions end", row.PasswordEpoch, before.PasswordEpoch+1)
 	}
-	st, err = store.New(t.Context(), path)
+	st, err = store.New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

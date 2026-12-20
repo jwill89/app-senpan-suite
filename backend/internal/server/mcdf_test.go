@@ -17,7 +17,6 @@ import (
 	"app-suite/internal/api"
 	"app-suite/internal/onedrive"
 	"app-suite/internal/onedrive/onedrivetest"
-	"app-suite/internal/seal"
 )
 
 // -- MCDF Library ----------------------------------------------------------------------
@@ -29,16 +28,11 @@ const mcdfPiece = 320 << 10
 // mcdfPage is the page connecting OneDrive comes back to.
 const mcdfPage = "/admin/atelier/mcdf"
 
-// newMcdfEnv is a test server with a seal key, whose admin is an owner and has connected
+// newMcdfEnv is a test server whose admin is an owner and has connected
 // OneDrive, onedrivetest's Microsoft standing in for Microsoft's, through its sign-in.
 func newMcdfEnv(t *testing.T) (*testEnv, *onedrivetest.Fake) {
 	t.Helper()
 	env := newTestEnv(t)
-	sealer, err := seal.New(seal.NewKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.srv.SetSealer(sealer)
 	env.srv.SetOwners([]string{adminUser})
 	fake := onedrivetest.New(t)
 	env.srv.SetOneDrive(onedrive.Config{
@@ -871,12 +865,8 @@ func TestMcdfOneDriveUnset(t *testing.T) {
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			env := newTestEnv(t)
-			if r.sealKey {
-				sealer, err := seal.New(seal.NewKey())
-				if err != nil {
-					t.Fatal(err)
-				}
-				env.srv.SetSealer(sealer)
+			if !r.sealKey {
+				env.srv.SetSealer(nil)
 			}
 			if r.app {
 				env.srv.SetOneDrive(onedrive.Config{ClientID: "senpan-test", ClientSecret: "not-a-secret"})

@@ -22,7 +22,7 @@ func Schema(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(dir) //nolint:errcheck // a temporary folder; the schema is the result
-	st, err := New(ctx, filepath.Join(dir, "schema.sqlite"))
+	st, err := New(ctx, filepath.Join(dir, "schema.sqlite"), nil)
 	if err != nil {
 		return "", err
 	}

@@ -26,6 +26,7 @@ import (
 	"app-suite/internal/live"
 	"app-suite/internal/model"
 	"app-suite/internal/permissions"
+	"app-suite/internal/seal"
 	"app-suite/internal/uploads"
 )
 
@@ -512,7 +513,7 @@ func (h handlers) findEmaBoard(ctx context.Context, q *db.Queries, board func() 
 	}
 	for _, w := range windows {
 		b.Windows = append(b.Windows, EmaWindow{
-			ID: w.ID, Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookURL: w.WebhookUrl,
+			ID: w.ID, Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookURL: h.opened(w.WebhookSealed, seal.EmaWebhook(w.ID)),
 			ArtistLimit: w.ArtistLimit, ArtistCount: w.ArtistCount, SortOrder: w.SortOrder,
 		})
 	}
@@ -626,10 +627,7 @@ func (h handlers) createEmaBoard(ctx context.Context, in *emaBoardCreateInput) (
 			return err
 		}
 		for i, w := range b.Windows {
-			if err := q.InsertEmaWindow(ctx, db.InsertEmaWindowParams{
-				BoardID: id, Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookUrl: w.WebhookURL,
-				ArtistLimit: w.ArtistLimit, SortOrder: int64(i),
-			}); err != nil {
+			if err := h.addEmaWindow(ctx, q, id, int64(i), w); err != nil {
 				return err
 			}
 		}
@@ -639,13 +637,28 @@ func (h handlers) createEmaBoard(ctx context.Context, in *emaBoardCreateInput) (
 		return nil, huma.Error409Conflict("That festival already has a plaque board.")
 	}
 	if err != nil {
-		return nil, h.fail("create a plaque board", err)
+		return nil, h.statusOr(err, "create a plaque board")
 	}
 	created, err := h.loadEmaBoard(ctx, h.read(), id)
 	if err != nil {
 		return nil, err
 	}
 	return &emaBoardCreatedOutput{Status: http.StatusCreated, Body: created}, nil
+}
+
+// addEmaWindow adds a day to a board, its webhook sealed for the id the day gets.
+func (h handlers) addEmaWindow(ctx context.Context, q *db.Queries, boardID, order int64, w festival.EmaWindow) error {
+	id, err := q.InsertEmaWindow(ctx, db.InsertEmaWindowParams{
+		BoardID: boardID, Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, ArtistLimit: w.ArtistLimit, SortOrder: order,
+	})
+	if err != nil {
+		return err
+	}
+	webhook, err := h.sealed(w.WebhookURL, seal.EmaWebhook(id))
+	if err != nil || webhook == "" {
+		return err
+	}
+	return q.SetEmaWindowWebhook(ctx, db.SetEmaWindowWebhookParams{WebhookSealed: webhook, ID: id})
 }
 
 func (h handlers) updateEmaBoard(ctx context.Context, in *emaBoardSaveInput) (*emaBoardOutput, error) {
@@ -684,10 +697,7 @@ func (h handlers) updateEmaBoard(ctx context.Context, in *emaBoardSaveInput) (*e
 		kept := make(map[int64]bool, len(b.Windows))
 		for i, w := range b.Windows {
 			if w.ID == 0 {
-				if err := q.InsertEmaWindow(ctx, db.InsertEmaWindowParams{
-					BoardID: in.ID, Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookUrl: w.WebhookURL,
-					ArtistLimit: w.ArtistLimit, SortOrder: int64(i),
-				}); err != nil {
+				if err := h.addEmaWindow(ctx, q, in.ID, int64(i), w); err != nil {
 					return err
 				}
 				continue
@@ -696,8 +706,12 @@ func (h handlers) updateEmaBoard(ctx context.Context, in *emaBoardSaveInput) (*e
 				return huma.Error409Conflict("That day doesn't belong to this board - reload and try again.")
 			}
 			kept[w.ID] = true
+			webhook, err := h.sealed(w.WebhookURL, seal.EmaWebhook(w.ID))
+			if err != nil {
+				return err
+			}
 			if _, err := q.UpdateEmaWindow(ctx, db.UpdateEmaWindowParams{
-				Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookUrl: w.WebhookURL, ArtistLimit: w.ArtistLimit,
+				Label: w.Label, StartAt: w.StartAt, EndAt: w.EndAt, WebhookSealed: webhook, ArtistLimit: w.ArtistLimit,
 				SortOrder: int64(i), ID: w.ID, BoardID: in.ID,
 			}); err != nil {
 				return err

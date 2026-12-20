@@ -229,7 +229,7 @@ func openDB(ctx context.Context, path string, readOnly bool) *store.Store {
 	if readOnly {
 		st, err = store.OpenNoMigrate(path)
 	} else {
-		st, err = store.New(ctx, path)
+		st, err = store.New(ctx, path, nil)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "open db:", err)

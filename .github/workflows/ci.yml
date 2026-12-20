@@ -21,14 +21,14 @@ jobs:
   # docs always, and every job when CI's own files, shared/ or the Taskfile change
   # (changes.yml). `task shared:ci:changes` shows what a push would run.
   changes:
-    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.7.0
     permissions:
       contents: read
       actions: read
     with:
       ignore: '**/*.md LICENSE LICENSE.* .gitignore .gitmodules .markdownlint-cli2.jsonc .vscode/** .claude/** .idea/** plans/** docs/**'
       areas: |
-        app: frontend/** backend/** plugins/*/Api/** plugins/*/nswag.json plugins/dotnet-tools.json !**/*.md
+        app: frontend/** backend/** scripts/blank-live-copy.sql plugins/*/Api/** plugins/*/nswag.json plugins/dotnet-tools.json !**/*.md
         generated: backend/** frontend/src/api/** frontend/package.json frontend/package-lock.json frontend/prettier.config.js plugins/*/Api/** plugins/*/nswag.json plugins/dotnet-tools.json !**/*.md
         plugin: plugins/** !**/*.md
 
@@ -40,7 +40,7 @@ jobs:
   frontend:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.7.0
     with:
       dir: frontend
       fontawesome: true
@@ -127,11 +127,14 @@ jobs:
   backend:
     needs: [changes, frontend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.7.0
     with:
       dir: backend
       download-artifact: web-dist
       download-path: backend/internal/web/dist
+      # The seed fills its database and draws its pictures one thing at a time, so there is no
+      # race to find, and it takes far longer under the detector.
+      race-except: ./cmd/devseed
       # Counted across packages: the API's request tests live in internal/server and
       # exercise internal/api. `task test:go` checks the same floor locally.
       coverpkg: ./...
@@ -147,7 +150,7 @@ jobs:
   plugin:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).plugin
-    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.7.0
     with:
       projects: plugins/SenpanCompanion
       test-project: plugins/SenpanCompanion.Tests
@@ -161,7 +164,7 @@ jobs:
   e2e:
     needs: [changes, frontend, backend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.7.0
     with:
       dir: frontend
       go-version-file: backend/go.mod
@@ -173,11 +176,11 @@ jobs:
   scripts:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).scripts
-    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.7.0
 
   # The app's, the plugin's and the backend's closed CHANGELOG, each with its compare links.
   docs:
-    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.7.0
     with:
       changelogs: CHANGELOG.md plugins/CHANGELOG.md backend/CHANGELOG.md
 
@@ -186,7 +189,7 @@ jobs:
   osv:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).lockfiles
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.7.0
 
   # On a push to main, AFTER the whole gate passes, tag + release a version with no
   # release yet: the app as v<version> (which the deploy ships) and the plugin as
@@ -217,7 +220,7 @@ jobs:
   report:
     needs: [changes, frontend, generated, backend, plugin, e2e, scripts, docs, osv, release]
     if: failure()
-    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.6.0
+    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.7.0
     permissions:
       contents: read
       actions: read

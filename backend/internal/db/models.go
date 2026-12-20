@@ -66,10 +66,10 @@ type AnnouncementRole struct {
 }
 
 type AnnouncementType struct {
-	ID         int64
-	Name       string
-	WebhookUrl string
-	CreatedAt  *string
+	ID            int64
+	Name          string
+	WebhookSealed string
+	CreatedAt     *string
 }
 
 type CalledNumber struct {
@@ -133,14 +133,14 @@ type EmaPlaque struct {
 }
 
 type EmaWindow struct {
-	ID          int64
-	BoardID     int64
-	Label       string
-	StartAt     string
-	EndAt       string
-	WebhookUrl  string
-	SortOrder   int64
-	ArtistLimit int64
+	ID            int64
+	BoardID       int64
+	Label         string
+	StartAt       string
+	EndAt         string
+	WebhookSealed string
+	SortOrder     int64
+	ArtistLimit   int64
 }
 
 type FestivalMap struct {
@@ -265,12 +265,13 @@ type GaraponDraw struct {
 type GaraponPlayer struct {
 	ID          int64
 	GaraponID   int64
-	Token       string
+	TokenHash   string
 	PlayerName  string
 	MaxDraws    int64
 	StampCardID sql.NullInt64
 	CreatedAt   *string
 	World       string
+	TokenSealed string
 }
 
 type GaraponPrize struct {
@@ -337,7 +338,7 @@ type GposeBooth struct {
 	GposerName    string
 	GposerAway    int64
 	TurnDetails   string
-	WebhookUrl    string
+	WebhookSealed string
 }
 
 type GposeBoothExample struct {

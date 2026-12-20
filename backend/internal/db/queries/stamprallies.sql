@@ -174,10 +174,12 @@ ORDER BY r.created_at DESC, r.id DESC;
 SELECT CAST(COUNT(*) AS INTEGER) FROM stamp_rally_cards
 WHERE rally_id = ? AND participant_name = sqlc.arg(name) COLLATE NOCASE AND world = sqlc.arg(world) COLLATE NOCASE;
 
--- name: CreateGaraponPlayerForCard :exec
--- A drawing link issued with a stamp card, on a token of its own.
-INSERT INTO garapon_players (garapon_id, token, player_name, world, max_draws, stamp_card_id)
-VALUES (?, ?, ?, ?, ?, ?);
+-- name: CreateGaraponPlayerForCard :one
+-- A drawing link issued with a stamp card, on a token of its own, which is sealed for the
+-- link's id (SetGaraponPlayerToken).
+INSERT INTO garapon_players (garapon_id, token_hash, player_name, world, max_draws, stamp_card_id)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id;
 
 -- name: LookUpParticipantCards :many
 -- The cards held under a name and world, ignoring case, in rallies still open, with the

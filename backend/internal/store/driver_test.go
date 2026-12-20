@@ -24,7 +24,7 @@ import (
 func openDriverTestStore(t *testing.T) (*Store, string) {
 	t.Helper()
 	path := migratedPath(t)
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,8 @@ func TestConnectPragmasOnEveryConnection(t *testing.T) {
 		"temp_store":   "2", // MEMORY
 		"mmap_size":    "33554432",
 		"foreign_keys": "1",
+		// No side effects from what a tampered file's schema calls.
+		"trusted_schema": "0",
 	}
 	for _, pool := range []struct {
 		name      string

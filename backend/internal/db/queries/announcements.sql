@@ -2,18 +2,18 @@
 -- their type. The types and the taggable roles are small lists beside them.
 
 -- name: ListAnnouncementTypes :many
-SELECT id, name, webhook_url, created_at FROM announcement_types ORDER BY id DESC;
+SELECT id, name, webhook_sealed, created_at FROM announcement_types ORDER BY id DESC;
 
 -- name: GetAnnouncementType :one
-SELECT id, name, webhook_url, created_at FROM announcement_types WHERE id = ?;
+SELECT id, name, webhook_sealed, created_at FROM announcement_types WHERE id = ?;
 
 -- name: CreateAnnouncementType :one
-INSERT INTO announcement_types (name, webhook_url) VALUES (?, ?)
-RETURNING id, name, webhook_url, created_at;
+-- A type without its webhook, which is sealed for the type's id (UpdateAnnouncementType).
+INSERT INTO announcement_types (name) VALUES (?) RETURNING id;
 
 -- name: UpdateAnnouncementType :one
-UPDATE announcement_types SET name = ?, webhook_url = ? WHERE id = ?
-RETURNING id, name, webhook_url, created_at;
+UPDATE announcement_types SET name = ?, webhook_sealed = ? WHERE id = ?
+RETURNING id, name, webhook_sealed, created_at;
 
 -- name: DeleteAnnouncementType :execrows
 DELETE FROM announcement_types WHERE id = ?;

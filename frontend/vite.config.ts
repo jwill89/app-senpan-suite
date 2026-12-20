@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 import { rm } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
@@ -254,11 +254,9 @@ const frontendVersion = JSON.parse(
 // is embedded in it (outDir above), the uploads come from its data folder, and
 // Apache proxies every path to it.
 //
-// Static assets (logo, favicon, share banner) and uploaded raffle images live
-// under `/images/` - in `public/` for development; production's are the data
-// folder's. For uploaded-image preview to work in dev, run the Go server with
-// `-data ../frontend/public` so uploads land in `public/images/raffles/`, which
-// Vite serves directly.
+// The logo, the favicon and the share banner are under `/images/` in `public/` for
+// development; production's are the data folder's. The uploads are under it too, in the
+// Go server's data folder, so an `/images/` path `public/` has no file for goes to it.
 export default defineConfig({
   plugins: [
     vue(),
@@ -403,6 +401,17 @@ export default defineConfig({
       '/api': {
         target: process.env.VITE_API_TARGET || 'http://localhost:8080',
         changeOrigin: true,
+      },
+      // The uploaded pictures; the app's own are in public/.
+      '/images/': {
+        target: process.env.VITE_API_TARGET || 'http://localhost:8080',
+        changeOrigin: true,
+        bypass: (req) => {
+          const path = new URL(req.url ?? '/', 'http://localhost').pathname
+          return existsSync(fileURLToPath(new URL(`./public${path}`, import.meta.url)))
+            ? req.url
+            : undefined
+        },
       },
       // The Carrd projects, which the Carrd Upload tab previews from this site.
       '/carrd/': {

@@ -188,6 +188,23 @@ func (q *Queries) ListUsers(ctx context.Context) ([]*ListUsersRow, error) {
 	return items, nil
 }
 
+const rehashPassword = `-- name: RehashPassword :exec
+UPDATE users SET password_hash = ?1 WHERE id = ?2 AND password_hash = ?3
+`
+
+type RehashPasswordParams struct {
+	Hash string
+	ID   int64
+	Was  string
+}
+
+// The same password under stronger parameters, so the account's sessions stay: was is the
+// hash it replaces, and a password changed meanwhile is left alone.
+func (q *Queries) RehashPassword(ctx context.Context, arg RehashPasswordParams) error {
+	_, err := q.db.ExecContext(ctx, rehashPassword, arg.Hash, arg.ID, arg.Was)
+	return err
+}
+
 const renameUser = `-- name: RenameUser :exec
 UPDATE users SET username = ? WHERE id = ?
 `

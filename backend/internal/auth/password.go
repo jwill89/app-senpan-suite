@@ -16,15 +16,18 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// argon2id parameters. Tuned for interactive admin logins on modest hardware:
-// 64 MB memory with a single pass is the OWASP-recommended argon2id baseline.
+// argon2id parameters: 64 MiB, three passes and four lanes, the second of the two sets
+// RFC 9106 recommends.
 const (
-	argonTime    = 1
+	argonTime    = 3
 	argonMemory  = 64 * 1024 // KiB -> 64 MB
 	argonThreads = 4
 	argonKeyLen  = 32
 	argonSaltLen = 16
 )
+
+// params is the parameters as a PHC string names them.
+var params = fmt.Sprintf("m=%d,t=%d,p=%d", argonMemory, argonTime, argonThreads)
 
 // derivations holds a place for each argon2 derivation running. One takes argonMemory,
 // so a burst of sign-ins without a bound would take the process past its memory cap and
@@ -46,7 +49,7 @@ var ErrInvalidHash = errors.New("invalid argon2id hash format")
 // Hash derives an argon2id hash of password with a fresh random salt and
 // returns it in PHC string format:
 //
-//	$argon2id$v=19$m=65536,t=1,p=4$<b64 salt>$<b64 hash>
+//	$argon2id$v=19$m=65536,t=3,p=4$<b64 salt>$<b64 hash>
 func Hash(password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -54,8 +57,8 @@ func Hash(password string) (string, error) {
 	}
 	key := derive(password, salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf(
-		"$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
-		argon2.Version, argonMemory, argonTime, argonThreads,
+		"$argon2id$v=%d$%s$%s$%s",
+		argon2.Version, params,
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(key),
 	), nil
@@ -72,6 +75,13 @@ var dummyHash, _ = Hash("argon2id-timing-equalization-placeholder")
 // the otherwise-skipped, costly argon2 computation).
 func DummyVerify(password string) {
 	_, _ = Verify(password, dummyHash)
+}
+
+// NeedsRehash reports whether encoded was made with other parameters than Hash uses now,
+// so a password that has just been verified against it is worth hashing again.
+func NeedsRehash(encoded string) bool {
+	parts := strings.Split(encoded, "$")
+	return len(parts) != 6 || parts[3] != params
 }
 
 // Verify reports whether password matches the encoded argon2id PHC hash. It

@@ -45,6 +45,23 @@ func TestHashIsSaltedAndPHCFormatted(t *testing.T) {
 	}
 }
 
+// A hash is made again once the parameters have moved on, or when it isn't one.
+func TestNeedsRehash(t *testing.T) {
+	now, err := Hash("same")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for encoded, want := range map[string]bool{
+		now: false,
+		"$argon2id$v=19$m=65536,t=1,p=4$c2FsdHNhbHRzYWx0c2FsdA$aGFzaA": true,
+		"": true,
+	} {
+		if got := NeedsRehash(encoded); got != want {
+			t.Errorf("NeedsRehash(%q) = %v, want %v", encoded, got, want)
+		}
+	}
+}
+
 func TestVerifyRejectsMalformedHash(t *testing.T) {
 	for _, bad := range []string{"", "plaintext", "$argon2id$bad", "$bcrypt$v=19$..."} {
 		if ok, err := Verify("x", bad); ok || err == nil {

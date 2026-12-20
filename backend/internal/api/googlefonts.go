@@ -2,13 +2,10 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -39,11 +36,11 @@ type googleFontList struct {
 }
 
 func (h handlers) listGoogleFonts(ctx context.Context, _ *struct{}) (*googleFontsOutput, error) {
-	key, err := h.read().GetSetting(ctx, settings.GoogleFontsAPIKey)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	key, err := h.secretSetting(ctx, settings.GoogleFontsAPIKey)
+	if err != nil {
 		return nil, h.fail("read the google fonts key", err)
 	}
-	return &googleFontsOutput{Body: GoogleFontList{Families: h.googleFontFamilies(ctx, strings.TrimSpace(key))}}, nil
+	return &googleFontsOutput{Body: GoogleFontList{Families: h.googleFontFamilies(ctx, key)}}, nil
 }
 
 // googleFontFamilies serves the cached list, fetching it when it is stale, missing or

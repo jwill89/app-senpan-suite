@@ -1,7 +1,7 @@
 // Package seal keeps secrets in the database sealed under a key only the host has
-// (APPSUITE_SEAL_KEY): the links staff hand out, which they may copy again later, and
-// the OneDrive sign-in. Each deploy pulls the database to the dev machine and the
-// backups hold it too, so neither holds anything a sealed secret can be read from.
+// (APPSUITE_SEAL_KEY): the links staff hand out, which they may copy again later, the
+// Discord webhooks, the Google Fonts API key and the OneDrive sign-in. The backups hold
+// the database, so none of them holds anything a sealed secret can be read from.
 //
 // A value is sealed with AES-256-GCM under a fresh random nonce, which it carries,
 // and bound to a Purpose: a value sealed for one purpose can't be opened as another.
@@ -89,6 +89,18 @@ func FromFile(path string) (*Sealer, error) {
 func (s *Sealer) Seal(plain string, purpose Purpose) string {
 	// The AEAD draws a fresh random nonce for every seal and takes none from the caller.
 	return base64.RawStdEncoding.EncodeToString(s.aead.Seal(nil, nil, []byte(plain), []byte(purpose))) //nolint:gosec // no nonce is passed: NewGCMWithRandomNonce draws its own
+}
+
+// Read is the value a column holds sealed for purpose, where an empty column holds none.
+// s may be nil, as it is on a server without a key: then only an empty column reads.
+func (s *Sealer) Read(column string, purpose Purpose) (string, error) {
+	if column == "" {
+		return "", nil
+	}
+	if s == nil {
+		return "", ErrOpen
+	}
+	return s.Open(column, purpose)
 }
 
 // Open is the value Seal sealed for purpose; ErrOpen when sealed isn't one, was

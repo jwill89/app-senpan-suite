@@ -25,6 +25,7 @@ import (
 	"app-suite/internal/model"
 	"app-suite/internal/permissions"
 	"app-suite/internal/raffles"
+	"app-suite/internal/seal"
 	"app-suite/internal/uploads"
 )
 
@@ -645,10 +646,10 @@ func plural(n int64, one, many string) string {
 
 // -- Booths --------------------------------------------------------------------------
 
-func toGposeBooth(r *db.GetGposeBoothRow) GposeBooth {
+func (h handlers) toGposeBooth(r *db.GetGposeBoothRow) GposeBooth {
 	return GposeBooth{
 		ID: r.ID, Title: r.Title, Description: r.Description, GposerName: r.GposerName, GposerAway: r.GposerAway != 0,
-		TurnDetails: r.TurnDetails, WebhookURL: r.WebhookUrl, Mode: r.Mode, MaxSignups: r.MaxSignups,
+		TurnDetails: r.TurnDetails, WebhookURL: h.opened(r.WebhookSealed, seal.GposeWebhook(r.ID)), Mode: r.Mode, MaxSignups: r.MaxSignups,
 		MaxWaitlist: r.MaxWaitlist, PerPerson: r.PerPerson, SlotStep: r.SlotStep, AvailableFrom: r.AvailableFrom,
 		AvailableTo: r.AvailableTo, Status: r.Status, FestivalMapID: intPtr(r.FestivalMapID),
 		FestivalMapName: r.FestivalMapName, OccupantID: intPtr(r.OccupantID), StallName: r.StallName,
@@ -665,7 +666,7 @@ type gposeBooth struct {
 
 // withDetail reads a booth's types, open times and example gposes.
 func (h handlers) withDetail(ctx context.Context, q *db.Queries, r *db.GetGposeBoothRow) (gposeBooth, error) {
-	b := gposeBooth{GposeBooth: toGposeBooth(r), festivalSlug: r.FestivalMapSlug, festivalStatus: r.FestivalMapStatus}
+	b := gposeBooth{GposeBooth: h.toGposeBooth(r), festivalSlug: r.FestivalMapSlug, festivalStatus: r.FestivalMapStatus}
 	types, err := q.ListGposeBoothTypes(ctx, r.ID)
 	if err != nil {
 		return b, h.fail("read a gpose booth's types", err)
@@ -707,7 +708,7 @@ func (h handlers) listGposeBooths(ctx context.Context, _ *struct{}) (*gposeBooth
 	}
 	out := GposeBoothList{Booths: make([]GposeBooth, 0, len(rows))}
 	for _, r := range rows {
-		out.Booths = append(out.Booths, toGposeBooth((*db.GetGposeBoothRow)(r)))
+		out.Booths = append(out.Booths, h.toGposeBooth((*db.GetGposeBoothRow)(r)))
 	}
 	return &gposeBoothListOutput{Body: out}, nil
 }
@@ -815,15 +816,22 @@ func (h handlers) createGposeBooth(ctx context.Context, in *gposeBoothCreateInpu
 			Title: s.title, Description: s.description, Mode: s.booth.Mode, MaxSignups: s.booth.MaxSignups,
 			MaxWaitlist: s.booth.MaxWaitlist, PerPerson: s.booth.PerPerson, SlotStep: s.booth.SlotStep,
 			AvailableFrom: s.from, AvailableTo: s.to, FestivalMapID: s.festivalMapID, OccupantID: s.occupy,
-			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails, WebhookUrl: s.booth.WebhookURL,
+			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails,
 		})
 		if err != nil {
+			return err
+		}
+		webhook, err := h.sealed(s.booth.WebhookURL, seal.GposeWebhook(id))
+		if err != nil {
+			return err
+		}
+		if err := q.SetGposeBoothWebhook(ctx, db.SetGposeBoothWebhookParams{WebhookSealed: webhook, ID: id}); err != nil {
 			return err
 		}
 		return saveGposeBoothParts(ctx, q, id, s.booth)
 	})
 	if err != nil {
-		return nil, h.fail("create a gpose booth", err)
+		return nil, h.statusOr(err, "create a gpose booth")
 	}
 	b, err := h.loadGposeBooth(ctx, h.read(), id)
 	if err != nil {
@@ -855,11 +863,15 @@ func (h handlers) updateGposeBooth(ctx context.Context, in *gposeBoothSaveInput)
 				return huma.Error409Conflict("This booth has sign-ups, so it can't change between basic and timeslot sign-up.")
 			}
 		}
+		webhook, err := h.sealed(s.booth.WebhookURL, seal.GposeWebhook(in.ID))
+		if err != nil {
+			return err
+		}
 		if _, err := q.UpdateGposeBooth(ctx, db.UpdateGposeBoothParams{
 			Title: s.title, Description: s.description, Mode: s.booth.Mode, MaxSignups: s.booth.MaxSignups,
 			MaxWaitlist: s.booth.MaxWaitlist, PerPerson: s.booth.PerPerson, SlotStep: s.booth.SlotStep,
 			AvailableFrom: s.from, AvailableTo: s.to, FestivalMapID: s.festivalMapID, OccupantID: s.occupy,
-			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails, WebhookUrl: s.booth.WebhookURL, ID: in.ID,
+			GposerName: s.booth.GposerName, TurnDetails: s.turnDetails, WebhookSealed: webhook, ID: in.ID,
 		}); err != nil {
 			return err
 		}
@@ -1661,7 +1673,7 @@ func (h handlers) listPublicGposeBooths(ctx context.Context, _ *struct{}) (*publ
 	now := time.Now().UTC()
 	out := PublicGposeBoothList{Booths: []PublicGposeBooth{}}
 	for _, r := range rows {
-		if !toGposeBooth((*db.GetGposeBoothRow)(r)).taking(now) {
+		if !h.toGposeBooth((*db.GetGposeBoothRow)(r)).taking(now) {
 			continue
 		}
 		b, err := h.withDetail(ctx, q, (*db.GetGposeBoothRow)(r))
@@ -1891,13 +1903,13 @@ func (h handlers) dashboardGpose(ctx context.Context, q *db.Queries, mapID int64
 	known := name != "" && world != ""
 	out := make([]FestivalGposeBooth, 0, len(rows))
 	for _, r := range rows {
-		open := toGposeBooth((*db.GetGposeBoothRow)(r)).started(now)
+		open := h.toGposeBooth((*db.GetGposeBoothRow)(r)).started(now)
 		if !open && !known {
 			continue
 		}
 		signups := []PublicGposeSignup{}
 		if known {
-			if signups, err = visitorGposeSignups(ctx, q, toGposeBooth((*db.GetGposeBoothRow)(r)), name, world, now); err != nil {
+			if signups, err = visitorGposeSignups(ctx, q, h.toGposeBooth((*db.GetGposeBoothRow)(r)), name, world, now); err != nil {
 				return nil, h.fail("read a visitor's gpose sign-ups", err)
 			}
 		}

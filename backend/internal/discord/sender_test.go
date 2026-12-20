@@ -119,10 +119,9 @@ func captureLogs(t *testing.T) func() string {
 	return buf.String
 }
 
-// TestWebhookPolicy covers the two dev-safety valves. They exist because a
-// development server runs against a COPY OF THE LIVE DATABASE, whose rows carry
-// real webhook URLs - so "it only posts if I click something" is false: the
-// announcement scheduler posts on its own. Both are enforced at this funnel, which
+// TestWebhookPolicy covers the two dev-safety valves. They exist because "it only
+// posts if I click something" is false: the announcement scheduler posts on its own,
+// to whatever webhooks the database holds. Both are enforced at this funnel, which
 // is the only place outbound posts can leave from.
 func TestWebhookPolicy(t *testing.T) {
 	// A stand-in for a production channel. If a guard leaks, this counter moves.

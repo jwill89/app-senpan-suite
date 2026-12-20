@@ -54,7 +54,7 @@ DELETE FROM garapon_prizes WHERE garapon_id = ?;
 SELECT status FROM stamp_rallies WHERE id = ?;
 
 -- name: ListGaraponPlayers :many
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.token_sealed, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
@@ -63,25 +63,29 @@ WHERE p.garapon_id = ?
 ORDER BY p.created_at ASC, p.id ASC;
 
 -- name: GetGaraponPlayer :one
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.token_sealed, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
 LEFT JOIN stamp_rally_cards sc ON sc.id = p.stamp_card_id
 WHERE p.id = ?;
 
--- name: GetGaraponPlayerByToken :one
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+-- name: GetGaraponPlayerByTokenHash :one
+SELECT p.id, p.garapon_id, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
 LEFT JOIN stamp_rally_cards sc ON sc.id = p.stamp_card_id
-WHERE p.token = ?;
+WHERE p.token_hash = ?;
 
 -- name: CreateGaraponPlayer :one
-INSERT INTO garapon_players (garapon_id, token, player_name, world, max_draws)
+-- A drawing link without its token, which is sealed for the link's id (SetGaraponPlayerToken).
+INSERT INTO garapon_players (garapon_id, token_hash, player_name, world, max_draws)
 VALUES (?, ?, ?, ?, ?)
 RETURNING id;
+
+-- name: SetGaraponPlayerToken :exec
+UPDATE garapon_players SET token_sealed = ? WHERE id = ?;
 
 -- name: SetPlayerStampCard :exec
 -- Ties a drawing link to the stamp card issued with it.

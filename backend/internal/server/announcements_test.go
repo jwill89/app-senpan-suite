@@ -10,6 +10,7 @@ import (
 
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
+	"app-suite/internal/seal"
 	"app-suite/internal/store"
 	"app-suite/internal/store/storetest"
 )
@@ -47,27 +48,36 @@ func cursorOf(a *db.Announcement) string {
 // Returns the server, the announcement id, and its starting next_post_at.
 func newSchedulerEnv(t *testing.T, webhook string) (*Server, int64, string) {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
 
 	q := db.New(st.DB())
-	typ, err := q.CreateAnnouncementType(t.Context(), db.CreateAnnouncementTypeParams{Name: "T", WebhookUrl: webhook})
+	sealer, err := seal.New(seal.NewKey())
 	if err != nil {
+		t.Fatal(err)
+	}
+	typeID, err := q.CreateAnnouncementType(t.Context(), "T")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.UpdateAnnouncementType(t.Context(), db.UpdateAnnouncementTypeParams{
+		Name: "T", WebhookSealed: sealer.Seal(webhook, seal.AnnouncementWebhook(typeID)), ID: typeID,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	startCursor := time.Now().UTC().AddDate(0, 0, -3).Format(time.RFC3339) // 3 days overdue
 	a, err := q.CreateAnnouncement(t.Context(), db.CreateAnnouncementParams{
-		TypeID: typ.ID, Title: "Daily", Details: "d", Buttons: "[]",
+		TypeID: typeID, Title: "Daily", Details: "d", Buttons: "[]",
 		ScheduleKind: "daily", Timezone: "UTC", ScheduleMinutes: 9 * 60,
 		NextPostAt: &startCursor, Active: 1,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Server{store: st, discord: &discord.Sender{}}, a.ID, startCursor
+	return &Server{store: st, discord: &discord.Sender{}, sealer: sealer}, a.ID, startCursor
 }
 
 // TestPostDueAnnouncementsNoDoubleWhenOverdue holds that an overdue recurring

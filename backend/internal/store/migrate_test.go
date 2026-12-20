@@ -19,7 +19,7 @@ func latestVersion(t *testing.T) int64 {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	p, err := provider(db)
+	p, err := provider(db, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func rawDB(t *testing.T, path string) *sql.DB {
 // version agree, with the first pattern category seeded and no account: the first
 // admin is made on the host.
 func TestFreshDatabaseMigratesToLatest(t *testing.T) {
-	s, err := New(t.Context(), filepath.Join(t.TempDir(), "fresh.db"))
+	s, err := New(t.Context(), filepath.Join(t.TempDir(), "fresh.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestDatabaseAtTheBaselineIsTakenOver(t *testing.T) {
 	}
 	_ = db.Close()
 
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatalf("taking over a v%d database: %v", baselineVersion, err)
 	}
@@ -127,7 +127,7 @@ func TestDatabaseShortOfTheBaselineIsRefused(t *testing.T) {
 	}
 	_ = db.Close()
 
-	if s, err := New(t.Context(), path); err == nil {
+	if s, err := New(t.Context(), path, nil); err == nil {
 		s.Close()
 		t.Fatal("a v50 database was migrated; it should be refused until a 4.0 release brings it to v71")
 	} else if !strings.Contains(err.Error(), "predates goose") {
@@ -142,7 +142,7 @@ func TestDatabaseShortOfTheBaselineIsRefused(t *testing.T) {
 // rolled-back deploy can't run old code against a schema it doesn't know.
 func TestNewerDatabaseIsRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "newer.db")
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 	}
 	_ = s.Close()
 
-	if s, err := New(t.Context(), path); err == nil {
+	if s, err := New(t.Context(), path, nil); err == nil {
 		s.Close()
 		t.Fatal("a database newer than the binary was accepted")
 	} else if !strings.Contains(err.Error(), "newer than this binary") {
@@ -192,7 +192,7 @@ func TestTimestampMigrationConvertsEveryForm(t *testing.T) {
 		`INSERT INTO ema_boards (id, festival_map_id) VALUES (1, 1)`,
 		`INSERT INTO ema_windows (board_id, start_at, end_at) VALUES (1, '2026-06-13T20:00:00Z', '2026-06-13T21:00:00Z')`,
 	)
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatalf("migrating a v71 database: %v", err)
 	}
@@ -239,7 +239,7 @@ func TestTimestampMigrationConvertsEveryForm(t *testing.T) {
 // binary still runs on.
 func TestTimestampMigrationRefusesAnUnreadableTime(t *testing.T) {
 	path := v71Database(t, `INSERT INTO raffles (title, available_from) VALUES ('r', 'next tuesday')`)
-	if s, err := New(t.Context(), path); err == nil {
+	if s, err := New(t.Context(), path, nil); err == nil {
 		s.Close()
 		t.Fatal("a raffle open from 'next tuesday' migrated; the time would have been lost")
 	}
@@ -283,7 +283,7 @@ func TestEmaRequestsPermissionFoldsIntoEmaPlaques(t *testing.T) {
 			(4, 'mixed', 'x', '["festival-ema-requests","bingo-game"]'),
 			(5, 'none', 'x', '[]')`,
 	)
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatalf("migrating a v71 database: %v", err)
 	}
@@ -328,7 +328,7 @@ func TestBootstrapPasswordIsCleared(t *testing.T) {
 		`INSERT INTO user_tokens (user_id, token_hash, token_prefix) VALUES (1, 'h1', 'pat_a'), (2, 'h2', 'pat_b')`,
 		`INSERT INTO user_passkeys (user_id, credential_id, credential) VALUES (1, 'c', 'x')`,
 	)
-	s, err := New(t.Context(), path)
+	s, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatalf("migrating a v71 database: %v", err)
 	}
@@ -355,7 +355,7 @@ func TestBootstrapPasswordIsCleared(t *testing.T) {
 		fmt.Sprintf(`INSERT INTO users (id, username, password_hash, is_admin, is_active) VALUES (1, 'admin', '%s', 1, 1)`, changed),
 		`INSERT INTO user_tokens (user_id, token_hash, token_prefix) VALUES (1, 'h1', 'pat_a')`,
 	)
-	s2, err := New(t.Context(), path)
+	s2, err := New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatalf("migrating a v71 database: %v", err)
 	}

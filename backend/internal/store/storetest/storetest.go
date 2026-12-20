@@ -26,7 +26,7 @@ var migrated = sync.OnceValues(func() ([]byte, error) {
 
 func migrate(dir string) ([]byte, error) {
 	ctx := context.Background()
-	st, err := store.New(ctx, filepath.Join(dir, "build.sqlite"))
+	st, err := store.New(ctx, filepath.Join(dir, "build.sqlite"), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func Path(t testing.TB) string {
 // Open is a migrated database opened, and closed when the test ends.
 func Open(t testing.TB) *store.Store {
 	t.Helper()
-	st, err := store.New(t.Context(), Path(t))
+	st, err := store.New(t.Context(), Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

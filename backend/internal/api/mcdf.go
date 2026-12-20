@@ -407,14 +407,6 @@ func mcdfLinkPurpose(folderID int64) seal.Purpose {
 	return seal.Purpose("mcdf-link/" + strconv.FormatInt(folderID, 10))
 }
 
-// sealer is the sealer on the host's key, nil without one.
-func (h handlers) sealer() *seal.Sealer {
-	if h.Sealer == nil {
-		return nil
-	}
-	return h.Sealer()
-}
-
 // libraryProblem answers what went wrong with a call to OneDrive in the pages' terms.
 func (h handlers) libraryProblem(err error, what string) error {
 	var busy *onedrive.BusyError

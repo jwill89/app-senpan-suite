@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -373,19 +372,16 @@ func (h handlers) updateSettings(ctx context.Context, in *settingsInput) (*setti
 }
 
 func (h handlers) getIntegrations(ctx context.Context, _ *struct{}) (*integrationsOutput, error) {
-	key, err := h.read().GetSetting(ctx, settings.GoogleFontsAPIKey)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	key, err := h.secretSetting(ctx, settings.GoogleFontsAPIKey)
+	if err != nil {
 		return nil, h.fail("load integrations", err)
 	}
 	return &integrationsOutput{Body: Integrations{GoogleFontsAPIKey: key}}, nil
 }
 
 func (h handlers) updateIntegrations(ctx context.Context, in *integrationsInput) (*integrationsOutput, error) {
-	err := h.write().SetSetting(context.WithoutCancel(ctx), db.SetSettingParams{
-		Key: settings.GoogleFontsAPIKey, Value: strings.TrimSpace(in.Body.GoogleFontsAPIKey),
-	})
-	if err != nil {
-		return nil, h.fail("save integrations", err)
+	if err := h.setSecretSetting(ctx, settings.GoogleFontsAPIKey, in.Body.GoogleFontsAPIKey); err != nil {
+		return nil, h.statusOr(err, "save integrations")
 	}
 	ResourceChanged(h.Live, "integrations")
 	return h.getIntegrations(ctx, nil)

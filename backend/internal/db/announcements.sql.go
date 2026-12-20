@@ -186,25 +186,15 @@ func (q *Queries) CreateAnnouncementRole(ctx context.Context, arg CreateAnnounce
 }
 
 const createAnnouncementType = `-- name: CreateAnnouncementType :one
-INSERT INTO announcement_types (name, webhook_url) VALUES (?, ?)
-RETURNING id, name, webhook_url, created_at
+INSERT INTO announcement_types (name) VALUES (?) RETURNING id
 `
 
-type CreateAnnouncementTypeParams struct {
-	Name       string
-	WebhookUrl string
-}
-
-func (q *Queries) CreateAnnouncementType(ctx context.Context, arg CreateAnnouncementTypeParams) (*AnnouncementType, error) {
-	row := q.db.QueryRowContext(ctx, createAnnouncementType, arg.Name, arg.WebhookUrl)
-	var i AnnouncementType
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.WebhookUrl,
-		&i.CreatedAt,
-	)
-	return &i, err
+// A type without its webhook, which is sealed for the type's id (UpdateAnnouncementType).
+func (q *Queries) CreateAnnouncementType(ctx context.Context, name string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createAnnouncementType, name)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteAnnouncement = `-- name: DeleteAnnouncement :execrows
@@ -368,7 +358,7 @@ func (q *Queries) GetAnnouncementRole(ctx context.Context, id int64) (*Announcem
 }
 
 const getAnnouncementType = `-- name: GetAnnouncementType :one
-SELECT id, name, webhook_url, created_at FROM announcement_types WHERE id = ?
+SELECT id, name, webhook_sealed, created_at FROM announcement_types WHERE id = ?
 `
 
 func (q *Queries) GetAnnouncementType(ctx context.Context, id int64) (*AnnouncementType, error) {
@@ -377,7 +367,7 @@ func (q *Queries) GetAnnouncementType(ctx context.Context, id int64) (*Announcem
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.WebhookUrl,
+		&i.WebhookSealed,
 		&i.CreatedAt,
 	)
 	return &i, err
@@ -417,7 +407,7 @@ func (q *Queries) ListAnnouncementRoles(ctx context.Context) ([]*AnnouncementRol
 
 const listAnnouncementTypes = `-- name: ListAnnouncementTypes :many
 
-SELECT id, name, webhook_url, created_at FROM announcement_types ORDER BY id DESC
+SELECT id, name, webhook_sealed, created_at FROM announcement_types ORDER BY id DESC
 `
 
 // Announcements: Discord embeds posted by hand or on a schedule, to the webhook of
@@ -434,7 +424,7 @@ func (q *Queries) ListAnnouncementTypes(ctx context.Context) ([]*AnnouncementTyp
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.WebhookUrl,
+			&i.WebhookSealed,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -718,23 +708,23 @@ func (q *Queries) UpdateAnnouncementRole(ctx context.Context, arg UpdateAnnounce
 }
 
 const updateAnnouncementType = `-- name: UpdateAnnouncementType :one
-UPDATE announcement_types SET name = ?, webhook_url = ? WHERE id = ?
-RETURNING id, name, webhook_url, created_at
+UPDATE announcement_types SET name = ?, webhook_sealed = ? WHERE id = ?
+RETURNING id, name, webhook_sealed, created_at
 `
 
 type UpdateAnnouncementTypeParams struct {
-	Name       string
-	WebhookUrl string
-	ID         int64
+	Name          string
+	WebhookSealed string
+	ID            int64
 }
 
 func (q *Queries) UpdateAnnouncementType(ctx context.Context, arg UpdateAnnouncementTypeParams) (*AnnouncementType, error) {
-	row := q.db.QueryRowContext(ctx, updateAnnouncementType, arg.Name, arg.WebhookUrl, arg.ID)
+	row := q.db.QueryRowContext(ctx, updateAnnouncementType, arg.Name, arg.WebhookSealed, arg.ID)
 	var i AnnouncementType
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.WebhookUrl,
+		&i.WebhookSealed,
 		&i.CreatedAt,
 	)
 	return &i, err

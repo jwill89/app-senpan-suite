@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"app-suite/internal/api"
-	"app-suite/internal/seal"
 )
 
 // -- Forms -----------------------------------------------------------------------------
@@ -22,15 +21,10 @@ func formPath(id int64, tail string) string {
 	return fmt.Sprintf("/api/v1/forms/%d", id) + tail
 }
 
-// newFormsEnv is a test server with a seal key, signed in as the admin.
+// newFormsEnv is a test server signed in as the admin.
 func newFormsEnv(t *testing.T) *testEnv {
 	t.Helper()
 	env := newTestEnv(t)
-	sealer, err := seal.New(seal.NewKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	env.srv.SetSealer(sealer)
 	env.loginAdmin(t)
 	return env
 }

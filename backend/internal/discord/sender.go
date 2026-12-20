@@ -25,8 +25,8 @@ var defaultClient = &http.Client{Timeout: Timeout}
 
 // Sender is the one place a post leaves the process.
 //
-// A development server usually runs on a copy of the live database, whose webhook
-// URLs are real, so two valves sit here, where every posting feature goes through:
+// A development server posts to whatever webhooks its database holds, the scheduler
+// without being asked, so two valves sit here, where every posting feature goes through:
 // DryRun logs a post instead of sending it, and Override sends every post to one
 // test webhook whatever the record says. DryRun wins when both are set; both are
 // off in production.

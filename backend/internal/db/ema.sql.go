@@ -379,9 +379,10 @@ func (q *Queries) InsertEmaPlaque(ctx context.Context, arg InsertEmaPlaqueParams
 	return id, err
 }
 
-const insertEmaWindow = `-- name: InsertEmaWindow :exec
-INSERT INTO ema_windows (board_id, label, start_at, end_at, webhook_url, artist_limit, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+const insertEmaWindow = `-- name: InsertEmaWindow :one
+INSERT INTO ema_windows (board_id, label, start_at, end_at, artist_limit, sort_order)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id
 `
 
 type InsertEmaWindowParams struct {
@@ -389,22 +390,23 @@ type InsertEmaWindowParams struct {
 	Label       string
 	StartAt     string
 	EndAt       string
-	WebhookUrl  string
 	ArtistLimit int64
 	SortOrder   int64
 }
 
-func (q *Queries) InsertEmaWindow(ctx context.Context, arg InsertEmaWindowParams) error {
-	_, err := q.db.ExecContext(ctx, insertEmaWindow,
+// A day without its webhook, which is sealed for the day's id (SetEmaWindowWebhook).
+func (q *Queries) InsertEmaWindow(ctx context.Context, arg InsertEmaWindowParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertEmaWindow,
 		arg.BoardID,
 		arg.Label,
 		arg.StartAt,
 		arg.EndAt,
-		arg.WebhookUrl,
 		arg.ArtistLimit,
 		arg.SortOrder,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const listEmaBoardImages = `-- name: ListEmaBoardImages :many
@@ -709,21 +711,21 @@ func (q *Queries) ListEmaWindowIDs(ctx context.Context, boardID int64) ([]int64,
 }
 
 const listEmaWindows = `-- name: ListEmaWindows :many
-SELECT w.id, w.board_id, w.label, w.start_at, w.end_at, w.webhook_url, w.artist_limit, w.sort_order,
+SELECT w.id, w.board_id, w.label, w.start_at, w.end_at, w.webhook_sealed, w.artist_limit, w.sort_order,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.window_id = w.id AND p.kind = 'artist') AS INTEGER) AS artist_count
 FROM ema_windows w WHERE w.board_id = ? ORDER BY w.sort_order, w.start_at, w.id
 `
 
 type ListEmaWindowsRow struct {
-	ID          int64
-	BoardID     int64
-	Label       string
-	StartAt     string
-	EndAt       string
-	WebhookUrl  string
-	ArtistLimit int64
-	SortOrder   int64
-	ArtistCount int64
+	ID            int64
+	BoardID       int64
+	Label         string
+	StartAt       string
+	EndAt         string
+	WebhookSealed string
+	ArtistLimit   int64
+	SortOrder     int64
+	ArtistCount   int64
 }
 
 func (q *Queries) ListEmaWindows(ctx context.Context, boardID int64) ([]*ListEmaWindowsRow, error) {
@@ -741,7 +743,7 @@ func (q *Queries) ListEmaWindows(ctx context.Context, boardID int64) ([]*ListEma
 			&i.Label,
 			&i.StartAt,
 			&i.EndAt,
-			&i.WebhookUrl,
+			&i.WebhookSealed,
 			&i.ArtistLimit,
 			&i.SortOrder,
 			&i.ArtistCount,
@@ -872,6 +874,20 @@ func (q *Queries) SetEmaBoardStatus(ctx context.Context, arg SetEmaBoardStatusPa
 	return result.RowsAffected()
 }
 
+const setEmaWindowWebhook = `-- name: SetEmaWindowWebhook :exec
+UPDATE ema_windows SET webhook_sealed = ? WHERE id = ?
+`
+
+type SetEmaWindowWebhookParams struct {
+	WebhookSealed string
+	ID            int64
+}
+
+func (q *Queries) SetEmaWindowWebhook(ctx context.Context, arg SetEmaWindowWebhookParams) error {
+	_, err := q.db.ExecContext(ctx, setEmaWindowWebhook, arg.WebhookSealed, arg.ID)
+	return err
+}
+
 const updateEmaBoard = `-- name: UpdateEmaBoard :execrows
 UPDATE ema_boards SET festival_map_id = ?, title = ?, template_image = ?, instructions = ?, discord_link = ?,
        allow_self = ?, allow_site = ?, allow_artist = ?, artist_name = ?, occupant_id = ?
@@ -913,19 +929,19 @@ func (q *Queries) UpdateEmaBoard(ctx context.Context, arg UpdateEmaBoardParams) 
 }
 
 const updateEmaWindow = `-- name: UpdateEmaWindow :execrows
-UPDATE ema_windows SET label = ?, start_at = ?, end_at = ?, webhook_url = ?, artist_limit = ?, sort_order = ?
+UPDATE ema_windows SET label = ?, start_at = ?, end_at = ?, webhook_sealed = ?, artist_limit = ?, sort_order = ?
 WHERE id = ? AND board_id = ?
 `
 
 type UpdateEmaWindowParams struct {
-	Label       string
-	StartAt     string
-	EndAt       string
-	WebhookUrl  string
-	ArtistLimit int64
-	SortOrder   int64
-	ID          int64
-	BoardID     int64
+	Label         string
+	StartAt       string
+	EndAt         string
+	WebhookSealed string
+	ArtistLimit   int64
+	SortOrder     int64
+	ID            int64
+	BoardID       int64
 }
 
 func (q *Queries) UpdateEmaWindow(ctx context.Context, arg UpdateEmaWindowParams) (int64, error) {
@@ -933,7 +949,7 @@ func (q *Queries) UpdateEmaWindow(ctx context.Context, arg UpdateEmaWindowParams
 		arg.Label,
 		arg.StartAt,
 		arg.EndAt,
-		arg.WebhookUrl,
+		arg.WebhookSealed,
 		arg.ArtistLimit,
 		arg.SortOrder,
 		arg.ID,

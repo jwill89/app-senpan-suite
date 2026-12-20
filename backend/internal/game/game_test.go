@@ -91,7 +91,7 @@ func (s sent) toBoards() bool {
 // testGame is a game on a fresh database, with what it sends recorded.
 func testGame(t *testing.T) (*Service, *store.Store, *recorder) {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

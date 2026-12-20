@@ -63,31 +63,35 @@ func (q *Queries) CountRallyCardsNamed(ctx context.Context, arg CountRallyCardsN
 	return column_1, err
 }
 
-const createGaraponPlayerForCard = `-- name: CreateGaraponPlayerForCard :exec
-INSERT INTO garapon_players (garapon_id, token, player_name, world, max_draws, stamp_card_id)
+const createGaraponPlayerForCard = `-- name: CreateGaraponPlayerForCard :one
+INSERT INTO garapon_players (garapon_id, token_hash, player_name, world, max_draws, stamp_card_id)
 VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id
 `
 
 type CreateGaraponPlayerForCardParams struct {
 	GaraponID   int64
-	Token       string
+	TokenHash   string
 	PlayerName  string
 	World       string
 	MaxDraws    int64
 	StampCardID sql.NullInt64
 }
 
-// A drawing link issued with a stamp card, on a token of its own.
-func (q *Queries) CreateGaraponPlayerForCard(ctx context.Context, arg CreateGaraponPlayerForCardParams) error {
-	_, err := q.db.ExecContext(ctx, createGaraponPlayerForCard,
+// A drawing link issued with a stamp card, on a token of its own, which is sealed for the
+// link's id (SetGaraponPlayerToken).
+func (q *Queries) CreateGaraponPlayerForCard(ctx context.Context, arg CreateGaraponPlayerForCardParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createGaraponPlayerForCard,
 		arg.GaraponID,
-		arg.Token,
+		arg.TokenHash,
 		arg.PlayerName,
 		arg.World,
 		arg.MaxDraws,
 		arg.StampCardID,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const createRallyCard = `-- name: CreateRallyCard :one

@@ -42,7 +42,7 @@ WHERE b.status = 'open'
 ORDER BY b.created_at DESC, b.id DESC;
 
 -- name: ListEmaWindows :many
-SELECT w.id, w.board_id, w.label, w.start_at, w.end_at, w.webhook_url, w.artist_limit, w.sort_order,
+SELECT w.id, w.board_id, w.label, w.start_at, w.end_at, w.webhook_sealed, w.artist_limit, w.sort_order,
        CAST((SELECT COUNT(*) FROM ema_plaques p WHERE p.window_id = w.id AND p.kind = 'artist') AS INTEGER) AS artist_count
 FROM ema_windows w WHERE w.board_id = ? ORDER BY w.sort_order, w.start_at, w.id;
 
@@ -79,12 +79,17 @@ WHERE b.festival_map_id = ? AND p.image != '';
 -- name: ListEmaWindowIDs :many
 SELECT id FROM ema_windows WHERE board_id = ?;
 
--- name: InsertEmaWindow :exec
-INSERT INTO ema_windows (board_id, label, start_at, end_at, webhook_url, artist_limit, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+-- name: InsertEmaWindow :one
+-- A day without its webhook, which is sealed for the day's id (SetEmaWindowWebhook).
+INSERT INTO ema_windows (board_id, label, start_at, end_at, artist_limit, sort_order)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SetEmaWindowWebhook :exec
+UPDATE ema_windows SET webhook_sealed = ? WHERE id = ?;
 
 -- name: UpdateEmaWindow :execrows
-UPDATE ema_windows SET label = ?, start_at = ?, end_at = ?, webhook_url = ?, artist_limit = ?, sort_order = ?
+UPDATE ema_windows SET label = ?, start_at = ?, end_at = ?, webhook_sealed = ?, artist_limit = ?, sort_order = ?
 WHERE id = ? AND board_id = ?;
 
 -- A deleted day's plaques keep their label; their window id clears.

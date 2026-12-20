@@ -13,6 +13,7 @@ import (
 	"app-suite/internal/api/apitest"
 	"app-suite/internal/auth"
 	"app-suite/internal/live"
+	"app-suite/internal/seal"
 	"app-suite/internal/server"
 	"app-suite/internal/store"
 	"app-suite/internal/store/storetest"
@@ -28,18 +29,20 @@ const (
 // noticeable moment per hash, and every test environment needs the account.
 var adminHash = sync.OnceValues(func() (string, error) { return auth.Hash(adminPass) })
 
-// testEnv bundles a test server, authenticated client, and raw store.
+// testEnv bundles a test server, authenticated client, raw store, and the sealer the
+// server keeps secrets under.
 type testEnv struct {
 	ts     *httptest.Server
 	client *http.Client
 	store  *store.Store
 	srv    *server.Server
 	hub    *live.Hub
+	sealer *seal.Sealer
 }
 
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +51,8 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	hub := live.New()
 	srv := server.New(t.Context(), st, hub, t.TempDir(), nil)
+	sealer := newSealer(t)
+	srv.SetSealer(sealer)
 
 	ts := httptest.NewTLSServer(srv)
 	// Cleanups run last first: the hub closes first, ending any stream still open,
@@ -60,7 +65,17 @@ func newTestEnv(t *testing.T) *testEnv {
 	client.Jar = jar
 	client.Transport = apitest.Transport(t, client.Transport)
 
-	return &testEnv{ts: ts, client: client, store: st, srv: srv, hub: hub}
+	return &testEnv{ts: ts, client: client, store: st, srv: srv, hub: hub, sealer: sealer}
+}
+
+// newSealer is a sealer on a key of the test's own.
+func newSealer(t *testing.T) *seal.Sealer {
+	t.Helper()
+	s, err := seal.New(seal.NewKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 // makeAdmin makes the admin account the tests sign in as (adminUser), as
@@ -272,7 +287,7 @@ func TestCORS_UnlistedOriginGetsNoHeaders(t *testing.T) {
 // TestCORS_AllowlistedOriginReflected verifies an explicitly allow-listed origin
 // is echoed back with credentials enabled.
 func TestCORS_AllowlistedOriginReflected(t *testing.T) {
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,12 +12,15 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"app-suite/internal/auth"
+	"app-suite/internal/seal"
 )
 
-// Go is every migration written in Go, for goose's provider.
-func Go() []*goose.Migration {
+// Go is every migration written in Go, for goose's provider. sealer is the sealer on the
+// host's key, nil without one.
+func Go(sealer *seal.Sealer) []*goose.Migration {
 	return []*goose.Migration{
 		goose.NewGoMigration(78, &goose.GoFunc{RunTx: clearBootstrapPassword}, nil),
+		goose.NewGoMigration(SealedSecrets, &goose.GoFunc{RunTx: sealSecrets(sealer)}, nil),
 	}
 }
 

@@ -525,8 +525,8 @@ func (h handlers) reorderTeaRooms(ctx context.Context, in *teaRoomOrderInput) (*
 }
 
 func (h handlers) getTeaRoomWebhook(ctx context.Context, _ *struct{}) (*teaRoomWebhookOutput, error) {
-	hook, err := h.read().GetSetting(ctx, teaRoomWebhookKey)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	hook, err := h.secretSetting(ctx, teaRoomWebhookKey)
+	if err != nil {
 		return nil, h.fail("read the tea room webhook", err)
 	}
 	return &teaRoomWebhookOutput{Body: DiscordWebhook{WebhookURL: hook}}, nil
@@ -537,9 +537,8 @@ func (h handlers) setTeaRoomWebhook(ctx context.Context, in *teaRoomWebhookInput
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	err := h.write().SetSetting(context.WithoutCancel(ctx), db.SetSettingParams{Key: teaRoomWebhookKey, Value: body.WebhookURL})
-	if err != nil {
-		return nil, h.fail("save the tea room webhook", err)
+	if err := h.setSecretSetting(ctx, teaRoomWebhookKey, body.WebhookURL); err != nil {
+		return nil, h.statusOr(err, "save the tea room webhook")
 	}
 	return &teaRoomWebhookOutput{Body: body}, nil
 }
@@ -552,11 +551,11 @@ func (h handlers) postTeaRoom(ctx context.Context, in *teaRoomIDInput) (*teaRoom
 	if err != nil {
 		return nil, h.fail("read a tea room", err)
 	}
-	hook, err := h.read().GetSetting(ctx, teaRoomWebhookKey)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	hook, err := h.secretSetting(ctx, teaRoomWebhookKey)
+	if err != nil {
 		return nil, h.fail("read the tea room webhook", err)
 	}
-	if strings.TrimSpace(hook) == "" {
+	if hook == "" {
 		return nil, noWebhook("tea rooms")
 	}
 	embed := tearooms.Embed(tearooms.Room{

@@ -6593,7 +6593,7 @@ export interface components {
       playerName: string
       /** @description The token of the stamp rally card issued with the link, a separate secret that can be shared; empty when the garapon serves no rally. */
       stampCardToken: string
-      /** @description The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player. */
+      /** @description The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player. Empty when this server's seal key can't open it. */
       token: string
       /** @description Their home world; empty when it isn't known. */
       world: string

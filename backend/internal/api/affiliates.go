@@ -330,17 +330,8 @@ func (h handlers) reorderAffiliates(ctx context.Context, in *affiliateOrderInput
 	return h.listAffiliates(ctx, nil)
 }
 
-// affiliateWebhook is the saved webhook, "" for none.
-func (h handlers) affiliateWebhook(ctx context.Context) (string, error) {
-	url, err := h.read().GetSetting(ctx, affiliateWebhookKey)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return strings.TrimSpace(url), err
-}
-
 func (h handlers) getAffiliateWebhook(ctx context.Context, _ *struct{}) (*affiliateWebhookOutput, error) {
-	url, err := h.affiliateWebhook(ctx)
+	url, err := h.secretSetting(ctx, affiliateWebhookKey)
 	if err != nil {
 		return nil, h.fail("read the affiliate webhook", err)
 	}
@@ -352,8 +343,8 @@ func (h handlers) setAffiliateWebhook(ctx context.Context, in *affiliateWebhookI
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	if err := h.write().SetSetting(ctx, db.SetSettingParams{Key: affiliateWebhookKey, Value: body.WebhookURL}); err != nil {
-		return nil, h.fail("save the affiliate webhook", err)
+	if err := h.setSecretSetting(ctx, affiliateWebhookKey, body.WebhookURL); err != nil {
+		return nil, h.statusOr(err, "save the affiliate webhook")
 	}
 	return &affiliateWebhookOutput{Body: body}, nil
 }
@@ -366,7 +357,7 @@ func (h handlers) postAffiliate(ctx context.Context, in *affiliateIDInput) (*aff
 	if err != nil {
 		return nil, h.fail("read an affiliate", err)
 	}
-	webhook, err := h.affiliateWebhook(ctx)
+	webhook, err := h.secretSetting(ctx, affiliateWebhookKey)
 	if err != nil {
 		return nil, h.fail("read the affiliate webhook", err)
 	}

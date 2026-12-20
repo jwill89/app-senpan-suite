@@ -16,7 +16,7 @@ import (
 
 func newTestStore(t *testing.T) *store.Store {
 	t.Helper()
-	s, err := store.New(t.Context(), storetest.Path(t))
+	s, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestOpenNoMigrateLeavesTheSchemaAlone(t *testing.T) {
 	path := storetest.Path(t)
 
 	// A database one version behind: created normally, then stamped backwards.
-	s, err := store.New(t.Context(), path)
+	s, err := store.New(t.Context(), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

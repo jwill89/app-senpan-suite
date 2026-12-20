@@ -177,7 +177,7 @@ WHERE r.festival_map_id = sqlc.arg(map_id)
 
 -- name: GetGaraponPlayerByCard :one
 -- The drawing link issued with a stamp card.
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p

@@ -10,6 +10,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 
+	"app-suite/internal/seal"
 	"app-suite/internal/store/migrations"
 )
 
@@ -32,12 +33,12 @@ var baselineSQL string
 // baselineVersion is the version of baseline.sql's schema, the first one goose runs.
 const baselineVersion = 71
 
-func provider(write *sql.DB) (*goose.Provider, error) {
+func provider(write *sql.DB, sealer *seal.Sealer) (*goose.Provider, error) {
 	files, err := fs.Sub(migrationFiles, "migrations")
 	if err != nil {
 		return nil, err
 	}
-	gos := append([]*goose.Migration{goose.NewGoMigration(baselineVersion, &goose.GoFunc{RunTx: baseline}, nil)}, migrations.Go()...)
+	gos := append([]*goose.Migration{goose.NewGoMigration(baselineVersion, &goose.GoFunc{RunTx: baseline}, nil)}, migrations.Go(sealer)...)
 	return goose.NewProvider(goose.DialectSQLite3, write, files, goose.WithGoMigrations(gos...))
 }
 
@@ -48,8 +49,8 @@ func provider(write *sql.DB) (*goose.Provider, error) {
 // is how a rolled-back deploy quietly corrupts data - the rollback restores the
 // previous binary but cannot un-migrate the database. The deploy puts the
 // pre-deploy snapshot back with the previous binary for exactly this reason.
-func migrate(ctx context.Context, write *sql.DB) error {
-	p, err := provider(write)
+func migrate(ctx context.Context, write *sql.DB, sealer *seal.Sealer) error {
+	p, err := provider(write, sealer)
 	if err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
@@ -79,6 +80,15 @@ func migrate(ctx context.Context, write *sql.DB) error {
 
 	if _, err := p.Up(ctx); err != nil {
 		return err
+	}
+	// The secrets migration 95 sealed are still on the pages it freed, and in the WAL:
+	// the file is written afresh, and the WAL emptied, so neither holds them.
+	if version != 0 && version < migrations.SealedSecrets {
+		for _, q := range []string{"VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"} {
+			if _, err := write.ExecContext(ctx, q); err != nil {
+				return fmt.Errorf("rewrite the database after sealing its secrets: %w", err)
+			}
+		}
 	}
 	got, err := p.GetDBVersion(ctx)
 	if err != nil {

@@ -10,11 +10,13 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/festival"
 	"app-suite/internal/model"
 	"app-suite/internal/permissions"
 	"app-suite/internal/random"
+	"app-suite/internal/seal"
 )
 
 // Garapons: festival lottery drums. Staff make a drum with its prize tiers and issue
@@ -84,7 +86,7 @@ type GaraponDetail struct {
 type GaraponPlayer struct {
 	ID             int64   `json:"id" doc:"The link's id."`
 	GaraponID      int64   `json:"garaponId" doc:"The garapon it draws from."`
-	Token          string  `json:"token" doc:"The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player."`
+	Token          string  `json:"token" doc:"The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player. Empty when this server's seal key can't open it."`
 	PlayerName     string  `json:"playerName" doc:"The character."`
 	World          string  `json:"world" doc:"Their home world; empty when it isn't known."`
 	MaxDraws       int64   `json:"maxDraws" doc:"The draws the link carries."`
@@ -303,9 +305,9 @@ func toGaraponPrize(p *db.GaraponPrize) GaraponPrize {
 	}
 }
 
-func toGaraponPlayer(p *db.GetGaraponPlayerRow) GaraponPlayer {
+func (h handlers) toGaraponPlayer(p *db.GetGaraponPlayerRow) GaraponPlayer {
 	return GaraponPlayer{
-		ID: p.ID, GaraponID: p.GaraponID, Token: p.Token, PlayerName: p.PlayerName, World: p.World,
+		ID: p.ID, GaraponID: p.GaraponID, Token: h.opened(p.TokenSealed, seal.DrawingLink(p.ID)), PlayerName: p.PlayerName, World: p.World,
 		MaxDraws: p.MaxDraws, DrawsUsed: p.DrawsUsed, StampCardToken: p.StampCardToken, CreatedAt: p.CreatedAt,
 	}
 }
@@ -369,7 +371,7 @@ func (h handlers) getGarapon(ctx context.Context, in *garaponIDInput) (*garaponD
 	}
 	out := GaraponDetail{Garapon: g, Players: make([]GaraponPlayer, 0, len(players)), Draws: make([]GaraponDraw, 0, len(draws))}
 	for _, p := range players {
-		out.Players = append(out.Players, toGaraponPlayer((*db.GetGaraponPlayerRow)(p)))
+		out.Players = append(out.Players, h.toGaraponPlayer((*db.GetGaraponPlayerRow)(p)))
 	}
 	for _, d := range draws {
 		out.Draws = append(out.Draws, toGaraponDraw(d))
@@ -542,12 +544,23 @@ func (h handlers) createGaraponPlayer(ctx context.Context, in *garaponPlayerInpu
 	var playerID int64
 	var issuedCard bool
 	err = h.transact(ctx, func(q *db.Queries) error {
+		token := random.Token()
 		var err error
 		playerID, err = q.CreateGaraponPlayer(ctx, db.CreateGaraponPlayerParams{
-			GaraponID: in.ID, Token: random.Token(), PlayerName: name, World: world, MaxDraws: maxDraws,
+			GaraponID: in.ID, TokenHash: auth.HashToken(token), PlayerName: name, World: world, MaxDraws: maxDraws,
 		})
-		if err != nil || g.StampRallyID == nil {
+		if err != nil {
 			return err
+		}
+		sealed, err := h.sealed(token, seal.DrawingLink(playerID))
+		if err != nil {
+			return err
+		}
+		if err := q.SetGaraponPlayerToken(ctx, db.SetGaraponPlayerTokenParams{TokenSealed: sealed, ID: playerID}); err != nil {
+			return err
+		}
+		if g.StampRallyID == nil {
+			return nil
 		}
 		status, err := q.GetStampRallyStatus(ctx, *g.StampRallyID)
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && status != "open") {
@@ -567,7 +580,7 @@ func (h handlers) createGaraponPlayer(ctx context.Context, in *garaponPlayerInpu
 		return q.SetPlayerStampCard(ctx, db.SetPlayerStampCardParams{StampCardID: sql.NullInt64{Int64: cardID, Valid: true}, ID: playerID})
 	})
 	if err != nil {
-		return nil, h.fail("issue a drawing link", err)
+		return nil, h.statusOr(err, "issue a drawing link")
 	}
 	p, err := h.read().GetGaraponPlayer(ctx, playerID)
 	if err != nil {
@@ -576,7 +589,7 @@ func (h handlers) createGaraponPlayer(ctx context.Context, in *garaponPlayerInpu
 	if issuedCard {
 		ResourceChanged(h.Live, "stamp-rallies")
 	}
-	return &garaponPlayerCreatedOutput{Status: http.StatusCreated, Body: toGaraponPlayer(p)}, nil
+	return &garaponPlayerCreatedOutput{Status: http.StatusCreated, Body: h.toGaraponPlayer(p)}, nil
 }
 
 func (h handlers) deleteGaraponPlayer(ctx context.Context, in *garaponPlayerIDInput) (*struct{}, error) {
@@ -625,8 +638,8 @@ func (h handlers) deleteGaraponPlayer(ctx context.Context, in *garaponPlayerIDIn
 }
 
 // loadDrawingLink reads the drawing link a token names and its garapon, or the 404.
-func (h handlers) loadDrawingLink(ctx context.Context, q *db.Queries, token string) (*db.GetGaraponPlayerByTokenRow, Garapon, error) {
-	p, err := q.GetGaraponPlayerByToken(ctx, strings.TrimSpace(token))
+func (h handlers) loadDrawingLink(ctx context.Context, q *db.Queries, token string) (*db.GetGaraponPlayerByTokenHashRow, Garapon, error) {
+	p, err := q.GetGaraponPlayerByTokenHash(ctx, auth.HashToken(strings.TrimSpace(token)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Garapon{}, noSuchDrawingLink()
 	}
@@ -691,7 +704,7 @@ func (h handlers) drawGarapon(ctx context.Context, in *tokenInput) (*garaponDraw
 	if h.GaraponDrawLimit != nil {
 		h.GaraponDrawLimit.Fail(ip)
 	}
-	p, err := h.read().GetGaraponPlayerByToken(ctx, strings.TrimSpace(in.Token))
+	p, err := h.read().GetGaraponPlayerByTokenHash(ctx, auth.HashToken(strings.TrimSpace(in.Token)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, noSuchDrawingLink()
 	}

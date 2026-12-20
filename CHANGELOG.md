@@ -8,6 +8,18 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.22.0] - 2026-12-19
+
+### Changed
+
+- The server keeps three days of its database's daily backup in place of 28, and no archive of the uploads: both have a copy elsewhere now.
+
+### Security
+
+- Discord webhooks, the Google Fonts key, the key font links are made with and players' garapon links are encrypted in the database, so a copy of it gives none of them away. The server encrypts what it already holds at its first start on this version, which needs `APPSUITE_SEAL_KEY` set if it holds any.
+- Passwords are hashed with more work, so a stolen hash takes longer to guess. Each account's is renewed the next time it signs in with its password.
+- Copying a garapon link this server can no longer read says so, in place of copying a broken one.
+
 ## [5.21.0] - 2026-12-19
 
 ### Added
@@ -891,7 +903,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...HEAD
+[5.22.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...v5.21.0
 [5.20.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.0...v5.19.1

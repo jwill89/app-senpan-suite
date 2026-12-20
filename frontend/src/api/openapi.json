@@ -4406,7 +4406,7 @@
             "type": "string"
           },
           "token": {
-            "description": "The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player.",
+            "description": "The link's token: whoever holds it can spend the draws, so it is for staff to hand to the player. Empty when this server's seal key can't open it.",
             "type": "string"
           },
           "world": {

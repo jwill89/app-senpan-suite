@@ -87,7 +87,7 @@ func adminCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 
 	_, statErr := os.Stat(*dbPath)
 	isNew := errors.Is(statErr, os.ErrNotExist)
-	st, err := store.New(ctx, *dbPath)
+	st, err := store.New(ctx, *dbPath, nil)
 	if err != nil {
 		complain.line(fmt.Sprintf("admin: open the database %s: %v", *dbPath, err))
 		return exitFailed

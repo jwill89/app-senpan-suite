@@ -31,15 +31,32 @@ tasks:
     deps: [build:web]
     dir: backend
     cmds:
-      # devdata is a copy of the live database, real webhook URLs included. The seal key
-      # is the dev machine's own, made on the first run; what production sealed can't be
-      # opened with it.
+      # devdata holds made-up data (task db:seed). The seal key is the dev machine's own, made
+      # on the first run or by the seed. The webhooks are held back all the same, for the day
+      # a real one is pasted in.
       - go run . -addr :8080 -db ../devdata/database.sqlite -data ../devdata/webroot -webhook-dry-run -seal-key-file ../devdata/seal.key
 
   dev:frontend:
     dir: frontend
     cmds:
       - npm run dev
+
+  db:seed:
+    desc: Fill a new local database with a made-up venue, its festival and sign-ups, and print how to sign in
+    deps: [build:web]
+    dir: backend
+    cmds:
+      - go run ./cmd/devseed
+
+  db:pull:
+    desc: Fetch a copy of the live database, its secrets cleared, to look into a live problem
+    cmds:
+      - task: shared:db:pull
+
+  db:clean:
+    desc: Delete the copy of the live database db:pull fetched
+    cmds:
+      - task: shared:db:clean
 
   # CI's generated job runs the same and fails on a difference. The binary embeds the
   # front end's build, so go run needs it.
@@ -260,13 +277,13 @@ tasks:
   # already (-- -Force deploys it again). The SPA is in the binary, so there is no
   # deploy:frontend.
   deploy:
-    desc: Deploy everything - the app, then the plugin if its version is new (pass flags after --, e.g. -- -NoDbPull)
+    desc: Deploy everything - the app, then the plugin if its version is new (pass flags after --, e.g. -- -Force)
     cmds:
       - pwsh -NoProfile -File scripts/deploy.ps1 -Target app {{.CLI_ARGS}}
       - pwsh -NoProfile -File scripts/deploy.ps1 -Target plugin -IfNewer {{.CLI_ARGS}}
 
   deploy:backend:
-    desc: Deploy the app alone (the binary, with the SPA inside), then pull the live database into devdata (-- -NoDbPull skips the pull)
+    desc: Deploy the app alone (the binary, with the SPA inside)
     cmds:
       - pwsh -NoProfile -File scripts/deploy.ps1 -Target app {{.CLI_ARGS}}
 

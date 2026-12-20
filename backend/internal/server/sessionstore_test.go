@@ -185,7 +185,7 @@ func assertCookieLasts(t *testing.T, resp *http.Response, d time.Duration) {
 func TestSessionsOutliveARestartAndAreStoredHashed(t *testing.T) {
 	path := storetest.Path(t)
 	start := func() *testEnv {
-		st, err := store.New(t.Context(), path)
+		st, err := store.New(t.Context(), path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

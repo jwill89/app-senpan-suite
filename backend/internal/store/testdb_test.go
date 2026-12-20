@@ -20,7 +20,7 @@ var migratedForTest = sync.OnceValues(func() ([]byte, error) {
 	}
 	built, err := func() ([]byte, error) {
 		ctx := context.Background()
-		st, err := New(ctx, filepath.Join(dir, "build.sqlite"))
+		st, err := New(ctx, filepath.Join(dir, "build.sqlite"), nil)
 		if err != nil {
 			return nil, err
 		}

@@ -41,6 +41,11 @@ UPDATE users SET is_active = ?, is_admin = ?, permissions = ? WHERE id = ?;
 -- name: SetPassword :exec
 UPDATE users SET password_hash = ?, password_epoch = password_epoch + 1 WHERE id = ?;
 
+-- name: RehashPassword :exec
+-- The same password under stronger parameters, so the account's sessions stay: was is the
+-- hash it replaces, and a password changed meanwhile is left alone.
+UPDATE users SET password_hash = sqlc.arg(hash) WHERE id = sqlc.arg(id) AND password_hash = sqlc.arg(was);
+
 -- name: TouchLastLogin :exec
 UPDATE users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?;
 

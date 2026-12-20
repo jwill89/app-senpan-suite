@@ -35,7 +35,7 @@ export const ADMIN_FILE = join(DATA_DIR, 'admin.json')
 
 /**
  * The flags `task dev:backend` runs the API with, every path the run's own. The server's
- * defaults point at the production layout, and devdata/ is a copy of the live data, so
+ * defaults point at the production layout, and devdata/ is the developer's own data, so
  * each one is given. `-webhook-dry-run` logs every Discord post instead of sending it.
  */
 export const serverFlags: Record<string, string> = {

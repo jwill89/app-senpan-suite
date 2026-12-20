@@ -59,23 +59,24 @@ func (q *Queries) CreateGarapon(ctx context.Context, arg CreateGaraponParams) (i
 }
 
 const createGaraponPlayer = `-- name: CreateGaraponPlayer :one
-INSERT INTO garapon_players (garapon_id, token, player_name, world, max_draws)
+INSERT INTO garapon_players (garapon_id, token_hash, player_name, world, max_draws)
 VALUES (?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type CreateGaraponPlayerParams struct {
 	GaraponID  int64
-	Token      string
+	TokenHash  string
 	PlayerName string
 	World      string
 	MaxDraws   int64
 }
 
+// A drawing link without its token, which is sealed for the link's id (SetGaraponPlayerToken).
 func (q *Queries) CreateGaraponPlayer(ctx context.Context, arg CreateGaraponPlayerParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, createGaraponPlayer,
 		arg.GaraponID,
-		arg.Token,
+		arg.TokenHash,
 		arg.PlayerName,
 		arg.World,
 		arg.MaxDraws,
@@ -223,7 +224,7 @@ func (q *Queries) GetGaraponDraw(ctx context.Context, id int64) (*GaraponDraw, e
 }
 
 const getGaraponPlayer = `-- name: GetGaraponPlayer :one
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.token_sealed, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
@@ -234,7 +235,7 @@ WHERE p.id = ?
 type GetGaraponPlayerRow struct {
 	ID             int64
 	GaraponID      int64
-	Token          string
+	TokenSealed    string
 	PlayerName     string
 	World          string
 	MaxDraws       int64
@@ -249,7 +250,7 @@ func (q *Queries) GetGaraponPlayer(ctx context.Context, id int64) (*GetGaraponPl
 	err := row.Scan(
 		&i.ID,
 		&i.GaraponID,
-		&i.Token,
+		&i.TokenSealed,
 		&i.PlayerName,
 		&i.World,
 		&i.MaxDraws,
@@ -260,19 +261,18 @@ func (q *Queries) GetGaraponPlayer(ctx context.Context, id int64) (*GetGaraponPl
 	return &i, err
 }
 
-const getGaraponPlayerByToken = `-- name: GetGaraponPlayerByToken :one
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+const getGaraponPlayerByTokenHash = `-- name: GetGaraponPlayerByTokenHash :one
+SELECT p.id, p.garapon_id, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
 LEFT JOIN stamp_rally_cards sc ON sc.id = p.stamp_card_id
-WHERE p.token = ?
+WHERE p.token_hash = ?
 `
 
-type GetGaraponPlayerByTokenRow struct {
+type GetGaraponPlayerByTokenHashRow struct {
 	ID             int64
 	GaraponID      int64
-	Token          string
 	PlayerName     string
 	World          string
 	MaxDraws       int64
@@ -281,13 +281,12 @@ type GetGaraponPlayerByTokenRow struct {
 	StampCardToken string
 }
 
-func (q *Queries) GetGaraponPlayerByToken(ctx context.Context, token string) (*GetGaraponPlayerByTokenRow, error) {
-	row := q.db.QueryRowContext(ctx, getGaraponPlayerByToken, token)
-	var i GetGaraponPlayerByTokenRow
+func (q *Queries) GetGaraponPlayerByTokenHash(ctx context.Context, tokenHash string) (*GetGaraponPlayerByTokenHashRow, error) {
+	row := q.db.QueryRowContext(ctx, getGaraponPlayerByTokenHash, tokenHash)
+	var i GetGaraponPlayerByTokenHashRow
 	err := row.Scan(
 		&i.ID,
 		&i.GaraponID,
-		&i.Token,
 		&i.PlayerName,
 		&i.World,
 		&i.MaxDraws,
@@ -414,7 +413,7 @@ func (q *Queries) ListGaraponDraws(ctx context.Context, garaponID int64) ([]*Gar
 }
 
 const listGaraponPlayers = `-- name: ListGaraponPlayers :many
-SELECT p.id, p.garapon_id, p.token, p.player_name, p.world, p.max_draws, p.created_at,
+SELECT p.id, p.garapon_id, p.token_sealed, p.player_name, p.world, p.max_draws, p.created_at,
        CAST((SELECT COUNT(*) FROM garapon_draws d WHERE d.player_id = p.id) AS INTEGER) AS draws_used,
        CAST(COALESCE(sc.token, '') AS TEXT) AS stamp_card_token
 FROM garapon_players p
@@ -426,7 +425,7 @@ ORDER BY p.created_at ASC, p.id ASC
 type ListGaraponPlayersRow struct {
 	ID             int64
 	GaraponID      int64
-	Token          string
+	TokenSealed    string
 	PlayerName     string
 	World          string
 	MaxDraws       int64
@@ -447,7 +446,7 @@ func (q *Queries) ListGaraponPlayers(ctx context.Context, garaponID int64) ([]*L
 		if err := rows.Scan(
 			&i.ID,
 			&i.GaraponID,
-			&i.Token,
+			&i.TokenSealed,
 			&i.PlayerName,
 			&i.World,
 			&i.MaxDraws,
@@ -623,6 +622,20 @@ func (q *Queries) OpenGaraponForRally(ctx context.Context, stampRallyID sql.Null
 	var i OpenGaraponForRallyRow
 	err := row.Scan(&i.ID, &i.Title, &i.DefaultDraws)
 	return &i, err
+}
+
+const setGaraponPlayerToken = `-- name: SetGaraponPlayerToken :exec
+UPDATE garapon_players SET token_sealed = ? WHERE id = ?
+`
+
+type SetGaraponPlayerTokenParams struct {
+	TokenSealed string
+	ID          int64
+}
+
+func (q *Queries) SetGaraponPlayerToken(ctx context.Context, arg SetGaraponPlayerTokenParams) error {
+	_, err := q.db.ExecContext(ctx, setGaraponPlayerToken, arg.TokenSealed, arg.ID)
+	return err
 }
 
 const setGaraponStatus = `-- name: SetGaraponStatus :execrows

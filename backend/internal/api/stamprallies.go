@@ -13,11 +13,13 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/festival"
 	"app-suite/internal/model"
 	"app-suite/internal/permissions"
 	"app-suite/internal/random"
+	"app-suite/internal/seal"
 	"app-suite/internal/store"
 )
 
@@ -1130,10 +1132,22 @@ func (h handlers) signUpForStampRally(ctx context.Context, in *rallySignupInput)
 		}
 		// A token of its own: the card's can be shared, the drawing link spends draws.
 		garaponToken = random.Token()
-		return q.CreateGaraponPlayerForCard(ctx, db.CreateGaraponPlayerForCardParams{
-			GaraponID: garaponID, Token: garaponToken, PlayerName: name, World: world, MaxDraws: draws,
+		playerID, err := q.CreateGaraponPlayerForCard(ctx, db.CreateGaraponPlayerForCardParams{
+			GaraponID: garaponID, TokenHash: auth.HashToken(garaponToken), PlayerName: name, World: world, MaxDraws: draws,
 			StampCardID: sql.NullInt64{Int64: cardID, Valid: true},
 		})
+		if err != nil {
+			return err
+		}
+		// Without a key the participant still gets the link; only staff can't copy it.
+		if h.sealer() == nil {
+			return nil
+		}
+		sealed, err := h.sealed(garaponToken, seal.DrawingLink(playerID))
+		if err != nil {
+			return err
+		}
+		return q.SetGaraponPlayerToken(ctx, db.SetGaraponPlayerTokenParams{TokenSealed: sealed, ID: playerID})
 	})
 	var problem huma.StatusError
 	switch {

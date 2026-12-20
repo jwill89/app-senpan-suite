@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/festival"
 	"app-suite/internal/raffles"
@@ -218,11 +219,11 @@ func (h handlers) readFestivalDashboard(ctx context.Context, in *festivalDashboa
 
 // dashboardPlayer resolves a drawing token to its link and drum. An empty or unknown
 // token is neither, not an error.
-func (h handlers) dashboardPlayer(ctx context.Context, q *db.Queries, token string) (*db.GetGaraponPlayerByTokenRow, *Garapon, error) {
+func (h handlers) dashboardPlayer(ctx context.Context, q *db.Queries, token string) (*db.GetGaraponPlayerByTokenHashRow, *Garapon, error) {
 	if token == "" {
 		return nil, nil, nil
 	}
-	p, err := q.GetGaraponPlayerByToken(ctx, token)
+	p, err := q.GetGaraponPlayerByTokenHash(ctx, auth.HashToken(token))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, nil
 	}
@@ -323,7 +324,7 @@ func (h handlers) dashboardOpenGarapon(ctx context.Context, q *db.Queries, rally
 // dashboardGarapon builds the drum's panel. With the drawing link it carries the
 // participant's allowance and history; without it, the draws waiting on the link
 // paired with their card: the count, never the token.
-func (h handlers) dashboardGarapon(ctx context.Context, q *db.Queries, g Garapon, player *db.GetGaraponPlayerByTokenRow, view *cardView) (*FestivalDashboardGarapon, error) {
+func (h handlers) dashboardGarapon(ctx context.Context, q *db.Queries, g Garapon, player *db.GetGaraponPlayerByTokenHashRow, view *cardView) (*FestivalDashboardGarapon, error) {
 	out := &FestivalDashboardGarapon{
 		Garapon: publicGarapon(g), DefaultDraws: festival.DefaultDraws(g.DefaultDraws), Draws: []PublicGaraponDraw{},
 	}

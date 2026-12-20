@@ -19,6 +19,7 @@ import (
 	"app-suite/internal/discord"
 	"app-suite/internal/permissions"
 	"app-suite/internal/schedule"
+	"app-suite/internal/seal"
 )
 
 // Announcements: Discord embeds that staff write, post by hand or schedule, to the
@@ -318,8 +319,10 @@ func (h handlers) registerAnnouncements(api huma.API) {
 	}, h.skipAnnouncement)
 }
 
-func toAnnouncementType(t *db.AnnouncementType) AnnouncementType {
-	return AnnouncementType{ID: t.ID, Name: t.Name, WebhookURL: t.WebhookUrl, CreatedAt: t.CreatedAt}
+func (h handlers) toAnnouncementType(t *db.AnnouncementType) AnnouncementType {
+	return AnnouncementType{
+		ID: t.ID, Name: t.Name, WebhookURL: h.opened(t.WebhookSealed, seal.AnnouncementWebhook(t.ID)), CreatedAt: t.CreatedAt,
+	}
 }
 
 func toAnnouncementRole(r *db.AnnouncementRole) AnnouncementRole {
@@ -402,7 +405,7 @@ func (h handlers) listAnnouncementTypes(ctx context.Context, _ *struct{}) (*anno
 	}
 	out := AnnouncementTypeList{Types: make([]AnnouncementType, 0, len(rows))}
 	for _, r := range rows {
-		out.Types = append(out.Types, toAnnouncementType(r))
+		out.Types = append(out.Types, h.toAnnouncementType(r))
 	}
 	return &announcementTypeListOutput{Body: out}, nil
 }
@@ -418,11 +421,24 @@ func (h handlers) createAnnouncementType(ctx context.Context, in *announcementTy
 	if err != nil {
 		return nil, err
 	}
-	made, err := h.write().CreateAnnouncementType(ctx, db.CreateAnnouncementTypeParams{Name: body.Name, WebhookUrl: body.WebhookURL})
+	ctx = context.WithoutCancel(ctx)
+	var made *db.AnnouncementType
+	err = h.transact(ctx, func(q *db.Queries) error {
+		id, err := q.CreateAnnouncementType(ctx, body.Name)
+		if err != nil {
+			return err
+		}
+		webhook, err := h.sealed(body.WebhookURL, seal.AnnouncementWebhook(id))
+		if err != nil {
+			return err
+		}
+		made, err = q.UpdateAnnouncementType(ctx, db.UpdateAnnouncementTypeParams{Name: body.Name, WebhookSealed: webhook, ID: id})
+		return err
+	})
 	if err != nil {
-		return nil, h.fail("create an announcement type", err)
+		return nil, h.statusOr(err, "create an announcement type")
 	}
-	return &announcementTypeCreatedOutput{Status: http.StatusCreated, Body: toAnnouncementType(made)}, nil
+	return &announcementTypeCreatedOutput{Status: http.StatusCreated, Body: h.toAnnouncementType(made)}, nil
 }
 
 func (h handlers) updateAnnouncementType(ctx context.Context, in *announcementTypeSaveInput) (*announcementTypeOutput, error) {
@@ -430,14 +446,18 @@ func (h handlers) updateAnnouncementType(ctx context.Context, in *announcementTy
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.write().UpdateAnnouncementType(ctx, db.UpdateAnnouncementTypeParams{Name: body.Name, WebhookUrl: body.WebhookURL, ID: in.ID})
+	webhook, err := h.sealed(body.WebhookURL, seal.AnnouncementWebhook(in.ID))
+	if err != nil {
+		return nil, err
+	}
+	saved, err := h.write().UpdateAnnouncementType(ctx, db.UpdateAnnouncementTypeParams{Name: body.Name, WebhookSealed: webhook, ID: in.ID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, huma.Error404NotFound(noSuchType)
 	}
 	if err != nil {
 		return nil, h.fail("update an announcement type", err)
 	}
-	return &announcementTypeOutput{Body: toAnnouncementType(saved)}, nil
+	return &announcementTypeOutput{Body: h.toAnnouncementType(saved)}, nil
 }
 
 // errInUse says a type or role is still used, so the transaction that met it rolls back.
@@ -729,11 +749,15 @@ func (h handlers) sendAnnouncement(ctx context.Context, in *announcementIDInput)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, h.fail("read an announcement type", err)
 	}
-	if typ == nil || strings.TrimSpace(typ.WebhookUrl) == "" {
+	webhook := ""
+	if typ != nil {
+		webhook = h.opened(typ.WebhookSealed, seal.AnnouncementWebhook(typ.ID))
+	}
+	if webhook == "" {
 		return nil, noWebhook("this announcement's type")
 	}
 	target := discord.Target{Kind: "announcement", Name: a.Title}
-	if err := h.Discord.Post(ctx, target, typ.WebhookUrl, AnnouncementPayload(ctx, h.read(), a, time.Now())); err != nil {
+	if err := h.Discord.Post(ctx, target, webhook, AnnouncementPayload(ctx, h.read(), a, time.Now())); err != nil {
 		return nil, h.discordProblem(err, "send announcement "+strconv.FormatInt(a.ID, 10))
 	}
 	slog.Info("announcement sent manually", "id", a.ID, "title", a.Title, "type", typ.Name, "by", by(ctx))

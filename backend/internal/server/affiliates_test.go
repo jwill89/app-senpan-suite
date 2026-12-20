@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"app-suite/internal/seal"
 )
 
 // affiliateBody is a full affiliate save with the given name; extra overrides or
@@ -231,7 +233,8 @@ func useAffiliateWebhook(t *testing.T, env *testEnv, answer http.HandlerFunc) *a
 		answer(w, r)
 	}))
 	t.Cleanup(hook.Close)
-	if err := env.store.SetSetting(t.Context(), "affiliate_webhook_url", hook.URL); err != nil {
+	const key = "affiliate_webhook_url"
+	if err := env.store.SetSetting(t.Context(), key, env.sealer.Seal(hook.URL, seal.Setting(key))); err != nil {
 		t.Fatal(err)
 	}
 	return &posts

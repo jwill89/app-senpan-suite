@@ -420,6 +420,11 @@ export const useGaraponsStore = defineStore('garapons', () => {
 
   /** Builds a player's full public link and copies it to the clipboard. */
   async function copyPlayerLink(player: GaraponPlayer): Promise<void> {
+    if (!player.token) {
+      // Sealed under another server's key: the link still works, but can't be shown here.
+      ui.notify("This server can't read that link back. Delete it and issue a new one.", 'error')
+      return
+    }
     const url = playerLinkUrl(player)
     try {
       await navigator.clipboard.writeText(url)

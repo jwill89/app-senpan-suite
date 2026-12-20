@@ -553,11 +553,7 @@ func (h handlers) deleteReadingListItem(ctx context.Context, in *readingListItem
 }
 
 func (h handlers) bookClubWebhook(ctx context.Context, club string) (string, error) {
-	url, err := h.read().GetSetting(ctx, bookclubs.WebhookSettingKey(club))
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return strings.TrimSpace(url), err
+	return h.secretSetting(ctx, bookclubs.WebhookSettingKey(club))
 }
 
 func (h handlers) getBookClubWebhook(ctx context.Context, in *clubInput) (*bookClubWebhookOutput, error) {
@@ -573,9 +569,8 @@ func (h handlers) setBookClubWebhook(ctx context.Context, in *bookClubWebhookInp
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	err := h.write().SetSetting(context.WithoutCancel(ctx), db.SetSettingParams{Key: bookclubs.WebhookSettingKey(in.Club), Value: body.WebhookURL})
-	if err != nil {
-		return nil, h.fail("save a book club webhook", err)
+	if err := h.setSecretSetting(ctx, bookclubs.WebhookSettingKey(in.Club), body.WebhookURL); err != nil {
+		return nil, h.statusOr(err, "save a book club webhook")
 	}
 	return &bookClubWebhookOutput{Body: body}, nil
 }

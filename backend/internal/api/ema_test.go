@@ -33,7 +33,7 @@ func TestEmaArtistLimitHoldsUnderARace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := q.InsertEmaWindow(ctx, db.InsertEmaWindowParams{
+	if _, err := q.InsertEmaWindow(ctx, db.InsertEmaWindowParams{
 		BoardID: boardID, Label: "Day 1", StartAt: "2026-08-01T00:00:00Z", EndAt: "2026-08-02T00:00:00Z", ArtistLimit: 1,
 	}); err != nil {
 		t.Fatal(err)

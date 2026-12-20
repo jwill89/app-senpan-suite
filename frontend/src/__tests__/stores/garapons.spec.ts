@@ -300,6 +300,14 @@ describe('createPlayer', () => {
     expect(s.playerAdd.playerName).toBe('') // form reset
   })
 
+  it('copies nothing for a link this server can no longer read back, and says so', async () => {
+    const ui = useUiStore()
+    ui.notify = vi.fn()
+    await useGaraponsStore().copyPlayerLink({ id: 9, token: '' } as GaraponPlayer)
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining("can't read that link"), 'error')
+  })
+
   it('does not submit a blank name', async () => {
     const s = useGaraponsStore()
     s.selectedGarapon = garapon({ id: 3 })

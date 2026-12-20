@@ -29,11 +29,11 @@ git submodule update --init
 #    build, so build that once first: cd frontend && npm ci && npm run build
 cd backend
 # Logs go to stdout; -log-file <path> also writes a rotating file.
-# -webhook-dry-run suppresses outbound Discord posts. Keep it on: devdata is a copy
-# of the live database and carries real webhook URLs, so the announcement scheduler
-# would otherwise post to production channels by itself. Use
+# The first command fills devdata/ with a made-up venue and festival, once, and prints
+# how to sign in. -webhook-dry-run suppresses outbound Discord posts; use
 # -webhook-override <url> to send everything to a test channel instead.
-go run . -addr :8080 -db ../devdata/database.sqlite -data ../devdata/webroot -webhook-dry-run
+go run ./cmd/devseed
+go run . -addr :8080 -db ../devdata/database.sqlite -data ../devdata/webroot -webhook-dry-run -seal-key-file ../devdata/seal.key
 
 # 2. Frontend (in a second terminal)
 cd frontend
@@ -41,7 +41,7 @@ npm ci
 npm run dev           # Vite dev server on :5173, proxies /api -> :8080
 ```
 
-With [Task](https://taskfile.dev) installed, `task setup` installs the frontend, and `task dev` runs both servers (`task` lists every command). Open <http://localhost:5173>. The admin area is at `/admin/login`. A new database has no account: make its first admin with `go run . admin -db <database> <username>` in `backend/`, which prints the account's password once.
+With [Task](https://taskfile.dev) installed, `task setup` installs the frontend, `task db:seed` makes the data, and `task dev` runs both servers (`task` lists every command). Open <http://localhost:5173>. The admin area is at `/admin/login`. An empty database has no account: make its first admin with `go run . admin -db <database> <username>` in `backend/`, which prints the account's password once.
 
 > **Note:** the API's OpenAPI document (`frontend/src/api/openapi.json`), the SPA's
 > types from it (`schema.d.ts`) and the plugin's client
@@ -79,7 +79,7 @@ Since 4.0.0 the app has **one** semver version, since one binary ships the SPA a
 
 ## Deploying
 
-`scripts/deploy.ps1` ships the newest release CI tagged on main, built in a checkout of its own: the app (`-Target app`, the default: one binary, the SPA inside it) or the plugin (`-Target plugin`). An app deploy installs the service's systemd unit and the Apache vhost from `deploy/` with it. It checks the live site through Cloudflare and rolls back what it changed if that fails. An app deploy also keeps the daily database backup installed and pulls the live database into `devdata/` (`-NoDbPull` skips that). See [`docs/ops.md`](docs/ops.md) for the host layout (the data folder, the vhost, the env file) and host setup.
+`scripts/deploy.ps1` ships the newest release CI tagged on main, built in a checkout of its own: the app (`-Target app`, the default: one binary, the SPA inside it) or the plugin (`-Target plugin`). An app deploy installs the service's systemd unit and the Apache vhost from `deploy/` with it. It checks the live site through Cloudflare and rolls back what it changed if that fails. An app deploy also keeps the daily database backup installed. Nothing live is copied here: development runs on made-up data, and `task db:pull` fetches a copy of the live database, its secrets cleared, only when a problem needs one (`task db:clean` deletes it). See [`docs/ops.md`](docs/ops.md) for the host layout (the data folder, the vhost, the env file) and host setup.
 
 ## Testing & CI
 

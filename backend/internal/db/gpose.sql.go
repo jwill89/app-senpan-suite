@@ -138,9 +138,8 @@ func (q *Queries) CountGposeWaitlist(ctx context.Context, boothID int64) (int64,
 
 const createGposeBooth = `-- name: CreateGposeBooth :one
 INSERT INTO gpose_booths (title, description, mode, max_signups, max_waitlist, per_person, slot_step,
-                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details,
-                          webhook_url)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          available_from, available_to, festival_map_id, occupant_id, gposer_name, turn_details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -158,9 +157,9 @@ type CreateGposeBoothParams struct {
 	OccupantID    sql.NullInt64
 	GposerName    string
 	TurnDetails   string
-	WebhookUrl    string
 }
 
+// A booth without its webhook, which is sealed for the booth's id (SetGposeBoothWebhook).
 func (q *Queries) CreateGposeBooth(ctx context.Context, arg CreateGposeBoothParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, createGposeBooth,
 		arg.Title,
@@ -176,7 +175,6 @@ func (q *Queries) CreateGposeBooth(ctx context.Context, arg CreateGposeBoothPara
 		arg.OccupantID,
 		arg.GposerName,
 		arg.TurnDetails,
-		arg.WebhookUrl,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -273,7 +271,7 @@ func (q *Queries) FirstGposeWaitlisted(ctx context.Context, boothID int64) (int6
 
 const getGposeBooth = `-- name: GetGposeBooth :one
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -306,7 +304,7 @@ type GetGposeBoothRow struct {
 	GposerName        string
 	GposerAway        int64
 	TurnDetails       string
-	WebhookUrl        string
+	WebhookSealed     string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -338,7 +336,7 @@ func (q *Queries) GetGposeBooth(ctx context.Context, id int64) (*GetGposeBoothRo
 		&i.GposerName,
 		&i.GposerAway,
 		&i.TurnDetails,
-		&i.WebhookUrl,
+		&i.WebhookSealed,
 		&i.FestivalMapID,
 		&i.FestivalMapName,
 		&i.FestivalMapSlug,
@@ -551,7 +549,7 @@ func (q *Queries) ListExpiredGposePhotos(ctx context.Context, now string) ([]*Li
 
 const listFestivalGposeBooths = `-- name: ListFestivalGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -585,7 +583,7 @@ type ListFestivalGposeBoothsRow struct {
 	GposerName        string
 	GposerAway        int64
 	TurnDetails       string
-	WebhookUrl        string
+	WebhookSealed     string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -624,7 +622,7 @@ func (q *Queries) ListFestivalGposeBooths(ctx context.Context, festivalMapID sql
 			&i.GposerName,
 			&i.GposerAway,
 			&i.TurnDetails,
-			&i.WebhookUrl,
+			&i.WebhookSealed,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -781,7 +779,7 @@ func (q *Queries) ListGposeBoothWindows(ctx context.Context, boothID int64) ([]*
 
 const listGposeBooths = `-- name: ListGposeBooths :many
 SELECT b.id, b.title, b.description, b.mode, b.max_signups, b.max_waitlist, b.per_person, b.slot_step, b.status,
-       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_url,
+       b.available_from, b.available_to, b.gposer_name, b.gposer_away, b.turn_details, b.webhook_sealed,
        b.festival_map_id, CAST(COALESCE(fm.title, '') AS TEXT) AS festival_map_name,
        CAST(COALESCE(fm.slug, '') AS TEXT) AS festival_map_slug, CAST(COALESCE(fm.status, '') AS TEXT) AS festival_map_status,
        b.occupant_id, CAST(COALESCE(fo.title, '') AS TEXT) AS stall_name, b.created_at,
@@ -814,7 +812,7 @@ type ListGposeBoothsRow struct {
 	GposerName        string
 	GposerAway        int64
 	TurnDetails       string
-	WebhookUrl        string
+	WebhookSealed     string
 	FestivalMapID     sql.NullInt64
 	FestivalMapName   string
 	FestivalMapSlug   string
@@ -852,7 +850,7 @@ func (q *Queries) ListGposeBooths(ctx context.Context) ([]*ListGposeBoothsRow, e
 			&i.GposerName,
 			&i.GposerAway,
 			&i.TurnDetails,
-			&i.WebhookUrl,
+			&i.WebhookSealed,
 			&i.FestivalMapID,
 			&i.FestivalMapName,
 			&i.FestivalMapSlug,
@@ -1180,6 +1178,20 @@ func (q *Queries) SetGposeBoothStatus(ctx context.Context, arg SetGposeBoothStat
 	return result.RowsAffected()
 }
 
+const setGposeBoothWebhook = `-- name: SetGposeBoothWebhook :exec
+UPDATE gpose_booths SET webhook_sealed = ? WHERE id = ?
+`
+
+type SetGposeBoothWebhookParams struct {
+	WebhookSealed string
+	ID            int64
+}
+
+func (q *Queries) SetGposeBoothWebhook(ctx context.Context, arg SetGposeBoothWebhookParams) error {
+	_, err := q.db.ExecContext(ctx, setGposeBoothWebhook, arg.WebhookSealed, arg.ID)
+	return err
+}
+
 const setGposeGposerAway = `-- name: SetGposeGposerAway :execrows
 UPDATE gpose_booths SET gposer_away = ? WHERE id = ?
 `
@@ -1300,7 +1312,7 @@ const updateGposeBooth = `-- name: UpdateGposeBooth :execrows
 UPDATE gpose_booths
 SET title = ?, description = ?, mode = ?, max_signups = ?, max_waitlist = ?, per_person = ?, slot_step = ?,
     available_from = ?, available_to = ?, festival_map_id = ?, occupant_id = ?, gposer_name = ?, turn_details = ?,
-    webhook_url = ?
+    webhook_sealed = ?
 WHERE id = ?
 `
 
@@ -1318,7 +1330,7 @@ type UpdateGposeBoothParams struct {
 	OccupantID    sql.NullInt64
 	GposerName    string
 	TurnDetails   string
-	WebhookUrl    string
+	WebhookSealed string
 	ID            int64
 }
 
@@ -1338,7 +1350,7 @@ func (q *Queries) UpdateGposeBooth(ctx context.Context, arg UpdateGposeBoothPara
 		arg.OccupantID,
 		arg.GposerName,
 		arg.TurnDetails,
-		arg.WebhookUrl,
+		arg.WebhookSealed,
 		arg.ID,
 	)
 	if err != nil {

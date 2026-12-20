@@ -18,7 +18,7 @@ import (
 // package that sets what New doesn't take (such as the Turnstile secret).
 func newInternalServer(t *testing.T) (*Server, *store.Store, *httptest.Server) {
 	t.Helper()
-	st, err := store.New(t.Context(), storetest.Path(t))
+	st, err := store.New(t.Context(), storetest.Path(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

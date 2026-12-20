@@ -12,6 +12,8 @@ import (
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"app-suite/internal/seal"
 )
 
 // connectPragmas are applied to EVERY pooled connection: the driver runs each
@@ -22,8 +24,10 @@ import (
 // tuning: foreign_keys (defaults OFF) is what makes the ON DELETE CASCADE rules
 // actually fire - a delete that lands on a connection without it would silently
 // orphan child rows - and busy_timeout prevents spurious "database is locked"
-// errors under WAL write contention. journal_mode persists in the database file,
-// but asserting it here too is harmless and keeps it explicit.
+// errors under WAL write contention. trusted_schema off keeps a database file that was
+// tampered with from running functions with side effects through its views, triggers or
+// CHECKs. journal_mode persists in the database file, but asserting it here too is
+// harmless and keeps it explicit.
 var connectPragmas = []string{
 	"journal_mode(WAL)",
 	"synchronous(NORMAL)",
@@ -32,6 +36,7 @@ var connectPragmas = []string{
 	"temp_store(MEMORY)",
 	"mmap_size(33554432)",
 	"foreign_keys(1)",
+	"trusted_schema(0)",
 }
 
 // readConns is the read pool's size, all kept open: a reopened connection runs the
@@ -80,12 +85,16 @@ type Store struct {
 // ctx bounds the migrations. Canceling one stops it at the next statement, and goose
 // records only the migrations that finished, so the next start runs the rest, just
 // as it would after a crash.
-func New(ctx context.Context, path string) (*Store, error) {
+//
+// sealer is the sealer on the host's key (internal/seal), which migration 95 seals the
+// secrets of an older database under; nil without one, and then such a database is
+// refused, unchanged. One already past it needs none.
+func New(ctx context.Context, path string, sealer *seal.Sealer) (*Store, error) {
 	st, err := open(path)
 	if err != nil {
 		return nil, err
 	}
-	if err := migrate(ctx, st.write); err != nil {
+	if err := migrate(ctx, st.write, sealer); err != nil {
 		_ = st.Close() // the schema error is the one to report
 		return nil, fmt.Errorf("migrate: %w", err)
 	}

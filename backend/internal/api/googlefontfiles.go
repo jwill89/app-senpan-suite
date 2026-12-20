@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -145,11 +144,11 @@ func (h handlers) fetchGoogleFont(ctx context.Context, family string) error {
 // googleFamilyListed reports whether family may be fetched: it is on the Google Fonts
 // list the server's key reads, or the server has no list to check it against.
 func (h handlers) googleFamilyListed(ctx context.Context, family string) (bool, error) {
-	key, err := h.read().GetSetting(ctx, settings.GoogleFontsAPIKey)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	key, err := h.secretSetting(ctx, settings.GoogleFontsAPIKey)
+	if err != nil {
 		return false, err
 	}
-	return familyListed(family, h.googleFontFamilies(ctx, strings.TrimSpace(key))), nil
+	return familyListed(family, h.googleFontFamilies(ctx, key)), nil
 }
 
 // familyListed reports whether family is among families, or families is empty.
