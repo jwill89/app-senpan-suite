@@ -21,7 +21,7 @@ jobs:
   # docs always, and every job when CI's own files, shared/ or the Taskfile change
   # (changes.yml). `task shared:ci:changes` shows what a push would run.
   changes:
-    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/changes.yml@v4.10.2
     permissions:
       contents: read
       actions: read
@@ -40,7 +40,7 @@ jobs:
   frontend:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/web.yml@v4.10.2
     with:
       dir: frontend
       fontawesome: true
@@ -57,9 +57,9 @@ jobs:
   generated:
     needs: [changes, frontend]
     if: fromJSON(needs.changes.outputs.areas).generated
-    # Another repo's pull request, and Dependabot's branches, run on GitHub's runners, never
-    # on a self-hosted one.
-    runs-on: ${{ (github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref || github.ref_name, 'dependabot/')) && 'ubuntu-24.04' || vars.CI_RUNNER || 'ubuntu-24.04' }}
+    # A scheduled run, another repo's pull request, and Dependabot's branches run on
+    # GitHub's runners, never on a self-hosted one.
+    runs-on: ${{ (github.event_name == 'schedule' || github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref || github.ref_name, 'dependabot/')) && 'ubuntu-24.04' || vars.CI_RUNNER || 'ubuntu-24.04' }}
     env:
       # Each check runs through Invoke-CiCheck.ps1, which records it for the run's report.
       CI_TOOLS: ${{ github.workspace }}/shared/ci
@@ -127,7 +127,7 @@ jobs:
   backend:
     needs: [changes, frontend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/go.yml@v4.10.2
     with:
       dir: backend
       download-artifact: web-dist
@@ -150,7 +150,7 @@ jobs:
   plugin:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).plugin
-    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/dotnet.yml@v4.10.2
     with:
       projects: plugins/SenpanCompanion
       test-project: plugins/SenpanCompanion.Tests
@@ -164,7 +164,7 @@ jobs:
   e2e:
     needs: [changes, frontend, backend]
     if: fromJSON(needs.changes.outputs.areas).app
-    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/e2e.yml@v4.10.2
     with:
       dir: frontend
       go-version-file: backend/go.mod
@@ -176,11 +176,11 @@ jobs:
   scripts:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).scripts
-    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/pwsh.yml@v4.10.2
 
   # The app's, the plugin's and the backend's closed CHANGELOG, each with its compare links.
   docs:
-    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/docs.yml@v4.10.2
     with:
       changelogs: CHANGELOG.md plugins/CHANGELOG.md backend/CHANGELOG.md
 
@@ -189,7 +189,7 @@ jobs:
   osv:
     needs: changes
     if: fromJSON(needs.changes.outputs.areas).lockfiles
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.10.2
 
   # On a push to main, AFTER the whole gate passes, tag + release a version with no
   # release yet: the app as v<version> (which the deploy ships) and the plugin as
@@ -200,15 +200,16 @@ jobs:
     name: Tag + release (main, on version bump)
     needs: [changes, frontend, generated, backend, e2e, plugin, scripts, docs, osv]
     if: ${{ !failure() && !cancelled() && (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    # Another repo's pull request, and Dependabot's branches, run on GitHub's runners, never
-    # on a self-hosted one.
-    runs-on: ${{ (github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref || github.ref_name, 'dependabot/')) && 'ubuntu-24.04' || vars.CI_RUNNER || 'ubuntu-24.04' }}
+    # A scheduled run, another repo's pull request, and Dependabot's branches run on
+    # GitHub's runners, never on a self-hosted one.
+    runs-on: ${{ (github.event_name == 'schedule' || github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref || github.ref_name, 'dependabot/')) && 'ubuntu-24.04' || vars.CI_RUNNER || 'ubuntu-24.04' }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # need existing tags to detect what's already released
+          persist-credentials: false # the release goes through gh, with its own token
 
       - name: Tag + release a new app or plugin version
         env:
@@ -220,7 +221,7 @@ jobs:
   report:
     needs: [changes, frontend, generated, backend, plugin, e2e, scripts, docs, osv, release]
     if: failure()
-    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.7.0
+    uses: jwill89/shared-tooling/.github/workflows/report.yml@v4.10.2
     permissions:
       contents: read
       actions: read

@@ -105,35 +105,46 @@ test.describe('with the service worker installed', () => {
   // embed it answered would be refused in every frame from a visitor's second view on.
   test.use({ serviceWorkers: 'allow' })
 
-  test("an embed's page still comes from the server and loads in a frame", async ({ page }) => {
-    await page.goto('/')
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  test.describe('an embed', () => {
+    // An embed's page is framed by the sites its allowlist names (frameAncestors, in the
+    // backend's web package); every other page refuses every framer, which this file checks.
+    test.use({
+      securitySkip: {
+        'csp-frame-ancestors':
+          "an embed's page is framed by the sites its allowlist names; every other page sends 'none', which csp.spec.ts checks",
+      },
+    })
 
-    // An ordinary page now comes from the worker, so what follows tests it.
-    const map = await page.goto('/festival-maps/1')
-    expect(map?.fromServiceWorker()).toBe(true)
+    test("an embed's page still comes from the server and loads in a frame", async ({ page }) => {
+      await page.goto('/')
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
 
-    const embed = await page.goto('/embed/festival-maps/1')
-    expect(embed?.fromServiceWorker()).toBe(false)
-    expect(embed?.headers()['content-security-policy']).toContain(
-      "frame-ancestors 'self' https://senpan.cafe https://*.senpan.cafe;",
-    )
-    expect(embed?.headers()['x-frame-options']).toBeUndefined()
+      // An ordinary page now comes from the worker, so what follows tests it.
+      const map = await page.goto('/festival-maps/1')
+      expect(map?.fromServiceWorker()).toBe(true)
 
-    // A page of this site that frames it, as an allowed site's does. It sits under
-    // /api/, which the worker leaves to the network, where the route answers it.
-    await page.route('/api/e2e-frame-host', (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><title>Host</title><iframe src="/embed/festival-maps/1"></iframe>',
-      }),
-    )
-    await page.goto('/api/e2e-frame-host')
-    // The app's own heading: a refused frame holds the browser's error page, which
-    // has a heading of its own.
-    await expect(
-      page.frameLocator('iframe').getByRole('heading', { level: 1, name: 'Senpan App Suite' }),
-    ).toBeAttached()
+      const embed = await page.goto('/embed/festival-maps/1')
+      expect(embed?.fromServiceWorker()).toBe(false)
+      expect(embed?.headers()['content-security-policy']).toContain(
+        "frame-ancestors 'self' https://senpan.cafe https://*.senpan.cafe;",
+      )
+      expect(embed?.headers()['x-frame-options']).toBeUndefined()
+
+      // A page of this site that frames it, as an allowed site's does. It sits under
+      // /api/, which the worker leaves to the network, where the route answers it.
+      await page.route('/api/e2e-frame-host', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<!doctype html><title>Host</title><iframe src="/embed/festival-maps/1"></iframe>',
+        }),
+      )
+      await page.goto('/api/e2e-frame-host')
+      // The app's own heading: a refused frame holds the browser's error page, which
+      // has a heading of its own.
+      await expect(
+        page.frameLocator('iframe').getByRole('heading', { level: 1, name: 'Senpan App Suite' }),
+      ).toBeAttached()
+    })
   })
 
   // The server opens a secret link and redirects from it (internal/server/links.go);

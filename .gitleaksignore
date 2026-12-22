@@ -1,0 +1,6 @@
+# Made-up values in tests and their fixtures, which gitleaks' generic-api-key rule takes
+# for keys; none was ever a real secret. Each is passed over by its fingerprint
+# (commit:file:rule:line), so the same value added anywhere else is still caught.
+3ce029b7eb9813429f3ded744b70791f5ee9db0b:backend/internal/store/driver_test.go:generic-api-key:320
+4f0c12972c9d89b115f2729145ad06dd51808016:backend/internal/server/logredact_test.go:generic-api-key:88
+966ce5d52233791a827d0bf4a9497aa57b32be9e:backend/internal/media/mcdfthumbs_test.go:generic-api-key:42

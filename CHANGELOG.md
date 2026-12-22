@@ -8,6 +8,13 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.22.1] - 2026-12-20
+
+### Security
+
+- The service's logs are closed to the server's other accounts.
+- Each deploy ends by checking that the service's program still belongs to root and its data, settings and logs are closed to the server's other accounts, and says what to fix if either has drifted.
+
 ## [5.22.0] - 2026-12-19
 
 ### Changed
@@ -903,7 +910,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...HEAD
+[5.22.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...v5.22.1
 [5.22.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...v5.21.0
 [5.20.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.19.1...v5.20.0

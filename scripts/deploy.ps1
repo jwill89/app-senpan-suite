@@ -510,7 +510,9 @@ if ! grep -q '^APPSUITE_SEAL_KEY=[^[:space:]]' "$envfile"; then
   echo "seal key made in $envfile"
 fi
 '@
-    $layout = Format-RemoteScript -Value @{ OPT = $optDir } -Template "chown root:root '__OPT__'`nchmod 755 '__OPT__'"
+    # The program's folder is root's, and the logs' closed to other accounts: systemd makes
+    # that folder 0700 only when it makes it.
+    $layout = Format-RemoteScript -Value @{ OPT = $optDir; SERVICE = $service } -Template "chown root:root '__OPT__'`nchmod 755 '__OPT__'`n[ ! -d '/var/log/__SERVICE__' ] || chmod 700 '/var/log/__SERVICE__'"
     $steps = @($layout, $sealKey) + @(Install-ServiceBinary -AsStep @install)
     # The smoke check's way back, built now so a mistake in it shows before anything changes.
     $rollbackScript = @(
@@ -567,6 +569,16 @@ fi
     }
     # The daily archive of the uploads, which the copy off the host replaced.
     Remove-BackupTimer -Name "$backupName-uploads"
+
+    # Owners and modes as the checks before the deploy hold them, so one that drifts shows at
+    # the next deploy: the program, the plugin repository and their folder are root's alone,
+    # and the data, the env file and the logs closed to other accounts.
+    Write-Step 'Checking owners and modes...'
+    try {
+        Test-RemotePermission -RootOwned $optDir -Private $data, $envFile, "/var/log/$service"
+    } catch {
+        throw "Senpan $version is deployed and live, but its owners-and-modes check failed: $($_.Exception.Message)"
+    }
 } finally {
     Close-DeployConnection
     if ($archive) { Remove-Item -LiteralPath $archive.Path -ErrorAction SilentlyContinue }

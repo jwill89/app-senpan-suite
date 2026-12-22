@@ -6,6 +6,7 @@ import {
   type APIResponse,
   type Page,
 } from '@playwright/test'
+import { watchSecurity, type SecurityOptions } from '../../shared/test/e2e/security.js'
 import { ADMIN_FILE, SITE_URL, STAFF } from './env.ts'
 
 /** The name the run's bingo card is issued to. */
@@ -88,11 +89,33 @@ async function body<T>(response: Promise<APIResponse>): Promise<T> {
  * - `gposeBooth`: an open basic booth taking five sign-ups for a Solo gpose at 5,000 gil,
  *   removed again after the test.
  * - `admin`: the test's page, signed in as the run's temporary admin ({@link AdminAccount}).
+ *
+ * Every test holds each answer its page gets from the site to the shared security check: its
+ * headers, what it names of the server, and its cookies. `securitySkip` passes rules over, each
+ * with its reason, for the tests that set it with `test.use`, and no others.
  */
 export const test = base.extend<
-  { bingo: Bingo; raffle: Raffle; gilLottery: GilLottery; gposeBooth: GposeBooth; admin: Page },
+  {
+    bingo: Bingo
+    raffle: Raffle
+    gilLottery: GilLottery
+    gposeBooth: GposeBooth
+    admin: Page
+    securitySkip: SecurityOptions['skip']
+    security: undefined
+  },
   { staff: APIRequestContext }
 >({
+  securitySkip: [{}, { option: true }],
+  security: [
+    async ({ page, baseURL, securitySkip }, use) => {
+      const watch = watchSecurity(page, { origin: baseURL, skip: securitySkip })
+      await use(undefined)
+      expect(await watch.problems()).toEqual([])
+    },
+    { auto: true },
+  ],
+
   staff: [
     async ({ playwright }, use) => {
       const staff = await playwright.request.newContext({ baseURL: SITE_URL })
