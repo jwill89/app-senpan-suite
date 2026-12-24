@@ -73,7 +73,7 @@ Since 4.0.0 the app has **one** semver version, since one binary ships the SPA a
 | ---------------------------- | -------------------------------- |
 | `go build ./...`             | Build the backend (after `npm run build`) |
 | `go vet ./...`               | Static analysis                  |
-| `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...` | Lint (`.golangci.yml`, written from the shared template; Senpan's own rules are in `.golangci.local.yml`) |
+| `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...` | Lint (`.golangci.yml`, written from the shared template; Senpan's own rules are in `.golangci.local.yml`) |
 | `go test ./...`              | Backend tests                    |
 | `go run ./cmd/schema-gen`    | Write `schema.sql`, the schema the migrations build |
 

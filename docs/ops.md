@@ -539,7 +539,7 @@ The checkout under `%TEMP%` is removed at the end, whether the run passed or not
 
 **Requirements.**
 
-- PowerShell 7.4 or later on Windows, with Windows' own `tar.exe` (shipped since Windows 10 1803), git, Node and Go.
+- PowerShell 7.6 or later on Windows, with Windows' own `tar.exe` (shipped since Windows 10 1803), git, Node and Go.
 - PuTTY's `plink` 0.85 or later (connection sharing), on PATH or in `C:\Program Files\PuTTY`. plink runs in batch mode, so a passphrase-protected `.ppk` must be loaded into Pageant first: run `pageant.exe "<KeyPath>"` once and enter the passphrase (it stays unlocked for the session; a `shell:startup` shortcut loads it at sign-in). The first connection from PuTTY also needs the host key cached once (`plink -i "<KeyPath>" <user>@<host>`, accept the fingerprint), or the `HostKey` setting.
 - On the host: bash, systemd, GNU coreutils, `getent`, `curl` (the on-host checks), `awk` and `apachectl` (the vhost check) and `sqlite3` (the snapshot, the backup and the pull); Apache with the modules [the vhost](#the-vhost) needs. The host setup installs what is missing.
 - For the plugin: the .NET 10 SDK.

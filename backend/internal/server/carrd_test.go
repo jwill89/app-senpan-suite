@@ -343,3 +343,26 @@ func TestCarrd_FilesFoldersAndUploads(t *testing.T) {
 		t.Errorf("listing a traversing path = %d; want 422", resp.StatusCode)
 	}
 }
+
+// A folder or a path longer than a disk takes is refused as one that can't be, not as the
+// server's fault.
+func TestCarrd_LongNamesAreRefused(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	env.carrdProject(t, "Site", "site")
+
+	long := strings.Repeat("a", 256)
+	for path, want := range map[string]int{
+		"/api/v1/carrd-projects/site/files?path=" + long:                      http.StatusUnprocessableEntity,
+		"/api/v1/carrd-projects/site/files?path=" + strings.Repeat("a/", 600): http.StatusUnprocessableEntity,
+		"/api/v1/carrd-projects/" + long + "/files":                           http.StatusNotFound,
+	} {
+		if got := status(env.get(t, path)); got != want {
+			t.Errorf("%.60s…: %d, want %d", path, got, want)
+		}
+	}
+	made := env.postJSON(t, "/api/v1/carrd-projects", map[string]any{"title": "Long", "folder": long})
+	if got := status(made); got != http.StatusUnprocessableEntity {
+		t.Errorf("a project in a folder of 256 letters: %d, want 422", got)
+	}
+}

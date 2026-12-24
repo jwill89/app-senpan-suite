@@ -167,10 +167,20 @@ func gifFrames(b []byte) (frames int, pixels int64, ok bool) {
 		case 0x3B: // trailer
 			return frames, pixels, true
 		case 0x21: // extension: label, then sub-blocks
-			if i+2 > len(b) {
+			if i+3 > len(b) {
 				return 0, 0, false
 			}
-			if i = skipBlocks(i + 2); i < 0 {
+			// Two open with a header the decoder reads by a size of its own, going on to
+			// the sub-blocks even after a length of 0. Taken any other way here, a file
+			// could hide frames from the count.
+			at := i + 2
+			switch b[i+1] {
+			case 0x01: // plain text
+				at += 13
+			case 0xFF: // application
+				at += 1 + int(b[i+2])
+			}
+			if i = skipBlocks(at); i < 0 {
 				return 0, 0, false
 			}
 		case 0x2C: // image descriptor

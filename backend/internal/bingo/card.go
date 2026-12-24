@@ -81,12 +81,14 @@ func ValidateBoard(board [][]int) *BoardError {
 	if len(board) != 5 {
 		return &BoardError{Row: -1, Col: -1, Reason: "A card has exactly 5 rows."}
 	}
-	for r := range board {
-		if len(board[r]) != 5 {
+	var cells [5][5]int
+	for r, row := range board {
+		if len(row) != 5 {
 			return &BoardError{Row: r, Col: -1, Reason: fmt.Sprintf("Row %d must have exactly 5 numbers.", r+1)}
 		}
+		cells[r] = [5]int(row)
 	}
-	if board[2][2] != 0 {
+	if cells[2][2] != 0 {
 		return &BoardError{Row: 2, Col: 2, Reason: "The center cell is the FREE space: leave it as 0."}
 	}
 	for col := range 5 {
@@ -96,7 +98,7 @@ func ValidateBoard(board [][]int) *BoardError {
 			if col == 2 && row == 2 {
 				continue // FREE center
 			}
-			n := board[row][col]
+			n := cells[row][col]
 			if n < lo || n > hi {
 				return &BoardError{Row: row, Col: col, Reason: fmt.Sprintf(
 					"Column %s holds only the numbers %d-%d, not %d.", columnLetters[col], lo, hi, n)}

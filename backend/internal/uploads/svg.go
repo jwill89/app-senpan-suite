@@ -24,6 +24,7 @@ import (
 //   - SMIL animation elements (<animate>/<set>/...) that target href or an event
 //     attribute are dropped (they can set javascript: at runtime)
 //   - event-handler attributes (any name starting with "on") are removed
+//   - an element or attribute whose name isn't one without its prefix is dropped
 //   - href/xlink:href/src are kept only when they are safe local fragment refs
 //     ("#id") - javascript:, data:, and external URLs are removed
 //   - a style attribute is taken apart: each declaration naming an SVG
@@ -109,13 +110,26 @@ func SanitizeSVG(raw []byte) ([]byte, bool) {
 // isDroppedSVGElement reports whether an element (and its subtree) must be removed
 // wholesale. <script> is obvious; <foreignObject> can embed arbitrary HTML; and
 // <style> can inject page-wide CSS (url()/@import/expression()) once the SVG is
-// inlined via v-html, so its whole subtree is dropped.
+// inlined via v-html, so its whole subtree is dropped. So is an element without a
+// plain name.
 func isDroppedSVGElement(local string) bool {
 	switch strings.ToLower(local) {
 	case "script", "foreignobject", "style":
 		return true
 	}
-	return false
+	return !isPlainName(local)
+}
+
+// isPlainName reports whether a name can stand without its prefix, as it is written
+// out: one that starts with a letter and holds no colon. ":set" and the "1" of "x:1"
+// aren't names in XML, so the drawing would no longer open, and no check by name
+// would know them.
+func isPlainName(local string) bool {
+	if local == "" || strings.Contains(local, ":") {
+		return false
+	}
+	first := local[0] | 0x20 // lowercase
+	return first >= 'a' && first <= 'z' || local[0] == '_'
 }
 
 // isDangerousAnimation reports whether a SMIL animation element targets a URL or
@@ -153,7 +167,7 @@ func sanitizeSVGAttrs(attrs []xml.Attr) []xml.Attr {
 	var styled []xml.Attr
 	for _, a := range attrs {
 		local := strings.ToLower(a.Name.Local)
-		if strings.HasPrefix(local, "on") { // onload, onclick, onmouseover, ...
+		if strings.HasPrefix(local, "on") || !isPlainName(local) { // onload, onclick, onmouseover, ...
 			continue
 		}
 		switch local {

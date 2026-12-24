@@ -1,6 +1,7 @@
 # OSV-Scanner over the lockfiles once a week, between pushes, so an advisory published
 # against a dependency nobody changed still shows. GitHub mails a failed scheduled run to
-# whoever last changed the cron line.
+# whoever last changed the cron line. The fuzz tests run then too, each for half a minute on
+# input it makes up.
 name: Weekly scan
 
 on:
@@ -13,4 +14,9 @@ permissions:
 
 jobs:
   osv:
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.10.2
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.12.0
+
+  fuzz:
+    uses: jwill89/shared-tooling/.github/workflows/fuzz.yml@v4.12.0
+    with:
+      dir: backend

@@ -796,6 +796,10 @@ func replaceRallyPrizes(ctx context.Context, q *db.Queries, rallyID int64, prize
 func reconcileStamps(ctx context.Context, q *db.Queries, rallyID int64, stamps []savedStamp) error {
 	keep := make(map[int64]bool, len(stamps))
 	for i, s := range stamps {
+		loc := "body.stamps[" + strconv.Itoa(i) + "]"
+		if err := affiliateThere(ctx, q, loc+".affiliateId", s.AffiliateID); err != nil {
+			return err
+		}
 		s.RallyID = rallyID
 		if s.id == 0 {
 			id, err := q.InsertStampRallyStamp(ctx, s.InsertStampRallyStampParams)
@@ -814,7 +818,7 @@ func reconcileStamps(ctx context.Context, q *db.Queries, rallyID int64, stamps [
 			return err
 		}
 		if n == 0 {
-			return unknown("body.stamps["+strconv.Itoa(i)+"].id", s.id, "stamp in this rally")
+			return unknown(loc+".id", s.id, "stamp in this rally")
 		}
 		keep[s.id] = true
 	}

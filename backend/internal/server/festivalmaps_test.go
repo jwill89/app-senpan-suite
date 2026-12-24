@@ -3,6 +3,7 @@ package server_test
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -258,6 +259,28 @@ func TestFestivalMap_SaveKeepsWhatItCanAndRefusesWhatItCannot(t *testing.T) {
 	}
 	if times := firstOccupant(stall)["times"].([]any); len(times) != 0 {
 		t.Errorf("times = %v; want the startless range dropped", times)
+	}
+}
+
+// An affiliate deleted while a map is being edited is still named by the save.
+func TestFestivalMap_RefusesAnAffiliateThatIsNotThere(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	id := env.createMap(t, "Obon")
+	before := len(stallsOf(env.mapDetail(t, id)))
+	// The occupant before it says nothing and is dropped, so the place named has to be the
+	// request's own.
+	body := mapBody("Obon", map[string]any{"stalls": []map[string]any{pitch("rect", 10, 10, 10, 10,
+		occupant("", "food", nil), occupant("Ghost", "food", map[string]any{"affiliateId": 999999}))}})
+	const want = "body.stalls[0].occupants[1].affiliateId"
+	if at := invalid(t, env.postJSON(t, "/api/v1/festival-maps", body)); !slices.Contains(at, want) {
+		t.Errorf("a new map: errors at %v, want %s", at, want)
+	}
+	if at := invalid(t, env.putJSON(t, mapPathOf(id), body)); !slices.Contains(at, want) {
+		t.Errorf("an edit: errors at %v, want %s", at, want)
+	}
+	if after := len(stallsOf(env.mapDetail(t, id))); after != before {
+		t.Errorf("pitches after a refused save = %d; want the %d it had", after, before)
 	}
 }
 

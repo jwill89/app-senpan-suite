@@ -485,6 +485,8 @@ type stallSave struct {
 
 type occupantSave struct {
 	id int64
+	// Where the request holds it, for a problem to name.
+	location string
 	db.InsertStallOccupantParams
 }
 
@@ -549,7 +551,7 @@ func mapColumns(in FestivalMapInput) (mapSave, error) {
 			if o.HideAffiliate {
 				hide = 1
 			}
-			s.occupants = append(s.occupants, occupantSave{id: o.ID, InsertStallOccupantParams: db.InsertStallOccupantParams{
+			s.occupants = append(s.occupants, occupantSave{id: o.ID, location: oloc, InsertStallOccupantParams: db.InsertStallOccupantParams{
 				AffiliateID: nullInt(o.AffiliateID), Title: title, Description: o.Description,
 				EventCarrd: strings.TrimSpace(o.EventCarrd), StallType: festival.NormalizeStallType(o.StallType),
 				TypeLabel: strings.TrimSpace(o.TypeLabel),
@@ -661,6 +663,9 @@ func saveStalls(ctx context.Context, q *db.Queries, mapID int64, stalls []stallS
 func saveOccupants(ctx context.Context, q *db.Queries, stallID int64, occupants []occupantSave) error {
 	keep := make(map[int64]bool, len(occupants))
 	for _, o := range occupants {
+		if err := affiliateThere(ctx, q, o.location+".affiliateId", o.AffiliateID); err != nil {
+			return err
+		}
 		id := o.id
 		if id > 0 {
 			n, err := q.UpdateStallOccupant(ctx, db.UpdateStallOccupantParams{

@@ -1320,6 +1320,11 @@ func (h handlers) checkScreenshot(ctx context.Context, data []byte) (uploads.Che
 		return uploads.Checked{}, nil, h.fail("check a screenshot", err)
 	}
 	thumb, err := uploads.Thumbnail(checked.Data)
+	if errors.Is(err, uploads.ErrNotImage) {
+		// Only a WebP gets this far: its header alone has been read until now.
+		return uploads.Checked{}, nil, fieldProblem("body.screenshot", nil,
+			"That screenshot can't be opened. Send an ordinary PNG, JPEG or WebP image, not an animated one.")
+	}
 	if err != nil {
 		return uploads.Checked{}, nil, h.fail("make a thumbnail", err)
 	}

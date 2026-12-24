@@ -283,8 +283,14 @@ func TestMcdfUpload(t *testing.T) {
 		t.Fatalf("after every piece: %+v", u)
 	}
 
-	if !problemAt(t, finishUpload(t, c, env, u.ID, []byte("not a picture"), ""), http.StatusUnprocessableEntity, "body.screenshot") {
-		t.Fatal("a screenshot that isn't a picture was not refused at body.screenshot")
+	for name, shot := range map[string]string{
+		"isn't a picture": "not a picture",
+		// Its header is whole, so only making its thumbnail finds nothing to draw.
+		"is an animated WebP": "RIFF\x16\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x3f\x00\x00\x2f\x00\x00",
+	} {
+		if !problemAt(t, finishUpload(t, c, env, u.ID, []byte(shot), ""), http.StatusUnprocessableEntity, "body.screenshot") {
+			t.Fatalf("a screenshot that %s was not refused at body.screenshot", name)
+		}
 	}
 	var done api.McdfFinished
 	decodeInto(t, finishUpload(t, c, env, u.ID, realPNG(t, 960, 540), "Hair from the\r\nfestival "), http.StatusCreated, &done)

@@ -35,7 +35,7 @@ func exifSegment(order binary.ByteOrder, tag string, orientation uint16) []byte 
 }
 
 // jpegWith is a w x h JPEG with segment slipped in right after its start marker.
-func jpegWith(t *testing.T, w, h int, segment []byte) []byte {
+func jpegWith(t testing.TB, w, h int, segment []byte) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -225,6 +225,26 @@ func TestCheckImageGIFKeptAsSent(t *testing.T) {
 	}
 	if _, err := CheckImage(data[:len(data)-8], ImageRule{}); !errors.Is(err, ErrNotImage) {
 		t.Errorf("a cut-off GIF: err = %v; want ErrNotImage", err)
+	}
+}
+
+// The decoder reads the start of two kinds of extension by a size of its own, so what
+// follows one whose length byte says 0 is the file's end to a plain walk of its blocks and
+// more frames to the decoder.
+func TestCheckImageCountsTheFramesTheDecoderReads(t *testing.T) {
+	const header = 13 // each frame has its own colors, so none follow
+	one, many := animatedGIF(1), animatedGIF(MaxGIFFrames)
+	for name, extension := range map[string][]byte{
+		"application": append([]byte{0x21, 0xFF, 0, 0x3B}, make([]byte, 0x3B+1)...),
+		"plain text":  append([]byte{0x21, 0x01, 0, 0x3B}, make([]byte, 12)...),
+	} {
+		data := bytes.Join([][]byte{one[:len(one)-1], extension, many[header:]}, nil)
+		if g, err := gif.DecodeAll(bytes.NewReader(data)); err != nil || len(g.Image) != MaxGIFFrames+1 {
+			t.Fatalf("%s: the decoder doesn't read every frame: %v", name, err)
+		}
+		if _, err := CheckImage(data, ImageRule{}); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: %d frames: %v, want %v", name, MaxGIFFrames+1, err, ErrTooLarge)
+		}
 	}
 }
 

@@ -285,6 +285,19 @@ func (h handlers) updateAffiliate(ctx context.Context, in *affiliateSaveInput) (
 	return &affiliateOutput{Body: toAffiliate(r)}, nil
 }
 
+// affiliateThere is a 422 naming the field at location when no affiliate has the id it
+// holds, as when one is deleted while a form that names it is open.
+func affiliateThere(ctx context.Context, q *db.Queries, location string, id sql.NullInt64) error {
+	if !id.Valid {
+		return nil
+	}
+	_, err := q.GetAffiliateByID(ctx, id.Int64)
+	if errors.Is(err, sql.ErrNoRows) {
+		return unknown(location, id.Int64, "affiliate")
+	}
+	return err
+}
+
 func (h handlers) deleteAffiliate(ctx context.Context, in *affiliateIDInput) (*struct{}, error) {
 	ctx = context.WithoutCancel(ctx)
 	var deleted int64

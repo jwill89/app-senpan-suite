@@ -226,6 +226,7 @@ func TestStampRallySaveValidation(t *testing.T) {
 		"a stamp type":      {rallyBody("T", map[string]any{"stamps": []map[string]any{stampBody("a", map[string]any{"stampType": "drink"})}}), "body.stamps[0].stampType"},
 		"counts need some":  {rallyBody("T", map[string]any{"completionMode": "counts"}), "body.requiredFood"},
 		"no such festival":  {rallyBody("T", map[string]any{"festivalMapId": 999999}), "body.festivalMapId"},
+		"no such affiliate": {rallyBody("T", map[string]any{"stamps": []map[string]any{stampBody("a", nil), stampBody("b", map[string]any{"affiliateId": 999999})}}), "body.stamps[1].affiliateId"},
 		"stamps are needed": {noStamps, "body"},
 	}
 	for name, c := range cases {
@@ -238,6 +239,10 @@ func TestStampRallySaveValidation(t *testing.T) {
 	id := env.createRally(t, "Real Rally", nil)
 	if at := invalid(t, env.putJSON(t, rallyPath(id, ""), rallyBody("Real Rally", map[string]any{"completionMode": "counts"}))); !slices.Contains(at, "body.requiredFood") {
 		t.Errorf("an edit to counts with none required: errors at %v", at)
+	}
+	gone := rallyBody("Real Rally", map[string]any{"stamps": []map[string]any{stampBody("a", map[string]any{"affiliateId": 999999})}})
+	if at := invalid(t, env.putJSON(t, rallyPath(id, ""), gone)); !slices.Contains(at, "body.stamps[0].affiliateId") {
+		t.Errorf("an edit naming an affiliate that isn't there: errors at %v", at)
 	}
 }
 

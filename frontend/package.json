@@ -1,7 +1,7 @@
 {
   "name": "app-suite-frontend",
   "private": true,
-  "version": "5.22.1",
+  "version": "5.22.2",
   "type": "module",
   "engines": {
     "node": "^26"
@@ -15,10 +15,11 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:api": "playwright test -c playwright.api.config.ts",
     "lint": "eslint . --fix && stylelint \"src/**/*.{css,vue}\" --fix",
     "lint:check": "eslint . && stylelint \"src/**/*.{css,vue}\"",
-    "format": "prettier --write src/ e2e/ playwright.config.ts playwright.visual.config.ts",
-    "format:check": "prettier --check src/ e2e/ playwright.config.ts playwright.visual.config.ts",
+    "format": "prettier --write src/ e2e/ playwright.config.ts playwright.api.config.ts playwright.visual.config.ts",
+    "format:check": "prettier --check src/ e2e/ playwright.config.ts playwright.api.config.ts playwright.visual.config.ts",
     "lint:conventions": "node scripts/check-conventions.mjs",
     "lint:conventions:baseline": "node scripts/check-conventions.mjs --update-baseline",
     "analyze": "cross-env ANALYZE=true vue-tsc -b && cross-env ANALYZE=true vite build"
@@ -73,6 +74,9 @@
     "vue-tsc": "3.4.3"
   },
   "overrides": {
+    "htmlparser2": {
+      "domutils": "^4.1.0"
+    },
     "form-data": "^4.0.6",
     "js-beautify": {
       "editorconfig": "^4.0.3",

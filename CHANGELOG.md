@@ -8,6 +8,19 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.22.2] - 2026-12-22
+
+### Fixed
+
+- A screenshot sent with an MCDF that is an animated or broken WebP is refused with the reason, in place of a server error.
+- A Carrd folder or path longer than the disk takes is refused as one that isn't valid, in place of a server error.
+- Saving a festival map or a stamp rally that names an affiliate deleted in the meantime says so, in place of a server error.
+
+### Security
+
+- A small font file made to unpack or unfold into a vast one can no longer use up the server's memory and stop the site, or keep it from starting again. Such a font keeps the format it was uploaded in.
+- A GIF can no longer hide frames from the limit on how many it may have.
+
 ## [5.22.1] - 2026-12-20
 
 ### Security
@@ -910,7 +923,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...HEAD
+[5.22.2]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...v5.22.2
 [5.22.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...v5.22.1
 [5.22.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.20.0...v5.21.0

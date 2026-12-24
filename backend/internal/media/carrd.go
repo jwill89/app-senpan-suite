@@ -65,9 +65,19 @@ const (
 	msgNoSuchFolder  = "There is no such folder."
 )
 
+// The longest name a disk takes, and the longest path taken here, well under what one does:
+// past either, opening a folder fails as if the disk had.
+const (
+	maxFolderName = 255
+	maxFolderPath = 1024
+)
+
 // ValidFolder reports whether name is a normalized project or sub-folder name:
-// lowercase letters, digits and hyphens, which can't hold a separator or a traversal.
-func ValidFolder(name string) bool { return uploads.ValidSlug(name, '-') }
+// lowercase letters, digits and hyphens, which can't hold a separator or a traversal,
+// and no longer than a disk takes.
+func ValidFolder(name string) bool {
+	return len(name) <= maxFolderName && uploads.ValidSlug(name, '-')
+}
 
 // CleanPath validates a slash-separated path within a project and returns it
 // normalized, "" for the project's root. Each segment must be a valid folder name,
@@ -77,6 +87,9 @@ func CleanPath(rel string) (string, bool) {
 	rel = strings.Trim(strings.TrimSpace(rel), "/")
 	if rel == "" {
 		return "", true
+	}
+	if len(rel) > maxFolderPath {
+		return "", false
 	}
 	segs := strings.Split(rel, "/")
 	for _, seg := range segs {

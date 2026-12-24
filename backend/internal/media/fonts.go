@@ -1,6 +1,7 @@
 package media
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -385,20 +386,27 @@ func (f *Fonts) FileForToken(ctx context.Context, token string) (file Served, ok
 
 // -- Conversion --------------------------------------------------------------------
 
-// ConvertToWOFF2 converts font bytes in any supported format to WOFF2. The parser is an
-// untagged third-party library fed uploads, so a panic in it becomes an error and a
-// bad file can't take the server down.
+// ConvertToWOFF2 converts font bytes in any supported format to WOFF2; a WOFF2 comes back
+// as it is. The parser is an untagged third-party library fed uploads, so a panic in it
+// becomes an error, what would fill the memory is refused first (fontlimits.go), and a bad
+// file can't take the server down.
 func ConvertToWOFF2(data []byte) (out []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			out, err = nil, fmt.Errorf("font parser panicked: %v", r)
 		}
 	}()
+	if bytes.HasPrefix(data, []byte(woff2Magic)) {
+		return data, nil
+	}
+	if err := checkWOFF(data); err != nil {
+		return nil, err
+	}
 	sfntData, err := font.ToSFNT(data)
 	if err != nil {
 		return nil, fmt.Errorf("parse font: %w", err)
 	}
-	sfnt, err := font.ParseSFNT(sfntData, 0)
+	sfnt, err := parseSFNT(sfntData)
 	if err != nil {
 		return nil, fmt.Errorf("parse sfnt: %w", err)
 	}

@@ -144,6 +144,14 @@ tasks:
     cmds:
       - npm run test:e2e
 
+  test:api:
+    desc: Attack every operation of the API with made-up requests (Schemathesis, through uv) on the real server and a throwaway database, about a minute
+    aliases: [tests:api]
+    deps: [build:web]
+    dir: frontend
+    cmds:
+      - npm run test:api
+
   # The two pictures of today's app the move onto the component kit is compared with
   # (plans/kit-rollout.md), kept in devdata/kit-baseline/, out of the repo. Neither runs in CI.
   kit:screens:
@@ -219,7 +227,7 @@ tasks:
     cmds:
       - go vet ./...
       # Built from source with the pinned toolchain, the same way CI installs it.
-      - go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+      - go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
 
   # The analyzers and the C# code style run in the build (plugins/Directory.Build.props),
   # so a warning fails it, as in CI; dotnet format checks the formatting of both projects.
@@ -251,19 +259,20 @@ tasks:
     deps: [build:web]
     cmds:
       # The version CI runs.
-      - cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - task: shared:web:audit
         vars: { DIR: frontend }
       - task: shared:vuln
 
   check:
-    desc: Everything CI runs - the generated code, then lint, the vulnerability checks and the tests with their coverage floors at once, then the end-to-end suite
+    desc: Everything CI runs - the generated code, then lint, the vulnerability checks and the tests with their coverage floors at once, then the end-to-end suite and the attack on the API
     cmds:
       - task: gen:check
       # The steps that don't depend on each other run at once, each line prefixed with
       # its task; the end-to-end suite follows, on the same build.
       - task --parallel --output prefixed lint vuln test:coverage test:specs test:go test:plugin
       - task: test:e2e
+      - task: test:api
 
   push:
     desc: Take the in-range updates Dependabot would open, push, and follow the commit's CI run (-- -Yes, -SkipUpdates, -NoWait)
