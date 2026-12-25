@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -290,15 +291,33 @@ func TestUsers_DeleteEndsTheAccount(t *testing.T) {
 }
 
 // TestUsers_ResetPasswordEndsSessionsAndToken: an admin's reset ends the account's
-// sessions and revokes its token.
+// sessions and revokes its token, and takes away its passkeys, its Discord link and the
+// link waiting to add one, so only the new password signs in.
 func TestUsers_ResetPasswordEndsSessionsAndToken(t *testing.T) {
 	env := newTestEnv(t)
 	id := addAccount(t, env, "staff", "password123", []string{"bingo-cards"})
 	user := newClient(t, env)
 	signInAs(t, user, env, "staff", "password123")
 	token := createToken(t, user, env)
+	q := db.New(env.store.DB())
+	if _, err := q.CreatePasskey(t.Context(), db.CreatePasskeyParams{UserID: id, CredentialID: "c", Credential: "{}", Name: "Phone"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.LinkDiscord(t.Context(), db.LinkDiscordParams{UserID: id, DiscordID: "1", Username: "staff"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.CreateDiscordInvite(t.Context(), db.CreateDiscordInviteParams{
+		TokenHash: "h", Kind: "link", UserID: sql.NullInt64{Int64: id, Valid: true}, ExpiresAt: "2099-01-01T00:00:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	env.loginAdmin(t)
+	// A change that sets no password leaves them.
+	env.patchJSON(t, "/api/v1/users/"+itoa(id), map[string]any{"isActive": true}).Body.Close()
+	if n := waysIn(t, env, id); n != 3 {
+		t.Fatalf("%d of the passkey, Discord link and invitation are there before the reset; want 3", n)
+	}
 	resp := env.patchJSON(t, "/api/v1/users/"+itoa(id), map[string]any{"password": "resetpassword"})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("reset: %d; want 200", resp.StatusCode)
@@ -311,7 +330,22 @@ func TestUsers_ResetPasswordEndsSessionsAndToken(t *testing.T) {
 	if resp := bearerGet(t, env, "/api/v1/cards", token); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("the token from before the reset: %d; want 401", resp.StatusCode)
 	}
+	if n := waysIn(t, env, id); n != 0 {
+		t.Errorf("%d other ways to sign in outlived the reset; want none", n)
+	}
 	signInAs(t, newClient(t, env), env, "staff", "resetpassword")
+}
+
+// waysIn counts account id's passkeys, Discord links and Discord invitations.
+func waysIn(t *testing.T, e *testEnv, id int64) int {
+	t.Helper()
+	var n int
+	if err := e.store.DB().QueryRowContext(t.Context(), `SELECT (SELECT count(*) FROM user_passkeys WHERE user_id = ?1)
+		+ (SELECT count(*) FROM user_discord WHERE user_id = ?1)
+		+ (SELECT count(*) FROM discord_invites WHERE user_id = ?1)`, id).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 // -- Owners and an admin's own account -----------------------------------------
@@ -453,6 +487,37 @@ func changePassword(t *testing.T, c *http.Client, e *testEnv, current, next stri
 	return reqAs(t, c, e, http.MethodPut, "/api/v1/me/password", map[string]string{
 		"currentPassword": current, "newPassword": next,
 	})
+}
+
+// A session left open is no place to guess the account's password: five wrong ones, to
+// change it or to add a passkey, and the account waits, the right one included.
+func TestAccount_PasswordGuessesAreHeldBack(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	try := func(want int, resp *http.Response) {
+		t.Helper()
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("status = %d; want %d", resp.StatusCode, want)
+		}
+		if waits := resp.Header.Get("Retry-After") != ""; waits != (want == http.StatusTooManyRequests) {
+			t.Fatalf("%d with Retry-After %v", want, waits)
+		}
+	}
+	passkey := func(password string) *http.Response {
+		return passkeyDo(t, env, http.MethodPost, "/api/v1/me/passkeys/begin", map[string]string{"password": password})
+	}
+	// A right one forgets the wrong ones before it.
+	for range 4 {
+		try(http.StatusUnprocessableEntity, changePassword(t, env.client, env, "nope", "password123"))
+	}
+	try(http.StatusOK, passkey(adminPass))
+	for range 4 {
+		try(http.StatusUnprocessableEntity, changePassword(t, env.client, env, "nope", "password123"))
+	}
+	try(http.StatusUnprocessableEntity, passkey("nope"))
+	try(http.StatusTooManyRequests, passkey(adminPass))
+	try(http.StatusTooManyRequests, changePassword(t, env.client, env, adminPass, "password123"))
 }
 
 func TestAccount_ChangePassword(t *testing.T) {

@@ -60,11 +60,12 @@ func (h handlers) secretSetting(ctx context.Context, key string) (string, error)
 	return h.opened(column, seal.Setting(key)), nil
 }
 
-// setSecretSetting saves the secret plain as the setting key, "" to clear it.
-func (h handlers) setSecretSetting(ctx context.Context, key, plain string) error {
+// setSecretSetting saves the secret plain as the setting key with q, "" to clear it.
+// setSecret saves one with its entry in the history.
+func (h handlers) setSecretSetting(ctx context.Context, q *db.Queries, key, plain string) error {
 	column, err := h.sealed(strings.TrimSpace(plain), seal.Setting(key))
 	if err != nil {
 		return err
 	}
-	return h.write().SetSetting(context.WithoutCancel(ctx), db.SetSettingParams{Key: key, Value: column})
+	return q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: column})
 }

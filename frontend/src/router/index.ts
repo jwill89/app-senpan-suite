@@ -197,6 +197,12 @@ const adminChildren: RouteRecordRaw[] = [
     meta: { tab: 'system-users' },
   },
   {
+    path: 'system/history',
+    name: 'admin-system-history',
+    component: () => import('@/components/admin/HistoryTab.vue'),
+    meta: { tab: 'system-history' },
+  },
+  {
     path: 'system/logs',
     name: 'admin-system-logs',
     component: () => import('@/components/admin/LogsTab.vue'),
@@ -507,11 +513,12 @@ router.beforeEach(async (to) => {
     }
 
     // Per-page permission gating. The matched child's meta.tab doubles as its
-    // permission key; the Users page is admin-only and never granted otherwise.
+    // permission key; the Users, History and Logs pages are admin-only and never
+    // granted otherwise.
     const tab = to.meta.tab as AdminTab | undefined
     if (tab) {
       const allowed =
-        tab === 'system-users' || tab === 'system-logs'
+        tab === 'system-users' || tab === 'system-history' || tab === 'system-logs'
           ? auth.isAdmin
           : auth.isAdmin || auth.hasPermission(tab)
       if (!allowed) {

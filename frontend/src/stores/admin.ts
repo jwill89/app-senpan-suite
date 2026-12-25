@@ -32,6 +32,7 @@ import { useImagesStore } from './images'
 import { useUsersStore } from './users'
 import { useAuthStore } from './auth'
 import { useLogsStore } from './logs'
+import { useHistoryStore } from './history'
 import type { BOOK_CLUBS } from '@/lib/constants'
 import { createFreshness } from '@/lib/freshness'
 
@@ -65,6 +66,7 @@ export type AdminTab =
   | 'system-themes'
   | 'system-images'
   | 'system-users'
+  | 'system-history'
   | 'system-logs'
 
 // Per-dataset freshness gate so re-entering a tab doesn't re-spin and re-fetch
@@ -98,6 +100,7 @@ const TAB_RESOURCE: Partial<Record<AdminTab, string>> = {
   'system-themes': 'themes',
   'system-images': 'images',
   'system-users': 'users',
+  'system-history': 'history',
   'system-logs': 'logs',
 }
 
@@ -117,6 +120,7 @@ const TAB_KEYS = [
   'settings',
   'images',
   'users',
+  'history',
   'fonts',
   'carrd',
   'forms',
@@ -275,6 +279,11 @@ export const useAdminStore = defineStore('admin', () => {
     if (tab === 'system-users') {
       loadFresh('users', () => {
         void users.loadUsers()
+      })
+    }
+    if (tab === 'system-history') {
+      loadFresh('history', () => {
+        void useHistoryStore().load(1)
       })
     }
     if (tab === 'atelier-fonts') {
@@ -454,6 +463,11 @@ export const useAdminStore = defineStore('admin', () => {
       case 'users':
         apply('users', tab === 'system-users', () => {
           void useUsersStore().loadUsers()
+        })
+        break
+      case 'history':
+        apply('history', tab === 'system-history', () => {
+          void useHistoryStore().load()
         })
         break
       case 'fonts':

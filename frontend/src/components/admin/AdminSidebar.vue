@@ -462,6 +462,14 @@ function toggleSection(section: AdminSection): void {
         <button
           v-if="auth.isAdmin"
           type="button"
+          :class="{ 'is-active': admin.adminTab === 'system-history' }"
+          @click="go('system-history')"
+        >
+          <font-awesome-icon :icon="['fad', 'clock-rotate-left']" /> History
+        </button>
+        <button
+          v-if="auth.isAdmin"
+          type="button"
           :class="{ 'is-active': admin.adminTab === 'system-logs' }"
           @click="go('system-logs')"
         >

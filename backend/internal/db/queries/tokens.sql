@@ -1,5 +1,6 @@
 -- Personal access tokens: at most one per account, kept as a SHA-256 hash with a
--- short prefix for the account page to show. The plaintext is never stored.
+-- short prefix for the account page to show. The plaintext is never stored. One not
+-- used for 90 days stops working (tokenIdleDays in internal/api/me.go says the same).
 
 -- name: SetToken :one
 INSERT INTO user_tokens (user_id, token_hash, token_prefix, created_at, last_used_at)
@@ -18,7 +19,8 @@ SELECT token_prefix, created_at, last_used_at FROM user_tokens WHERE user_id = ?
 SELECT u.id, u.username, u.is_admin, u.is_active, u.permissions, u.created_at, u.last_login_at, u.password_epoch,
   CAST(u.password_hash != '' AS INTEGER) AS has_password
 FROM user_tokens t JOIN users u ON u.id = t.user_id
-WHERE t.token_hash = ?;
+WHERE t.token_hash = ?
+  AND COALESCE(t.last_used_at, t.created_at) > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-90 days');
 
 -- name: TouchToken :exec
 -- At most once a minute, so a busy client doesn't write on every request.

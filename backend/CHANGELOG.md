@@ -349,7 +349,7 @@ This history is closed and takes no new entries. Since 4.0.0 the API and the SPA
 
 ### Added
 
-- Structured JSON logs go to stdout and, with `-log-file` (default `/var/log/senpan/senpan.log`), to a rotating file; `-log-file=""` keeps development to stdout.
+- Structured JSON logs go to stdout and, with `-log-file` (by default in the service's log folder), to a rotating file; `-log-file=""` keeps development to stdout.
 - An admin log viewer: `GET /api/logs` tails the file newest-first with level, text and limit filters, and every log line is pushed live to admin WebSocket clients.
 - A DEBUG toggle that needs no restart (`POST /api/logs/level`) adds a richer `request detail` line per request, and the level reverts to INFO on restart.
 

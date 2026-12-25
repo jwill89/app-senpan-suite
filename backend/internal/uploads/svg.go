@@ -16,11 +16,10 @@ import (
 // stored-XSS vector. SanitizeSVG neutralizes it server-side at upload time.
 //
 // Approach: parse the markup and re-serialize it, keeping only safe tokens.
-// It is an allowlist for *structure* (we re-emit what we parsed) with a denylist
-// for the known script vectors:
-//   - <script>, <foreignObject>, and <style> elements are dropped with their
-//     whole subtree (a <style> block can carry page-wide CSS injection -
-//     url()/@import/expression() - once the SVG is inlined)
+//   - only the elements that draw (drawingElements) are kept; any other is dropped
+//     with its whole subtree: <script>, <foreignObject> and the HTML that embeds
+//     (<iframe>, <object>), and <style>, which can carry page-wide CSS injection -
+//     url()/@import/expression() - once the SVG is inlined
 //   - SMIL animation elements (<animate>/<set>/...) that target href or an event
 //     attribute are dropped (they can set javascript: at runtime)
 //   - event-handler attributes (any name starting with "on") are removed
@@ -65,7 +64,7 @@ func SanitizeSVG(raw []byte) ([]byte, bool) {
 				skipDepth++
 				continue
 			}
-			if isDroppedSVGElement(t.Name.Local) || isDangerousAnimation(t) {
+			if !drawingElements[strings.ToLower(t.Name.Local)] || isDangerousAnimation(t) {
 				skipDepth = 1
 				continue
 			}
@@ -107,20 +106,27 @@ func SanitizeSVG(raw []byte) ([]byte, bool) {
 	return out.Bytes(), true
 }
 
-// isDroppedSVGElement reports whether an element (and its subtree) must be removed
-// wholesale. <script> is obvious; <foreignObject> can embed arbitrary HTML; and
-// <style> can inject page-wide CSS (url()/@import/expression()) once the SVG is
-// inlined via v-html, so its whole subtree is dropped. So is an element without a
-// plain name.
-func isDroppedSVGElement(local string) bool {
-	switch strings.ToLower(local) {
-	case "script", "foreignobject", "style":
-		return true
-	}
-	return !isPlainName(local)
+// drawingElements are the SVG elements kept, by their names in lower case: the shapes,
+// the text, what groups them, what they are painted with, and their animation. What is
+// not here is dropped, so an element nobody thought of can't bring a script in. <image>
+// is not, since every picture it could name would be dropped with its href.
+var drawingElements = map[string]bool{
+	"svg": true, "g": true, "defs": true, "symbol": true, "use": true, "a": true, "switch": true, "view": true,
+	"title": true, "desc": true,
+	"path": true, "rect": true, "circle": true, "ellipse": true, "line": true, "polyline": true, "polygon": true,
+	"text": true, "tspan": true, "textpath": true,
+	"lineargradient": true, "radialgradient": true, "stop": true, "pattern": true,
+	"clippath": true, "mask": true, "marker": true,
+	"filter": true, "feblend": true, "fecolormatrix": true, "fecomponenttransfer": true, "fecomposite": true,
+	"feconvolvematrix": true, "fediffuselighting": true, "fedisplacementmap": true, "fedistantlight": true,
+	"fedropshadow": true, "feflood": true, "fefunca": true, "fefuncb": true, "fefuncg": true, "fefuncr": true,
+	"fegaussianblur": true, "feimage": true, "femerge": true, "femergenode": true, "femorphology": true,
+	"feoffset": true, "fepointlight": true, "fespecularlighting": true, "fespotlight": true, "fetile": true,
+	"feturbulence": true,
+	"animate":      true, "animatemotion": true, "animatetransform": true, "mpath": true, "set": true,
 }
 
-// isPlainName reports whether a name can stand without its prefix, as it is written
+// isPlainName reports whether an attribute's name can stand without its prefix, as it is written
 // out: one that starts with a letter and holds no colon. ":set" and the "1" of "x:1"
 // aren't names in XML, so the drawing would no longer open, and no check by name
 // would know them.

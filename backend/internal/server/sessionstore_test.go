@@ -12,6 +12,7 @@ import (
 
 	"github.com/alexedwards/scs/v2"
 
+	"app-suite/internal/api"
 	"app-suite/internal/api/apitest"
 	"app-suite/internal/live"
 	"app-suite/internal/server"
@@ -161,7 +162,7 @@ func (e *testEnv) ageSession(t *testing.T, d time.Duration) {
 // sessionSetBy is the session cookie an answer sets, or nil.
 func sessionSetBy(resp *http.Response) *http.Cookie {
 	for _, c := range resp.Cookies() {
-		if c.Name == "session" {
+		if c.Name == api.SessionCookie {
 			return c
 		}
 	}
@@ -207,7 +208,7 @@ func TestSessionsOutliveARestartAndAreStoredHashed(t *testing.T) {
 	}
 	var token string
 	for _, c := range cookies {
-		if c.Name == "session" {
+		if c.Name == api.SessionCookie {
 			token = c.Value
 		}
 	}

@@ -16,9 +16,8 @@ import (
 )
 
 // PieceBytes is how much of an MCDF one request of an upload session carries: 96 of the
-// 320 KiB units Microsoft counts pieces in, well under the 60 MiB a request may hold, the
-// 100 MB Cloudflare takes and the 48 MB Apache takes on the upload route
-// (deploy/apache-vhost.conf), and little to send again when one fails.
+// 320 KiB units Microsoft counts pieces in, well under the 60 MiB a request may hold and
+// the 100 MB Cloudflare takes, and little to send again when one fails.
 const PieceBytes = 96 * 320 << 10
 
 const (

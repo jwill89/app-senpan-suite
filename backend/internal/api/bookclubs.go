@@ -15,6 +15,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"app-suite/internal/anilist"
+	"app-suite/internal/audit"
 	"app-suite/internal/bookclubs"
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
@@ -569,7 +570,7 @@ func (h handlers) setBookClubWebhook(ctx context.Context, in *bookClubWebhookInp
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	if err := h.setSecretSetting(ctx, bookclubs.WebhookSettingKey(in.Club), body.WebhookURL); err != nil {
+	if err := h.setSecret(ctx, bookclubs.WebhookSettingKey(in.Club), "webhookUrl", body.WebhookURL, audit.Entry{Action: audit.WebhookChanged, Subject: "Book club " + in.Club}); err != nil {
 		return nil, h.statusOr(err, "save a book club webhook")
 	}
 	return &bookClubWebhookOutput{Body: body}, nil

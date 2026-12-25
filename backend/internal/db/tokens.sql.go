@@ -43,6 +43,7 @@ SELECT u.id, u.username, u.is_admin, u.is_active, u.permissions, u.created_at, u
   CAST(u.password_hash != '' AS INTEGER) AS has_password
 FROM user_tokens t JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = ?
+  AND COALESCE(t.last_used_at, t.created_at) > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-90 days')
 `
 
 type GetUserByTokenRow struct {
@@ -98,7 +99,8 @@ type SetTokenRow struct {
 }
 
 // Personal access tokens: at most one per account, kept as a SHA-256 hash with a
-// short prefix for the account page to show. The plaintext is never stored.
+// short prefix for the account page to show. The plaintext is never stored. One not
+// used for 90 days stops working (tokenIdleDays in internal/api/me.go says the same).
 func (q *Queries) SetToken(ctx context.Context, arg SetTokenParams) (*SetTokenRow, error) {
 	row := q.db.QueryRowContext(ctx, setToken, arg.UserID, arg.TokenHash, arg.TokenPrefix)
 	var i SetTokenRow

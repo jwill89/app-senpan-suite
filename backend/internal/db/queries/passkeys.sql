@@ -23,3 +23,6 @@ WHERE credential_id = ?;
 
 -- name: DeletePasskey :execrows
 DELETE FROM user_passkeys WHERE id = ? AND user_id = ?;
+
+-- name: DeletePasskeysFor :execrows
+DELETE FROM user_passkeys WHERE user_id = ?;

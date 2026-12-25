@@ -1,9 +1,11 @@
 package server_test
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"app-suite/internal/auth"
 	"app-suite/internal/db"
@@ -106,6 +108,37 @@ func TestAccountToken_ReplacesAndNotesUse(t *testing.T) {
 	summary, _ = decodeBody(t, env.get(t, "/api/v1/me/token"))["token"].(map[string]any)
 	if summary["lastUsedAt"] == nil {
 		t.Error("lastUsedAt should be set once the token is used")
+	}
+}
+
+// TestAccountToken_EndsWhenUnused: a token stops working 90 days after its last use, or
+// after it was made if it was never used, and the account page says when.
+func TestAccountToken_EndsWhenUnused(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAdmin(t)
+	token := createToken(t, env.client, env)
+	for _, tt := range []struct {
+		name, made, used string
+		want             int
+	}{
+		{"made long ago and used lately", "-400 days", "'-89 days'", http.StatusOK},
+		{"made lately and never used", "-89 days", "NULL", http.StatusOK},
+		{"used too long ago", "-400 days", "'-91 days'", http.StatusUnauthorized},
+		{"made too long ago and never used", "-91 days", "NULL", http.StatusUnauthorized},
+	} {
+		if _, err := env.store.DB().ExecContext(t.Context(), `UPDATE user_tokens SET
+			created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '`+tt.made+`'),
+			last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', `+tt.used+`)`); err != nil {
+			t.Fatal(err)
+		}
+		summary, _ := decodeBody(t, env.get(t, "/api/v1/me/token"))["token"].(map[string]any)
+		end, err := time.Parse(time.RFC3339, fmt.Sprint(summary["endsAt"]))
+		if err != nil || end.After(time.Now()) != (tt.want == http.StatusOK) {
+			t.Errorf("%s: it ends at %v; want that to be in the past only when it has stopped", tt.name, summary["endsAt"])
+		}
+		if resp := bearerGet(t, env, "/api/v1/users", token); resp.StatusCode != tt.want {
+			t.Errorf("%s: %d; want %d", tt.name, resp.StatusCode, tt.want)
+		}
 	}
 }
 

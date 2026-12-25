@@ -9,7 +9,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"golang.org/x/oauth2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/auth"
+	"app-suite/internal/db"
 	"app-suite/internal/discord"
 	"app-suite/internal/onedrive"
 	"app-suite/internal/permissions"
@@ -180,6 +182,7 @@ func (h handlers) finishOneDrive(ctx context.Context, in *finishOneDriveInput) (
 		return backToMcdf("failed"), nil
 	}
 	h.Logger.Info("onedrive connected", "by", who.Username)
+	h.noteOneDrive(ctx, audit.OneDriveConnected)
 	return backToMcdf("connected"), nil
 }
 
@@ -191,5 +194,16 @@ func (h handlers) disconnectOneDrive(ctx context.Context, _ *struct{}) (*struct{
 		return nil, h.fail("disconnect onedrive", err)
 	}
 	h.Logger.Info("onedrive disconnected", "by", Who(ctx).Username)
+	h.noteOneDrive(ctx, audit.OneDriveDisconnected)
 	return nil, nil
+}
+
+// noteOneDrive records action, which the OneDrive service has already carried out in a
+// transaction of its own.
+func (h handlers) noteOneDrive(ctx context.Context, action string) {
+	if err := h.recorded(context.WithoutCancel(ctx), func(*db.Queries) (audit.Entry, error) {
+		return audit.Entry{Action: action}, nil
+	}); err != nil {
+		h.Logger.Error("record a onedrive change", "action", action, "error", err)
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -375,11 +376,13 @@ func TestResourceChangedFollowsItsPage(t *testing.T) {
 	}
 	without.expectNone("resource_changed", 300*time.Millisecond)
 
-	// A new sign-up is the admins' to see on the Users page.
+	// A new sign-up is the admins' to see, on the Users page and in the history.
 	decodeInto(t, postAs(t, newClient(t, env), env, "/api/v1/auth/register",
 		map[string]string{"username": "newcomer", "password": "correct horse battery"}), http.StatusAccepted, nil)
-	if e := admin.expect("resource_changed", time.Second); e.str("resource") != "users" {
-		t.Errorf("the sign-up: %+v", e)
+	told := []string{admin.expect("resource_changed", time.Second).str("resource"), admin.expect("resource_changed", time.Second).str("resource")}
+	slices.Sort(told)
+	if !slices.Equal(told, []string{"history", "users"}) {
+		t.Errorf("the sign-up told of %v, want the history and the users", told)
 	}
 	withPage.expectNone("resource_changed", 300*time.Millisecond)
 }

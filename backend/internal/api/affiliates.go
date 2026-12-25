@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"app-suite/internal/affiliates"
+	"app-suite/internal/audit"
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
 	"app-suite/internal/permissions"
@@ -356,7 +357,7 @@ func (h handlers) setAffiliateWebhook(ctx context.Context, in *affiliateWebhookI
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	if err := h.setSecretSetting(ctx, affiliateWebhookKey, body.WebhookURL); err != nil {
+	if err := h.setSecret(ctx, affiliateWebhookKey, "webhookUrl", body.WebhookURL, audit.Entry{Action: audit.WebhookChanged, Subject: "Affiliates"}); err != nil {
 		return nil, h.statusOr(err, "save the affiliate webhook")
 	}
 	return &affiliateWebhookOutput{Body: body}, nil

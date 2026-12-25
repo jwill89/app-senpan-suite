@@ -42,10 +42,12 @@ const Prefix = "/api/v1"
 // ContractVersion is the API contract's own version, apart from the app's: it moves
 // only when the API surface changes, and the document carries it
 // as info.version.
-const ContractVersion = "5.19.0"
+const ContractVersion = "5.20.0"
 
-// SessionCookie is the session cookie's name, for the document's security scheme.
-const SessionCookie = "session"
+// SessionCookie is the session cookie's name. With the __Host- prefix a browser takes it
+// only over HTTPS (or from localhost), for every path and for this host alone, so no
+// other site under the same domain can set one here.
+const SessionCookie = "__Host-session"
 
 // Deps is what the operations need, built in main and passed in.
 type Deps struct {
@@ -68,6 +70,9 @@ type Deps struct {
 	// works), RegisterLimit every sign-up and
 	// PasskeyLimit every passkey sign-in started, each by client address.
 	SignInLimit, RegisterLimit, PasskeyLimit Limiter
+	// PasswordLimit counts the wrong passwords given by an account already signed in, to
+	// change its password or add a passkey, by the account's id.
+	PasswordLimit Limiter
 	// CardRequestLimit counts every personal card request, by client address.
 	CardRequestLimit Limiter
 	// RaffleEntryLimit counts every public raffle sign-up and RaffleLookupLimit every
@@ -257,6 +262,7 @@ func New(mux *http.ServeMux, d Deps) huma.API {
 	h.registerGpose(api)
 	h.registerGilLotteries(api)
 	h.registerForms(api)
+	h.registerHistory(api)
 	h.registerOneDrive(api)
 	h.registerMcdf(api)
 	h.registerImages(api)

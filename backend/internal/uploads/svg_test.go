@@ -41,6 +41,19 @@ func TestSanitizeSVG_StripsScriptVectors(t *testing.T) {
 			mustKeep: []string{"<svg", "path"},
 		},
 		{
+			name: "html that embeds, a picture, and what no list of ours names",
+			in: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml">` +
+				`<iframe srcdoc="hi"/><h:iframe src="#x"/><object data="x.html"/><embed src="#y"/><handler>go()</handler>` +
+				`<image href="#z"/><metadata><title>who drew it</title></metadata><madeup><path d="M9 9"/></madeup><path d="M0 0"/></svg>`,
+			mustDrop: []string{"iframe", "object", "embed", "handler", "go()", "image", "metadata", "who drew it", "madeup", "M9 9"},
+			mustKeep: []string{"<svg", "M0 0"},
+		},
+		{
+			name:       "an svg inside something else",
+			in:         `<html xmlns="http://www.w3.org/1999/xhtml"><svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg></html>`,
+			wantReject: true,
+		},
+		{
 			name:     "animate setting href to javascript",
 			in:       `<svg xmlns="http://www.w3.org/2000/svg"><a><set attributeName="href" to="javascript:alert(1)"/><rect/></a></svg>`,
 			mustDrop: []string{"javascript:", "attributeName"},
@@ -93,14 +106,15 @@ func TestSanitizeSVG_PreservesLegitArtwork(t *testing.T) {
 	in := `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">` +
 		`<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs>` +
 		`<rect fill="url(#g)" width="10" height="10"/>` +
-		`<use xlink:href="#g"/>` +
+		`<use xlink:href="#g"/><clipPath id="c"><circle r="4"/></clipPath><text><tspan>Hi</tspan></text>` +
+		`<filter id="f"><feGaussianBlur stdDeviation="2"/></filter><g><animateTransform attributeName="transform" type="rotate"/></g>` +
 		`<path d="M1 2 L3 4"/></svg>`
 	out, ok := SanitizeSVG([]byte(in))
 	if !ok {
 		t.Fatal("legit SVG was rejected")
 	}
 	got := string(out)
-	for _, want := range []string{"<svg", "linearGradient", `id="g"`, "url(#g)", `xlink:href="#g"`, "M1 2 L3 4"} {
+	for _, want := range []string{"<svg", "linearGradient", `id="g"`, "url(#g)", `xlink:href="#g"`, "M1 2 L3 4", "clipPath", "<tspan>Hi", "feGaussianBlur", "animateTransform"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("expected sanitized output to keep %q:\n%s", want, got)
 		}

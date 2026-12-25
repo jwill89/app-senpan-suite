@@ -2709,6 +2709,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/history': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Who changed accounts, permissions and settings
+     * @description An admin's alone. An entry is never changed or deleted, and no secret's value is in one.
+     */
+    get: operations['list-history']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/image-categories': {
     parameters: {
       query?: never
@@ -3170,7 +3190,7 @@ export interface paths {
     put?: never
     /**
      * Start adding a passkey
-     * @description Asks for the account's password, so a session left open can't add a way in; an account with none (made with Discord) is asked for nothing.
+     * @description Asks for the account's password, so a session left open can't add a way in; an account with none (made with Discord) is asked for nothing. Five wrong ones hold the next tries back for up to 15 minutes (429, with Retry-After).
      */
     post: operations['begin-passkey']
     delete?: never
@@ -3209,7 +3229,7 @@ export interface paths {
     get?: never
     /**
      * Change the account's password
-     * @description Signs out every other session and revokes the account's token; this browser stays signed in. An account with no password (one made with Discord) sets its first.
+     * @description Signs out every other session and revokes the account's token; this browser stays signed in. An account with no password (one made with Discord) sets its first. Five wrong current passwords hold the account's next tries back for up to 15 minutes (429, with Retry-After).
      */
     put: operations['change-password']
     post?: never
@@ -3231,7 +3251,7 @@ export interface paths {
     put?: never
     /**
      * Make the account's personal access token
-     * @description Replaces the account's token, if it has one. The answer is the only time the token is shown.
+     * @description Replaces the account's token, if it has one. The answer is the only time the token is shown. One not used for 90 days stops working.
      */
     post: operations['create-token']
     /** Revoke the account's personal access token */
@@ -7572,6 +7592,71 @@ export interface components {
       /** @description Whether a mini-game is on. */
       minigame: boolean
     }
+    HistoryChange: {
+      /** @description Its value after, as text. A secret says only whether it was set or replaced. */
+      after: string
+      /** @description Its value before, as text. A secret says only whether it was set. */
+      before: string
+      /** @description The field's name, as the API names it. */
+      field: string
+    }
+    HistoryEntry: {
+      /**
+       * @description What was done.
+       * @enum {string}
+       */
+      action:
+        | 'account-made'
+        | 'account-changed'
+        | 'account-deleted'
+        | 'password-changed'
+        | 'passkey-added'
+        | 'passkey-removed'
+        | 'token-made'
+        | 'token-revoked'
+        | 'discord-link-made'
+        | 'discord-linked'
+        | 'discord-unlinked'
+        | 'settings-changed'
+        | 'integrations-changed'
+        | 'webhook-changed'
+        | 'onedrive-connected'
+        | 'onedrive-disconnected'
+      /** @description When the change was made, RFC 3339 in UTC. */
+      at: string
+      /** @description Who made it, by the username they had then; empty for the server's own command line. */
+      by: string
+      /** @description Whether it was made with the account's access token instead of a sign-in. */
+      byToken: boolean
+      /** @description The fields that changed, by name. */
+      changes: components['schemas']['HistoryChange'][]
+      /**
+       * Format: int64
+       * @description The entry's id.
+       */
+      id: number
+      /** @description What it was done to: an account's username then, or the page a webhook belongs to. Empty when the action says it all. */
+      subject: string
+    }
+    HistoryPage: {
+      /** @description The page's entries, newest first. */
+      entries: components['schemas']['HistoryEntry'][]
+      /**
+       * Format: int64
+       * @description The page's number, from 1.
+       */
+      page: number
+      /**
+       * Format: int64
+       * @description The most entries a page holds.
+       */
+      perPage: number
+      /**
+       * Format: int64
+       * @description How many entries the whole history holds.
+       */
+      total: number
+    }
     Image: {
       /**
        * Format: date-time
@@ -10355,6 +10440,8 @@ export interface components {
     TokenSummary: {
       /** @description When it was made, RFC 3339 in UTC. */
       createdAt: string | null
+      /** @description When it stops working, RFC 3339 in UTC, 90 days after it was last used or, if it never was, made. Each use moves it on. In the past, it has stopped; null when that isn't known, and it has stopped too. */
+      endsAt: string | null
       /** @description When it was last used, RFC 3339 in UTC, or null for never. */
       lastUsedAt: string | null
       /** @description Its first characters, to tell it by. */
@@ -10398,7 +10485,7 @@ export interface components {
       isActive?: boolean
       /** @description Whether it is an admin. */
       isAdmin?: boolean
-      /** @description A new password, at least 8 characters. Signs out its sessions and revokes its token. */
+      /** @description A new password, at least 8 characters. Signs out its sessions, revokes its token, and removes its passkeys, its Discord link and any link waiting to add one, so only the new password signs in. */
       password?: string
       /** @description Its page permissions, replacing what it holds (an empty list takes them all away). */
       permissions?: string[]
@@ -23425,6 +23512,67 @@ export interface operations {
       }
     }
   }
+  'list-history': {
+    parameters: {
+      query?: {
+        /** @description Which page, from 1. A page past the end is empty, with the history's total. */
+        page?: number
+        /** @description The most entries a page holds. */
+        perPage?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HistoryPage']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+    }
+  }
   'list-image-categories': {
     parameters: {
       query?: never
@@ -25543,8 +25691,26 @@ export interface operations {
           'application/json': components['schemas']['PasskeyOptions']
         }
       }
-      /** @description Error */
-      default: {
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
         headers: {
           [name: string]: unknown
         }
@@ -25631,8 +25797,26 @@ export interface operations {
         }
         content?: never
       }
-      /** @description Error */
-      default: {
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ErrorModel']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
         headers: {
           [name: string]: unknown
         }

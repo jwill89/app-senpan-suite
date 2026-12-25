@@ -10,7 +10,7 @@ const snapshot: Logs = {
     { time: '2026-07-05T19:00:00Z', level: 'INFO', message: 'started' },
     { time: '2026-07-05T19:00:01Z', level: 'ERROR', message: 'boom', fields: { code: 500 } },
   ],
-  file: '/var/log/senpan/senpan.log',
+  file: '/var/log/app/app.log',
   truncated: true,
   level: 'info',
 }
@@ -45,7 +45,7 @@ describe('load', () => {
     expect(s.entries[0]!.message).toBe('started')
     expect(s.entries[0]!._id).not.toBe(s.entries[1]!._id)
     expect(s.truncated).toBe(true)
-    expect(s.file).toBe('/var/log/senpan/senpan.log')
+    expect(s.file).toBe('/var/log/app/app.log')
     expect(s.serverLevel).toBe('info')
   })
 

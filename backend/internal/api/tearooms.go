@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
 	"app-suite/internal/permissions"
@@ -537,7 +538,7 @@ func (h handlers) setTeaRoomWebhook(ctx context.Context, in *teaRoomWebhookInput
 	if err := body.check(); err != nil {
 		return nil, err
 	}
-	if err := h.setSecretSetting(ctx, teaRoomWebhookKey, body.WebhookURL); err != nil {
+	if err := h.setSecret(ctx, teaRoomWebhookKey, "webhookUrl", body.WebhookURL, audit.Entry{Action: audit.WebhookChanged, Subject: "Tea Rooms"}); err != nil {
 		return nil, h.statusOr(err, "save the tea room webhook")
 	}
 	return &teaRoomWebhookOutput{Body: body}, nil

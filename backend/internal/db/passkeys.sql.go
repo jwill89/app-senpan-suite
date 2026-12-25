@@ -76,6 +76,18 @@ func (q *Queries) DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (i
 	return result.RowsAffected()
 }
 
+const deletePasskeysFor = `-- name: DeletePasskeysFor :execrows
+DELETE FROM user_passkeys WHERE user_id = ?
+`
+
+func (q *Queries) DeletePasskeysFor(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deletePasskeysFor, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const listPasskeyCredentials = `-- name: ListPasskeyCredentials :many
 SELECT credential FROM user_passkeys WHERE user_id = ?
 `

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+
+	"app-suite/internal/api"
 )
 
 // passkeyHost is the name passkey requests are made to: WebAuthn takes the site's
@@ -253,7 +255,7 @@ func sessionCookie(t *testing.T, e *testEnv) string {
 	t.Helper()
 	at, _ := url.Parse(e.ts.URL)
 	for _, c := range e.client.Jar.Cookies(at) {
-		if c.Name == "session" {
+		if c.Name == api.SessionCookie {
 			return c.Value
 		}
 	}

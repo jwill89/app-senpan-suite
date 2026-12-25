@@ -8,6 +8,26 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.23.0] - 2026-12-24
+
+### Added
+
+- Admins have a History page under System. It says who changed an account, a permission or a setting, when, and what it was before and after. Passwords, keys and webhooks show only that they changed.
+- The Access Token window says when your token stops working.
+
+### Changed
+
+- Everyone is signed out once by this update and signs in again. Access tokens carry on.
+
+### Security
+
+- When an admin sets a new password for someone, their passkeys, Discord link and any unused Discord link made for them go too, so only the new password gets into the account.
+- An access token that goes unused for 90 days stops working. Using it, as the plugin does, keeps it going.
+- The sign-in cookie can no longer be set or replaced by another site under the same domain.
+- Someone at a browser left signed in can no longer guess the account's password without end. After five wrong ones, changing the password or adding a passkey waits up to 15 minutes.
+- An SVG keeps only the parts that draw. Before, the parts known to be harmful were taken out and anything else stayed.
+- The web server's log no longer holds the private links of garapon players, stamp cards, gpose photos, fonts and Discord invitations.
+
 ## [5.22.2] - 2026-12-22
 
 ### Fixed
@@ -923,7 +943,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.23.0...HEAD
+[5.23.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...v5.23.0
 [5.22.2]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...v5.22.2
 [5.22.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...v5.22.1
 [5.22.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.21.0...v5.22.0

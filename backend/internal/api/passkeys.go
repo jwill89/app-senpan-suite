@@ -16,6 +16,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/model"
@@ -99,8 +100,9 @@ func (h handlers) registerPasskeys(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "begin-passkey", Method: http.MethodPost, Path: "/me/passkeys/begin",
 		Summary: "Start adding a passkey", Tags: accountTags,
-		Description: "Asks for the account's password, so a session left open can't add a way in; an account with none (made with Discord) is asked for nothing.",
+		Description: "Asks for the account's password, so a session left open can't add a way in; an account with none (made with Discord) is asked for nothing. Five wrong ones hold the next tries back for up to 15 minutes (429, with Retry-After).",
 		Security:    secured, Middlewares: huma.Middlewares{h.session(api)},
+		Errors: []int{http.StatusTooManyRequests},
 	}, h.beginPasskey)
 	huma.Register(api, huma.Operation{
 		OperationID: "add-passkey", Method: http.MethodPost, Path: "/me/passkeys",
@@ -289,8 +291,12 @@ func (h handlers) addPasskey(ctx context.Context, in *addPasskeyInput) (*passkey
 	if err != nil {
 		return nil, h.fail("encode a passkey", err)
 	}
-	row, err := h.write().CreatePasskey(ctx, db.CreatePasskeyParams{
-		UserID: u.ID, CredentialID: id, Credential: string(stored), Name: auth.PasskeyName(in.Body.Name),
+	var row *db.CreatePasskeyRow
+	err = h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		row, err = q.CreatePasskey(ctx, db.CreatePasskeyParams{
+			UserID: u.ID, CredentialID: id, Credential: string(stored), Name: auth.PasskeyName(in.Body.Name),
+		})
+		return audit.Entry{Action: audit.PasskeyAdded, Subject: u.Username}, err
 	})
 	switch {
 	case uniqueViolation(err):
@@ -303,27 +309,25 @@ func (h handlers) addPasskey(ctx context.Context, in *addPasskeyInput) (*passkey
 
 func (h handlers) deletePasskey(ctx context.Context, in *passkeyIDInput) (*struct{}, error) {
 	u := Who(ctx)
-	tx, q, err := h.begin(ctx)
-	if err != nil {
-		return nil, h.fail("remove a passkey", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	n, err := q.DeletePasskey(ctx, db.DeletePasskeyParams{ID: in.ID, UserID: u.ID})
-	if err != nil {
-		return nil, h.fail("remove a passkey", err)
-	}
-	if n == 0 {
-		return nil, huma.Error404NotFound("This account has no such passkey.")
-	}
-	if !u.HasPassword {
-		if last, err := lastWayIn(ctx, q, u.ID); err != nil {
-			return nil, h.fail("count an account's ways to sign in", err)
-		} else if last {
-			return nil, huma.Error409Conflict("This is the account's only way to sign in. Set a password first.")
+	if err := h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		entry := audit.Entry{Action: audit.PasskeyRemoved, Subject: u.Username}
+		n, err := q.DeletePasskey(ctx, db.DeletePasskeyParams{ID: in.ID, UserID: u.ID})
+		if err != nil {
+			return entry, err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, h.fail("remove a passkey", err)
+		if n == 0 {
+			return entry, huma.Error404NotFound("This account has no such passkey.")
+		}
+		if !u.HasPassword {
+			if last, err := lastWayIn(ctx, q, u.ID); err != nil {
+				return entry, err
+			} else if last {
+				return entry, huma.Error409Conflict("This is the account's only way to sign in. Set a password first.")
+			}
+		}
+		return entry, nil
+	}); err != nil {
+		return nil, h.statusOr(err, "remove a passkey")
 	}
 	return nil, nil
 }

@@ -222,6 +222,8 @@ export type FontChanges = Schemas['FontChanges']
 export type FontUpload = Schemas['FontUpload']
 export type FontFileRename = Schemas['FontFileRename']
 
+export type HistoryEntry = Schemas['HistoryEntry']
+
 export type BookClubCover = Schemas['BookClubCover']
 
 export type Form = Schemas['Form']

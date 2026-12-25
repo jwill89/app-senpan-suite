@@ -13,6 +13,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/discord"
@@ -359,70 +360,72 @@ func (h handlers) finishDiscordInvite(ctx context.Context, inviteID int64, who d
 // permissions, named after who's Discord username, links who to it and answers its id.
 // A Discord account linked already is refused, and the link is left unused.
 func (h handlers) signUpWithDiscord(ctx context.Context, inviteID int64, who discord.Identity) (int64, error) {
-	tx, q, err := h.begin(ctx)
+	var id int64
+	err := h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		if _, err := q.GetDiscordLinkByDiscordID(ctx, who.ID); err == nil {
+			return audit.Entry{}, errDiscordTaken
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return audit.Entry{}, err
+		}
+		if n, err := q.UseDiscordInvite(ctx, inviteID); err != nil {
+			return audit.Entry{}, err
+		} else if n == 0 {
+			return audit.Entry{}, errLinkUsed
+		}
+		var name string
+		var err error
+		if id, name, err = createDiscordUser(ctx, q, who.Username); err != nil {
+			return audit.Entry{}, err
+		}
+		return audit.Entry{By: audit.Actor{Name: name}, Action: audit.AccountMade, Subject: name}, q.LinkDiscord(ctx, db.LinkDiscordParams{
+			UserID: id, DiscordID: who.ID, Username: who.Username, DisplayName: who.DisplayName,
+		})
+	})
 	if err != nil {
 		return 0, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := q.GetDiscordLinkByDiscordID(ctx, who.ID); err == nil {
-		return 0, errDiscordTaken
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
-	}
-	if n, err := q.UseDiscordInvite(ctx, inviteID); err != nil {
-		return 0, err
-	} else if n == 0 {
-		return 0, errLinkUsed
-	}
-	id, err := createDiscordUser(ctx, q, who.Username)
-	if err != nil {
-		return 0, err
-	}
-	if err := q.LinkDiscord(ctx, db.LinkDiscordParams{
-		UserID: id, DiscordID: who.ID, Username: who.Username, DisplayName: who.DisplayName,
-	}); err != nil {
-		return 0, err
-	}
-	return id, tx.Commit()
+	return id, nil
 }
 
 // linkDiscord uses the link inviteID to link who to account id, replacing a Discord
 // account it was linked to before. A Discord account linked to another account is
 // refused, and the link is left unused.
 func (h handlers) linkDiscord(ctx context.Context, inviteID, id int64, who discord.Identity) error {
-	tx, q, err := h.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if owner, err := q.GetDiscordLinkByDiscordID(ctx, who.ID); err == nil && owner != id {
-		return errDiscordTaken
-	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	if n, err := q.UseDiscordInvite(ctx, inviteID); err != nil {
-		return err
-	} else if n == 0 {
-		return errLinkUsed
-	}
-	err = q.LinkDiscord(ctx, db.LinkDiscordParams{
-		UserID: id, DiscordID: who.ID, Username: who.Username, DisplayName: who.DisplayName,
+	return h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		if owner, err := q.GetDiscordLinkByDiscordID(ctx, who.ID); err == nil && owner != id {
+			return audit.Entry{}, errDiscordTaken
+		} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return audit.Entry{}, err
+		}
+		if n, err := q.UseDiscordInvite(ctx, inviteID); err != nil {
+			return audit.Entry{}, err
+		} else if n == 0 {
+			return audit.Entry{}, errLinkUsed
+		}
+		account, err := q.GetUser(ctx, id)
+		if err != nil {
+			return audit.Entry{}, err
+		}
+		err = q.LinkDiscord(ctx, db.LinkDiscordParams{
+			UserID: id, DiscordID: who.ID, Username: who.Username, DisplayName: who.DisplayName,
+		})
+		if uniqueViolation(err) {
+			return audit.Entry{}, errDiscordTaken
+		}
+		return audit.Entry{
+			By: audit.Actor{Name: account.Username}, Action: audit.DiscordLinked, Subject: account.Username,
+			Changes: []audit.Change{{Field: "discord", After: "@" + who.Username}},
+		}, err
 	})
-	if uniqueViolation(err) {
-		return errDiscordTaken
-	}
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 // maxNameTries bounds the names tried for an account made with Discord.
 const maxNameTries = 50
 
 // createDiscordUser makes the account for a Discord sign-up, named after its Discord
-// username, or that name with -2, -3 and so on when it is taken, and answers its id.
-func createDiscordUser(ctx context.Context, q *db.Queries, discordName string) (int64, error) {
+// username, or that name with -2, -3 and so on when it is taken, and answers its id and
+// its name.
+func createDiscordUser(ctx context.Context, q *db.Queries, discordName string) (int64, string, error) {
 	base := cutName(strings.TrimSpace(discordName), auth.MaxUsernameLength)
 	if base == "" {
 		base = "discord"
@@ -437,9 +440,9 @@ func createDiscordUser(ctx context.Context, q *db.Queries, discordName string) (
 		if uniqueViolation(err) {
 			continue
 		}
-		return id, err
+		return id, name, err
 	}
-	return 0, errors.New("no free username for the Discord account")
+	return 0, "", errors.New("no free username for the Discord account")
 }
 
 func (h handlers) createDiscordInvite(ctx context.Context, in *createDiscordInviteInput) (*discordInviteOutput, error) {
@@ -449,6 +452,7 @@ func (h handlers) createDiscordInvite(ctx context.Context, in *createDiscordInvi
 	me := Who(ctx)
 	kind, lifetime := inviteSignUp, signUpLinkLifetime
 	var forID sql.NullInt64
+	forName := ""
 	if in.Body.UserID != nil {
 		target, err := h.user(ctx, *in.Body.UserID)
 		if err != nil {
@@ -458,14 +462,14 @@ func (h handlers) createDiscordInvite(ctx context.Context, in *createDiscordInvi
 			return nil, huma.Error403Forbidden("A link to an owner is made only by the owner itself.")
 		}
 		kind, lifetime = inviteLink, linkLinkLifetime
-		forID = sql.NullInt64{Int64: target.ID, Valid: true}
+		forID, forName = sql.NullInt64{Int64: target.ID, Valid: true}, target.Username
 	}
 	token, hash, err := auth.NewLinkToken()
 	if err != nil {
 		return nil, h.fail("make a Discord link", err)
 	}
 	expires := time.Now().UTC().Add(lifetime).Format(time.RFC3339)
-	if err := h.keepDiscordInvite(ctx, hash, kind, forID, expires); err != nil {
+	if err := h.keepDiscordInvite(ctx, hash, kind, forID, forName, expires); err != nil {
 		return nil, h.fail("keep a Discord link", err)
 	}
 	if forID.Valid {
@@ -480,27 +484,22 @@ func (h handlers) createDiscordInvite(ctx context.Context, in *createDiscordInvi
 }
 
 // keepDiscordInvite stores a link, clearing the expired ones and, for an account's
-// own link, the one it replaces.
-func (h handlers) keepDiscordInvite(ctx context.Context, hash, kind string, forID sql.NullInt64, expires string) error {
-	tx, q, err := h.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := q.DeleteExpiredDiscordInvites(ctx); err != nil {
-		return err
-	}
-	if forID.Valid {
-		if err := q.DeleteDiscordInvitesFor(ctx, forID); err != nil {
-			return err
+// own link, the one it replaces. forName is that account's username, "" for a link to
+// sign up with.
+func (h handlers) keepDiscordInvite(ctx context.Context, hash, kind string, forID sql.NullInt64, forName, expires string) error {
+	return h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		if err := q.DeleteExpiredDiscordInvites(ctx); err != nil {
+			return audit.Entry{}, err
 		}
-	}
-	if err := q.CreateDiscordInvite(ctx, db.CreateDiscordInviteParams{
-		TokenHash: hash, Kind: kind, UserID: forID, ExpiresAt: expires,
-	}); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if forID.Valid {
+			if err := q.DeleteDiscordInvitesFor(ctx, forID); err != nil {
+				return audit.Entry{}, err
+			}
+		}
+		return audit.Entry{Action: audit.DiscordLinkMade, Subject: forName}, q.CreateDiscordInvite(ctx, db.CreateDiscordInviteParams{
+			TokenHash: hash, Kind: kind, UserID: forID, ExpiresAt: expires,
+		})
+	})
 }
 
 func (h handlers) unlinkDiscord(ctx context.Context, in *userIDInput) (*struct{}, error) {
@@ -511,27 +510,25 @@ func (h handlers) unlinkDiscord(ctx context.Context, in *userIDInput) (*struct{}
 	if h.isOwner(target) && Who(ctx).ID != target.ID {
 		return nil, huma.Error403Forbidden("An owner's Discord account is unlinked only by the owner itself.")
 	}
-	tx, q, err := h.begin(ctx)
-	if err != nil {
-		return nil, h.fail("unlink a Discord account", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	n, err := q.UnlinkDiscord(ctx, target.ID)
-	if err != nil {
-		return nil, h.fail("unlink a Discord account", err)
-	}
-	if n == 0 {
-		return nil, huma.Error404NotFound("This account has no Discord account linked.")
-	}
-	if !target.HasPassword {
-		if last, err := lastWayIn(ctx, q, target.ID); err != nil {
-			return nil, h.fail("count an account's ways to sign in", err)
-		} else if last {
-			return nil, huma.Error409Conflict("Discord is this account's only way to sign in. Set a password for it first.")
+	if err := h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		entry := audit.Entry{Action: audit.DiscordUnlinked, Subject: target.Username}
+		n, err := q.UnlinkDiscord(ctx, target.ID)
+		if err != nil {
+			return entry, err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, h.fail("unlink a Discord account", err)
+		if n == 0 {
+			return entry, huma.Error404NotFound("This account has no Discord account linked.")
+		}
+		if !target.HasPassword {
+			if last, err := lastWayIn(ctx, q, target.ID); err != nil {
+				return entry, err
+			} else if last {
+				return entry, huma.Error409Conflict("Discord is this account's only way to sign in. Set a password for it first.")
+			}
+		}
+		return entry, nil
+	}); err != nil {
+		return nil, h.statusOr(err, "unlink a Discord account")
 	}
 	h.Logger.Info("discord account unlinked", "user_id", target.ID, "by", Who(ctx).ID)
 	return nil, nil

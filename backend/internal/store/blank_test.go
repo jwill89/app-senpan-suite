@@ -18,6 +18,7 @@ var notSecret = map[string]string{
 	"affiliates.discord_link":          "a venue's public invite, shown on its card",
 	"affiliates.carrd_link":            "a venue's public page",
 	"ema_boards.discord_link":          "the artist's public invite, shown on the board",
+	"history.by_token":                 "a yes or no",
 	"forms.link_generation":            "how many links the form has had",
 	"mcdf_files.link_id":               "which link a file came through, by number",
 	"mcdf_files.link_label":            "that link's name",

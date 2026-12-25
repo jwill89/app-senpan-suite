@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/model"
@@ -49,7 +51,7 @@ type UserChanges struct {
 	IsActive    *bool    `json:"isActive,omitempty" doc:"Whether it may sign in."`
 	IsAdmin     *bool    `json:"isAdmin,omitempty" doc:"Whether it is an admin."`
 	Permissions []string `json:"permissions,omitempty" nullable:"false" maxItems:"100" doc:"Its page permissions, replacing what it holds (an empty list takes them all away)."`
-	Password    *string  `json:"password,omitempty" minLength:"8" maxLength:"1024" doc:"A new password, at least 8 characters. Signs out its sessions and revokes its token."`
+	Password    *string  `json:"password,omitempty" minLength:"8" maxLength:"1024" doc:"A new password, at least 8 characters. Signs out its sessions, revokes its token, and removes its passkeys, its Discord link and any link waiting to add one, so only the new password signs in."`
 }
 
 type userOutput struct{ Body User }
@@ -144,10 +146,10 @@ func (h handlers) updateUser(ctx context.Context, in *updateUserInput) (*userOut
 			return nil, h.fail("hash a password", err)
 		}
 	}
-	// One transaction, detached: a reset that stopped before revoking the token would
-	// leave a leaked token working past it.
+	// One transaction, detached: a reset that stopped before removing the account's other
+	// ways in would leave one working past it.
 	detached := context.WithoutCancel(ctx)
-	err = h.applyUserChanges(detached, in.ID, name, active, admin, perms, hash)
+	err = h.applyUserChanges(detached, target, name, active, admin, perms, hash)
 	if uniqueViolation(err) {
 		return nil, huma.Error409Conflict("Another account has that username.")
 	}
@@ -199,29 +201,71 @@ func (h handlers) checkUserChanges(ctx context.Context, target *model.User, chan
 	return nil
 }
 
-func (h handlers) applyUserChanges(ctx context.Context, id int64, name string, active, admin bool, perms []string, hash string) error {
-	tx, q, err := h.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := q.RenameUser(ctx, db.RenameUserParams{Username: name, ID: id}); err != nil {
-		return err
-	}
-	if err := q.UpdateUser(ctx, db.UpdateUserParams{
-		IsActive: boolInt(active), IsAdmin: boolInt(admin), Permissions: auth.EncodePermissions(perms), ID: id,
-	}); err != nil {
-		return err
-	}
-	if hash != "" {
-		if err := q.SetPassword(ctx, db.SetPasswordParams{PasswordHash: hash, ID: id}); err != nil {
-			return err
+// accountFields is what the history compares of an account.
+type accountFields struct {
+	Username    string   `json:"username"`
+	IsActive    bool     `json:"isActive"`
+	IsAdmin     bool     `json:"isAdmin"`
+	Permissions []string `json:"permissions"`
+}
+
+// applyUserChanges writes target's new name, flags and permissions, and its password's
+// hash unless that is empty. A password an admin sets leaves no other way in: whoever
+// had the account may have added a passkey or a Discord account of their own.
+func (h handlers) applyUserChanges(ctx context.Context, target *model.User, name string, active, admin bool, perms []string, hash string) error {
+	return h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		if err := q.RenameUser(ctx, db.RenameUserParams{Username: name, ID: target.ID}); err != nil {
+			return audit.Entry{}, err
 		}
-		if _, err := q.DeleteToken(ctx, id); err != nil {
-			return err
+		if err := q.UpdateUser(ctx, db.UpdateUserParams{
+			IsActive: boolInt(active), IsAdmin: boolInt(admin), Permissions: auth.EncodePermissions(perms), ID: target.ID,
+		}); err != nil {
+			return audit.Entry{}, err
 		}
+		entry := audit.Entry{Action: audit.AccountChanged, Subject: target.Username, Changes: audit.Diff(
+			accountFields{target.Username, target.IsActive, target.IsAdmin, slices.Sorted(slices.Values(target.Permissions))},
+			accountFields{name, active, admin, slices.Sorted(slices.Values(perms))},
+		)}
+		if hash != "" {
+			if err := resetWaysIn(ctx, q, target.ID, hash); err != nil {
+				return audit.Entry{}, err
+			}
+			password, _ := audit.Secret("password", passwordMark(target), hash)
+			entry.Changes = append(entry.Changes, password)
+		}
+		if len(entry.Changes) == 0 {
+			return audit.Entry{}, nil
+		}
+		return entry, nil
+	})
+}
+
+// passwordMark is "" for an account with no password, and otherwise something that
+// isn't the password, for the history to tell the two apart by.
+func passwordMark(u *model.User) string {
+	if u.HasPassword {
+		return "has one"
 	}
-	return tx.Commit()
+	return ""
+}
+
+// resetWaysIn gives account id the password behind hash as its only way in: its
+// sessions end with the epoch SetPassword moves on, and its token, passkeys, Discord
+// link and the links waiting to add one are deleted.
+func resetWaysIn(ctx context.Context, q *db.Queries, id int64, hash string) error {
+	if err := q.SetPassword(ctx, db.SetPasswordParams{PasswordHash: hash, ID: id}); err != nil {
+		return err
+	}
+	if _, err := q.DeleteToken(ctx, id); err != nil {
+		return err
+	}
+	if _, err := q.DeletePasskeysFor(ctx, id); err != nil {
+		return err
+	}
+	if _, err := q.UnlinkDiscord(ctx, id); err != nil {
+		return err
+	}
+	return q.DeleteDiscordInvitesFor(ctx, sql.NullInt64{Int64: id, Valid: true})
 }
 
 func (h handlers) deleteUser(ctx context.Context, in *userIDInput) (*struct{}, error) {
@@ -237,7 +281,13 @@ func (h handlers) deleteUser(ctx context.Context, in *userIDInput) (*struct{}, e
 	}
 	// Its passkeys, token, Discord link and waiting links go with it (the foreign keys
 	// cascade); a session it left behind finds no account and acts as a guest.
-	if _, err := h.write().DeleteUser(ctx, in.ID); err != nil {
+	if err := h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		n, err := q.DeleteUser(ctx, in.ID)
+		if err != nil || n == 0 {
+			return audit.Entry{}, err
+		}
+		return audit.Entry{Action: audit.AccountDeleted, Subject: target.Username}, nil
+	}); err != nil {
 		return nil, h.fail("delete an account", err)
 	}
 	return nil, nil

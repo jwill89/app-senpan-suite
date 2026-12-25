@@ -394,6 +394,16 @@ type GposeType struct {
 	CreatedAt string
 }
 
+type History struct {
+	ID      int64
+	At      string
+	ByName  string
+	ByToken int64
+	Action  string
+	Subject string
+	Changes string
+}
+
 type McdfFile struct {
 	ID               int64
 	FolderID         int64

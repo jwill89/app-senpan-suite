@@ -221,7 +221,7 @@ Kindred keeps its staff MCDFs in the owner's OneDrive (`internal/onedrive`, abou
 
 ### The Microsoft app, once (the owner)
 
-**Done 2026-12-07:** the owner registered the app (steps 1-4, the redirect URI and the three permissions as listed, confirmed by the owner) and put `APPSUITE_ONEDRIVE_CLIENT_ID` and `APPSUITE_ONEDRIVE_CLIENT_SECRET` in `/etc/senpan/senpan.env`, each on a line of its own with the file ending in a newline (checked the same day, the values unread). Version 5.17.0 doesn't read them. The client secret expires on **2028-12-06**, which `docs/ops.md`'s OneDrive section records when it is written (phase 5). Left: step 5, once 5.19.0 is deployed.
+**Done 2026-12-07:** the owner registered the app (steps 1-4, the redirect URI and the three permissions as listed, confirmed by the owner) and put `APPSUITE_ONEDRIVE_CLIENT_ID` and `APPSUITE_ONEDRIVE_CLIENT_SECRET` in the env file, each on a line of its own with the file ending in a newline (checked the same day, the values unread). Version 5.17.0 doesn't read them. The client secret expires on **2028-12-06**, which `docs/ops.md`'s OneDrive section records when it is written (phase 5). Left: step 5, once 5.19.0 is deployed.
 
 As Kindred's `docs/ops.md` has it, with the names changed. In the Microsoft Entra admin center, signed in with the Microsoft account whose OneDrive keeps the library:
 

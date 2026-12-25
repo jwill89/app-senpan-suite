@@ -451,6 +451,10 @@ onMounted(() => {
       <!-- Password (optional) -->
       <div class="edit-section">
         <h4 class="perm-group-title">Set a new password (optional)</h4>
+        <p class="text-muted text-xs mb-12">
+          It becomes this account's only way in: it is signed out everywhere, and its passkeys,
+          Discord link and access token are removed. They can be added again afterwards.
+        </p>
         <FormField label="New password" html-for="edit-pw">
           <input
             id="edit-pw"

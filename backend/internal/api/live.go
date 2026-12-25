@@ -238,6 +238,7 @@ var resources = map[string][]string{
 	"garapons":      {permissions.FestivalGarapon},
 	"gil-lotteries": {permissions.FestivalGilLottery},
 	"gpose-booths":  {permissions.FestivalGpose},
+	"history":       nil,
 	"images":        permissions.ImageBrowsers(),
 	"integrations":  nil,
 	"presets":       {permissions.BingoPresets},

@@ -12,6 +12,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/bookclubs"
 	"app-suite/internal/db"
 	"app-suite/internal/fonts"
@@ -336,21 +337,31 @@ func (h handlers) updateSettings(ctx context.Context, in *settingsInput) (*setti
 	// nothing half-saved. It runs detached from the request for the same reason.
 	ctx = context.WithoutCancel(ctx)
 	var before SettingsInput
-	err = h.transact(ctx, func(q *db.Queries) error {
+	err = h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
 		var err error
 		if before, err = loadSettings(ctx, q); err != nil {
-			return err
+			return audit.Entry{}, err
 		}
 		if body.UpdatedAt != "" && before.UpdatedAt != "" && body.UpdatedAt != before.UpdatedAt {
-			return errStale
+			return audit.Entry{}, errStale
 		}
 		values[settings.UpdatedAt] = nextUpdatedAt(before.UpdatedAt, time.Now())
 		for _, key := range siteKeys {
 			if err := q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: values[key]}); err != nil {
-				return err
+				return audit.Entry{}, err
 			}
 		}
-		return nil
+		saved, err := loadSettings(ctx, q)
+		if err != nil {
+			return audit.Entry{}, err
+		}
+		// When it was saved is the entry's own time.
+		was := before
+		was.UpdatedAt, saved.UpdatedAt = "", ""
+		if changes := audit.Diff(was, saved); len(changes) > 0 {
+			return audit.Entry{Action: audit.SettingsChanged, Changes: changes}, nil
+		}
+		return audit.Entry{}, nil
 	})
 	if errors.Is(err, errStale) {
 		return nil, huma.Error409Conflict("The settings were saved by someone else since this page loaded them. Reload to see theirs, then save again.")
@@ -380,7 +391,7 @@ func (h handlers) getIntegrations(ctx context.Context, _ *struct{}) (*integratio
 }
 
 func (h handlers) updateIntegrations(ctx context.Context, in *integrationsInput) (*integrationsOutput, error) {
-	if err := h.setSecretSetting(ctx, settings.GoogleFontsAPIKey, in.Body.GoogleFontsAPIKey); err != nil {
+	if err := h.setSecret(ctx, settings.GoogleFontsAPIKey, "googleFontsApiKey", in.Body.GoogleFontsAPIKey, audit.Entry{Action: audit.IntegrationsChanged}); err != nil {
 		return nil, h.statusOr(err, "save integrations")
 	}
 	ResourceChanged(h.Live, "integrations")

@@ -13422,6 +13422,109 @@ namespace SenpanCompanion.Api
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class HistoryChange
+    {
+
+        /// <summary>
+        /// Its value after, as text. A secret says only whether it was set or replaced.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("after", Required = Newtonsoft.Json.Required.Always)]
+        public string After { get; set; } = default!;
+
+        /// <summary>
+        /// Its value before, as text. A secret says only whether it was set.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("before", Required = Newtonsoft.Json.Required.Always)]
+        public string Before { get; set; } = default!;
+
+        /// <summary>
+        /// The field's name, as the API names it.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("field", Required = Newtonsoft.Json.Required.Always)]
+        public string Field { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class HistoryEntry
+    {
+
+        /// <summary>
+        /// What was done.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("action", Required = Newtonsoft.Json.Required.Always)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public HistoryEntryAction Action { get; set; } = default!;
+
+        /// <summary>
+        /// When the change was made, RFC 3339 in UTC.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        public string At { get; set; } = default!;
+
+        /// <summary>
+        /// Who made it, by the username they had then; empty for the server's own command line.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("by", Required = Newtonsoft.Json.Required.Always)]
+        public string By { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it was made with the account's access token instead of a sign-in.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("byToken", Required = Newtonsoft.Json.Required.Always)]
+        public bool ByToken { get; set; } = default!;
+
+        /// <summary>
+        /// The fields that changed, by name.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("changes", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<HistoryChange> Changes { get; set; } = new System.Collections.Generic.List<HistoryChange>();
+
+        /// <summary>
+        /// The entry's id.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.Always)]
+        public long Id { get; set; } = default!;
+
+        /// <summary>
+        /// What it was done to: an account's username then, or the page a webhook belongs to. Empty when the action says it all.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("subject", Required = Newtonsoft.Json.Required.Always)]
+        public string Subject { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class HistoryPage
+    {
+
+        /// <summary>
+        /// The page's entries, newest first.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("entries", Required = Newtonsoft.Json.Required.Always)]
+        public System.Collections.Generic.IReadOnlyList<HistoryEntry> Entries { get; set; } = new System.Collections.Generic.List<HistoryEntry>();
+
+        /// <summary>
+        /// The page's number, from 1.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("page", Required = Newtonsoft.Json.Required.Always)]
+        public long Page { get; set; } = default!;
+
+        /// <summary>
+        /// The most entries a page holds.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("perPage", Required = Newtonsoft.Json.Required.Always)]
+        public long PerPage { get; set; } = default!;
+
+        /// <summary>
+        /// How many entries the whole history holds.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("total", Required = Newtonsoft.Json.Required.Always)]
+        public long Total { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Image
     {
 
@@ -19201,6 +19304,12 @@ namespace SenpanCompanion.Api
         public string? CreatedAt { get; set; } = default!;
 
         /// <summary>
+        /// When it stops working, RFC 3339 in UTC, 90 days after it was last used or, if it never was, made. Each use moves it on. In the past, it has stopped; null when that isn't known, and it has stopped too.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("endsAt", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? EndsAt { get; set; } = default!;
+
+        /// <summary>
         /// When it was last used, RFC 3339 in UTC, or null for never.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("lastUsedAt", Required = Newtonsoft.Json.Required.AllowNull)]
@@ -19321,7 +19430,7 @@ namespace SenpanCompanion.Api
         public bool? IsAdmin { get; set; } = default!;
 
         /// <summary>
-        /// A new password, at least 8 characters. Signs out its sessions and revokes its token.
+        /// A new password, at least 8 characters. Signs out its sessions, revokes its token, and removes its passkeys, its Discord link and any link waiting to add one, so only the new password signs in.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string? Password { get; set; } = default!;
@@ -20215,6 +20324,60 @@ namespace SenpanCompanion.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"halftime_resolved")]
         Halftime_resolved = 0,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum HistoryEntryAction
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"account-made")]
+        AccountMade = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"account-changed")]
+        AccountChanged = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"account-deleted")]
+        AccountDeleted = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"password-changed")]
+        PasswordChanged = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"passkey-added")]
+        PasskeyAdded = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"passkey-removed")]
+        PasskeyRemoved = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"token-made")]
+        TokenMade = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"token-revoked")]
+        TokenRevoked = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"discord-link-made")]
+        DiscordLinkMade = 8,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"discord-linked")]
+        DiscordLinked = 9,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"discord-unlinked")]
+        DiscordUnlinked = 10,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"settings-changed")]
+        SettingsChanged = 11,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"integrations-changed")]
+        IntegrationsChanged = 12,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"webhook-changed")]
+        WebhookChanged = 13,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"onedrive-connected")]
+        OnedriveConnected = 14,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"onedrive-disconnected")]
+        OnedriveDisconnected = 15,
 
     }
 

@@ -49,6 +49,8 @@ Environment=GOMEMLIMIT=512MiB
 # to /home, a private /tmp and /dev, and a locked-down kernel, namespace and syscall
 # surface. Loosen one only with the app change that needs it.
 NoNewPrivileges=true
+# It is started as its own user and needs none of root's powers.
+CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true

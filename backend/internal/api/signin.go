@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"app-suite/internal/audit"
 	"app-suite/internal/auth"
 	"app-suite/internal/db"
 	"app-suite/internal/model"
@@ -158,7 +159,10 @@ func (h handlers) signUp(ctx context.Context, in *signUpInput) (*struct{}, error
 	if err != nil {
 		return nil, h.fail("hash a password", err)
 	}
-	err = h.write().CreateUser(ctx, db.CreateUserParams{Username: username, PasswordHash: hash})
+	err = h.recorded(ctx, func(q *db.Queries) (audit.Entry, error) {
+		return audit.Entry{By: audit.Actor{Name: username}, Action: audit.AccountMade, Subject: username},
+			q.CreateUser(ctx, db.CreateUserParams{Username: username, PasswordHash: hash})
+	})
 	switch {
 	case uniqueViolation(err):
 		h.Logger.Info("sign-up asked for a taken name", "ip", ip)

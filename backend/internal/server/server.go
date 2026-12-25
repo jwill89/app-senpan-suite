@@ -73,6 +73,9 @@ type Server struct {
 	// own, but counting it against the 5-per-15-minutes login limiter would lock a
 	// user out of password login for merely opening the passkey prompt a few times.
 	passkeyBeginLimiter *rateLimiter
+	// Wrong passwords from an account already signed in, changing its password or adding
+	// a passkey, by account.
+	passwordLimiter *rateLimiter
 	// The festival dashboard's read. It matches raffle entries on a whole name, so it
 	// is bounded like the other name-keyed reads, but loosely, since the page reads it
 	// on every visit and after each entry.
@@ -262,6 +265,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 	sm := scs.New()
 	sm.Store = newSessionStore(st.DB())
 	sm.Lifetime = sessionLifetime // moved forward as it is used (withSessionRenewal)
+	sm.Cookie.Name = api.SessionCookie
 	sm.Cookie.Path = "/"
 	sm.Cookie.HttpOnly = true
 	sm.Cookie.Secure = true
@@ -311,6 +315,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		// authenticator and retry several times in a sitting. It exists to bound
 		// unauthenticated session-store growth, not to police login attempts.
 		passkeyBeginLimiter:     newRateLimiter(30, 10*time.Minute),
+		passwordLimiter:         newRateLimiter(5, 15*time.Minute),
 		dashboardLimiter:        newRateLimiter(120, 10*time.Minute),
 		emaLimiter:              newRateLimiter(10, 10*time.Minute),
 		emaLookupLimiter:        newRateLimiter(150, 10*time.Minute),
@@ -348,6 +353,7 @@ func New(ctx context.Context, st *store.Store, hub *live.Hub, dataDir string, al
 		SignInLimit:           s.limiter,
 		RegisterLimit:         s.regLimiter,
 		PasskeyLimit:          s.passkeyBeginLimiter,
+		PasswordLimit:         s.passwordLimiter,
 		CardRequestLimit:      s.cardReqLimiter,
 		RaffleEntryLimit:      s.raffleLimiter,
 		RaffleLookupLimit:     s.raffleLookupLimiter,

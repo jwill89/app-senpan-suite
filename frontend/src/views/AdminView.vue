@@ -212,6 +212,11 @@ const tokenInfo = ref<TokenSummary | null>(null)
 const tokenLoading = ref(false)
 const tokenBusy = ref(false)
 const tokenError = ref('')
+/** Whether the token has gone unused for so long that it no longer signs anyone in. */
+const tokenEnded = computed(() => {
+  const end = tokenInfo.value?.endsAt
+  return tokenInfo.value !== null && (!end || Date.parse(end) <= Date.now())
+})
 /** The freshly generated token plaintext - shown exactly once, then forgotten. */
 const newToken = ref('')
 
@@ -244,7 +249,7 @@ async function generateToken(): Promise<void> {
   try {
     const made = await unwrap(api.POST('/me/token'))
     newToken.value = made.token
-    tokenInfo.value = { prefix: made.prefix, createdAt: made.createdAt, lastUsedAt: null }
+    tokenInfo.value = (await unwrap(api.GET('/me/token'))).token
   } catch (e) {
     tokenError.value = (e as Error).message
   } finally {
@@ -454,7 +459,7 @@ function fmtPasskeyTime(ts: string | null): string {
       <p class="text-muted access-token-intro">
         A personal access token lets an external client - such as the FFXIV plugin - sign in to this
         server as you, with your exact permissions. Treat it like a password: anyone who has it can
-        act as your account.
+        act as your account. One that goes unused for 90 days stops working.
       </p>
 
       <p v-if="tokenLoading"><LoadingSpinner label="Loading..." /></p>
@@ -499,6 +504,11 @@ function fmtPasskeyTime(ts: string | null): string {
             <dd>{{ fmtTokenTime(tokenInfo.createdAt) }}</dd>
             <dt class="text-muted">Last used</dt>
             <dd>{{ fmtTokenTime(tokenInfo.lastUsedAt) }}</dd>
+            <dt class="text-muted">{{ tokenEnded ? 'Stopped working' : 'Stops working' }}</dt>
+            <dd>
+              {{ tokenInfo.endsAt ? fmtTokenTime(tokenInfo.endsAt) : 'Already'
+              }}{{ tokenEnded ? '' : ', unless used before then' }}
+            </dd>
           </dl>
           <p class="text-muted access-token-note">
             For security the token itself can't be shown again. If you've lost it, regenerate to get

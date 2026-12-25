@@ -9,18 +9,22 @@
  * draws the same.
  */
 
-/** Elements dropped with everything inside them: scripting and embedding vectors. */
-const BANNED_TAGS = new Set([
-  'script',
-  'foreignobject',
-  'iframe',
-  'object',
-  'embed',
-  'style',
-  'handler',
-  'set',
-  'animate',
-])
+/**
+ * The SVG elements kept, by their names in lower case: the ones the server keeps
+ * (drawingElements in internal/uploads/svg.go), without the animations that set an
+ * attribute. Any other is dropped with everything inside it.
+ */
+const DRAWING_ELEMENTS = new Set(
+  (
+    'svg g defs symbol use a switch view title desc ' +
+    'path rect circle ellipse line polyline polygon text tspan textpath ' +
+    'lineargradient radialgradient stop pattern clippath mask marker ' +
+    'filter feblend fecolormatrix fecomponenttransfer fecomposite feconvolvematrix fediffuselighting ' +
+    'fedisplacementmap fedistantlight fedropshadow feflood fefunca fefuncb fefuncg fefuncr fegaussianblur ' +
+    'feimage femerge femergenode femorphology feoffset fepointlight fespecularlighting fespotlight fetile ' +
+    'feturbulence animatemotion animatetransform mpath'
+  ).split(' '),
+)
 
 /**
  * The SVG presentation attributes a style declaration may become: each takes the same
@@ -107,7 +111,7 @@ export function styleToPresentationAttributes(el: Element): void {
 }
 
 /**
- * Parses flourish markup, requires an <svg> root, drops active-content elements, strips
+ * Parses flourish markup, requires an <svg> root, keeps the elements that draw, strips
  * on* event handlers and javascript:/data:/vbscript: values, and turns style attributes
  * into presentation attributes. Returns '' for anything that isn't clean SVG.
  */
@@ -129,7 +133,7 @@ export function sanitizeFlourishSvg(markup: string): string {
     return ''
   }
   for (const el of [root, ...Array.from(root.querySelectorAll('*'))]) {
-    if (el !== root && BANNED_TAGS.has(el.nodeName.toLowerCase())) {
+    if (!DRAWING_ELEMENTS.has(el.localName.toLowerCase())) {
       el.remove()
       continue
     }

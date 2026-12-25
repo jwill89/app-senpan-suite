@@ -34,6 +34,20 @@ describe('sanitizeFlourishSvg', () => {
     expect(out).toContain('<path')
   })
 
+  it('keeps only the elements that draw', () => {
+    const out = sanitizeFlourishSvg(
+      `<svg ${SVG} xmlns:h="http://www.w3.org/1999/xhtml"><h:iframe srcdoc="hi"/><iframe/><object/><image href="#x"/>` +
+        `<set attributeName="fill" to="red"/><madeup><path d="M9 9"/></madeup>` +
+        `<defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs><g><path d="M1 2" fill="url(#g)"/></g></svg>`,
+    )
+    for (const gone of ['iframe', 'object', 'image', '<set', 'madeup', 'M9 9']) {
+      expect(out).not.toContain(gone)
+    }
+    for (const kept of ['linearGradient', '<stop', '<g>', 'M1 2', 'url(#g)']) {
+      expect(out).toContain(kept)
+    }
+  })
+
   it('refuses markup without an svg root', () => {
     expect(sanitizeFlourishSvg('<div>hi</div>')).toBe('')
     expect(sanitizeFlourishSvg('<svg')).toBe('')
