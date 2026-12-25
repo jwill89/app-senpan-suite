@@ -85,7 +85,7 @@ function subject(entry: HistoryEntry): string {
             {{ ACTIONS[row.action] }}<template v-if="subject(row)">: {{ subject(row) }}</template>
           </template>
           <template #cell-changes="{ row }">
-            <ul v-if="row.changes.length" class="history-changes">
+            <ul v-if="row.changes.length" class="list-stack">
               <li v-for="change in row.changes" :key="change.field">
                 {{ fieldLabel(change.field) }}:
                 <span class="text-muted">{{ change.before || 'nothing' }}</span> to
@@ -108,12 +108,3 @@ function subject(entry: HistoryEntry): string {
     </AdminPanel>
   </div>
 </template>
-
-<style scoped>
-.history-changes {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-wrap: anywhere;
-}
-</style>
