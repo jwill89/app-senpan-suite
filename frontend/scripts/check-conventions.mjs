@@ -456,6 +456,25 @@ for (const t of themeableCss) {
   }
 }
 
+// ---------------------------------------------------------------- no ghost buttons
+// A button with neither an edge nor a fill doesn't look like something to press, so the kit's
+// `quiet` and `plain` looks are for these alone.
+const BARE_BUTTONS = new Map([
+  ['frontend/src/components/admin/AdminSidebar.vue', 'rows of the menu, as the links above them'],
+  ['frontend/src/components/admin/ThemeTokenEditor.vue', 'samples of the two looks'],
+])
+for (const path of srcFiles.filter((p) => p.endsWith('.vue'))) {
+  if (BARE_BUTTONS.has(rel(path)) || rel(path).includes('__tests__')) continue
+  const text = readFileSync(path, 'utf8')
+  for (const [tag] of text.matchAll(/<Kit(?:Icon|Copy)?Button\b(?:[^>"]|"[^"]*")*>/g)) {
+    if (/variant="[^"]*\b(?:quiet|plain)\b[^"]*"/.test(tag))
+      fail(
+        'no ghost buttons',
+        `${rel(path)}: ${tag.replace(/\s+/g, ' ').slice(0, 90)} - leave the variant out for an edge, or give it a fill`,
+      )
+  }
+}
+
 // ---------------------------------------------------------------- report
 if (!failures.length) {
   console.log(

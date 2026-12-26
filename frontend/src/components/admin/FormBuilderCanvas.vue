@@ -28,6 +28,8 @@ import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import FormRenderer from '@/components/player/FormRenderer.vue'
 import FormBuilderCondition from './FormBuilderCondition.vue'
 import FormBuilderQuestion from './FormBuilderQuestion.vue'
+import OrderArrows from '@/components/common/ui/OrderArrows.vue'
+import OrderArrowsSwitch from '@/components/common/ui/OrderArrowsSwitch.vue'
 import StatusText from '@/components/common/ui/StatusText.vue'
 import {
   MAX_QUESTIONS,
@@ -242,6 +244,7 @@ async function save(): Promise<void> {
     <div class="form-builder-bar">
       <StatusText v-if="forms.questionsDirty" tone="warning">Unsaved changes</StatusText>
       <StatusText v-else>Saved</StatusText>
+      <OrderArrowsSwitch />
       <div class="flex-toolbar flex-toolbar--tight">
         <KitButton size="small" @click="openPreview">
           <template #icon><font-awesome-icon :icon="['fas', 'eye']" /></template> Preview
@@ -289,28 +292,16 @@ async function save(): Promise<void> {
           <span class="drag-handle" data-section-handle title="Drag to move" aria-hidden="true">
             <font-awesome-icon :icon="['fad', 'bars']" />
           </span>
+          <OrderArrows
+            :name="`section ${si + 1}`"
+            :up="si > 0"
+            :down="si < def.sections.length - 1"
+            @move="moveSection(si, $event)"
+          />
           <h3 :id="`form-section-${s.key}-heading`" class="section-heading m-0 flex-1">
             Section {{ si + 1 }}<template v-if="s.title">: {{ s.title }}</template>
           </h3>
           <div class="row-actions">
-            <KitIconButton
-              size="small"
-              :disabled="si === 0"
-              :label="`Move section ${si + 1} up`"
-              title="Move up"
-              @click="moveSection(si, -1)"
-            >
-              <font-awesome-icon :icon="['fas', 'arrow-up']" />
-            </KitIconButton>
-            <KitIconButton
-              size="small"
-              :disabled="si === def.sections.length - 1"
-              :label="`Move section ${si + 1} down`"
-              title="Move down"
-              @click="moveSection(si, 1)"
-            >
-              <font-awesome-icon :icon="['fas', 'arrow-down']" />
-            </KitIconButton>
             <KitIconButton
               variant="danger"
               size="small"

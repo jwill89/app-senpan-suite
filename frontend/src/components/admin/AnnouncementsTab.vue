@@ -264,24 +264,26 @@ function openEditRole(r: AnnouncementRole): void {
               <template #icon><font-awesome-icon :icon="['fas', 'forward-step']" /></template>
               {{ row.skipCount > 0 ? 'Change skip' : 'Skip' }}
             </KitButton>
-            <KitIconButton
-              variant="success"
-              size="small"
-              :label="`Edit ${row.title}`"
-              title="Edit"
-              @click="openEdit(row)"
-            >
-              <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-            </KitIconButton>
-            <KitIconButton
-              variant="danger"
-              size="small"
-              :label="`Delete ${row.title}`"
-              title="Delete"
-              @click="store.deleteAnnouncement(row)"
-            >
-              <font-awesome-icon :icon="['fas', 'trash']" />
-            </KitIconButton>
+            <span class="list-row__icons">
+              <KitIconButton
+                variant="success"
+                size="small"
+                :label="`Edit ${row.title}`"
+                title="Edit"
+                @click="openEdit(row)"
+              >
+                <font-awesome-icon :icon="['fas', 'pen-to-square']" />
+              </KitIconButton>
+              <KitIconButton
+                variant="danger"
+                size="small"
+                :label="`Delete ${row.title}`"
+                title="Delete"
+                @click="store.deleteAnnouncement(row)"
+              >
+                <font-awesome-icon :icon="['fas', 'trash']" />
+              </KitIconButton>
+            </span>
           </template>
         </ListRow>
       </OrderedList>

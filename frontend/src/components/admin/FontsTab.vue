@@ -387,7 +387,6 @@ watch(
 <style scoped>
 /* The two panels over the table: how to embed the fonts, and the live preview. */
 .font-panel {
-  padding: 0 18px;
   background: var(--panel-raised-bg);
   border-radius: var(--radius);
 }

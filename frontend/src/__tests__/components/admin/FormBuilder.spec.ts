@@ -17,6 +17,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 }))
 
 import FormBuilderCanvas from '@/components/admin/FormBuilderCanvas.vue'
+import { ORDER_ARROWS_KEY, useOrderArrows } from '@/composables/useOrderArrows'
 import { useFormsStore } from '@/stores/forms'
 import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
@@ -88,6 +89,7 @@ describe('FormBuilderCanvas', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    useOrderArrows().value = true
   })
 
   it('shows each section and its questions, closed, with what marks them', async () => {
@@ -217,6 +219,18 @@ describe('FormBuilderCanvas', () => {
     await flushPromises()
     expect(draft.questions[0]!.options?.map((o) => o.label)).toEqual(['No'])
     expect(draft.questions[1]!.showIf).toBeUndefined()
+  })
+
+  it('shows its arrows only while they are switched on, and keeps the choice', async () => {
+    useOrderArrows().value = false
+    const wrapper = await mountBuilder()
+    expect(hasRole(wrapper, 'button', { name: 'Move question 2 up' })).toBe(false)
+
+    await byRole(wrapper, 'switch', { name: 'Arrow buttons' }).trigger('click')
+    expect(hasRole(wrapper, 'button', { name: 'Move question 2 up' })).toBe(true)
+    expect(hasRole(wrapper, 'button', { name: 'Move section 1 down' })).toBe(true)
+    expect(localStorage.getItem(ORDER_ARROWS_KEY)).toBe('1')
+    expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('moves a question into the next section at the end of its own', async () => {

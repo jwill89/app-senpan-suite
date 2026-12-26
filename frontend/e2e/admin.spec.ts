@@ -611,6 +611,7 @@ test.describe('the patterns of a category', () => {
 
   test('are put in order by keyboard', async ({ admin, staff }) => {
     await admin.goto('/admin/bingo/patterns')
+    await admin.getByRole('switch', { name: 'Arrow buttons' }).click()
     const later = admin.getByRole('button', { name: `Move ${FIRST} later` })
     await later.focus()
     await admin.keyboard.press('Enter')
@@ -622,4 +623,106 @@ test.describe('the patterns of a category', () => {
     await expect.poll(() => savedOrder(staff)).toEqual([FIRST, SECOND])
     expect(await axeAAA(admin)).toEqual([])
   })
+})
+
+// -- A list put in order, its rows full of buttons: the tea rooms ---------------------------
+
+const ROOMS = ['Order Room One', 'Order Room Two']
+
+interface TeaRoomList {
+  teaRooms: { id: number; name: string }[]
+}
+
+test.describe('the tea rooms', () => {
+  /** The run's own rooms, in the order the server keeps them. */
+  async function rooms(staff: APIRequestContext): Promise<TeaRoomList['teaRooms']> {
+    const { teaRooms } = await json<TeaRoomList>(staff.get('/api/v1/tea-rooms'))
+    return teaRooms.filter((room) => ROOMS.includes(room.name))
+  }
+  async function clear(staff: APIRequestContext): Promise<void> {
+    for (const room of await rooms(staff)) {
+      expect((await staff.delete(`/api/v1/tea-rooms/${String(room.id)}`)).ok()).toBe(true)
+    }
+  }
+
+  test.beforeEach(async ({ staff }) => {
+    await clear(staff)
+    for (const [index, name] of ROOMS.entries()) {
+      const answer = await staff.post('/api/v1/tea-rooms', {
+        data: {
+          name,
+          subtitle: 'By the garden',
+          roomOwner: '',
+          roomNumber: String(index + 1),
+          costPerHalfHour: 150000,
+          hashtags: '#popular #ambient',
+          description: '',
+          seasonal: false,
+          open: true,
+          lockable: true,
+          discounted: false,
+          locked: false,
+          lockedUntil: null,
+          image: '',
+          color: '#e53170',
+        },
+      })
+      expect(answer.ok(), await answer.text()).toBe(true)
+    }
+  })
+
+  test.afterEach(async ({ staff }) => {
+    await clear(staff)
+  })
+
+  test('are put in order by their arrows once switched on, their buttons beside their words', async ({
+    admin,
+    staff,
+  }) => {
+    await admin.setViewportSize({ width: 1440, height: 900 })
+    await admin.goto('/admin/teahouse/tea-rooms')
+    const [first, second] = (await rooms(staff)).map((room) => room.name)
+    const row = admin.getByRole('listitem').filter({
+      has: admin.getByRole('heading', { name: new RegExp(`^${first ?? ''}`) }),
+    })
+    // On one line, its foot above the foot of the words: they add nothing to the row's height.
+    const foot = async (part: ReturnType<Page['getByRole']>) => {
+      const box = await part.boundingBox()
+      return (box?.y ?? 0) + (box?.height ?? 0)
+    }
+    const words = await foot(row.getByText('#popular #ambient'))
+    for (const name of [/^Post/, /^Lock/, `Delete ${first ?? ''}`]) {
+      expect(await foot(row.getByRole('button', { name }))).toBeLessThan(words)
+    }
+
+    const down = admin.getByRole('button', { name: `Move ${first ?? ''} down`, exact: true })
+    await expect(down).toHaveCount(0)
+    await admin.getByRole('switch', { name: 'Arrow buttons' }).click()
+    await down.click()
+    await expect
+      .poll(async () => (await rooms(staff)).map((room) => room.name))
+      .toEqual([second, first])
+    expect(await axeAAA(admin)).toEqual([])
+
+    // The choice is kept, and is every list's.
+    await admin.goto('/admin/teahouse/affiliates')
+    await admin.goto('/admin/teahouse/tea-rooms')
+    await expect(down).toBeVisible()
+  })
+})
+
+// -- A part that folds ----------------------------------------------------------------------
+
+test('a part that folds lights its whole row when pointed at', async ({ admin }) => {
+  await admin.goto('/admin/atelier/fonts')
+  const button = admin.getByRole('button', { name: 'Embed on External Sites' })
+  await button.hover()
+  const sizes = await button.evaluate((lit) => {
+    const panel = lit.closest('h3')?.parentElement
+    return [lit.getBoundingClientRect(), panel?.getBoundingClientRect()].map(
+      (box) => box && { left: box.left, top: box.top, width: box.width, height: box.height },
+    )
+  })
+  expect(sizes[0]).toEqual(sizes[1])
+  expect(await axeAAA(admin)).toEqual([])
 })

@@ -204,7 +204,9 @@
   gap: 8px;
 }
 
+/* Its flexible width is a toolbar's; in this column it would be a height. */
 .ema-font-picker .search-input {
+  flex: none;
   max-width: none;
 }
 

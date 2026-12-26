@@ -32,12 +32,15 @@ import SearchInput from '@/components/common/ui/SearchInput.vue'
 import FieldGroup from '@/components/common/ui/FieldGroup.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import RecordForm from '@/components/common/ui/RecordForm.vue'
+import OrderArrowsSwitch from '@/components/common/ui/OrderArrowsSwitch.vue'
 import PatternCard from './PatternCard.vue'
+import { useOrderArrows } from '@/composables/useOrderArrows'
 import { usePatternsStore } from '@/stores/patterns'
 import type { Pattern, PatternCategory } from '@/api/client'
 import { ACTIONS } from '@/lib/tables'
 
 const patterns = usePatternsStore()
+const arrows = useOrderArrows()
 
 type Screen = 'list' | 'new' | 'categories' | 'category-form'
 const screen = ref<Screen>('list')
@@ -205,6 +208,7 @@ async function saveEdit(): Promise<void> {
             /></template>
             {{ patterns.patternsCollapsed ? 'Show all' : 'Hide all' }}
           </KitButton>
+          <OrderArrowsSwitch class="push-right" />
         </div>
 
         <KitDisclosure
@@ -220,6 +224,8 @@ async function saveEdit(): Promise<void> {
             v-if="group.patterns.length"
             :model-value="group.patterns"
             layout="grid"
+            hide-switch
+            :arrows="arrows"
             class="pattern-tiles"
             :label="`${group.category.name}, in order`"
             row-key="id"

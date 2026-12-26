@@ -290,11 +290,18 @@ kbd {
   border-radius: var(--radius);
 }
 
-/* The heading's button and the actions beside it, on one bar. */
+/* The heading's button and the actions beside it, on one bar. Pointed at, the button lights the
+   whole bar, in the wash the kit's KitDisclosure takes. */
 .fold-section__header {
   display: flex;
   align-items: center;
   min-width: 0;
+  border-radius: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.fold-section__header:has(.fold-section__toggle:hover) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .fold-section__title {
@@ -351,7 +358,7 @@ kbd {
   transition: transform 0.15s ease;
 }
 
-.fold-section__toggle:hover .fold-section__chevron {
+.fold-section__toggle:hover :is(.fold-section__summary, .fold-section__chevron) {
   color: var(--highlight);
 }
 
@@ -373,6 +380,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fold-section__header,
   .fold-section__chevron {
     transition: none;
   }

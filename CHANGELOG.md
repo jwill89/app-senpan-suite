@@ -8,6 +8,22 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.25.0] - 2026-12-26
+
+### Changed
+
+- Lists put in order by hand (Tea Rooms, Affiliates, Announcements, the patterns and the form builder) show their arrow buttons only while the "Arrow buttons" switch at the list's top right is on. It starts off, is one choice for every such list, and is kept in the browser. Shown, the arrows are buttons one over the other beside a row's handle, where Tea Rooms, Affiliates and Announcements had the bare words Up and Down at the row's far end and the form builder two arrows side by side among its other buttons. Rows are dragged by their handles as before.
+- Every button that does something has an edge or a fill. The link button in a tea room's row had neither, and so did Copy in an MCDF file's links, Duplicate on a form's question, the festival map's zoom buttons, the plaque designer's undo, redo, layer and text buttons, the stamp picker, the end-of-game Tick All and Untick All, and the button that opens the navigation on a phone.
+- Buttons that show only an icon are drawn wider and stand as close together as buttons with words, where a wide gap was left between them.
+
+### Fixed
+
+- A tea room's buttons stand beside its words, on two lines where the page is narrower, instead of on a line of their own that made every row taller. Its link, edit and delete buttons, and an announcement's edit and delete, go to the next line together, never one alone.
+- Pointing at a part that folds lights its whole row, on Font Upload, the MCDF Library, the festival dashboard and the form builder's questions, where it lit only part of it or only its words.
+- The plaque designer's font list stands right under its search box, where a tall blank space parted them.
+- A pattern's handle stands on the line of its buttons, so its card is shorter.
+- The form builder's Add Question button keeps its words on one line, beside a list no wider than it needs.
+
 ## [5.24.0] - 2026-12-25
 
 ### Added
@@ -998,7 +1014,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.24.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.25.0...HEAD
+[5.25.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...v5.23.0
 [5.22.2]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...v5.22.2

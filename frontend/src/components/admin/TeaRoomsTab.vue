@@ -261,32 +261,34 @@ async function submitWebhook(url: string): Promise<void> {
               /></template>
               {{ row.locked ? 'Unlock' : 'Lock' }}
             </KitButton>
-            <KitIconButton
-              size="small"
-              :label="`Copy ${row.name}'s API link`"
-              title="Copy this room's API link"
-              @click="copyApiLink(row.roomNumber)"
-            >
-              <font-awesome-icon :icon="['fas', 'link']" />
-            </KitIconButton>
-            <KitIconButton
-              variant="success"
-              size="small"
-              :label="`Edit ${row.name}`"
-              title="Edit"
-              @click="openEdit(row)"
-            >
-              <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-            </KitIconButton>
-            <KitIconButton
-              variant="danger"
-              size="small"
-              :label="`Delete ${row.name}`"
-              title="Delete"
-              @click="store.deleteTeaRoom(row)"
-            >
-              <font-awesome-icon :icon="['fas', 'trash']" />
-            </KitIconButton>
+            <span class="list-row__icons">
+              <KitIconButton
+                size="small"
+                :label="`Copy ${row.name}'s API link`"
+                title="Copy this room's API link"
+                @click="copyApiLink(row.roomNumber)"
+              >
+                <font-awesome-icon :icon="['fas', 'link']" />
+              </KitIconButton>
+              <KitIconButton
+                variant="success"
+                size="small"
+                :label="`Edit ${row.name}`"
+                title="Edit"
+                @click="openEdit(row)"
+              >
+                <font-awesome-icon :icon="['fas', 'pen-to-square']" />
+              </KitIconButton>
+              <KitIconButton
+                variant="danger"
+                size="small"
+                :label="`Delete ${row.name}`"
+                title="Delete"
+                @click="store.deleteTeaRoom(row)"
+              >
+                <font-awesome-icon :icon="['fas', 'trash']" />
+              </KitIconButton>
+            </span>
           </template>
         </ListRow>
       </OrderedList>

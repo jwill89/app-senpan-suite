@@ -34,10 +34,8 @@ const winnerOptions = computed(() =>
     />
     <template #footer>
       <div class="push-right flex-toolbar flex-toolbar--tight">
-        <KitButton variant="plain" @click="game.endGameSelectedWinners = [...game.winners]"
-          >Tick All</KitButton
-        >
-        <KitButton variant="plain" @click="game.endGameSelectedWinners = []">Untick All</KitButton>
+        <KitButton @click="game.endGameSelectedWinners = [...game.winners]">Tick All</KitButton>
+        <KitButton @click="game.endGameSelectedWinners = []">Untick All</KitButton>
       </div>
       <KitButton @click="game.showEndGameModal = false">Cancel</KitButton>
       <KitButton variant="warning" @click="game.confirmEndGame(game.endGameSelectedWinners)"

@@ -22,6 +22,7 @@ import type { FormDefinition, FormQuestion, FormQuestionSettings } from '@/api/c
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import OptionRow from '@/components/common/ui/OptionRow.vue'
 import FormBuilderCondition from './FormBuilderCondition.vue'
+import OrderArrows from '@/components/common/ui/OrderArrows.vue'
 import StatusText from '@/components/common/ui/StatusText.vue'
 import {
   MAX_OPTIONS,
@@ -140,6 +141,12 @@ function setSetting<K extends keyof FormQuestionSettings>(
       <span class="drag-handle" title="Drag to move" aria-hidden="true">
         <font-awesome-icon :icon="['fad', 'bars']" />
       </span>
+      <OrderArrows
+        :name="`question ${number}`"
+        :up="canMoveUp"
+        :down="canMoveDown"
+        @move="$event < 0 ? emit('move-up') : emit('move-down')"
+      />
       <button
         type="button"
         class="form-builder-question-toggle"
@@ -158,24 +165,6 @@ function setSetting<K extends keyof FormQuestionSettings>(
         </StatusText>
       </button>
       <div class="row-actions">
-        <KitIconButton
-          size="small"
-          :disabled="!canMoveUp"
-          :label="`Move question ${number} up`"
-          title="Move up"
-          @click="emit('move-up')"
-        >
-          <font-awesome-icon :icon="['fas', 'arrow-up']" />
-        </KitIconButton>
-        <KitIconButton
-          size="small"
-          :disabled="!canMoveDown"
-          :label="`Move question ${number} down`"
-          title="Move down"
-          @click="emit('move-down')"
-        >
-          <font-awesome-icon :icon="['fas', 'arrow-down']" />
-        </KitIconButton>
         <KitIconButton
           size="small"
           :label="`Duplicate question ${number}`"
@@ -247,27 +236,15 @@ function setSetting<K extends keyof FormQuestionSettings>(
             <span class="drag-handle" title="Drag to move" aria-hidden="true">
               <font-awesome-icon :icon="['fad', 'bars']" />
             </span>
+            <OrderArrows
+              :name="`option ${i + 1}`"
+              :up="i > 0"
+              :down="i < options.length - 1"
+              @move="moveOption(i, $event)"
+            />
             <label class="sr-only" :for="`${id}-option-${o.key}`">Option {{ i + 1 }}</label>
             <KitTextField :id="`${id}-option-${o.key}`" v-model="o.label" maxlength="200" />
             <div class="row-actions">
-              <KitIconButton
-                size="small"
-                :disabled="i === 0"
-                :label="`Move option ${i + 1} up`"
-                title="Move up"
-                @click="moveOption(i, -1)"
-              >
-                <font-awesome-icon :icon="['fas', 'arrow-up']" />
-              </KitIconButton>
-              <KitIconButton
-                size="small"
-                :disabled="i === options.length - 1"
-                :label="`Move option ${i + 1} down`"
-                title="Move down"
-                @click="moveOption(i, 1)"
-              >
-                <font-awesome-icon :icon="['fas', 'arrow-down']" />
-              </KitIconButton>
               <KitIconButton
                 variant="danger"
                 size="small"

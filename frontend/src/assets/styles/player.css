@@ -362,6 +362,7 @@
 .stamp-picker {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px;
 }
 
 .stamp-emoji {

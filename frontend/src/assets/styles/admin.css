@@ -194,7 +194,7 @@
   padding-inline: 0;
 }
 
-/* In order by hand, a card is the kit's row, which has the handle and the moves under it. */
+/* In order by hand, a card is the kit's row, which has its handle, and its arrows where they are switched on. */
 .pattern-tiles > .kit-reorder-list__row,
 .pattern-tiles > .pattern-tile {
   padding: 12px 8px 4px;
@@ -224,16 +224,35 @@
 
 .pattern-tile-actions {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   margin-top: auto;
+}
+
+/* With its arrows off, a card's handle stands on the line of its buttons, at the other end,
+   rather than on a line of its own under them. */
+.pattern-tiles > .kit-reorder-list__row:not(:has(> .kit-reorder-list__moves)) {
+  grid-template-rows: 1fr;
+}
+
+.pattern-tiles > :not(:has(> .kit-reorder-list__moves)) > .kit-reorder-list__content {
+  grid-row: 1;
+}
+
+.pattern-tiles > :not(:has(> .kit-reorder-list__moves)) > .kit-reorder-list__handle {
+  grid-area: 1 / 1;
+  align-self: end;
+}
+
+.pattern-tiles > :not(:has(> .kit-reorder-list__moves)) .pattern-tile-actions {
+  align-self: flex-end;
 }
 
 /* ================================================================
    26. ORDER BY HAND
    ================================================================ */
 
-/* A manager's list in order (OrderedList): each row a panel holding its handle, the item and its
-   Up and Down. */
+/* A manager's list in order (OrderedList): each row a panel holding its handle, its arrows where
+   they are switched on, then the item. */
 .ordered-list {
   display: flex;
   flex-direction: column;
@@ -253,12 +272,19 @@
   background: none;
 }
 
-/* Beside a row, one over the other, so they leave the row its width. */
-@media (width > 768px) {
-  .ordered-list .kit-reorder-list__moves {
-    flex-direction: column;
-    gap: 0;
-  }
+/* The switch that shows every ordered list's arrows (OrderArrowsSwitch), and the arrows the form
+   builder draws of its own (OrderArrows), one over the other as the kit's are. */
+.order-arrows-switch {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.order-arrows {
+  display: flex;
+  flex: none;
+  flex-direction: column;
 }
 
 /* What is being dragged in the form builder. */

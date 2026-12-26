@@ -2,7 +2,7 @@
 
 Written 2026-12-01 against app 5.13.0 and shared-components-vue v0.16.1, from Senpan's code and the 35 themes saved in `devdata/database.sqlite`. The kit's own plan, and the order every app moves in, is shared-components-vue's `PLAN.md`; this file covers only what is Senpan's.
 
-**Status:** all nine steps are done, on kit v0.30.1 (2026-12-25). One thing in step 9 waits on the owner: whether the two theme colors nothing reads any more, `accent-hover` and `accent-2-hover`, leave the theme editor.
+**Status:** all nine steps are done, on kit v0.31.0 (2026-12-26). One thing in step 9 waits on the owner: whether the two theme colors nothing reads any more, `accent-hover` and `accent-2-hover`, leave the theme editor.
 
 ## Why Senpan gains the most
 

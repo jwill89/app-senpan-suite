@@ -128,6 +128,20 @@
   background: var(--panel-bg);
 }
 
+.form-builder-bar > .order-arrows-switch {
+  margin-left: auto;
+}
+
+/* What kind of question to add, no wider than its words need, and the button that adds it, whose
+   words stay on one line. */
+.form-builder-section > .flex-toolbar > .kit-select {
+  max-width: 20rem;
+}
+
+.form-builder-section > .flex-toolbar > .kit-button {
+  flex: none;
+}
+
 /* A section: a raised panel holding its fields, its condition and its questions. */
 .form-builder-section {
   display: flex;
@@ -163,10 +177,6 @@
 
 /* A question's card, on the section's raised panel. */
 .form-builder-question {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--panel-bg);
@@ -176,10 +186,22 @@
   border-color: var(--danger);
 }
 
+/* Pointed at, the button lights the whole bar, its words all in the text color, which is
+   measured on the wash. */
 .form-builder-question-head {
   display: flex;
   gap: 10px;
   align-items: center;
+  padding: 10px 12px;
+  border-radius: inherit;
+}
+
+.form-builder-question-head:has(.form-builder-question-toggle:hover) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.form-builder-question-toggle:hover :is(.status-text, .text-muted) {
+  color: inherit;
 }
 
 /* The card's name is the button that opens its editor: plain text, not a filled
@@ -214,7 +236,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-top: 10px;
+  margin: 0 12px;
+  padding: 10px 0;
   border-top: 1px solid var(--control-border);
 }
 
@@ -298,6 +321,12 @@
   .form-builder-section-head > .section-heading,
   .form-builder-question-toggle {
     flex: 1 1 calc(100% - 3rem);
+  }
+
+  /* The arrows, while they are on, take a target's width beside the handle. */
+  .form-builder-section-head > .order-arrows + .section-heading,
+  .form-builder-question-head > .order-arrows + .form-builder-question-toggle {
+    flex-basis: calc(100% - 6rem);
   }
 
   .form-builder-section-head > .row-actions,

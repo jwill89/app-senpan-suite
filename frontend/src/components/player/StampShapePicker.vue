@@ -28,7 +28,6 @@ function onSelectEmoji(emoji: string): void {
   <div class="stamp-picker" role="group" aria-label="Stamp shape">
     <!-- None: the color's circle alone. -->
     <KitIconButton
-      variant="plain"
       label="No emoji, the color only"
       :pressed="player.stampShape === 'blank'"
       @click="player.setStampShape('blank')"
@@ -38,7 +37,6 @@ function onSelectEmoji(emoji: string): void {
 
     <!-- The emoji chosen, which opens the picker. -->
     <KitIconButton
-      variant="plain"
       label="Pick a stamp emoji"
       :pressed="player.stampShape === 'emoji'"
       @click="pickerOpen = true"
@@ -51,7 +49,6 @@ function onSelectEmoji(emoji: string): void {
 
     <KitIconButton
       v-if="player.customStampImage"
-      variant="plain"
       label="Your own picture"
       :pressed="player.stampShape === 'custom'"
       @click="player.setStampShape('custom')"
@@ -59,7 +56,7 @@ function onSelectEmoji(emoji: string): void {
       <img :src="player.customStampImage" class="stamp-custom-preview" alt="" />
     </KitIconButton>
 
-    <KitIconButton variant="plain" label="Upload a stamp picture" @click="fileInput?.click()">
+    <KitIconButton label="Upload a stamp picture" @click="fileInput?.click()">
       <font-awesome-icon :icon="['fad', 'folder-open']" />
     </KitIconButton>
     <input
