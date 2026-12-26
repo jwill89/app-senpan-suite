@@ -12,6 +12,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GilLotteryPanel from '@/components/player/GilLotteryPanel.vue'
 import { formatGil } from '@/stores/gilLotteries'
 import { axeFindings } from '@/__tests__/axe'
+import { choose, typeNumber } from '@/__tests__/kitControls'
 import { controlLabeled } from '@/__tests__/labels'
 import { allByText, byRole, byText, hasRole } from '@/__tests__/queries'
 import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
@@ -60,8 +61,8 @@ describe('GilLotteryPanel', () => {
     const wrapper = mountPanel()
     await byRole(wrapper, 'button', { name: 'Enter this lottery' }).trigger('click')
     await controlLabeled(wrapper, 'Character Name').setValue('Tara Moon')
-    await byRole(wrapper, 'combobox', { name: 'World' }).setValue('Balmung')
-    await amountField(wrapper).setValue(2)
+    await choose(byRole(wrapper, 'combobox', { name: 'World' }), 'Balmung')
+    await typeNumber(amountField(wrapper), '2')
     expect(wrapper.text()).toContain(`To pay: ${formatGil(20000)}`)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
@@ -97,8 +98,8 @@ describe('GilLotteryPanel', () => {
     await byRole(wrapper, 'button', { name: 'Enter this lottery' }).trigger('click')
     expect(wrapper.text()).toContain('Entering as Tara Moon @ Balmung')
     const input = amountField(wrapper)
-    expect(input.attributes('min')).toBe('50000')
-    expect(input.attributes('max')).toBeUndefined()
+    expect(input.attributes('aria-valuemin')).toBe('50000')
+    expect(input.attributes('aria-valuemax')).toBeUndefined()
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
@@ -123,8 +124,8 @@ describe('GilLotteryPanel', () => {
   })
 
   it('sets its title at the level the page asks for', () => {
-    expect(byRole(mountPanel(), 'heading', { level: 4 }).text()).toContain('Lantern Lottery')
-    expect(byRole(mountPanel({ headingLevel: 3 }), 'heading', { level: 3 }).text()).toContain(
+    expect(byRole(mountPanel(), 'heading', { level: 3 }).text()).toContain('Lantern Lottery')
+    expect(byRole(mountPanel({ headingLevel: 2 }), 'heading', { level: 2 }).text()).toContain(
       'Lantern Lottery',
     )
   })

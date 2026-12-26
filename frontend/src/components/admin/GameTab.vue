@@ -4,14 +4,15 @@
  * game is active, and the live "Current Game" controls (draw, countdown, last
  * drawn, patterns, winners, frequent winners, called numbers) once started.
  */
-import { onBeforeUnmount, onMounted, computed, ref, useId } from 'vue'
+import { onBeforeUnmount, onMounted, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { KitButton, KitDisclosure, KitFormField, KitSelect } from '@jwill89/shared-components-vue'
 import CalledNumbers from '@/components/common/CalledNumbers.vue'
 import PatternMini from '@/components/common/PatternMini.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
 import PatternPicker from '@/components/common/ui/PatternPicker.vue'
 import {
   DRAW_DELAY_OPTIONS,
@@ -43,8 +44,6 @@ const yoever = useYoeverStore()
 
 // Currently-selected preset in the "Start from a preset" picker (v-model).
 const selectedPresetId = ref<number | null>(null)
-/** Ties the picker's visible caption to its select. */
-const presetSelectId = useId()
 
 /**
  * Applies a saved preset to the new-game form: pre-selects its win patterns
@@ -101,6 +100,9 @@ const elapsedTime = computed(() => {
 function playerNameFor(id: string): string | undefined {
   return cards.cards.find((c) => c.id === id)?.playerName
 }
+
+/** The times a game that draws its own numbers may leave between them. */
+const INTERVALS = AUTO_INTERVAL_OPTIONS.map((value) => ({ value, label: autoIntervalLabel(value) }))
 
 const delayLabel = (s: number): string => (s === 0 ? 'Instant' : `${s}s Delay`)
 
@@ -162,7 +164,7 @@ function onKeydown(e: KeyboardEvent): void {
   }
   // Never draw while a modal is open - the hotkey must not fire behind a dialog
   // (e.g. the winner-verify or a confirm modal opened over the game).
-  if (document.querySelector('.modal-overlay')) {
+  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
     return
   }
   // Don't hijack a focused form control or button - let it handle the key
@@ -175,8 +177,9 @@ function onKeydown(e: KeyboardEvent): void {
     tag === 'TEXTAREA' ||
     tag === 'SELECT' ||
     tag === 'BUTTON' ||
-    el?.getAttribute('role') === 'button' ||
-    el?.isContentEditable
+    el?.isContentEditable ||
+    // An open list holds the focus on its options, where these keys choose one.
+    el?.closest('[role="listbox"]')
   ) {
     return
   }
@@ -203,9 +206,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="tab-body">
-    <AdminPanel>
-      <h3 class="mb-12">
-        {{ game.adminGameLabel }}
+    <AdminPanel :title="game.adminGameLabel">
+      <template #status>
         <span
           v-if="game.currentGame"
           class="live-badge"
@@ -224,97 +226,92 @@ onBeforeUnmount(() => {
         >
           <font-awesome-icon :icon="['fad', 'clock']" /> {{ elapsedTime }}
         </span>
-      </h3>
+      </template>
 
       <!-- No active game -> start one -->
       <div v-if="!game.currentGame" class="game-setup">
         <div v-if="patterns.patterns.length === 0" class="mb-12">
           <p class="text-muted mb-8">Create some win patterns first.</p>
-          <button type="button" class="btn-confirm btn-sm" @click="goToPatterns">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Create a Pattern
-          </button>
+          <KitButton variant="success" size="small" @click="goToPatterns">
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Create a
+            Pattern
+          </KitButton>
         </div>
         <div v-else>
           <!-- Start from a saved preset (auto-fills patterns + details) -->
           <div v-if="presets.presets.length" class="flex-toolbar mb-12">
-            <label :for="presetSelectId" class="text-muted text-sm">Start from a preset:</label>
-            <select
-              :id="presetSelectId"
-              v-model.number="selectedPresetId"
-              aria-label="Game preset"
-              class="manager-filter"
-            >
-              <option :value="null">- None -</option>
-              <option v-for="p in presets.presets" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
-            <button
-              type="button"
-              class="btn-action btn-sm"
+            <KitFormField v-slot="field" label="Start from a preset" class="manager-filter">
+              <KitSelect
+                v-bind="field"
+                :model-value="selectedPresetId ?? 0"
+                :options="[
+                  { value: 0, label: 'None' },
+                  ...presets.presets.map((p) => ({ value: p.id, label: p.name })),
+                ]"
+                @update:model-value="selectedPresetId = $event || null"
+              />
+            </KitFormField>
+            <KitButton
+              variant="primary"
+              size="small"
               :disabled="selectedPresetId === null"
               title="Apply this preset's patterns and game details"
               @click="applyPreset"
             >
-              <font-awesome-icon :icon="['fas', 'circle-check']" /> Apply Preset
-            </button>
+              <template #icon><font-awesome-icon :icon="['fas', 'circle-check']" /></template> Apply
+              Preset
+            </KitButton>
           </div>
 
           <p class="text-muted mb-12">Select one or more win patterns:</p>
 
           <PatternPicker v-model="game.selectedPatternIds" />
 
-          <!-- Game details editor -->
-          <div class="game-details-editor">
-            <span class="field-label">
-              Game Details
-              <span class="text-muted fw-normal text-xs"> (Markdown supported) </span>
-            </span>
+          <KitFormField
+            v-slot="field"
+            label="Game Details"
+            hint="Shown to the players beside the game."
+            class="mb-20"
+            group
+          >
             <MarkdownEditor
+              v-bind="field"
               v-model="game.gameDetails"
-              min-height="120px"
-              placeholder="Enter game details, rules, prizes, etc. Supports bold, italics, lists, and more..."
+              placeholder="The rules and the prizes"
               @blur="game.saveGameDetails()"
             />
-          </div>
+          </KitFormField>
 
           <!-- Auto-draw setup: toggle on, then pick how often numbers are drawn -->
-          <div class="auto-setup mb-12">
-            <label class="checkbox-inline checkbox-inline--strong">
-              <input v-model="game.newGameAuto" type="checkbox" />
-              <span>Auto-draw numbers</span>
-            </label>
-            <template v-if="game.newGameAuto">
-              <label class="text-muted text-sm" for="new-auto-interval">Time Between Calls:</label>
-              <select
-                id="new-auto-interval"
-                v-model.number="game.newGameAutoInterval"
-                class="manager-filter"
+          <div class="mb-20">
+            <OptionRow
+              v-model="game.newGameAuto"
+              label="Auto-draw numbers"
+              hint="The game draws its own numbers once it starts."
+            />
+            <div v-if="game.newGameAuto" class="option-fields">
+              <KitFormField
+                v-slot="field"
+                label="Time Between Calls"
+                hint="Each draw still respects the player delay, and auto-draw turns off at half-time and when a winner is found."
               >
-                <option v-for="s in AUTO_INTERVAL_OPTIONS" :key="s" :value="s">
-                  {{ autoIntervalLabel(s) }}
-                </option>
-              </select>
-            </template>
+                <KitSelect v-bind="field" v-model="game.newGameAutoInterval" :options="INTERVALS" />
+              </KitFormField>
+            </div>
           </div>
-          <p v-if="game.newGameAuto" class="text-muted text-xs mb-12">
-            The system draws a number every {{ autoIntervalLabel(game.newGameAutoInterval) }} once
-            the game starts. Each draw still respects the player delay, and auto turns off at
-            half-time and when a winner is found.
-          </p>
 
-          <button
-            type="button"
-            class="btn-action btn-lg"
+          <KitButton
+            variant="primary"
+            size="large"
+            :loading="game.starting"
             :disabled="game.selectedPatternIds.length === 0 || game.starting"
             @click="game.startGame()"
           >
-            <LoadingSpinner v-if="game.starting" label="Starting..." />
-            <template v-else>
-              Start Game
-              <span v-if="game.selectedPatternIds.length" class="opacity-85">
-                ({{ game.selectedPatternIds.length }} selected)
-              </span>
-            </template>
-          </button>
+            Start Game
+            <span v-if="game.selectedPatternIds.length" class="opacity-85">
+              ({{ game.selectedPatternIds.length }} selected)
+            </span>
+          </KitButton>
         </div>
       </div>
 
@@ -322,36 +319,31 @@ onBeforeUnmount(() => {
       <div v-else class="game-active">
         <div class="draw-area">
           <div class="draw-controls">
-            <button
-              type="button"
-              class="btn-action btn-lg"
+            <KitButton
+              variant="primary"
+              size="large"
+              :loading="game.drawing"
               :disabled="game.drawCountdown !== null || game.drawing"
               @click="game.drawNumber()"
             >
-              <LoadingSpinner v-if="game.drawing" label="Drawing..." />
-              <template v-else
-                ><font-awesome-icon :icon="['fas', 'circle-dot']" /> Draw Number</template
-              >
-            </button>
-            <select
-              v-model.number="game.drawDelay"
+              <template #icon><font-awesome-icon :icon="['fas', 'circle-dot']" /></template> Draw
+              Number
+            </KitButton>
+            <KitSelect
+              v-model="game.drawDelay"
               aria-label="Draw delay"
-              class="btn-neutral delay-select"
-              @change="game.persistDrawDelay()"
-            >
-              <option v-for="s in DRAW_DELAY_OPTIONS" :key="s" :value="s">
-                {{ delayLabel(s) }}
-              </option>
-            </select>
-            <button
-              type="button"
-              class="btn-caution btn-lg"
-              :disabled="game.ending"
+              class="delay-select"
+              :options="DRAW_DELAY_OPTIONS.map((s) => ({ value: s, label: delayLabel(s) }))"
+              @update:model-value="game.persistDrawDelay()"
+            />
+            <KitButton
+              variant="warning"
+              size="large"
+              :loading="game.ending"
               @click="game.endGame()"
             >
-              <LoadingSpinner v-if="game.ending" label="Ending..." />
-              <template v-else>End Game</template>
-            </button>
+              End Game
+            </KitButton>
           </div>
 
           <p class="text-muted text-xs mt-8">
@@ -370,139 +362,79 @@ onBeforeUnmount(() => {
             <span class="sent-label">Sent to players!</span>
           </div>
 
-          <!-- Collapsible per-feature settings: auto-draw, "It's Yoever", and the
-               winner-sound alert. Collapsed by default so the primary controls stay
-               front-and-center. -->
-          <details class="game-settings">
-            <summary class="game-settings-summary">
-              <font-awesome-icon :icon="['fad', 'gear']" class="game-settings-icon" />
-              <span>Game Settings</span>
-              <font-awesome-icon :icon="['fas', 'chevron-down']" class="game-settings-chevron" />
-            </summary>
-
+          <!-- Auto-draw, "It's Yoever" and the winner sound, folded so the controls a game is
+               run by stay in front. -->
+          <KitDisclosure class="game-settings">
+            <template #summary>
+              <font-awesome-icon :icon="['fad', 'gear']" /> Game Settings
+            </template>
             <div class="game-settings-body">
-              <!-- Auto-draw: switch the loop on/off and adjust the interval mid-game
-                   (never writes back to a preset). -->
-              <section class="settings-section">
-                <h4 class="settings-section-title">Auto-Draw</h4>
-                <div class="settings-controls">
-                  <button
-                    type="button"
-                    class="btn-neutral btn-sm"
-                    :aria-pressed="game.currentGame.autoEnabled"
-                    :title="
-                      game.currentGame.autoEnabled
-                        ? 'Auto-draw is ON - click to stop automatic draws'
-                        : 'Auto-draw is OFF - click to draw numbers automatically'
-                    "
-                    @click="toggleAuto"
-                  >
-                    <font-awesome-icon
-                      :icon="['fas', game.currentGame.autoEnabled ? 'circle-play' : 'circle-pause']"
-                    />
-                    <span>Auto-Draw: {{ game.currentGame.autoEnabled ? 'On' : 'Off' }}</span>
-                  </button>
-
-                  <label
-                    class="auto-interval-field"
-                    title="How often a number is drawn automatically"
-                  >
-                    <span class="text-muted text-sm">Time Between Calls:</span>
-                    <select
-                      v-model.number="liveAutoInterval"
-                      aria-label="Time between calls"
-                      class="btn-neutral"
-                    >
-                      <option v-for="s in AUTO_INTERVAL_OPTIONS" :key="s" :value="s">
-                        {{ autoIntervalLabel(s) }}
-                      </option>
-                    </select>
-                  </label>
+              <!-- Switches the loop on or off and sets its interval mid-game; it never writes
+                   back to a preset. -->
+              <section>
+                <h3 class="section-heading">Auto-Draw</h3>
+                <div class="option-list">
+                  <OptionRow
+                    :model-value="game.currentGame.autoEnabled"
+                    label="Draw numbers automatically"
+                    hint="The game draws its own numbers."
+                    @update:model-value="toggleAuto"
+                  />
+                  <KitFormField v-slot="field" label="Time Between Calls">
+                    <KitSelect v-bind="field" v-model="liveAutoInterval" :options="INTERVALS" />
+                  </KitFormField>
                 </div>
               </section>
 
-              <!-- "It's Yoever" reaction: switch it on/off for all players, watch the
-                   running count, and control it for yourself. -->
-              <section class="settings-section">
-                <h4 class="settings-section-title">It's Yoever</h4>
-                <div class="settings-controls">
-                  <button
-                    type="button"
-                    class="btn-neutral btn-sm"
-                    :aria-pressed="game.currentGame.yoeverEnabled"
-                    :title="
-                      game.currentGame.yoeverEnabled
-                        ? `It's Yoever is ON - click to switch it off for all players`
-                        : `It's Yoever is OFF - click to switch it on`
-                    "
-                    @click="toggleYoever"
-                  >
-                    <font-awesome-icon
-                      :icon="[
-                        'fas',
-                        game.currentGame.yoeverEnabled ? 'circle-check' : 'circle-xmark',
-                      ]"
-                    />
-                    <span>It's Yoever: {{ game.currentGame.yoeverEnabled ? 'On' : 'Off' }}</span>
-                  </button>
-
-                  <span class="yoever-count" title="Times It's Yoever has been triggered this game">
-                    <font-awesome-icon :icon="['fad', 'megaphone']" /> Yoevers:
-                    {{ game.currentGame.yoeverCount }}
-                  </span>
-
-                  <label
-                    class="yoever-selfmute"
-                    title="Show or hide the reaction animation on your own screen"
-                  >
-                    <input type="checkbox" :checked="!yoever.muted" @change="toggleYoeverForMe" />
-                    <span>Show effect for me</span>
-                  </label>
-
-                  <label
-                    class="yoever-selfmute"
-                    :class="{ 'is-disabled': yoever.muted }"
-                    :title="
+              <!-- The reaction for every player, how often it has been set off, and what this
+                   screen makes of it. -->
+              <section>
+                <h3 class="section-heading">It's Yoever</h3>
+                <p class="yoever-count" title="Times It's Yoever has been triggered this game">
+                  <font-awesome-icon :icon="['fad', 'megaphone']" /> Yoevers:
+                  {{ game.currentGame.yoeverCount }}
+                </p>
+                <div class="option-list">
+                  <OptionRow
+                    :model-value="game.currentGame.yoeverEnabled"
+                    label="On for all players"
+                    hint="Anyone in the game can set it off."
+                    @update:model-value="toggleYoever"
+                  />
+                  <OptionRow
+                    :model-value="!yoever.muted"
+                    label="Show it to me"
+                    hint="The animation, on this screen only."
+                    @update:model-value="toggleYoeverForMe"
+                  />
+                  <OptionRow
+                    :model-value="!yoever.muted && yoever.soundEnabled"
+                    :disabled="yoever.muted"
+                    label="Play its sound for me"
+                    :hint="
                       yoever.muted
-                        ? 'Turn on Show effect first to control the sound'
-                        : 'Play or mute the reaction sound on your own screen (uses your sound volume)'
+                        ? 'Turn on Show it to me first.'
+                        : 'On this screen only, at your sound volume.'
                     "
-                  >
-                    <input
-                      type="checkbox"
-                      :checked="!yoever.muted && yoever.soundEnabled"
-                      :disabled="yoever.muted"
-                      @change="toggleYoeverSoundForMe"
-                    />
-                    <span>Play sound for me</span>
-                  </label>
+                    @update:model-value="toggleYoeverSoundForMe"
+                  />
                 </div>
               </section>
 
-              <!-- Winner sound: an admin-only chime when a draw produces a new winner. -->
-              <section class="settings-section">
-                <h4 class="settings-section-title">Sound</h4>
-                <div class="settings-controls">
-                  <button
-                    type="button"
-                    class="btn-neutral btn-sm winner-sound-toggle"
-                    :aria-pressed="game.winnerSoundEnabled"
-                    :title="
-                      game.winnerSoundEnabled
-                        ? 'Winner sound on - click to mute'
-                        : 'Winner sound off - click to enable'
-                    "
-                    @click="toggleWinnerSound"
-                  >
-                    <font-awesome-icon
-                      :icon="['fas', game.winnerSoundEnabled ? 'volume-high' : 'volume-xmark']"
-                    />
-                    <span>Winner Sound: {{ game.winnerSoundEnabled ? 'On' : 'Off' }}</span>
-                  </button>
+              <!-- An admin-only chime when a draw produces a new winner. -->
+              <section>
+                <h3 class="section-heading">Sound</h3>
+                <div class="option-list">
+                  <OptionRow
+                    :model-value="game.winnerSoundEnabled"
+                    label="Winner sound"
+                    hint="A chime on this screen when a draw makes a winner."
+                    @update:model-value="toggleWinnerSound"
+                  />
                 </div>
               </section>
             </div>
-          </details>
+          </KitDisclosure>
         </div>
 
         <!-- Two-column layout, mirroring the player board: called numbers (with
@@ -541,32 +473,29 @@ onBeforeUnmount(() => {
           <!-- Right column: winners, then game details, then active patterns -->
           <div class="game-active-right">
             <div v-if="game.winners.length" class="winners-panel">
-              <h3><font-awesome-icon :icon="['fad', 'trophy']" /> Winning Cards</h3>
+              <h2><font-awesome-icon :icon="['fad', 'trophy']" /> Winning Cards</h2>
               <p class="text-muted text-xs mb-8">Click a card ID to verify</p>
               <div class="winner-chips">
-                <span
+                <button
                   v-for="w in game.winners"
                   :key="w"
+                  type="button"
                   class="winner-chip winner-chip-btn"
-                  role="button"
-                  tabindex="0"
                   @click="game.viewWinner(w)"
-                  @keydown.enter="game.viewWinner(w)"
-                  @keydown.space.prevent="game.viewWinner(w)"
                 >
                   {{ w }}
                   <small v-if="playerNameFor(w)" class="winner-chip-note">
                     {{ playerNameFor(w) }}
                   </small>
-                </span>
+                </button>
               </div>
             </div>
 
             <div v-if="game.frequentWinners.length" class="frequent-winners-panel">
-              <h3>
+              <h2>
                 <font-awesome-icon :icon="['fad', 'triangle-exclamation']" /> Frequent Winners (3+
                 in 12h)
-              </h3>
+              </h2>
               <div class="frequent-winner-chips">
                 <span v-for="fw in game.frequentWinners" :key="fw.playerName" class="winner-chip">
                   {{ fw.playerName }} ({{ fw.winCount }})
@@ -577,11 +506,11 @@ onBeforeUnmount(() => {
             <MarkdownText v-if="game.gameDetails" class="game-details" :source="game.gameDetails" />
 
             <div class="patterns-panel">
-              <h3>Active Win Patterns</h3>
+              <h2>Active Win Patterns</h2>
               <div class="pattern-cards">
                 <div v-for="(p, i) in game.currentGame.patterns" :key="i" class="pattern-card">
                   <PatternMini :pattern-data="p.patternData" />
-                  <span :title="p.name">{{ p.name }}</span>
+                  <span>{{ p.name }}</span>
                 </div>
               </div>
             </div>
@@ -593,30 +522,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Auto-draw setup row in the New Game form. */
-.auto-setup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-/* Delay selector in the primary controls row - sized to match the btn-lg
-   Draw/End buttons beside it so the three read as one row of equal controls. A
-   <select>'s native control height ignores line-height, so pin the height to the
-   btn-lg box (14px padding + 1.1rem/line-1 ~ 46px) explicitly. */
-.delay-select {
-  box-sizing: border-box;
-  height: 46px;
-  padding: 0 18px;
-  font-size: 1.1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* -- Collapsible per-feature settings (native <details>) ---------------------
-   Holds the auto-draw, "It's Yoever", and winner-sound controls in labeled
-   sections; collapsed by default so the primary controls stay prominent. */
+/* Set within the draw area, whose words are centered. */
 .game-settings {
   max-width: 720px;
   margin: 16px auto 0;
@@ -626,111 +532,15 @@ onBeforeUnmount(() => {
   background: var(--panel-raised-bg);
 }
 
-.game-settings-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  cursor: pointer;
-  font-weight: 700;
-  color: var(--text);
-  user-select: none;
-  list-style: none;
-}
-
-/* Hide the default disclosure triangle - we render our own chevron. */
-.game-settings-summary::-webkit-details-marker {
-  display: none;
-}
-
-.game-settings-icon {
-  color: var(--highlight);
-}
-
-.game-settings-chevron {
-  margin-left: auto;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  transition: transform 0.18s ease;
-}
-
-.game-settings[open] .game-settings-chevron {
-  transform: rotate(180deg);
-}
-
 .game-settings-body {
   display: flex;
   flex-direction: column;
-  padding: 0 14px 14px;
-}
-
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 0;
-}
-
-.settings-section + .settings-section {
-  border-top: 1px solid var(--control-border);
-}
-
-.settings-section-title {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.settings-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.auto-interval-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.auto-interval-field select {
-  padding: 6px 10px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
+  gap: 20px;
 }
 
 .yoever-count {
-  font-weight: 700;
+  margin-bottom: 8px;
   font-size: 0.9rem;
   color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.yoever-selfmute {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-
-.yoever-selfmute input {
-  cursor: pointer;
-}
-
-.yoever-selfmute.is-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.yoever-selfmute.is-disabled input {
-  cursor: not-allowed;
 }
 </style>

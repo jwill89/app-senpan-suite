@@ -13,6 +13,7 @@ import GilLotteryFormTab from '@/components/admin/GilLotteryFormTab.vue'
 import { useGilLotteriesStore } from '@/stores/gilLotteries'
 import { axeFindings } from '@/__tests__/axe'
 import { byRole, hasRole } from '@/__tests__/queries'
+import { typeNumber } from '@/__tests__/kitControls'
 
 // Each test's form leaves the page, so the next one's names are its own.
 enableAutoUnmount(afterEach)
@@ -42,29 +43,27 @@ describe('GilLotteryFormTab', () => {
 
   it('keeps the two shares at 100 as either is typed', async () => {
     const { wrapper, store } = await mountForm()
-    await byRole(wrapper, 'spinbutton', { name: "Winner's share in percent" }).setValue(70)
+    await typeNumber(byRole(wrapper, 'spinbutton', { name: "Winner's Share (%)" }), '70')
     expect(store.lotteryForm).toMatchObject({ winnerPercent: 70, housePercent: 30 })
-    await byRole(wrapper, 'spinbutton', { name: "House's share in percent" }).setValue(45)
+    await typeNumber(byRole(wrapper, 'spinbutton', { name: "House's Share (%)" }), '45')
     expect(store.lotteryForm).toMatchObject({ winnerPercent: 55, housePercent: 45 })
-    expect(hasRole(wrapper, 'alert', { hidden: true })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('swaps the amounts the entry type uses', async () => {
     const { wrapper } = await mountForm()
-    expect(hasRole(wrapper, 'spinbutton', { name: 'Ticket price' })).toBe(true)
-    expect(hasRole(wrapper, 'spinbutton', { name: 'Minimum entry', hidden: true })).toBe(false)
-    // The entry type is a pressed toggle today, and may be a radio in a group in the kit.
+    expect(hasRole(wrapper, 'spinbutton', { name: 'Ticket Price' })).toBe(true)
+    expect(hasRole(wrapper, 'spinbutton', { name: 'Minimum Entry', hidden: true })).toBe(false)
     await byRole(wrapper, ['button', 'radio'], { name: 'Single Entry' }).trigger('click')
-    expect(hasRole(wrapper, 'spinbutton', { name: 'Ticket price', hidden: true })).toBe(false)
-    expect(hasRole(wrapper, 'spinbutton', { name: 'Minimum entry' })).toBe(true)
-    expect(hasRole(wrapper, 'spinbutton', { name: 'Maximum entry' })).toBe(true)
+    expect(hasRole(wrapper, 'spinbutton', { name: 'Ticket Price', hidden: true })).toBe(false)
+    expect(hasRole(wrapper, 'spinbutton', { name: 'Minimum Entry' })).toBe(true)
+    expect(hasRole(wrapper, 'spinbutton', { name: 'Maximum Entry' })).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('saves a new lottery and says so', async () => {
     const { wrapper } = await mountForm()
-    await byRole(wrapper, 'textbox', { name: 'Lottery title' }).setValue('Pot of Gold')
+    await byRole(wrapper, 'textbox', { name: /^Title/ }).setValue('Pot of Gold')
     api.POST.mockResolvedValueOnce(ok({ id: 1 }, 201))
     api.GET.mockResolvedValue(ok({ lotteries: [] }))
     await byRole(wrapper, 'button', { name: 'Save Lottery' }).trigger('click')

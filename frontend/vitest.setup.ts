@@ -27,3 +27,30 @@ config.global.stubs = {
     },
   },
 }
+
+// The browser APIs jsdom lacks that the component kit's controls (Reka UI's) call. jsdom lays
+// nothing out, so each stands in doing nothing. A spec on Node has no DOM, and needs none.
+if (typeof Element !== 'undefined') {
+  if (!('ResizeObserver' in globalThis)) {
+    globalThis.ResizeObserver = class {
+      observe(): void {
+        // Nothing is laid out, so nothing ever resizes.
+      }
+      unobserve(): void {
+        // As above.
+      }
+      disconnect(): void {
+        // As above.
+      }
+    }
+  }
+  if (!('scrollIntoView' in Element.prototype)) {
+    Object.assign(Element.prototype, { scrollIntoView: () => undefined })
+  }
+  // jsdom captures only a pointer that is pressed, and the ones a spec sends press none.
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false,
+    setPointerCapture: () => undefined,
+    releasePointerCapture: () => undefined,
+  })
+}

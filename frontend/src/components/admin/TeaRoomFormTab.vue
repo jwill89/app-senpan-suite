@@ -1,31 +1,54 @@
 <script setup lang="ts">
 /**
- * Admin Tea Room create/edit form. Name, room number, per-half-hour gil cost,
- * hashtags, markdown description, the seasonal/open/lockable/discounted flags, the
- * lock and its optional unlock time, an image picker (stored as an absolute URL
- * for the Discord embed), and an embed accent color.
+ * Admin tea room create/edit form, in the groups every system's form keeps
+ * (docs/admin-ui.md): what the room is, its price, where it stands, its lock, and what its
+ * Discord post shows besides.
  *
- * Hosted as a Back sub-page of the Tea Rooms manager (TeaRoomsTab): emits `saved`
- * on a successful save and `cancel` to return to the list.
+ * Hosted by the Tea Rooms manager (TeaRoomsTab): it emits `saved` on a successful save and
+ * `cancel` to go back.
  */
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed } from 'vue'
+import {
+  KitDatePicker,
+  KitFormField,
+  KitNumberField,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormRow from '@/components/common/ui/FormRow.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
+import DiscordPostPreview from './DiscordPostPreview.vue'
+import EmbedColorField from './EmbedColorField.vue'
+import { teaRoomPost } from '@/lib/discordPosts'
 import { useTeaRoomsStore } from '@/stores/teaRooms'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const store = useTeaRoomsStore()
+
+const form = computed(() => store.teaRoomForm)
+
+const problems = computed(() => ({
+  name: form.value?.name.trim() ? '' : 'Give the room a name.',
+  roomNumber: form.value?.roomNumber.trim() ? '' : 'Give the room its number.',
+}))
+
+const discountHint = computed(() => {
+  const half = Math.floor((form.value?.costPerHalfHour ?? 0) / 2)
+  return half ? `Half price: ${half.toLocaleString()} gil per half hour.` : 'Half price.'
+})
+
+/** What Send would post of it. */
+const post = computed(() => form.value && teaRoomPost(form.value, location.origin))
 
 async function save(): Promise<void> {
   if (await store.saveTeaRoom()) {
     emit('saved')
   }
 }
+
 function cancel(): void {
   store.cancelTeaRoomForm()
   emit('cancel')
@@ -33,179 +56,127 @@ function cancel(): void {
 </script>
 
 <template>
-  <AdminPanel>
-    <SubPageHeader
-      :icon="['fad', 'booth-curtain']"
-      :title="`${store.teaRoomForm && store.teaRoomForm.id ? 'Edit' : 'New'} Tea Room`"
-      @back="cancel"
-    />
-    <template v-if="store.teaRoomForm">
-      <FormRow>
-        <FormField label="Room name" required>
-          <input
-            v-model="store.teaRoomForm.name"
-            placeholder="e.g. The Jasmine Room"
-            aria-label="Room name"
-          />
-        </FormField>
-        <FormField
-          label="Room number"
-          required
-          help="Unique - this is the public key the Carrd site and public API look the room up by."
-        >
-          <input
-            v-model="store.teaRoomForm.roomNumber"
-            placeholder="e.g. 12"
-            aria-label="Room number"
-          />
-        </FormField>
-      </FormRow>
-
-      <FormRow>
-        <FormField
-          label="Subtitle"
-          help="A short second line under the name (any language, e.g. a Japanese phrase)."
-        >
-          <input
-            v-model="store.teaRoomForm.subtitle"
-            placeholder="e.g. 「 桃の森の床の間。」"
-            aria-label="Subtitle"
-          />
-        </FormField>
-        <FormField label="Room owner" help="The character who owns the room.">
-          <input
-            v-model="store.teaRoomForm.roomOwner"
-            placeholder="e.g. Firstname Lastname"
-            aria-label="Room owner"
-          />
-        </FormField>
-      </FormRow>
-
-      <div class="flex-row items-start">
-        <FormField
-          label="Cost (gil / half hour)"
-          class="flex-auto min-w-200"
-          help="Whole gil. When a room is discounted the embed shows this halved (50% off)."
-        >
-          <input
-            v-model.number="store.teaRoomForm.costPerHalfHour"
-            type="number"
-            min="0"
-            step="1000"
-            placeholder="125000"
-            aria-label="Cost per half hour in gil"
-          />
-        </FormField>
-        <FormField label="Embed color" class="flex-none" help="Accent stripe on the Discord embed.">
-          <div class="color-field">
-            <input
-              v-model="store.teaRoomForm.color"
-              type="color"
-              class="color-field-input"
-              aria-label="Embed accent color"
+  <RecordForm
+    v-if="form"
+    v-slot="{ problems: shown }"
+    :title="form.id ? 'Edit Tea Room' : 'New Tea Room'"
+    :icon="['fad', 'booth-curtain']"
+    :form="form"
+    save-label="Save Tea Room"
+    :saving="store.saving"
+    :problems="problems"
+    @save="save"
+    @cancel="cancel"
+  >
+    <FormSection title="Basics">
+      <div class="form-columns form-columns--lead">
+        <div class="form-stack">
+          <KitFormField v-slot="field" label="Name" required :error="shown.name">
+            <KitTextField
+              v-bind="field"
+              v-model="form.name"
+              placeholder="The Jasmine Room"
+              autocomplete="off"
             />
-            <code class="color-field-hex">{{ store.teaRoomForm.color }}</code>
-            <button
-              type="button"
-              class="btn-neutral btn-sm"
-              :disabled="store.teaRoomForm.color === '#ff3131'"
-              @click="store.teaRoomForm.color = '#ff3131'"
+          </KitFormField>
+          <KitFormField v-slot="field" label="Subtitle" hint="Under the name, in any language.">
+            <KitTextField
+              v-bind="field"
+              v-model="form.subtitle"
+              placeholder="「 桃の森の床の間。」"
+              autocomplete="off"
+            />
+          </KitFormField>
+          <div class="form-line form-line--two">
+            <KitFormField
+              v-slot="field"
+              label="Room Number"
+              required
+              hint="No other room may have it."
+              :error="shown.roomNumber"
             >
-              Reset
-            </button>
+              <KitTextField
+                v-bind="field"
+                v-model="form.roomNumber"
+                placeholder="12"
+                autocomplete="off"
+              />
+            </KitFormField>
+            <KitFormField v-slot="field" label="Owner" hint="The character who owns the room.">
+              <KitTextField v-bind="field" v-model="form.roomOwner" autocomplete="off" />
+            </KitFormField>
           </div>
-        </FormField>
-      </div>
-
-      <FormField
-        label="Hashtags"
-        help="Space- or comma-separated (the “#” is optional). Shown as subtext on the embed and served by the public API."
-      >
-        <input
-          v-model="store.teaRoomForm.hashtags"
-          placeholder="cozy private vip"
-          aria-label="Hashtags"
-        />
-      </FormField>
-
-      <FormField label="Description">
-        <MarkdownEditor
-          v-model="store.teaRoomForm.description"
-          min-height="120px"
-          placeholder="Describe the room (supports markdown - bold, italics, lists, links...)"
-        />
-      </FormField>
-
-      <FormField label="Options">
-        <div class="room-flags">
-          <label class="checkbox-inline">
-            <input v-model="store.teaRoomForm.open" type="checkbox" />
-            Open
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="store.teaRoomForm.seasonal" type="checkbox" />
-            Seasonal
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="store.teaRoomForm.lockable" type="checkbox" />
-            Lockable
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="store.teaRoomForm.discounted" type="checkbox" />
-            Discounted (50% off)
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="store.teaRoomForm.locked" type="checkbox" />
-            Locked
-          </label>
+          <KitFormField v-slot="field" label="Description" group>
+            <MarkdownEditor
+              v-bind="field"
+              v-model="form.description"
+              dialect="discord"
+              placeholder="What the room is like"
+            />
+          </KitFormField>
         </div>
-      </FormField>
+        <FieldGroup label="Image">
+          <ImagePicker v-model="form.image" value-key="url" />
+        </FieldGroup>
+      </div>
+    </FormSection>
 
-      <FormField
-        v-if="store.teaRoomForm.locked"
-        label="Unlock at"
-        help="When the lock lifts on its own. Leave empty to keep the room locked until someone unlocks it."
-      >
-        <input
-          v-model="store.teaRoomForm.lockedUntil"
-          type="datetime-local"
-          aria-label="Unlock at"
+    <FormSection title="Price" half>
+      <KitFormField v-slot="field" label="Cost per Half Hour" hint="In gil, before any discount.">
+        <KitNumberField
+          v-bind="field"
+          :model-value="form.costPerHalfHour"
+          :min="0"
+          @update:model-value="form.costPerHalfHour = $event ?? 0"
         />
-      </FormField>
+      </KitFormField>
+      <OptionRow v-model="form.discounted" label="Discounted" :hint="discountHint" />
+    </FormSection>
 
-      <FormField
-        label="Image"
-        help="Pick from any image category. Upload new images on the System -> Images page."
-      >
-        <ImagePicker v-model="store.teaRoomForm.image" value-key="url" />
-      </FormField>
+    <FormSection title="Status" half>
+      <OptionRow
+        v-model="form.open"
+        label="Open"
+        hint="The room is shown as open. Off: as closed."
+      />
+      <OptionRow
+        v-model="form.seasonal"
+        label="Seasonal"
+        hint="The room is marked Seasonal. Off: Permanent."
+      />
+    </FormSection>
 
-      <FormActions align="start">
-        <button type="button" class="btn-neutral" :disabled="store.saving" @click="cancel">
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="
-            !store.teaRoomForm.name.trim() || !store.teaRoomForm.roomNumber.trim() || store.saving
-          "
-          @click="save"
+    <FormSection title="Lock" half>
+      <OptionRow
+        v-model="form.lockable"
+        label="Lockable"
+        hint="The room is marked as one that can be locked."
+      />
+      <OptionRow v-model="form.locked" label="Locked" hint="The room is locked now." />
+      <div v-if="form.locked" class="option-fields">
+        <KitFormField
+          v-slot="field"
+          label="Unlock At"
+          hint="Empty: locked until someone unlocks it."
+          group
         >
-          <LoadingSpinner v-if="store.saving" label="Saving..." />
-          <template v-else>{{
-            store.teaRoomForm.id ? 'Save Changes' : 'Create Tea Room'
-          }}</template>
-        </button>
-      </FormActions>
-    </template>
-  </AdminPanel>
-</template>
+          <KitDatePicker v-bind="field" v-model="form.lockedUntil" time />
+        </KitFormField>
+      </div>
+    </FormSection>
 
-<style scoped>
-.room-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-</style>
+    <FormSection title="Discord Post" half>
+      <KitFormField v-slot="field" label="Hashtags" hint="With spaces between them.">
+        <KitTextField
+          v-bind="field"
+          v-model="form.hashtags"
+          placeholder="cozy private vip"
+          autocomplete="off"
+        />
+      </KitFormField>
+      <EmbedColorField v-model="form.color" />
+    </FormSection>
+
+    <DiscordPostPreview v-if="post" :post="post" />
+  </RecordForm>
+</template>

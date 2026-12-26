@@ -169,7 +169,6 @@ export const useBookclubStore = defineStore('bookclub', () => {
         return // a newer load superseded this one
       }
       selectedList.value = data
-      resetItemForm()
     } catch (e) {
       if (reqId === detailSeq) {
         ui.notify((e as Error).message, 'error')
@@ -184,9 +183,6 @@ export const useBookclubStore = defineStore('bookclub', () => {
   /** Open a list's detail view (loads items). */
   function selectList(list: ReadingListSummary | ReadingList): void {
     selectedList.value = { ...list, items: 'items' in list ? list.items : [] }
-    resetItemForm()
-    lookupResults.value = []
-    lookupQuery.value = ''
     void loadListDetail(list.id)
   }
 
@@ -320,12 +316,19 @@ export const useBookclubStore = defineStore('bookclub', () => {
 
   // -- Items ------------------------------------------------------------------
 
-  function resetItemForm(): void {
+  function clearLookup(): void {
+    lookupResults.value = []
+    lookupQuery.value = ''
+  }
+
+  function newItem(): void {
     itemForm.value = emptyItemForm()
+    clearLookup()
   }
 
   /** Load an existing item into the form for editing. */
   function editItem(item: ReadingListItem): void {
+    clearLookup()
     itemForm.value = {
       id: item.id,
       coverImage: item.coverImage,
@@ -348,14 +351,15 @@ export const useBookclubStore = defineStore('bookclub', () => {
     itemForm.value.sources.splice(index, 1)
   }
 
-  async function saveItem(): Promise<void> {
+  /** Saves the item form. Returns true on success (the caller goes back to the list). */
+  async function saveItem(): Promise<boolean> {
     if (!selectedList.value) {
-      return
+      return false
     }
     const f = itemForm.value
     if (!f.title.trim()) {
       ui.notify('Item title is required', 'error')
-      return
+      return false
     }
     savingItem.value = true
     try {
@@ -389,8 +393,10 @@ export const useBookclubStore = defineStore('bookclub', () => {
       }
       ui.notify(f.id ? 'Item updated' : 'Item added', 'success')
       await loadListDetail(listId)
+      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+      return false
     } finally {
       savingItem.value = false
     }
@@ -422,12 +428,7 @@ export const useBookclubStore = defineStore('bookclub', () => {
     }
   }
 
-  async function uploadCover(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
-    if (!file) {
-      return
-    }
+  async function uploadCover(file: File): Promise<void> {
     coverUploading.value = true
     try {
       const formData = new FormData()
@@ -442,7 +443,6 @@ export const useBookclubStore = defineStore('bookclub', () => {
       ui.notify((e as Error).message, 'error')
     } finally {
       coverUploading.value = false
-      input.value = ''
     }
   }
 
@@ -486,9 +486,8 @@ export const useBookclubStore = defineStore('bookclub', () => {
       comments: itemForm.value.comments,
       sources,
     }
-    lookupResults.value = []
-    lookupQuery.value = ''
-    ui.notify('Form filled from AniList - review and submit', 'info')
+    clearLookup()
+    ui.notify('Form filled from AniList - look it over and save', 'info')
   }
 
   return {
@@ -522,7 +521,7 @@ export const useBookclubStore = defineStore('bookclub', () => {
     deleteList,
     publishList,
     saveWebhook,
-    resetItemForm,
+    newItem,
     editItem,
     addSourceRow,
     removeSourceRow,

@@ -4,9 +4,9 @@
  * optional Raffles card. Navigates via the router (`/play/:cardId`,
  * `/raffles`, `/admin/login`).
  */
-import { computed, onMounted, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, onMounted, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+import { KitAlert, KitButton, KitLinkCard, KitTextField } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import { useMarkdown } from '@/lib/markdown'
 import { useAppStore } from '@/stores/app'
@@ -39,38 +39,8 @@ async function join(): Promise<void> {
   }
 }
 
-function viewRaffles(): void {
-  raffles.raffles = raffles.homeRaffles
-  void router.push({ name: 'raffles' })
-}
-
-function viewStampRallies(): void {
-  void router.push({ name: 'stamp-rallies' })
-}
-
-/**
- * Opens the festivals. With only one published, the list would be a single choice, so
- * this goes straight to that festival's dashboard, as picking it from the list does.
- */
-function viewFestivalMaps(): void {
-  const [only, ...rest] = festivalMaps.publicMaps
-  if (only && rest.length === 0) {
-    void router.push({ name: 'festival-dashboard', params: { id: festivalMaps.mapPath(only) } })
-    return
-  }
-  void router.push({ name: 'festival-maps' })
-}
-
-function goCardRequests(): void {
-  void router.push({ name: 'card-requests' })
-}
-
 function goAdminLogin(): void {
   void router.push({ name: 'admin-login' })
-}
-
-function onJoinInput(e: Event): void {
-  player.joinId = (e.target as HTMLInputElement).value.toUpperCase()
 }
 
 /**
@@ -89,27 +59,93 @@ const showBingo = computed(() => app.settingsLoaded && !app.hideBingo)
  */
 const showCustomCard = computed(() => showBingo.value && !app.hideCustomCards)
 
+interface Place {
+  title: string
+  text: string
+  icon: string
+  /** What following it does, at the row's end. */
+  action: string
+  to: RouteLocationRaw
+}
+
 /**
- * Nothing at all to offer - bingo hidden, no open raffles, no rally taking
- * sign-ups. Rather than leave the page as a logo above an Admin Portal button,
- * say so. Gated on the loads having finished so it can't flash before the cards.
+ * What is on besides the game, in the order a visitor would want it: the card request, which
+ * belongs to the game above it, then the festival, whose dashboard holds everything filed
+ * under it, then each kind of thing that is open now.
+ */
+const places = computed<Place[]>(() => {
+  const [festival, ...festivals] = festivalMaps.publicMaps
+  const list: (Place | false | undefined)[] = [
+    showCustomCard.value && {
+      title: 'Custom Card',
+      text: 'Design your own bingo card and request it from Senpan staff.',
+      icon: 'id-card',
+      action: 'Request a Card',
+      to: { name: 'card-requests' },
+    },
+    festival && {
+      title: 'Festival Map',
+      text: 'Explore the festival grounds and find out what every stall is offering.',
+      icon: 'map-location-dot',
+      action: 'View Festival Maps',
+      // With only one published, the list would be a single choice, so this goes straight to
+      // that festival's dashboard, as picking it from the list does.
+      to: festivals.length
+        ? { name: 'festival-maps' }
+        : { name: 'festival-dashboard', params: { id: festivalMaps.mapPath(festival) } },
+    },
+    raffles.homeRaffles.length > 0 && {
+      title: 'Raffles',
+      text: 'View currently open raffles and enter for a chance to win!',
+      icon: 'ticket',
+      action: 'View Raffles',
+      to: { name: 'raffles' },
+    },
+    stampRallies.signupRallies.length > 0 && {
+      title: 'Stamp Rallies',
+      text: 'Sign up for a stamp card and collect stamps from every stall!',
+      icon: 'stamp',
+      action: 'View Stamp Rallies',
+      to: { name: 'stamp-rallies' },
+    },
+    gpose.publicBooths.length > 0 && {
+      title: 'Gpose Booth',
+      text: 'Sign up for a gpose and get your picture taken!',
+      icon: 'camera-retro',
+      action: 'View Gpose Booths',
+      to: { name: 'gpose-booths' },
+    },
+    lotteries.publicLotteries.length > 0 && {
+      title: 'Gil Lottery',
+      text: 'Add to the pot for your chance to win it!',
+      icon: 'sack-dollar',
+      action: 'View Gil Lotteries',
+      to: { name: 'gil-lotteries' },
+    },
+    emaBoards.boards.length > 0 && {
+      title: 'Ema Plaques',
+      text: 'Write a wish on a plaque and hang it at the festival!',
+      icon: 'torii-gate',
+      action: 'View Ema Plaques',
+      to: { name: 'ema-plaques' },
+    },
+  ]
+  return list.filter((place) => !!place)
+})
+
+/**
+ * Nothing at all to offer. Rather than leave the page as a logo above an Admin Portal button,
+ * say so. Gated on the settings having arrived so it can't flash before the cards.
  */
 const nothingOn = computed(
-  () =>
-    app.settingsLoaded &&
-    !showBingo.value &&
-    raffles.homeRaffles.length === 0 &&
-    stampRallies.signupRallies.length === 0 &&
-    festivalMaps.publicMaps.length === 0 &&
-    gpose.publicBooths.length === 0 &&
-    lotteries.publicLotteries.length === 0 &&
-    emaBoards.boards.length === 0,
+  () => app.settingsLoaded && !showBingo.value && places.value.length === 0,
 )
 
 // Focus the board-ID field on load so players can type their code immediately.
-const joinInput = useTemplateRef<HTMLInputElement>('joinInput')
+const joinField = useTemplateRef<ComponentPublicInstance>('joinField')
 onMounted(() => {
-  joinInput.value?.focus()
+  const field = joinField.value?.$el as HTMLElement | undefined
+  field?.querySelector('input')?.focus()
   // Decides whether the Stamp Rallies card is offered at all - the endpoint
   // returns only rallies open to public sign-up, so an empty list means there is
   // nothing to send anyone to. The festival-map list works the same way: it
@@ -156,9 +192,9 @@ const logoUrl = '/images/logo.png'
         <p v-if="!markdownReady">{{ app.settings.bingoJoinPrompt }}</p>
         <MarkdownText v-else :source="app.settings.bingoJoinPrompt" />
         <div class="field">
-          <input
-            ref="joinInput"
-            v-model="player.joinId"
+          <KitTextField
+            ref="joinField"
+            :model-value="player.joinId"
             placeholder="ABC123"
             aria-label="Board ID"
             maxlength="6"
@@ -166,94 +202,42 @@ const logoUrl = '/images/logo.png'
             autocomplete="off"
             spellcheck="false"
             @keyup.enter="join"
-            @input="onJoinInput"
+            @update:model-value="player.joinId = $event.toUpperCase()"
           />
-          <button
-            type="button"
-            class="btn-action"
+          <KitButton
+            variant="primary"
+            :loading="player.joining"
             :disabled="player.joinId.length === 0 || player.joining"
             @click="join"
           >
-            <LoadingSpinner v-if="player.joining" label="Joining..." />
-            <template v-else>Join</template>
-          </button>
+            Join
+          </KitButton>
         </div>
-        <p v-if="player.joinError" class="error-msg">{{ player.joinError }}</p>
+        <KitAlert v-if="player.joinError" tone="error" live>{{ player.joinError }}</KitAlert>
       </div>
-      <!-- Personal Card Requests - a bingo card, so it goes with Join Bingo and
-           goes away with it. Hide Custom Cards drops this row on its own, when
-           requests are closed but games are not. -->
-      <div v-if="showCustomCard" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'id-card']" /> Custom Card</h2>
-          <p>Design your own bingo card and request it from Senpan staff.</p>
-        </div>
-        <button type="button" class="btn-view" @click="goCardRequests">Request a Card</button>
-      </div>
-      <!-- Festival Maps (only when one is published). Ahead of the raffles: a
-           festival's map leads to everything filed under it, its raffles included. -->
-      <div v-if="festivalMaps.publicMaps.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'map-location-dot']" /> Festival Map</h2>
-          <p>Explore the festival grounds and find out what every stall is offering.</p>
-        </div>
-        <button type="button" class="btn-view" @click="viewFestivalMaps">View Festival Maps</button>
-      </div>
-      <!-- Raffles (only if open raffles exist) -->
-      <div v-if="raffles.homeRaffles.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'ticket']" /> Raffles</h2>
-          <p>View currently open raffles and enter for a chance to win!</p>
-        </div>
-        <button type="button" class="btn-view" @click="viewRaffles">View Raffles</button>
-      </div>
-      <!-- Stamp Rallies (only when one is open to public sign-up) -->
-      <div v-if="stampRallies.signupRallies.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'stamp']" /> Stamp Rallies</h2>
-          <p>Sign up for a stamp card and collect stamps from every stall!</p>
-        </div>
-        <button type="button" class="btn-view" @click="viewStampRallies">View Stamp Rallies</button>
-      </div>
-      <!-- Gpose Booths (only when one is open) -->
-      <div v-if="gpose.publicBooths.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'camera-retro']" /> Gpose Booth</h2>
-          <p>Sign up for a gpose and get your picture taken!</p>
-        </div>
-        <button type="button" class="btn-view" @click="router.push({ name: 'gpose-booths' })">
-          View Gpose Booths
-        </button>
-      </div>
-      <!-- Gil Lotteries (only when one is running) -->
-      <div v-if="lotteries.publicLotteries.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'sack-dollar']" /> Gil Lottery</h2>
-          <p>Add to the pot for your chance to win it!</p>
-        </div>
-        <button type="button" class="btn-view" @click="router.push({ name: 'gil-lotteries' })">
-          View Gil Lotteries
-        </button>
-      </div>
-      <!-- Ema Plaques (only when a board is open) -->
-      <div v-if="emaBoards.boards.length" class="home-card home-card--dest">
-        <div class="home-dest-body">
-          <h2><font-awesome-icon :icon="['fad', 'torii-gate']" /> Ema Plaques</h2>
-          <p>Write a wish on a plaque and hang it at the festival!</p>
-        </div>
-        <button type="button" class="btn-view" @click="router.push({ name: 'ema-plaques' })">
-          View Ema Plaques
-        </button>
-      </div>
+      <!-- Where else to go: each row one link, shown only while it leads to something. -->
+      <KitLinkCard
+        v-for="place in places"
+        :key="place.title"
+        class="link-row"
+        :title="place.title"
+        :description="place.text"
+        :to="place.to"
+      >
+        <template #icon><font-awesome-icon :icon="['fad', place.icon]" /></template>
+        <template #footer>
+          {{ place.action }} <font-awesome-icon :icon="['fas', 'chevron-right']" />
+        </template>
+      </KitLinkCard>
       <p v-if="nothingOn" class="text-muted ta-center">
         Nothing is running just now - check back soon!
       </p>
     </div>
     <!-- Admin portal (separate) -->
     <div class="home-admin">
-      <button type="button" class="btn-neutral btn-sm" @click="goAdminLogin">
-        <font-awesome-icon :icon="['fas', 'lock']" /> Admin Portal
-      </button>
+      <KitButton size="small" @click="goAdminLogin">
+        <template #icon><font-awesome-icon :icon="['fas', 'lock']" /></template> Admin Portal
+      </KitButton>
     </div>
   </div>
 </template>

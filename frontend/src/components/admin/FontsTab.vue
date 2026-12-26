@@ -14,23 +14,27 @@
  * sites. A live-preview panel renders custom text in any variant of the
  * selected font, so the converted WOFF2 can be compared against the uploads.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  KitButton,
+  KitDataTable,
+  KitDisclosure,
+  KitFileField,
+  KitFormField,
+  KitTextField,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
 import FontEditModal from '@/components/admin/FontEditModal.vue'
 import { applyUploadedFonts, uploadedFontUrl } from '@/lib/theme'
 import { cspNonce } from '@/lib/csp'
 import { useFontsStore, fontShareUrl, toUploadedFont, FONT_KIT_URL } from '@/stores/fonts'
 import { useUiStore } from '@/stores/ui'
 import type { Font, FontVariant } from '@/api/client'
+import { momentLabel } from '@/lib/datetime'
+import { ACTIONS, momentColumn } from '@/lib/tables'
 
 const fonts = useFontsStore()
 const ui = useUiStore()
@@ -39,8 +43,6 @@ const ui = useUiStore()
 
 /** The <link> tag external sites paste into their custom code. */
 const kitSnippet = `<link rel="stylesheet" href="${FONT_KIT_URL}">`
-/** Whether the external-use panel is expanded. */
-const externalExpanded = ref(false)
 
 async function copyKitSnippet(): Promise<void> {
   try {
@@ -53,21 +55,14 @@ async function copyKitSnippet(): Promise<void> {
 
 // -- Upload -------------------------------------------------------------------
 
-/** Hidden <input type="file"> used by the Upload button. */
-const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
-
-function pickFiles(): void {
-  fileInput.value?.click()
-}
-
-async function onFilesSelected(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement
-  if (input.files && input.files.length > 0) {
-    await fonts.uploadFonts(input.files)
-  }
-  // Reset so selecting the same file again re-triggers change.
-  input.value = ''
-}
+/** The kinds of font file the server takes. */
+const KINDS = [
+  { type: '.ttf', name: 'TTF' },
+  { type: '.otf', name: 'OTF' },
+  { type: '.woff', name: 'WOFF' },
+  { type: '.woff2', name: 'WOFF2' },
+  { type: '.eot', name: 'EOT' },
+]
 
 // -- Edit modal ---------------------------------------------------------------
 
@@ -166,32 +161,21 @@ function selectForPreview(base: string): void {
 
 // -- Table --------------------------------------------------------------------
 
-/** Active sort column + direction. */
+const sort = ref<KitSort | null>({ key: 'family', direction: 'ascending' })
 
-/** Columns for the shared DataTable (the last is the right-aligned actions). */
-const fontColumns: DataColumn[] = [
-  { key: 'family', label: 'CSS Name', sortable: true },
+const fontColumns: KitColumn<Font>[] = [
+  { key: 'family', label: 'CSS Name', sortable: true, rowHeader: true },
   { key: 'servedType', label: 'Serves', sortable: true },
-  { key: 'modified', label: 'Modified', sortable: true },
-  { key: 'actions', label: '', align: 'right' },
+  momentColumn('modified', 'Modified', (font) => font.modified),
+  ACTIONS,
 ]
 
-/** Highlights the row whose font is currently shown in the live preview. */
-function previewRowClass(f: Font): Record<string, boolean> {
-  return { 'row-selected': selectedBase.value === f.base }
-}
-
-/** A font matches the search on its CSS family or any variant's file name.
- *  `modified` is RFC3339, so the table's generic comparator orders it correctly. */
+/** A font matches the search on its CSS family or any variant's file name. */
 function fontMatches(f: Font, q: string): boolean {
   return (
     f.family.toLowerCase().includes(q) || f.variants.some((v) => v.name.toLowerCase().includes(q))
   )
 }
-
-/** Free-text filter applied to CSS names and file names. */
-const search = ref('')
-const fontsView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
 
 /** True when the served variant is the auto-converted WOFF2 copy. */
 function servesConverted(f: Font): boolean {
@@ -233,31 +217,22 @@ watch(
 
 <template>
   <div class="tab-body">
-    <AdminPanel>
-      <div class="flex-toolbar mb-12">
-        <h3 class="m-0"><font-awesome-icon :icon="['fad', 'font']" /> Font Upload</h3>
-        <button
-          type="button"
-          class="btn-action btn-sm push-right"
-          :disabled="fonts.uploading"
-          @click="pickFiles"
-        >
-          <LoadingSpinner v-if="fonts.uploading" label="Uploading..." />
-          <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> Upload Fonts</template>
-        </button>
-        <input
-          ref="fileInput"
-          type="file"
-          accept=".ttf,.otf,.woff,.woff2,.eot"
+    <AdminPanel title="Font Upload" :icon="['fad', 'font']">
+      <KitFormField v-slot="field" class="mb-16" group label="Upload fonts">
+        <KitFileField
+          v-bind="field"
           multiple
-          hidden
-          aria-label="Font files to upload"
-          @change="onFilesSelected"
-        />
-      </div>
+          drop
+          :accept="KINDS"
+          :busy="fonts.uploading"
+          @add="fonts.uploadFonts"
+        >
+          <template #choose-icon><font-awesome-icon :icon="['fad', 'cloud-arrow-up']" /></template>
+        </KitFileField>
+      </KitFormField>
 
       <p class="text-muted text-xs mb-12">
-        Allowed types: .ttf, .otf, .woff, .woff2, .eot. Files sharing a name (e.g.
+        Files sharing a name (e.g.
         <span class="code-highlight">Jasper.ttf</span> +
         <span class="code-highlight">Jasper.woff2</span>) are versions of one font; fonts without a
         WOFF2 get one converted automatically. Fonts are protected: served through obfuscated links
@@ -266,134 +241,94 @@ watch(
       </p>
 
       <!-- External use: the kit embed snippet. -->
-      <div class="font-external-panel mb-12">
-        <button
-          type="button"
-          class="font-panel-toggle"
-          :aria-expanded="externalExpanded"
-          aria-controls="font-external-body"
-          @click="externalExpanded = !externalExpanded"
+      <KitDisclosure class="font-panel mb-12" summary="Embed on External Sites" :heading-level="3">
+        <KitFormField
+          v-slot="field"
+          label="Embed on an external site (e.g. Carrd)"
+          hint="Paste this into the site's custom <head> code, then use each font with CSS: font-family: '<CSS Name>' (the table below). The kit URL never changes - font links inside it refresh automatically, and each site only receives the fonts whose Allowed Sites (Edit) include it."
         >
-          <font-awesome-icon :icon="['fas', externalExpanded ? 'chevron-up' : 'chevron-down']" />
-          Embed on External Sites
-        </button>
-        <div v-show="externalExpanded" id="font-external-body">
-          <FormField
-            label="Embed on an external site (e.g. Carrd)"
-            help="Paste this into the site's custom <head> code, then use each font with CSS: font-family: '<CSS Name>' (the table below). The kit URL never changes - font links inside it refresh automatically, and each site only receives the fonts whose Allowed Sites (Edit) include it."
-          >
-            <div class="font-inline-row">
-              <input
-                readonly
-                :value="kitSnippet"
-                aria-label="Font kit embed code"
-                @focus="($event.target as HTMLInputElement).select()"
-              />
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                title="Copy embed code"
-                @click="copyKitSnippet"
-              >
-                <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-              </button>
-            </div>
-          </FormField>
-        </div>
-      </div>
+          <div class="font-inline-row">
+            <KitTextField
+              v-bind="field"
+              readonly
+              :model-value="kitSnippet"
+              @focus="($event.target as HTMLInputElement).select()"
+            >
+              <template #button>
+                <KitButton @click="copyKitSnippet">
+                  <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+                </KitButton>
+              </template>
+            </KitTextField>
+          </div>
+        </KitFormField>
+      </KitDisclosure>
 
       <!-- Live preview: type any text, pick a font (row "Preview" action), and
            switch between its format variants. Collapsed by default. -->
-      <div v-if="fonts.fonts.length" class="font-preview-panel mb-12">
-        <button
-          type="button"
-          class="font-panel-toggle"
-          :aria-expanded="previewExpanded"
-          aria-controls="font-preview-body"
-          @click="previewExpanded = !previewExpanded"
-        >
-          <font-awesome-icon :icon="['fas', previewExpanded ? 'chevron-up' : 'chevron-down']" />
-          Live Preview
-        </button>
-        <div v-show="previewExpanded" id="font-preview-body">
-          <FormField label="Preview text" html-for="font-preview-text">
-            <input
-              id="font-preview-text"
-              v-model="previewText"
-              placeholder="Type text to preview..."
-              aria-label="Preview text"
-            />
-          </FormField>
-          <!-- Variant toggle: compare the font's formats (shown when it has
-               more than one). -->
-          <div
-            v-if="selectedFont && selectedFont.variants.length > 1"
-            class="font-variant-toggle"
-            role="group"
-          >
-            <span class="text-muted text-xs">Version:</span>
-            <button
-              v-for="v in selectedFont.variants"
-              :key="v.token"
-              type="button"
-              class="btn-view btn-sm"
-              :class="{ 'is-active': previewToken === v.token }"
-              @click="previewToken = v.token"
-            >
-              {{ v.type }}{{ v.converted ? ' (converted)' : '' }}
-            </button>
-          </div>
-          <div
-            class="font-preview-stage"
-            :style="selectedFamily ? { fontFamily: `'${selectedFamily}', serif` } : undefined"
-          >
-            <span v-if="selectedFamily">{{ previewText || 'Type text to preview...' }}</span>
-            <span v-else class="text-muted">
-              Select a font below (the “Preview” action) to see your text rendered here.
-            </span>
-          </div>
-          <p v-if="selectedFont && previewVariant" class="text-muted text-xs mt-6 mb-0">
-            Previewing <span class="code-highlight">{{ selectedFont.family }}</span> -
-            {{ previewVariant.type }}{{ previewVariant.converted ? ' (converted)' : '' }}
-          </p>
-        </div>
-      </div>
-
-      <DataTableToolbar
+      <KitDisclosure
         v-if="fonts.fonts.length"
-        :count="fontsView.total"
-        :total="fonts.fonts.length"
-        noun="font"
+        v-model:open="previewExpanded"
+        class="font-panel mb-12"
+        summary="Live Preview"
+        :heading-level="3"
       >
-        <template #search>
-          <SearchInput
-            v-model="search"
-            placeholder="Search fonts by name..."
-            aria-label="Search fonts by name"
+        <KitFormField id="font-preview-text" v-slot="field" label="Preview text">
+          <KitTextField
+            v-bind="field"
+            v-model="previewText"
+            placeholder="Type text to preview..."
           />
-        </template>
-      </DataTableToolbar>
+        </KitFormField>
+        <!-- Variant toggle: compare the font's formats (shown when it has
+               more than one). -->
+        <div
+          v-if="selectedFont && selectedFont.variants.length > 1"
+          class="font-variant-toggle"
+          role="group"
+        >
+          <span class="text-muted text-xs">Version:</span>
+          <KitButton
+            v-for="v in selectedFont.variants"
+            :key="v.token"
+            size="small"
+            :pressed="previewToken === v.token"
+            @click="previewToken = v.token"
+          >
+            {{ v.type }}{{ v.converted ? ' (converted)' : '' }}
+          </KitButton>
+        </div>
+        <div
+          class="font-preview-stage"
+          :style="selectedFamily ? { fontFamily: `'${selectedFamily}', serif` } : undefined"
+        >
+          <span v-if="selectedFamily">{{ previewText || 'Type text to preview...' }}</span>
+          <span v-else class="text-muted">
+            Select a font below (the “Preview” action) to see your text rendered here.
+          </span>
+        </div>
+        <p v-if="selectedFont && previewVariant" class="text-muted text-xs mt-6 mb-0">
+          Previewing <span class="code-highlight">{{ selectedFont.family }}</span> -
+          {{ previewVariant.type }}{{ previewVariant.converted ? ' (converted)' : '' }}
+        </p>
+      </KitDisclosure>
 
-      <LoadingSpinner
-        v-if="fonts.loading && fonts.fonts.length === 0"
-        block
-        label="Loading fonts..."
-      />
-
-      <DataTable
-        v-else-if="fonts.fonts.length"
-        :columns="fontColumns"
+      <KitDataTable
+        v-model:sort="sort"
         :rows="fonts.fonts"
+        :columns="fontColumns"
         row-key="base"
-        :filter="search"
-        :filter-fn="fontMatches"
-        :default-sort="{ key: 'family', dir: 'asc' }"
-        :row-class="previewRowClass"
-        @update:view="fontsView = $event"
+        label="Fonts"
+        :searchable="fonts.fonts.length > 0"
+        search-label="Search fonts"
+        :matches="fontMatches"
+        stack-below="54rem"
+        :loading="fonts.loading"
+        loading-label="Loading fonts..."
+        empty-title="No fonts yet"
+        empty-message="Choose or drop some files above."
+        no-match-title="No fonts match the search"
       >
-        <template #cell-family="{ row }">
-          <span class="code-highlight">{{ row.family }}</span>
-        </template>
         <template #cell-servedType="{ row }">
           <span :title="servesConverted(row) ? 'Serving the auto-converted WOFF2 copy' : undefined">
             {{ row.servedType }}
@@ -405,56 +340,44 @@ watch(
           </span>
         </template>
         <template #cell-modified="{ row }">
-          <span class="text-muted">{{
-            row.modified ? new Date(row.modified).toLocaleString() : ''
-          }}</span>
+          <MomentText :text="momentLabel(row.modified)" />
         </template>
         <template #cell-actions="{ row }">
-          <div class="row-actions">
-            <button
-              type="button"
-              class="btn-view btn-sm"
-              :class="{ 'is-active': selectedBase === row.base }"
+          <div class="record-buttons">
+            <KitButton
+              size="small"
+              :pressed="selectedBase === row.base && previewExpanded"
               title="Preview this font in the panel above"
               @click="selectForPreview(row.base)"
             >
-              <font-awesome-icon :icon="['fas', 'eye']" /> Preview
-            </button>
-            <button
-              type="button"
-              class="btn-view btn-sm"
+              <template #icon><font-awesome-icon :icon="['fas', 'eye']" /></template> Preview
+            </KitButton>
+            <KitButton
+              size="small"
               title="Copy the served version's tokenized URL (expires in 1-2 weeks - embed the kit stylesheet for anything permanent)"
               @click="copyLink(row)"
             >
-              <font-awesome-icon :icon="['fas', 'copy']" /> Copy URL
-            </button>
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
+              <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy URL
+            </KitButton>
+            <KitButton
+              variant="success"
+              size="small"
               title="Edit this font: CSS name, served version, allowed sites, and files"
               @click="editingBase = row.base"
             >
-              <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
+              <template #icon><font-awesome-icon :icon="['fas', 'pen-to-square']" /></template> Edit
+            </KitButton>
+            <KitButton
+              variant="danger"
+              size="small"
               title="Delete this font (all of its files)"
               @click="fonts.deleteFont(row)"
             >
-              <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-            </button>
+              <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Delete
+            </KitButton>
           </div>
         </template>
-        <template #empty>
-          <p class="text-muted ta-center p-20">No fonts match “{{ search }}”.</p>
-        </template>
-      </DataTable>
-
-      <EmptyState
-        v-else-if="!fonts.loading"
-        text="No fonts uploaded yet. Use “Upload Fonts” to add some."
-      />
+      </KitDataTable>
     </AdminPanel>
 
     <FontEditModal v-if="editingBase" :base="editingBase" @close="editingBase = null" />
@@ -462,33 +385,11 @@ watch(
 </template>
 
 <style scoped>
-/* External-use and live-preview panels share the raised-card look. */
-.font-external-panel,
-.font-preview-panel {
+/* The two panels over the table: how to embed the fonts, and the live preview. */
+.font-panel {
+  padding: 0 18px;
   background: var(--panel-raised-bg);
   border-radius: var(--radius);
-  padding: 16px 18px;
-}
-
-#font-external-body,
-#font-preview-body {
-  margin-top: 12px;
-}
-
-/* Collapse toggle: a full-width, borderless header that reads as a label. */
-.font-panel-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--highlight);
-  font-weight: 600;
-  font-size: inherit;
-  text-align: left;
 }
 
 /* Input + button on one line (kit snippet). */
@@ -496,11 +397,6 @@ watch(
   display: flex;
   gap: 8px;
   align-items: center;
-}
-
-.font-inline-row input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Format-variant toggle above the preview stage. */
@@ -525,15 +421,5 @@ watch(
   font-size: 4rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
-}
-
-/* Highlight the row whose font is currently in the live preview: a --highlight
-   tint keeps the action buttons clearly visible, and a bar marks the selected row. */
-.row-selected td {
-  background: color-mix(in srgb, var(--highlight) 14%, transparent);
-}
-
-.row-selected td:first-child {
-  box-shadow: inset 4px 0 0 0 var(--highlight);
 }
 </style>

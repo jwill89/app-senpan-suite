@@ -13,21 +13,29 @@
  *   - browse:     category picker + upload drop zone + image grid.
  *   - categories: manage categories (add / rename / delete via a modal).
  */
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDataTable,
+  KitDialog,
+  KitFileField,
+  KitFormField,
+  KitLoadingState,
+  KitSelect,
+  KitTextField,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
 import UploadProgress from '@/components/common/ui/UploadProgress.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
 import { useImagesStore } from '@/stores/images'
 import { useUiStore } from '@/stores/ui'
 import { assetUrl } from '@/lib/assets'
 import { slugify, formatSize } from '@/lib/format'
 import type { ImageCategory } from '@/api/client'
+import { ACTIONS } from '@/lib/tables'
 
 const images = useImagesStore()
 const ui = useUiStore()
@@ -38,14 +46,16 @@ const screen = ref<Screen>('browse')
 /** Directory of the category currently being browsed. */
 const selectedDir = ref('')
 
-/** Hidden <input type="file"> used by the Upload button. */
-const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
-/** True while a file is being dragged over the drop zone. */
-const dragOver = ref(false)
+/** The kinds of image the server takes. */
+const KINDS = [
+  { type: '.jpg', name: 'JPG' },
+  { type: '.jpeg', name: 'JPEG' },
+  { type: '.png', name: 'PNG' },
+  { type: '.webp', name: 'WebP' },
+  { type: '.gif', name: 'GIF' },
+  { type: '.svg', name: 'SVG' },
+]
 
-const selectedCategory = computed(
-  () => images.sortedCategories.find((c) => c.dir === selectedDir.value) ?? null,
-)
 const currentImages = computed(() => images.imagesByDir[selectedDir.value] ?? [])
 
 // Upload progress. `uploadProgress` is 0-100 while bytes transfer, then sits at
@@ -84,16 +94,24 @@ const categoryModal = ref<{ mode: 'create' | 'edit'; dir: string } | null>(null)
 const formName = ref('')
 const formDir = ref('')
 const savingCategory = ref(false)
+const categoryProblem = ref('')
 
 // Directory slugs use underscores (spaces + hyphens fold to `_`).
 const formDerivedDir = computed(() => slugify(formDir.value || formName.value, '_'))
 
-const categoryColumns: DataColumn[] = [
-  { key: 'name', label: 'Category' },
-  { key: 'dir', label: 'Directory' },
-  { key: 'fileCount', label: 'Images', align: 'center' },
-  { key: 'totalSize', label: 'Size', align: 'right' },
-  { key: 'actions', label: '', align: 'right' },
+const categoryColumns: KitColumn<ImageCategory>[] = [
+  { key: 'name', label: 'Category', sortable: true, rowHeader: true },
+  { key: 'dir', label: 'Directory', sortable: true },
+  { key: 'fileCount', label: 'Images', sortable: true, align: 'end' },
+  {
+    key: 'totalSize',
+    label: 'Size',
+    sortable: true,
+    align: 'end',
+    text: (c) => formatSize(c.totalSize),
+    sortValue: (c) => c.totalSize,
+  },
+  ACTIONS,
 ]
 
 function openNewCategory(): void {
@@ -108,10 +126,15 @@ function startEditCategory(c: ImageCategory): void {
 }
 function closeModal(): void {
   categoryModal.value = null
+  categoryProblem.value = ''
 }
 
 async function submitCategory(): Promise<void> {
-  if (!categoryModal.value || !formName.value.trim()) {
+  if (!categoryModal.value) {
+    return
+  }
+  categoryProblem.value = formName.value.trim() ? '' : 'Give the category a name.'
+  if (categoryProblem.value) {
     return
   }
   savingCategory.value = true
@@ -135,26 +158,8 @@ async function submitCategory(): Promise<void> {
 }
 
 // -- Upload + delete (browse screen) ------------------------------------------
-function pickFiles(): void {
-  fileInput.value?.click()
-}
-/** The drop zone's keyboard twin of its click, which is off while no category is picked. */
-function pickFilesFromKey(): void {
+function upload(files: File[]): void {
   if (selectedDir.value) {
-    pickFiles()
-  }
-}
-async function onFilesSelected(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement
-  if (input.files && input.files.length > 0 && selectedDir.value) {
-    await images.uploadImages(selectedDir.value, input.files)
-  }
-  input.value = '' // reset so selecting the same file re-triggers change
-}
-function onDrop(e: DragEvent): void {
-  dragOver.value = false
-  const files = e.dataTransfer?.files
-  if (files && files.length > 0 && selectedDir.value) {
     void images.uploadImages(selectedDir.value, files)
   }
 }
@@ -187,56 +192,56 @@ onMounted(() => images.loadCategories())
         those images (announcements, raffles, ...) will lose them.
       </p>
       <div class="flex-toolbar flex-end mb-16">
-        <button type="button" class="btn-confirm btn-sm" @click="openNewCategory">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Category
-        </button>
+        <KitButton variant="success" size="small" @click="openNewCategory">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Category
+        </KitButton>
       </div>
 
-      <DataTable :columns="categoryColumns" :rows="images.sortedCategories" row-key="dir">
+      <KitDataTable
+        :rows="images.sortedCategories"
+        :columns="categoryColumns"
+        row-key="dir"
+        label="Image categories"
+        stack-below="44rem"
+        :loading="images.loading"
+        empty-title="No categories yet"
+      >
         <template #cell-name="{ row }">
           <font-awesome-icon :icon="['fad', 'folder']" /> {{ row.name }}
         </template>
         <template #cell-dir="{ row }">
           <span class="code-highlight">images/{{ row.dir }}</span>
         </template>
-        <template #cell-fileCount="{ row }">
-          <span class="text-muted">{{ row.fileCount }}</span>
-        </template>
-        <template #cell-totalSize="{ row }">
-          <span class="text-muted">{{ formatSize(row.totalSize) }}</span>
-        </template>
         <template #cell-actions="{ row }">
-          <div class="row-actions">
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
+          <div class="record-buttons">
+            <KitButton
+              variant="success"
+              size="small"
               title="Rename this category"
               @click="startEditCategory(row)"
             >
-              <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
+              <template #icon><font-awesome-icon :icon="['fas', 'pen-to-square']" /></template> Edit
+            </KitButton>
+            <KitButton
+              variant="danger"
+              size="small"
               title="Delete this category"
               @click="images.deleteCategory(row)"
             >
-              <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-            </button>
+              <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Delete
+            </KitButton>
           </div>
         </template>
-        <template #empty>
-          <EmptyState text="No categories yet." />
-        </template>
-      </DataTable>
+      </KitDataTable>
     </AdminPanel>
 
     <!-- -- Browse: category picker + upload + image grid ----------------------- -->
     <ManagerView v-else title="Images" :icon="['fad', 'images']">
       <template #actions>
-        <button type="button" class="btn-view btn-sm" @click="screen = 'categories'">
-          <font-awesome-icon :icon="['fad', 'folder-open']" /> Manage Categories
-        </button>
+        <KitButton size="small" @click="screen = 'categories'">
+          <template #icon><font-awesome-icon :icon="['fad', 'folder-open']" /></template> Manage
+          Categories
+        </KitButton>
       </template>
 
       <p class="text-muted text-xs mb-12">
@@ -245,65 +250,47 @@ onMounted(() => images.loadCategories())
         it.
       </p>
 
-      <LoadingSpinner
+      <KitLoadingState
         v-if="images.loading && images.categories.length === 0"
-        block
         label="Loading categories..."
       />
 
       <template v-else>
         <div class="flex-toolbar mb-12">
-          <FormField label="Category" html-for="image-category" class="field--flush min-w-240">
-            <select id="image-category" v-model="selectedDir" aria-label="Image category">
-              <option v-for="c in images.sortedCategories" :key="c.dir" :value="c.dir">
-                {{ c.name }}
-              </option>
-            </select>
-          </FormField>
-          <button
-            type="button"
-            class="btn-action btn-sm push-right"
-            :disabled="images.uploading || !selectedDir"
-            @click="pickFiles"
+          <KitFormField
+            id="image-category"
+            v-slot="field"
+            label="Category"
+            class="field--flush min-w-240"
           >
-            <LoadingSpinner v-if="images.uploading" :label="uploadLabel" />
-            <template v-else
-              ><font-awesome-icon :icon="['fas', 'upload']" /> Upload Images</template
-            >
-          </button>
-          <input
-            ref="fileInput"
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,.gif,.svg"
-            multiple
-            hidden
-            aria-label="Images to upload"
-            @change="onFilesSelected"
-          />
+            <KitSelect
+              v-bind="field"
+              v-model="selectedDir"
+              :options="images.sortedCategories.map((c) => ({ value: c.dir, label: c.name }))"
+            />
+          </KitFormField>
         </div>
 
-        <p v-if="selectedCategory" class="text-muted text-xs mb-12">
-          Uploading to <span class="code-highlight">images/{{ selectedCategory.dir }}/</span>
-        </p>
-
-        <!-- Drag-and-drop zone -->
-        <div
-          class="file-dropzone"
-          :class="{ 'is-dragover': dragOver, 'is-disabled': !selectedDir }"
-          role="button"
-          tabindex="0"
-          :aria-disabled="!selectedDir"
-          @dragover.prevent="dragOver = true"
-          @dragenter.prevent="dragOver = true"
-          @dragleave.prevent="dragOver = false"
-          @drop.prevent="onDrop"
-          @click="pickFiles"
-          @keydown.enter="pickFilesFromKey"
-          @keydown.space.prevent="pickFilesFromKey"
+        <KitFormField
+          v-slot="field"
+          class="mb-16"
+          group
+          :label="`Upload to images/${selectedDir}/`"
         >
-          <font-awesome-icon :icon="['fad', 'cloud-arrow-up']" />
-          <span>Drag &amp; drop images here, or click to browse</span>
-        </div>
+          <KitFileField
+            v-bind="field"
+            multiple
+            drop
+            :accept="KINDS"
+            :busy="images.uploading"
+            :disabled="!selectedDir"
+            @add="upload"
+          >
+            <template #choose-icon
+              ><font-awesome-icon :icon="['fad', 'cloud-arrow-up']"
+            /></template>
+          </KitFileField>
+        </KitFormField>
 
         <!-- Live upload progress (large uploads can take a while over a slow link). -->
         <UploadProgress
@@ -314,9 +301,8 @@ onMounted(() => images.loadCategories())
           :processing="images.uploadProgress >= 100"
         />
 
-        <LoadingSpinner
+        <KitLoadingState
           v-if="images.loadingImages && currentImages.length === 0"
-          block
           label="Loading images..."
         />
 
@@ -330,6 +316,7 @@ onMounted(() => images.loadCategories())
                 type="button"
                 class="file-del-overlay"
                 title="Delete this image"
+                :aria-label="`Delete ${img.name}`"
                 @click="images.deleteImage(selectedDir, img.name)"
               >
                 <font-awesome-icon :icon="['fas', 'trash']" />
@@ -338,14 +325,14 @@ onMounted(() => images.loadCategories())
             <figcaption class="file-card-body">
               <span class="file-name code-highlight" :title="img.name">{{ img.name }}</span>
               <span class="text-muted text-xs">{{ formatSize(img.size) }}</span>
-              <button
-                type="button"
-                class="btn-view btn-sm file-copy-btn"
+              <KitButton
+                size="small"
+                class="file-copy-btn"
                 title="Copy public URL to clipboard"
                 @click="copyUrl(img.url)"
               >
-                <font-awesome-icon :icon="['fas', 'copy']" /> Copy URL
-              </button>
+                <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy URL
+              </KitButton>
             </figcaption>
           </figure>
         </div>
@@ -357,58 +344,30 @@ onMounted(() => images.loadCategories())
     </ManagerView>
 
     <!-- -- Create / rename category modal -------------------------------------- -->
-    <ModalOverlay
+    <KitDialog
       v-if="categoryModal"
-      centered
-      :aria-label="categoryModal.mode === 'edit' ? 'Rename category' : 'New category'"
-      box-style="max-width: 420px"
-      @close="closeModal"
+      open
+      width="narrow"
+      :title="categoryModal.mode === 'edit' ? 'Rename Category' : 'New Category'"
+      :submit-label="categoryModal.mode === 'edit' ? 'Save' : 'Create'"
+      :busy="savingCategory"
+      @submit="submitCategory"
+      @update:open="closeModal"
     >
-      <h3 class="m-0 mb-12">
-        <template v-if="categoryModal.mode === 'edit'">
-          <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Rename Category
-        </template>
-        <template v-else><font-awesome-icon :icon="['fad', 'images']" /> New Category</template>
-      </h3>
-      <FormField label="Category Name" html-for="image-form-name">
-        <input
-          id="image-form-name"
-          v-model="formName"
-          placeholder="e.g. Event Banners"
-          @keyup.enter="submitCategory"
-        />
-      </FormField>
-      <FormField html-for="image-form-dir">
-        <template #label>Directory Name <span class="text-muted">(optional)</span></template>
-        <input
-          id="image-form-dir"
-          v-model="formDir"
-          placeholder="auto from name"
-          @keyup.enter="submitCategory"
-        />
-      </FormField>
-      <p v-if="formDerivedDir" class="text-muted text-xs mb-12">
-        Directory: <span class="code-highlight">images/{{ formDerivedDir }}/</span>
-      </p>
-      <p v-if="categoryModal.mode === 'edit'" class="text-muted text-xs mb-12">
+      <KitFormField v-slot="field" label="Category Name" required :error="categoryProblem">
+        <KitTextField v-bind="field" v-model="formName" placeholder="Event Banners" />
+      </KitFormField>
+      <KitFormField
+        v-slot="field"
+        label="Directory Name"
+        :hint="formDerivedDir ? `Directory: images/${formDerivedDir}/` : undefined"
+      >
+        <KitTextField v-bind="field" v-model="formDir" placeholder="Made from the name" />
+      </KitFormField>
+      <KitAlert v-if="categoryModal.mode === 'edit'" tone="warning">
         Renaming the directory moves the folder on disk and changes the public URL of every image in
-        it - existing references to the old path will break.
-      </p>
-      <div class="flex-toolbar flex-end">
-        <button type="button" class="btn-neutral btn-sm" @click="closeModal">Cancel</button>
-        <button
-          type="button"
-          class="btn-confirm btn-sm"
-          :disabled="savingCategory || !formName.trim()"
-          @click="submitCategory"
-        >
-          <LoadingSpinner v-if="savingCategory" label="Saving..." />
-          <template v-else-if="categoryModal.mode === 'edit'">
-            <font-awesome-icon :icon="['fas', 'check']" /> Save
-          </template>
-          <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> Create</template>
-        </button>
-      </div>
-    </ModalOverlay>
+        it: existing references to the old path will break.
+      </KitAlert>
+    </KitDialog>
   </div>
 </template>

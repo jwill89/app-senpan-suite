@@ -1,17 +1,21 @@
-import { describe, it, expect } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, afterEach } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { FestivalMap, FestivalStallOccupant } from '@/api/client'
 import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import { axeFindings } from '@/__tests__/axe'
-import { allByRole, byRole, byText, nameOf } from '@/__tests__/queries'
+import { choose, optionsShown } from '@/__tests__/kitControls'
+import { allByRole, byRole, nameOf } from '@/__tests__/queries'
 
 const maps = [{ id: 7, title: 'Obon Matsuri' }] as FestivalMap[]
 const stalls = [
   { id: 11, title: 'Tea Bar', stallType: 'food', typeLabel: '', affiliateName: '' },
 ] as unknown as FestivalStallOccupant[]
 
-function mountPicker(props: Record<string, unknown> = {}) {
-  return mount(FestivalStallPicker, {
+enableAutoUnmount(afterEach)
+
+/** The picker, its selects' words drawn (Reka writes them a tick after mounting). */
+async function mountPicker(props: Record<string, unknown> = {}) {
+  const wrapper = mount(FestivalStallPicker, {
     props: {
       maps,
       stalls,
@@ -23,46 +27,55 @@ function mountPicker(props: Record<string, unknown> = {}) {
     },
     attachTo: document.body,
   })
+  await flushPromises()
+  return wrapper
 }
 
-/** The festival picker, by its name ("Linked festival map" today, its label in the kit). */
 function festival(wrapper: VueWrapper) {
-  return byRole(wrapper, 'combobox', { name: /festival map$/i })
+  return byRole(wrapper, 'combobox', { name: /^Festival/ })
 }
 
 function stall(wrapper: VueWrapper) {
-  return byRole(wrapper, 'combobox', { name: /stall$/i })
+  return byRole(wrapper, 'combobox', { name: 'Stall' })
 }
 
 describe('FestivalStallPicker', () => {
   it('offers the festivals, and a stall only once one is picked', async () => {
-    const wrapper = mountPicker()
-    expect(allByRole(wrapper, 'combobox').map(nameOf)).toEqual([nameOf(festival(wrapper))])
-    expect(wrapper.text()).toContain('Obon Matsuri')
+    const wrapper = await mountPicker()
+    expect(allByRole(wrapper, 'combobox').map(nameOf)).toEqual(['Festival'])
+    expect(festival(wrapper).text()).toBe('Not part of a festival')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await festival(wrapper).setValue('7')
+    await choose(festival(wrapper), 'Obon Matsuri')
     expect(wrapper.emitted('update:festivalMapId')?.[0]).toEqual([7])
-    await festival(wrapper).setValue('')
-    expect(wrapper.emitted('update:festivalMapId')?.[1]).toEqual([null])
+  })
+
+  it('takes the event out of its festival again', async () => {
+    const wrapper = await mountPicker({ festivalMapId: 7 })
+    expect(festival(wrapper).text()).toBe('Obon Matsuri')
+    await choose(festival(wrapper), 'Not part of a festival')
+    expect(wrapper.emitted('update:festivalMapId')?.[0]).toEqual([null])
   })
 
   it('asks for a festival, offering none, when the event must belong to one', async () => {
-    const wrapper = mountPicker({ festivalRequired: true })
-    const [prompt] = allByRole(festival(wrapper), 'option')
-    expect(prompt!.text()).toBe('Pick a festival...')
-    expect(prompt!.attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).not.toContain('Not part of a festival')
-    // The label carries the required marker, for the eye (the select itself says nothing).
-    expect(byText(wrapper, 'Festival Map*').exists()).toBe(true)
+    const wrapper = await mountPicker({ festivalRequired: true })
+    expect(festival(wrapper).text()).toBe('Pick a festival...')
+    expect(nameOf(festival(wrapper))).toContain('(required)')
     expect(await axeFindings(wrapper.element)).toEqual([])
+
+    await festival(wrapper).trigger('keydown', { key: 'Enter' })
+    expect(optionsShown().map((option) => option.textContent.trim())).toEqual(['Obon Matsuri'])
   })
 
-  it('picks a stall on the festival', async () => {
-    const wrapper = mountPicker({ festivalMapId: 7 })
-    expect(stall(wrapper).text()).toContain('Tea Bar')
+  it('picks a stall on the festival, and unpins it', async () => {
+    const wrapper = await mountPicker({ festivalMapId: 7 })
+    expect(stall(wrapper).text()).toBe('Not pinned to a stall')
     expect(await axeFindings(wrapper.element)).toEqual([])
-    await stall(wrapper).setValue('11')
+    await choose(stall(wrapper), 'Tea Bar (Food)')
     expect(wrapper.emitted('update:occupantId')?.[0]).toEqual([11])
+
+    await wrapper.setProps({ occupantId: 11 })
+    await choose(stall(wrapper), 'Not pinned to a stall')
+    expect(wrapper.emitted('update:occupantId')?.[1]).toEqual([null])
   })
 })

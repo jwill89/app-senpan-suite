@@ -5,9 +5,8 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Raffle } from '@/api/client'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { KitEmptyState, KitLinkCard, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import { useRafflesStore, raffleAcceptsSignups, raffleCostLabel } from '@/stores/raffles'
 import { assetUrl } from '@/lib/assets'
 
@@ -31,11 +30,6 @@ onMounted(async () => {
   }
 })
 
-/** Open a raffle's public detail view. */
-function openRaffle(r: Raffle): void {
-  void router.push({ name: 'raffle-detail', params: { id: r.id } })
-}
-
 function goHome(): void {
   void router.push({ name: 'home' })
 }
@@ -43,50 +37,31 @@ function goHome(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="goHome">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Home
-      </button>
-      <h2><font-awesome-icon :icon="['fad', 'ticket']" /> Raffles</h2>
-      <span></span>
-    </div>
+    <PageBar title="Raffles" :icon="['fad', 'ticket']" back="Home" @back="goHome" />
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="loading" block label="Loading raffles..." />
-      <div v-else-if="raffles.homeRaffles.length" class="card-grid card-grid--center">
-        <div
-          v-for="r in raffles.homeRaffles"
-          :key="r.id"
-          class="media-card"
-          role="button"
-          tabindex="0"
-          @click="openRaffle(r)"
-          @keydown.enter="openRaffle(r)"
-          @keydown.space.prevent="openRaffle(r)"
-        >
-          <img
-            v-if="r.prizeImage"
-            :src="assetUrl(r.prizeImage)"
-            class="media-card-image"
-            alt="Prize"
-          />
-          <div class="media-card-body">
-            <h3>{{ r.title }}</h3>
-            <p v-if="raffleCostLabel(r)" class="raffle-cost">{{ raffleCostLabel(r) }}</p>
+      <KitLoadingState v-if="loading" label="Loading raffles..." />
+      <ul v-else-if="raffles.homeRaffles.length" class="card-grid">
+        <li v-for="r in raffles.homeRaffles" :key="r.id">
+          <KitLinkCard :title="r.title" :to="{ name: 'raffle-detail', params: { id: r.id } }">
+            <template v-if="r.prizeImage" #media
+              ><img :src="assetUrl(r.prizeImage)" alt=""
+            /></template>
+            <p v-if="raffleCostLabel(r)" class="card-price">{{ raffleCostLabel(r) }}</p>
             <p v-if="r.maxEntries > 1" class="text-sm text-muted">
               Up to {{ r.maxEntries }} entries
             </p>
             <p v-if="!raffleAcceptsSignups(r)" class="text-sm text-muted">
               Sign up outside the site - see details
             </p>
-          </div>
-        </div>
-      </div>
-      <EmptyState
+          </KitLinkCard>
+        </li>
+      </ul>
+      <KitEmptyState
         v-else
-        :icon="['fad', 'ticket']"
-        text="No raffles are currently open."
-        hint="Check back soon - new raffles appear here when they go live."
-      />
+        title="No raffles are currently open."
+        message="Check back soon - new raffles appear here when they go live."
+        ><template #icon><font-awesome-icon :icon="['fad', 'ticket']" /></template
+      ></KitEmptyState>
     </div>
   </div>
 </template>

@@ -2,7 +2,7 @@
 
 Written 2026-12-01 against app 5.13.0 and shared-components-vue v0.16.1, from Senpan's code and the 35 themes saved in `devdata/database.sqlite`. The kit's own plan, and the order every app moves in, is shared-components-vue's `PLAN.md`; this file covers only what is Senpan's.
 
-**Status:** step 2 under way. The American English change shipped on 2026-12-02, and the owner decided on 2026-12-15 that the kit moves before the Discord bot (When, below).
+**Status:** all nine steps are done, on kit v0.30.1 (2026-12-25). One thing in step 9 waits on the owner: whether the two theme colors nothing reads any more, `accent-hover` and `accent-2-hover`, leave the theme editor.
 
 ## Why Senpan gains the most
 
@@ -105,7 +105,7 @@ The element rules in `base.css`, and the bare `button:disabled` rules in `compon
 
 ## Stacking
 
-Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 50 and its toasts 60. While both are on the page, a kit toast raised over one of Senpan's modals would show under it. `kit-theme.css` sets `--kit-layer-*` above Senpan's highest overlay until the last of Senpan's modals goes, then the two come back to one scale.
+Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 50 and its toasts 60. While both are on the page, a kit toast raised over one of Senpan's modals would show under it. `kit-theme.css` set `--kit-layer-*` above Senpan's highest overlay until the last of Senpan's modals went; step 9 took that out, so the kit's own scale holds. Only the route bar and the two reactions drawn over everything (9999) sit above it.
 
 ## Tests first
 
@@ -122,7 +122,7 @@ Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 5
 - **The admin's end-to-end specs** are `e2e/admin.spec.ts`, signed in as a temporary admin that `e2e/server/prepare.ts` makes with the host's command and a password made for the run, kept only beside the throwaway database. They cover Manage Cards searched, sorted and paged; a raffle's dates and times on the admin's clock (America/Chicago); an announcement's on the clock of its own zone (a Tokyo evening set from Chicago); the theme editor; a confirm before a theme is deleted; the password dialog's focus; and a category's patterns in their saved order. Each passes axe with the AAA rules (WCAG 2.2 AA plus `wcag2aaa`).
 - **Two pictures of today's app**, taken on 2026-12-15 and kept in `devdata/kit-baseline/`, which git ignores, since they can't be taken once the move is under way:
   - `screens/`: 17 screens on the built-in theme, five public pages, eleven admin screens and the player's board, from `e2e/kit-baseline.visual.ts`. Only `playwright.visual.config.ts` runs it, never `npm run test:e2e` or CI, since the pictures are one machine's browser. Its data is made with fixed names, numbers and card ids, every timestamp the API answers with is drawn as one fixed time, and the versions are masked, so two runs on this machine draw alike. `task kit:screens` compares with the baseline; `task kit:screens -- --update-snapshots` takes it again, from any commit before the step being checked.
-  - `markdown.json`: every Markdown value in devdata's copy of the live database, 161 in 21 fields, as stored and as today's editor writes it back once it has loaded it, which is what the first save of any edit stores. `task kit:markdown` takes it, through `src/__tests__/lib/markdownEditorCorpus.spec.ts`, which the suite skips without it. Today's editor already writes 104 of them back differently: 62 lose only a trailing newline; of the other 42, it drops the `<br>` tags 17 hold, writes the backslash line breaks 13 hold as plain ones, and takes the blank line out before some lists. Each value carries the dialect step 7 gives its field: Discord's for the four that post there, CommonMark for the rest, raffles, garapons, gil lotteries and forms among them, since Senpan's own pages draw those with markdown-it.
+  - `markdown.json`: every Markdown value in devdata's copy of the live database, 161 in 21 fields, as stored and as today's editor writes it back once it has loaded it, which is what the first save of any edit stores. A spec took it from the old editor, and both went in step 9; the file stays. Today's editor already writes 104 of them back differently: 62 lose only a trailing newline; of the other 42, it drops the `<br>` tags 17 hold, writes the backslash line breaks 13 hold as plain ones, and takes the blank line out before some lists. Each value carries the dialect step 7 gives its field: Discord's for the four that post there, CommonMark for the rest, raffles, garapons, gil lotteries and forms among them, since Senpan's own pages draw those with markdown-it.
 - **What today's screens fail**, each kept as a `test.fixme` that the move turns on:
   - DataTable's sortable headings are cells with a click, no button, no tab stop and no `aria-sort` (WCAG 2.1.1, 4.1.2): KitDataTable.
   - A hovered quiet button (`.btn-neutral`) drops to 4.69:1, under AAA's 7:1, and its 0.15 s transition ignores reduced motion: KitButton.
@@ -140,13 +140,16 @@ Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 5
 ## Steps
 
 1. Ship the American English change; settle the order against the bot. Done: shipped 2026-12-02, and the kit goes first (decided 2026-12-15).
-2. Move the class-based queries; add the signed-in end-to-end specs. Under way (Tests first, above).
+2. Move the class-based queries; add the signed-in end-to-end specs. Done; the checks it parked until the kit's pieces arrived are all on.
 3. Take the kit work below in a kit release: v0.27.0.
 4. Install the kit from its release file; `layers.css`, `base.css` into `@layer base`, `kit-theme.css`, `lib/kitTheme.ts` and its spec, the kit's `style.css`, and `KitToastHost`, `KitConfirmHost` and `KitLightboxHost` in `App.vue`, with Reka's `TooltipProvider` mounted once around them, which KitTooltip needs. Nothing on screen changes yet, which `task kit:screens` shows against the baseline (Where step 2 stands), with the end-to-end run still passing. With it:
    - These rules in `base.css` reach any button or heading, the kit's too, so they are scoped to Senpan's own `.btn-*` classes or moved off: `@media (pointer: coarse) { button { min-height: 44px } }`, the margin on `button .svg-inline--fa`, `button:active { transform }` and `transition: all`, and the uppercase bare `h1`.
    - `kit-theme.css` sets the tokens the mapping above leaves out: `--kit-width-field`, so a field stretches across Senpan's 1200 px panels as it does today; `--kit-focus-ring-width: 2px`; and `--kit-font-code`.
+   Done, on kit v0.29.2, with one addition: every system whose items open and close went first, ahead of steps 5 to 7, to settle one layout for them all ([docs/admin-ui.md](../docs/admin-ui.md)), and the forms of the lists put in order by hand after them.
 5. The editor's WCAG check gains the kit's pairs, and every pair is measured again on every theme with v0.27.0's tokens mapped (`surface-sunken` from `panel-raised-bg`, the fills, `field-fill`, `highlight`), after the last color is worked out; a theme that fails is fixed in the editor, as Toji is, and the live themes are checked the same way after the deploy.
+   Done: all 32 themes in the repo clear every pair, and **Check All Themes** on the Themes page measures the saved ones. The live site's are still to be measured, after the deploy.
 6. The common pieces, everywhere at once: the spinner, buttons, form fields and text fields, the toasts, `confirm()` for ConfirmModal, KitDialog for ModalOverlay, KitAlert and the empty, error and loading states. KitPagePanel for SubPageHeader and AdminPanel: a sub-page's Back is a button that switches the tab's screen, not a link, so a sub-page is a panel with its heading at its own level, not a page header. KitPagePanel too for FormSection, drawn as a `fieldset`, flat, at its own level; KitDisclosure, with its actions slot, for FoldSection. KitPageHeader's centered bar for the `.topbar` in 22 views, each page's title its h1, and the hidden h1 in `App.vue` goes.
+   Done. AdminPanel is KitPagePanel; ManagerView, SubPageHeader and FormSection stay Senpan's, since KitPagePanel's headings stop at level 3 and those go to 5. FoldSection stays too: in v0.29.2 KitDisclosure has no actions slot.
 7. The admin, tab by tab:
    - KitDataTable with its toolbar, filters, groups, CSV and pager for DataTable and PaginationBar; KitNavList for AdminSidebar; KitReorderList for the four drag lists.
    - KitMarkdownEditor for MarkdownEditor. Its Discord dialect, with the app's names and suggestions, only where the text posts to Discord: Announcements, Tea Rooms, Affiliates and the Book Clubs. Under it, `__` is underline and `||` a spoiler, as Discord reads them. `dialect="commonmark"` where Senpan's own pages draw the text with markdown-it: a preset's game details, the Bingo join prompt, the gpose booth texts, the stamp rally, festival map and Ema texts, and the raffle, garapon, gil lottery and form texts. Every stored value is run through it and compared with `markdown.json`, field by field, before it ships.
@@ -154,8 +157,15 @@ Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 5
    - KitDatePicker with a time and KitTimeField for `datetime-local`, Announcements keeping the time as typed in the announcement's own zone; KitColorField for ColorPicker; KitSlider for EmaSlider; KitCheckboxGroup for PatternPicker; KitSelect with groups for WorldPicker.
    - KitFileField for the hidden file inputs in eight files, three of them drop zones. ImagePicker (11 admin files) stays Senpan's, and the embed editor takes it through a picture slot.
    - `focusFirstProblem` in FormRendererQuestion looks only for `input, select, textarea`, so it learns KitSelect's, KitRadioGroup's and the date fields' controls as they arrive.
+   Done, with three differences:
+   - KitDiscordEmbedEditor is not used. It has no picture slot in v0.29.2, and it lays its fields out in an order of its own, where the owner asked that every form keep one order. The four forms stay in the shared layout and end with a live KitDiscordMessagePreview instead.
+   - The form builder's questions keep vue-draggable-plus, since they move from one section to another and KitReorderList orders one list.
+   - PatternPicker keeps its tiles, each a checkbox a key reaches, since a pattern is picked by its picture.
+   Of 161 stored Markdown values, the kit's editor writes 158 back looking the same and 3 with a space fewer; Senpan's old editor changed the look of 39.
 8. The public pages: raffles, lotteries, booths, stamp rallies, the player's board chrome; KitTurnstileWidget for Senpan's own.
-9. Senpan's replaced components are deleted, `--kit-layer-*` comes back to the kit's scale, and the theme fields nothing reads are put to the owner.
+   Done. The kit's bundle was one module, so a first visit to the home page carried all of it but the editor: 298 KiB over the wire, from 214 before step 6. Kit v0.30.1 holds a file for each component, which brought it back to 212 (measured after step 9). `vendorChunks` in `vite.config.ts` keeps the editor's libraries out of that first visit, and the build fails if they come back.
+9. Senpan's replaced components are deleted (`DataTable.vue`, `DataTableToolbar.vue`, `PaginationBar.vue`, `FormField.vue`, `TurnstileWidget.vue`, `lib/markdownEditor.ts`, with their specs, their styles and the `@tiptap/*`, `marked` and `@tanstack/vue-table` entries in `package.json` that only they use), `--kit-layer-*` comes back to the kit's scale, and the theme fields nothing reads are put to the owner: `--accent-hover` and `--accent-2-hover`, since the kit's buttons work out their own hover.
+   Done, but for those two theme fields, which wait on the owner. `@tiptap/core` stays, for the editor's emoji tool, pinned to the version the kit pins.
 
 These stay Senpan's, as the kit's plan says: the bingo board, the emoji picker, the festival map and stamp card canvases, the Ema designer, the placement editor, and ImagePicker. The public link cards move onto KitLinkCard.
 

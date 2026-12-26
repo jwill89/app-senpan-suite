@@ -45,9 +45,9 @@
   /* NOTE: --success and --danger are FILL colors - dark, meant to be paired with
      --text-on-fill on a badge, button or border. They are NOT text colors: on the
      default theme --success as text scores 1.53:1 on --panel-bg and --danger 1.80:1,
-     against a 4.5:1 AA minimum. To show a success/danger state in text, tint a
-     surface with it (the `.badge--success` / `.badge--danger` idiom in
-     utilities.css) or put it on a border, and leave the text itself --text. */
+     against a 4.5:1 AA minimum. To show a success/danger state in text, write it as
+     a StatusText, whose colors the kit's palette makes readable from these, or tint a surface
+     or a border with it and leave the text itself --text. */
 
   /* Bingo board */
   --board-cell-bg: #f0ebe3; /* Board cell background */

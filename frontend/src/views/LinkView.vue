@@ -5,6 +5,7 @@
  * reason as `error` (backend/internal/server/links.go).
  */
 import { computed } from 'vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import { useRoute } from 'vue-router'
 
 type Reason = 'invalid' | 'busy' | 'failed'
@@ -35,11 +36,7 @@ const reason = computed(() => {
 </script>
 
 <template>
-  <div class="topbar">
-    <span></span>
-    <h2>{{ reason.heading }}</h2>
-    <span></span>
-  </div>
+  <PageBar :title="reason.heading" />
   <div class="tab-body">
     <p class="page-message text-muted">
       <font-awesome-icon :icon="['fad', reason.icon]" /> {{ reason.text }}

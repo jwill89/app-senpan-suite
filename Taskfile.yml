@@ -161,14 +161,6 @@ tasks:
     cmds:
       - npx playwright test -c playwright.visual.config.ts {{.CLI_ARGS}}
 
-  kit:markdown:
-    desc: Capture how the Markdown editor writes back every value stored in devdata's database
-    dir: frontend
-    env:
-      KIT_BASELINE_DB: ../devdata/database.sqlite
-    cmds:
-      - npx vitest run src/__tests__/lib/markdownEditorCorpus.spec.ts
-
   test:backend:
     desc: Run the Go tests (CI adds -race, which needs gcc here)
     aliases: [tests:backend]

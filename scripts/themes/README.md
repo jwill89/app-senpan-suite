@@ -51,4 +51,4 @@ Every theme meets **WCAG 2.1 AAA** contrast (7:1 for normal text, 4.5:1 for larg
 go run ./backend/cmd/themetool check <db>   # -> AA fails: 0   AAA fails: 0 (for all 28)
 ```
 
-If you edit `themes.json`, re-check with `themetool` before shipping.
+If you edit `themes.json`, run the front end's `wcag.spec.ts` before shipping (`cd frontend; npx vitest run src/__tests__/lib/wcag.spec.ts`): it holds every theme here to AAA in the component kit's pairs too, which `themetool` can't read.

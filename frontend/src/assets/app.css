@@ -2,8 +2,8 @@
  * app.css - stylesheet index.
  *
  * The stylesheet is split by domain into ./styles/*, imported here in cascade
- * order: the body face's @font-face rules and the tokens first, then base,
- * utilities, shared components,
+ * order: the cascade layers' order, the body face's @font-face rules, the tokens and
+ * the component kit's drawn from them first, then base, utilities, shared components,
  * the visual map/placement editors, the player/public views, the admin views,
  * the festival pieces (after admin, whose badge margin they override), the Ema
  * designer (after festival, which hosts it), the forms (their builder and their
@@ -12,14 +12,17 @@
  * Theme customization only overrides the :root design tokens (styles/tokens.css);
  * class names are not a theme API, so these files can be reorganized freely.
  */
+@import './styles/layers.css';
 @import './styles/fonts.css';
 @import './styles/tokens.css';
+@import './styles/kit-theme.css';
 @import './styles/base.css';
 @import './styles/utilities.css';
 @import './styles/components.css';
 @import './styles/mapeditor.css';
 @import './styles/player.css';
 @import './styles/admin.css';
+@import './styles/records.css';
 @import './styles/festival.css';
 @import './styles/ema.css';
 @import './styles/forms.css';

@@ -37,65 +37,28 @@ import {
 } from '@/stores/gpose'
 import { useUiStore } from '@/stores/ui'
 import { savedGposeSignup } from '@/lib/signups'
+import { gposeBooth, gposeSignup } from '@/__tests__/gposeFixtures'
+import { lastToast } from '../toasts'
 
+/** A timeslot booth at a festival's stall, which has every part a form carries. */
 function booth(over: Partial<GposeBooth> = {}): GposeBooth {
-  return {
-    id: 3,
-    title: 'Lantern Gpose',
-    description: '',
+  return gposeBooth({
     mode: 'timeslot',
-    gposerName: 'Yao Shi',
-    gposerAway: false,
-    turnDetails: '',
-    webhookUrl: '',
     maxSignups: 0,
     maxWaitlist: 2,
-    perPerson: 1,
-    slotStep: 15,
-    availableFrom: null,
-    availableTo: null,
-    status: 'open',
     festivalMapId: 7,
     festivalMapName: 'Obon',
     occupantId: 11,
     stallName: 'Tea Bar',
-    createdAt: '2026-07-01T00:00:00Z',
     types: [{ typeId: 1, name: 'Solo', price: 5000, minutes: 30 }],
     windows: [{ startAt: '2026-08-01T18:00:00Z', endAt: '2026-08-01T20:00:00Z' }],
-    examples: [],
     bookedCount: 0,
-    waitlistCount: 0,
-    waitingCount: 0,
-    coverImage: '',
     ...over,
-  }
+  })
 }
 
 function signup(over: Partial<GposeSignup> = {}): GposeSignup {
-  return {
-    id: 8,
-    boothId: 3,
-    typeId: 1,
-    typeName: 'Solo',
-    price: 5000,
-    minutes: 30,
-    characterName: 'Aya',
-    world: 'Gilgamesh',
-    waitlisted: false,
-    placeKept: false,
-    position: 1,
-    slotStart: null,
-    slotEnd: null,
-    status: 'waiting',
-    paid: false,
-    calledAt: null,
-    createdAt: '2026-08-01T12:00:00Z',
-    assignableStarts: [],
-    photoUrl: '',
-    photoExpiresAt: null,
-    photoPosted: false,
-    ...over,
-  }
+  return gposeSignup({ price: 5000, minutes: 30, ...over })
 }
 
 describe('gpose helpers', () => {
@@ -105,7 +68,7 @@ describe('gpose helpers', () => {
     expect(form.types[0]).toEqual({ typeId: 1, price: 5000, minutes: 30 })
     const body = gposeBoothInput(form)
     expect(body.maxSignups).toBe(0)
-    expect(body.windows[0]?.startAt).toBe('2026-08-01T18:00:00.000Z')
+    expect(body.windows[0]?.startAt).toBe('2026-08-01T18:00:00Z')
     expect(body.occupantId).toBe(11)
     expect(body.availableFrom).toBeNull()
     expect(body.availableTo).toBeNull()
@@ -119,8 +82,8 @@ describe('gpose helpers', () => {
       }),
     )
     const windowedBody = gposeBoothInput(windowed)
-    expect(windowedBody.availableFrom).toBe('2026-08-01T17:00:00.000Z')
-    expect(windowedBody.availableTo).toBe('2026-08-01T21:00:00.000Z')
+    expect(windowedBody.availableFrom).toBe('2026-08-01T17:00:00Z')
+    expect(windowedBody.availableTo).toBe('2026-08-01T21:00:00Z')
     expect(windowedBody.examples).toEqual(['images/gpose_examples/a.png', 'images/raffles/b.webp'])
 
     const basic = { ...form, mode: 'basic' as const, maxSignups: 0, festivalMapId: null }
@@ -198,12 +161,11 @@ describe('gpose store', () => {
     vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
   })
 
-  it('loads booths and splits them by status', async () => {
+  it('loads booths and counts the open ones', async () => {
     api.GET.mockResolvedValueOnce(ok({ booths: [booth(), booth({ id: 4, status: 'closed' })] }))
     const store = useGposeStore()
     await store.loadBooths()
     expect(store.openBooths.map((b) => b.id)).toEqual([3])
-    expect(store.closedBooths.map((b) => b.id)).toEqual([4])
   })
 
   it('saves a new booth from the form and reads the list again', async () => {
@@ -217,15 +179,31 @@ describe('gpose store', () => {
     expect(api.POST.mock.calls[0]?.[0]).toBe('/gpose-booths')
     expect(store.boothForm).toBeNull()
 
-    store.editBoothForm(booth())
+    api.GET.mockResolvedValueOnce(ok(booth()))
+    expect(await store.openBoothForm(booth())).toBe(true)
     api.PUT.mockResolvedValueOnce(problem('This booth has sign-ups'))
     expect(await store.saveBooth()).toBe(false)
     expect(store.boothForm).not.toBeNull()
   })
 
+  it('fills the form from the whole booth, not the row, and opens nothing when it fails', async () => {
+    const store = useGposeStore()
+    const row = booth({ types: [], windows: [] })
+    api.GET.mockResolvedValueOnce(ok(booth()))
+    expect(await store.openBoothForm(row, true)).toBe(true)
+    expect(store.boothForm).toMatchObject({ id: 0, title: 'Lantern Gpose (Copy)', windows: [] })
+    expect(store.boothForm!.types).toHaveLength(1)
+
+    store.cancelBoothForm()
+    api.GET.mockResolvedValueOnce(problem('There is no such booth.', 404))
+    expect(await store.openBoothForm(row)).toBe(false)
+    expect(store.boothForm).toBeNull()
+  })
+
   it('saves the example gposes with the booth, as library paths', async () => {
     const store = useGposeStore()
-    store.editBoothForm(booth({ examples: ['images/gpose_examples/a.png'] }))
+    api.GET.mockResolvedValueOnce(ok(booth({ examples: ['images/gpose_examples/a.png'] })))
+    await store.openBoothForm(booth())
     store.boothForm!.examples = [...store.boothForm!.examples, 'images/raffles/b.webp']
     api.PUT.mockResolvedValueOnce(ok(booth()))
     api.GET.mockResolvedValueOnce(ok({ booths: [booth()] }))
@@ -296,16 +274,14 @@ describe('gpose store', () => {
     store.selectedBooth = booth()
     store.booths = [booth()]
     api.PATCH.mockResolvedValueOnce(ok(booth({ gposerAway: true })))
-    await store.setGposerAway(true)
+    await store.setGposerAway(booth(), true)
     expect(api.PATCH).toHaveBeenCalledWith('/gpose-booths/{id}', {
       params: { path: { id: 3 } },
       body: { gposerAway: true },
     })
     expect(store.selectedBooth.gposerAway).toBe(true)
     expect(store.booths[0]?.gposerAway).toBe(true)
-    expect(useUiStore().toast.message).toBe(
-      'Yao Shi is marked away: visitors see gposes are on hold',
-    )
+    expect(lastToast()?.title).toBe('Yao Shi is marked away: visitors see gposes are on hold')
   })
 
   it("uploads a sign-up's gpose with its progress, and deletes it after asking", async () => {

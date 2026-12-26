@@ -23,7 +23,6 @@ import {
   type GilLotteryStanding,
   type PublicGilLottery,
 } from '@/api/client'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { saveGilLotterySignup } from '@/lib/signups'
 import { withLoading } from '@/lib/withLoading'
@@ -33,7 +32,7 @@ import { useUiStore } from './ui'
 /** The admin form model for a lottery (id 0 = new). */
 export interface GilLotteryForm extends Omit<GilLotteryInput, 'availableFrom' | 'availableTo'> {
   id: number
-  /** `datetime-local` values in this admin's wall clock; '' for none. */
+  /** Moments in UTC, as the API writes them; '' for none. */
   availableFrom: string
   availableTo: string
 }
@@ -236,9 +235,8 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
       maxGil: l.maxGil,
       winnerPercent: l.winnerPercent,
       housePercent: l.housePercent,
-      // Stored as UTC; the inputs show this admin's own wall clock.
-      availableFrom: utcToDatetimeLocal(l.availableFrom),
-      availableTo: utcToDatetimeLocal(l.availableTo),
+      availableFrom: l.availableFrom ?? '',
+      availableTo: l.availableTo ?? '',
       festivalMapId: l.festivalMapId,
       occupantId: l.occupantId,
     }
@@ -316,8 +314,8 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
       maxGil: ticket ? 0 : whole(f.maxGil),
       winnerPercent: whole(f.winnerPercent),
       housePercent: whole(f.housePercent),
-      availableFrom: datetimeLocalToUtc(f.availableFrom) || null,
-      availableTo: datetimeLocalToUtc(f.availableTo) || null,
+      availableFrom: f.availableFrom || null,
+      availableTo: f.availableTo || null,
     }
     saving.value = true
     try {
@@ -342,9 +340,10 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
     }
   }
 
-  async function deleteLottery(id: number): Promise<void> {
+  async function deleteLottery(lottery: Pick<GilLottery, 'id' | 'title'>): Promise<void> {
+    const { id, title } = lottery
     if (
-      !(await ui.confirm('Delete this lottery and all its entries?', {
+      !(await ui.confirm(`Delete "${title}" and all its entries?`, {
         title: 'Delete lottery',
         confirmText: 'Delete',
       }))
@@ -363,16 +362,12 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
     }
   }
 
-  /** Closes the selected lottery without a winner, or opens it again. */
-  async function setClosed(closed: boolean): Promise<void> {
-    const l = selectedLottery.value
-    if (!l) {
-      return
-    }
+  /** Closes a lottery without a winner, or opens it again. */
+  async function setClosed(l: GilLottery, closed: boolean): Promise<void> {
     if (
       closed &&
       !(await ui.confirm(
-        'Close this lottery? It stops taking entries, and its pot is fixed as it is.',
+        `Close "${l.title}"? It stops taking entries, and its pot is fixed as it is.`,
         { title: 'Close lottery', confirmText: 'Close' },
       ))
     ) {
@@ -380,11 +375,14 @@ export const useGilLotteriesStore = defineStore('gilLotteries', () => {
     }
     try {
       const params = { path: { id: l.id } }
-      selectedLottery.value = await unwrap(
+      const changed = await unwrap(
         closed
           ? api.POST('/gil-lotteries/{id}/close', { params })
           : api.POST('/gil-lotteries/{id}/reopen', { params }),
       )
+      if (selectedLottery.value?.id === l.id) {
+        selectedLottery.value = changed
+      }
       ui.notify(closed ? 'Lottery closed' : 'Lottery reopened', 'success')
       await loadLotteries()
     } catch (e) {

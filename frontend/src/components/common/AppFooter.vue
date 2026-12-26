@@ -3,6 +3,7 @@
  * Site footer shown on the public (non-admin) pages - credits + external links,
  * plus a mobile-only "Install App" link that adds the PWA to the home screen.
  */
+import { KitButton } from '@jwill89/shared-components-vue'
 import ThemePicker from '@/components/common/ThemePicker.vue'
 import { usePwaInstall } from '@/composables/usePwaInstall'
 import { useUiStore } from '@/stores/ui'
@@ -54,10 +55,10 @@ async function onInstall(): Promise<void> {
     </p>
     <p v-if="showInstall" class="app-footer__install">
       <br />
-      <a href="#" role="button" @click.prevent="onInstall">
-        <font-awesome-icon :icon="['fas', 'download']" />
+      <KitButton size="small" @click="onInstall">
+        <template #icon><font-awesome-icon :icon="['fas', 'download']" /></template>
         Install App
-      </a>
+      </KitButton>
     </p>
   </footer>
 </template>

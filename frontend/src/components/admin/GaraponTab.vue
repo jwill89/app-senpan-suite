@@ -1,642 +1,396 @@
 <script setup lang="ts">
 /**
- * Admin Garapon manager (Festival -> Garapon). Screens:
+ * Admin Garapon manager, in the layout every system whose items open and close keeps
+ * (docs/admin-ui.md):
  *
- *   - list: "Current Garapons" (open) as image cards (with a card-level delete),
- *     then a searchable + paginated "Closed Garapons" table.
- *   - detail: the selected garapon - status/actions, grand-prize image, prizes -
- *     plus links into the two sub-pages below (with live counts).
- *   - links: "Generate Drawing" form (open garapons) + the per-player drawing
- *     links as a searchable, paginated table.
- *   - log: the draw log as a searchable, column-sortable, paginated table.
- *   - form: the create/edit form (GaraponFormTab), a Back sub-page.
+ *   - list: the current garapons and the closed ones, each with every action on its row.
+ *   - detail: the selected garapon: its prizes and their odds.
+ *   - links: the players' drawing links, and the form that adds one while it is open.
+ *   - log: every draw made.
+ *   - form: the create/edit/copy form (GaraponFormTab).
  *
- * Open-only controls (edit, generate) are gated by status, so the detail/links
- * pages double as the read-only closed view. All state + actions come from the
- * garapons store; the per-page search/sort/pagination is local client-side state.
+ * The links and the log open from a row as well as from the garapon's page, and Back
+ * returns to whichever it was. A garapon has no public page: a player gets a link of
+ * their own. All state + actions come from the garapons store.
  */
-import { computed, ref, useTemplateRef } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import {
+  KitButton,
+  KitDataTable,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitFormField,
+  KitIconButton,
+  KitNumberField,
+  KitTextField,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import ManagerView from '@/components/common/ui/ManagerView.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
 import BallSwatch from '@/components/common/ui/BallSwatch.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import RecordAction from '@/components/common/ui/RecordAction.vue'
+import RecordActions from '@/components/common/ui/RecordActions.vue'
+import RecordList from '@/components/common/ui/RecordList.vue'
+import RecordStatus from '@/components/common/ui/RecordStatus.vue'
+import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
+import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import GaraponFormTab from './GaraponFormTab.vue'
+import { useRecordScreens } from '@/composables/useRecordScreens'
 import { useGaraponsStore } from '@/stores/garapons'
-import { rateTotal, ratePct as normalizedPct } from '@/lib/garapon'
 import { assetUrl } from '@/lib/assets'
-import { formatServerTimestamp } from '@/lib/datetime'
-import type { Garapon, GaraponPrize, GaraponPlayer, GaraponDraw } from '@/api/client'
+import { momentLabel } from '@/lib/datetime'
+import { rateTotal, ratePct } from '@/lib/garapon'
+import { participantLabel } from '@/lib/participant'
+import { ACTIONS, momentColumn } from '@/lib/tables'
+import type { Garapon, GaraponDraw, GaraponPlayer, GaraponPrize } from '@/api/client'
 
 const garapons = useGaraponsStore()
 
-type Screen = 'list' | 'detail' | 'links' | 'log' | 'form'
-const screen = ref<Screen>('list')
+const { selectedGarapon: garapon } = storeToRefs(garapons)
+const { screen, here, open, toDetail, toList, back } = useRecordScreens<'links' | 'log' | 'form'>(
+  garapon,
+)
+const isOpen = computed(() => garapon.value?.status === 'open')
 
-const isOpen = computed(() => garapons.selectedGarapon?.status === 'open')
-
-// Each admin table (closed garapons, drawing links, draw log) is the same
-// search + column-sort + paginate view, and DataTable owns that pipeline - only
-// the columns, match predicate, and starting sort differ here. Column keys match
-// the row fields so the table's sort reads them directly.
-const closedColumns: DataColumn[] = [
-  { key: 'title', label: 'Title', sortable: true },
-  { key: 'playerCount', label: 'Drawings', align: 'right', sortable: true },
-  { key: 'drawCount', label: 'Draws', align: 'right', sortable: true },
-  { key: 'createdAt', label: 'Created', sortable: true },
-  { key: 'actions', label: '', align: 'right' },
+// -- The list -----------------------------------------------------------------
+const columns: KitColumn<Garapon>[] = [
+  { key: 'playerCount', label: 'Links', sortable: true, align: 'end' },
+  { key: 'drawCount', label: 'Draws', sortable: true, align: 'end' },
 ]
-const closedSearch = ref('')
-const closedPage = ref(1)
-const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const closedMatches = (g: Garapon, q: string): boolean => g.title.toLowerCase().includes(q)
 
-const linkColumns: DataColumn[] = [
-  { key: 'playerName', label: 'Player', sortable: true },
-  { key: 'drawsUsed', label: 'Draws', align: 'center', sortable: true },
-  { key: 'createdAt', label: 'Created', sortable: true },
-  { key: 'actions', label: '', align: 'right' },
-]
-const linkSearch = ref('')
-const linkPage = ref(1)
-const linkView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const linkMatches = (p: GaraponPlayer, q: string): boolean => p.playerName.toLowerCase().includes(q)
-// Newest links first by default (a freshly generated link lands on top).
-const linkSort = { key: 'createdAt', dir: 'desc' } as const
-
-const logColumns: DataColumn[] = [
-  { key: 'playerName', label: 'Player', sortable: true },
-  // Facetable: "which prizes actually went out, and how many of each" is the
-  // question this log gets asked, so its distinct values drive a filter.
-  { key: 'prizeName', label: 'Prize', sortable: true, facetable: true },
-  { key: 'drawnAt', label: 'When', sortable: true, align: 'right' },
-]
-const logSearch = ref('')
-const logPage = ref(1)
-const logView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const logMatches = (d: GaraponDraw, q: string): boolean =>
-  d.playerName.toLowerCase().includes(q) || d.prizeName.toLowerCase().includes(q)
-const logSort = { key: 'drawnAt', dir: 'desc' } as const
-const logPrizeFilter = ref('')
-const logFilters = computed(() => ({ prizeName: logPrizeFilter.value }))
-const logTableRef = useTemplateRef<{ exportCsv: (name?: string) => void }>('logTableRef')
-
-// -- Display helpers ----------------------------------------------------------
-
-/** Sum of the selected garapon's prize weights (for the normalized-% column). */
-const prizeRateTotal = computed(() => rateTotal(garapons.selectedGarapon?.prizes ?? []))
-/** A prize's odds as a normalized percentage string (relative weights). */
-function ratePct(p: GaraponPrize): string {
-  return normalizedPct(p.rate, prizeRateTotal.value)
+/** How a garapon draws, in a line: its draws per link, and the rally it serves. */
+function drawsLabel(g: Garapon): string {
+  const draws = `${g.defaultDraws.toLocaleString()} ${g.defaultDraws === 1 ? 'draw' : 'draws'} per link`
+  return g.stampRallyTitle ? `${draws}, with ${g.stampRallyTitle}` : draws
 }
 
-function created(ts: string | null): string {
-  return ts ? formatServerTimestamp(ts) : '-'
+// -- The prizes ---------------------------------------------------------------
+const weights = computed(() => rateTotal(garapon.value?.prizes ?? []))
+const prizeColumns = computed<KitColumn<GaraponPrize>[]>(() => [
+  { key: 'name', label: 'Prize', rowHeader: true, sortable: true },
+  { key: 'rate', label: 'Draw Weight', sortable: true, align: 'end' },
+  {
+    key: 'odds',
+    label: 'Chance',
+    align: 'end',
+    text: (p) => ratePct(p.rate, weights.value),
+  },
+])
+
+// -- The links and the log ----------------------------------------------------
+const linkColumns: KitColumn<GaraponPlayer>[] = [
+  {
+    key: 'playerName',
+    label: 'Character',
+    rowHeader: true,
+    sortable: true,
+    text: (p) => participantLabel(p.playerName, p.world),
+  },
+  {
+    key: 'drawsUsed',
+    label: 'Draws Used',
+    sortable: true,
+    align: 'end',
+    text: (p) => `${p.drawsUsed} of ${p.maxDraws}`,
+    sortValue: (p) => p.drawsUsed,
+  },
+  momentColumn('createdAt', 'Added', (p) => p.createdAt),
+  ACTIONS,
+]
+const logColumns: KitColumn<GaraponDraw>[] = [
+  { key: 'playerName', label: 'Character', rowHeader: true, sortable: true },
+  // "Which prizes went out, and how many of each" is what this log gets asked.
+  { key: 'prizeName', label: 'Prize', sortable: true, filter: true },
+  momentColumn('drawnAt', 'Drawn', (d) => d.drawnAt),
+]
+// The newest first in both: a link just added lands on top.
+const linkSort = ref<KitSort | null>({ key: 'createdAt', direction: 'descending' })
+const logSort = ref<KitSort | null>({ key: 'drawnAt', direction: 'descending' })
+
+/** Whether a link can't be deleted yet: it has drawn, and the garapon is still open. */
+function isKept(p: GaraponPlayer): boolean {
+  return isOpen.value && p.drawsUsed > 0
 }
 
 // -- Navigation ---------------------------------------------------------------
-/** Reset the per-sub-page search/sort/pagination when opening a garapon. */
-function resetSubPages(): void {
-  linkSearch.value = ''
-  linkPage.value = 1
-  logSearch.value = ''
-  logPage.value = 1
-}
 function openNew(): void {
   garapons.newGaraponForm()
-  screen.value = 'form'
+  open('form')
 }
 function openGarapon(g: Garapon): void {
   garapons.viewGarapon(g)
-  resetSubPages()
-  screen.value = 'detail'
+  toDetail()
 }
-function openLinks(): void {
-  screen.value = 'links'
-}
-function openLog(): void {
-  screen.value = 'log'
-}
-function backToDetail(): void {
-  screen.value = 'detail'
-}
-/** Opens the create form pre-filled from this garapon (see copyGaraponForm). */
-function duplicateSelected(): void {
-  if (!garapons.selectedGarapon) {
-    return
+/** Opens a garapon's links or its log, from its row or its own page. */
+function openPart(g: Garapon, part: 'links' | 'log'): void {
+  if (here() === 'list') {
+    garapons.viewGarapon(g)
   }
-  garapons.copyGaraponForm(garapons.selectedGarapon)
-  screen.value = 'form'
+  open(part)
 }
-
-/**
- * Row action on the closed table: start a new garapon from a past one without
- * opening it first - the same shortcut the closed raffle table offers.
- *
- * The row comes from the LIST, which carries no prizes (they load with the
- * detail), so a copy seeded straight off it would have none. Fetch the detail
- * first and copy that.
- */
+async function editGarapon(g: Garapon): Promise<void> {
+  const from = here()
+  if (await garapons.openGaraponForm(g)) {
+    open('form', from)
+  }
+}
 async function copyGarapon(g: Garapon): Promise<void> {
-  await garapons.loadGaraponDetail(g.id)
-  if (!garapons.selectedGarapon) {
-    return
-  }
-  garapons.copyGaraponForm(garapons.selectedGarapon)
-  screen.value = 'form'
-}
-
-function editSelected(): void {
-  if (!garapons.selectedGarapon) {
-    return
-  }
-  garapons.editGaraponForm(garapons.selectedGarapon)
-  screen.value = 'form'
-}
-function backToList(): void {
-  garapons.selectedGarapon = null
-  screen.value = 'list'
-}
-function onFormDone(): void {
-  screen.value = 'list'
-}
-async function deleteSelected(): Promise<void> {
-  const g = garapons.selectedGarapon
-  if (!g) {
-    return
-  }
-  await garapons.deleteGarapon(g.id)
-  if (!garapons.selectedGarapon) {
-    screen.value = 'list'
+  if (await garapons.openGaraponForm(g, true)) {
+    open('form', 'list')
   }
 }
-function toggleClosed(): void {
-  if (!garapons.selectedGarapon) {
-    return
+/** Deletes a garapon; its own page has nothing left to show, so it goes back to the list. */
+async function deleteGarapon(g: Garapon): Promise<void> {
+  await garapons.deleteGarapon(g)
+  if (!garapon.value) {
+    toList()
   }
-  void garapons.setGaraponStatus(
-    garapons.selectedGarapon.id,
-    garapons.selectedGarapon.status === 'open' ? 'closed' : 'open',
-  )
 }
 </script>
 
 <template>
   <div class="tab-body">
     <!-- -- Form ---------------------------------------------------------------- -->
-    <GaraponFormTab v-if="screen === 'form'" @saved="onFormDone" @cancel="onFormDone" />
+    <GaraponFormTab v-if="screen === 'form'" @saved="back" @cancel="back" />
 
-    <!-- -- Detail ---------------------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'detail' && garapons.selectedGarapon">
-      <SubPageHeader @back="backToList">
-        {{ garapons.selectedGarapon.title }}
-        <span :class="['status-badge', 'status-badge-' + garapons.selectedGarapon.status]">
-          {{ garapons.selectedGarapon.status }}
-        </span>
+    <!-- -- Detail -------------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'detail' && garapon">
+      <SubPageHeader :title="garapon.title" @back="toList">
+        <template #status><RecordStatus :record="garapon" /></template>
       </SubPageHeader>
-      <div class="flex-toolbar flex-end mb-16">
-        <button type="button" class="btn-neutral btn-sm" @click="openLinks">
-          <font-awesome-icon :icon="['fad', 'link']" /> Drawing Links ({{
-            garapons.garaponPlayers.length
-          }})
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="openLog">
-          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Draw Log ({{
-            garapons.garaponDraws.length
-          }})
-        </button>
-        <button v-if="isOpen" type="button" class="btn-confirm btn-sm" @click="editSelected">
-          <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-        </button>
-        <button
-          type="button"
-          class="btn-view btn-sm"
-          title="Start a new garapon pre-filled from this one"
-          @click="duplicateSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
-        </button>
-        <button type="button" class="btn-caution btn-sm" @click="toggleClosed">
-          <font-awesome-icon :icon="['fas', isOpen ? 'lock' : 'rotate']" />
-          {{ isOpen ? 'Close' : 'Reopen' }}
-        </button>
-        <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
-          <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-        </button>
-      </div>
+      <RecordActions
+        class="mb-16"
+        :record="garapon"
+        @edit="editGarapon(garapon)"
+        @duplicate="copyGarapon(garapon)"
+        @set-closed="garapons.setGaraponClosed(garapon, $event)"
+        @delete="deleteGarapon(garapon)"
+      >
+        <RecordAction
+          :label="`Drawing Links (${garapons.garaponPlayers.length})`"
+          :icon="['fas', 'link']"
+          @click="openPart(garapon, 'links')"
+        />
+        <RecordAction
+          :label="`Draw Log (${garapons.garaponDraws.length})`"
+          :icon="['fas', 'clipboard-list']"
+          @click="openPart(garapon, 'log')"
+        />
+      </RecordActions>
 
-      <!-- Grand prize image -->
-      <div v-if="garapons.selectedGarapon.grandPrizeImage" class="mb-16">
+      <div class="record-facts mb-16">
         <img
-          :src="assetUrl(garapons.selectedGarapon.grandPrizeImage)"
-          class="prize-img-sm"
+          v-if="garapon.grandPrizeImage"
+          :src="assetUrl(garapon.grandPrizeImage)"
           alt="Grand prize"
         />
+        <KitDescriptionList>
+          <KitDescriptionItem term="Draws per link">
+            {{ garapon.defaultDraws.toLocaleString() }}
+          </KitDescriptionItem>
+          <KitDescriptionItem v-if="garapon.stampRallyTitle" term="Stamp rally">
+            {{ garapon.stampRallyTitle }}
+          </KitDescriptionItem>
+          <KitDescriptionItem term="Created">{{
+            momentLabel(garapon.createdAt)
+          }}</KitDescriptionItem>
+        </KitDescriptionList>
       </div>
 
-      <!-- Prizes -->
-      <h3 class="section-heading mt-8"><font-awesome-icon :icon="['fad', 'gift']" /> Prizes</h3>
-      <div class="garapon-table-wrap mb-16">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Prize</th>
-              <th class="ta-center">Ball Color</th>
-              <th class="ta-right">Draw Weight</th>
-              <th class="ta-right">Odds</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in garapons.selectedGarapon.prizes" :key="p.id">
-              <td>
-                <span v-if="p.isGrand" class="grand-star" title="Grand prize">
-                  <font-awesome-icon :icon="['fad', 'trophy']" />
-                </span>
-                {{ p.name }}
-              </td>
-              <td class="ta-center">
-                <BallSwatch :color="p.ballColor" />
-              </td>
-              <td class="ta-right">{{ p.rate }}</td>
-              <td class="ta-right text-muted">{{ ratePct(p) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <h2 class="section-heading">Prizes ({{ garapon.prizes.length }})</h2>
+      <KitDataTable
+        :rows="garapon.prizes"
+        :columns="prizeColumns"
+        row-key="id"
+        label="Prizes"
+        stack-below="28rem"
+        :loading="garapons.detailLoading"
+        empty-title="No prizes yet"
+      >
+        <template #cell-name="{ row }">
+          <span class="record-named">
+            <BallSwatch :color="row.ballColor" /> {{ row.name }}
+            <StatusText v-if="row.isGrand" tone="success" :icon="['fad', 'trophy']">
+              Grand prize
+            </StatusText>
+          </span>
+        </template>
+      </KitDataTable>
     </AdminPanel>
 
-    <!-- -- Drawing Links sub-page ------------------------------------------------ -->
-    <AdminPanel v-else-if="screen === 'links' && garapons.selectedGarapon">
-      <SubPageHeader @back="backToDetail">
-        <font-awesome-icon :icon="['fad', 'link']" /> Drawing Links -
-        {{ garapons.selectedGarapon.title }}
+    <!-- -- Drawing links -------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'links' && garapon">
+      <SubPageHeader
+        :icon="['fad', 'link']"
+        :title="`Drawing Links - ${garapon.title}`"
+        @back="back"
+      >
+        <template #status><RecordStatus :record="garapon" /></template>
       </SubPageHeader>
 
-      <!-- Generate a drawing (open only) -->
-      <div v-if="isOpen" class="subpanel mb-16">
-        <h3 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'ticket']" /> Generate Drawing
-        </h3>
-        <div class="flex-row">
-          <FormField label="Player Name" class="flex-2 min-w-160">
-            <input
+      <form
+        v-if="isOpen"
+        class="subpanel form-stack mb-16"
+        @submit.prevent="garapons.createPlayer()"
+      >
+        <h2 class="section-heading">
+          <font-awesome-icon :icon="['fad', 'plus']" /> Add Drawing Link
+        </h2>
+        <div class="form-columns">
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField
+              v-bind="field"
               v-model="garapons.playerAdd.playerName"
-              placeholder="Player name"
-              aria-label="Player name"
-              @keyup.enter="garapons.createPlayer()"
+              autocomplete="off"
             />
-          </FormField>
-          <FormField label="Number of Draws" class="flex-fixed-140 min-w-110">
-            <input
-              v-model.number="garapons.playerAdd.maxDraws"
-              type="number"
-              min="1"
-              aria-label="Number of draws"
+          </KitFormField>
+          <WorldPicker v-model="garapons.playerAdd.world" placeholder="Select their world..." />
+          <KitFormField v-slot="field" label="Draws">
+            <KitNumberField
+              v-bind="field"
+              :model-value="garapons.playerAdd.maxDraws"
+              :min="1"
+              @update:model-value="garapons.playerAdd.maxDraws = $event ?? 1"
             />
-          </FormField>
+          </KitFormField>
         </div>
-        <div class="flex-toolbar flex-end">
-          <button
-            type="button"
-            class="btn-confirm btn-sm"
-            :disabled="garapons.creatingPlayer || !garapons.playerAdd.playerName.trim()"
-            @click="garapons.createPlayer()"
-          >
-            <LoadingSpinner v-if="garapons.creatingPlayer" label="Creating..." />
-            <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> Create Link</template>
-          </button>
+        <div>
+          <KitButton type="submit" variant="success" :loading="garapons.creatingPlayer">
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+            Add Drawing Link
+          </KitButton>
         </div>
-      </div>
+      </form>
 
-      <!-- Links table (searchable + paginated) -->
-      <template v-if="garapons.garaponPlayers.length">
-        <DataTableToolbar
-          :count="linkView.total"
-          :total="garapons.garaponPlayers.length"
-          noun="link"
-        >
-          <template #search>
-            <SearchInput
-              v-model="linkSearch"
-              placeholder="Search by player..."
-              aria-label="Search drawing links"
-            />
-          </template>
-        </DataTableToolbar>
-        <DataTable
-          v-model:page="linkPage"
-          :columns="linkColumns"
-          :rows="garapons.garaponPlayers"
-          row-key="id"
-          :filter="linkSearch"
-          :filter-fn="linkMatches"
-          :page-size="10"
-          :default-sort="linkSort"
-          @update:view="linkView = $event"
-        >
-          <template #cell-drawsUsed="{ row }">{{ row.drawsUsed }}/{{ row.maxDraws }}</template>
-          <template #cell-createdAt="{ row }">
-            <span class="text-sm">{{ created(row.createdAt) }}</span>
-          </template>
-          <template #cell-actions="{ row }">
-            <div class="row-actions">
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                aria-label="Copy drawing link"
-                title="Copy drawing link"
-                @click="garapons.copyPlayerLink(row)"
-              >
-                <font-awesome-icon :icon="['fas', 'link']" />
-              </button>
-              <button
-                v-if="row.stampCardToken"
-                type="button"
-                class="btn-view btn-sm"
-                aria-label="Copy stamp card link"
-                title="Copy stamp card link (same hash)"
-                @click="garapons.copyStampCardLink(row)"
-              >
-                <font-awesome-icon :icon="['fad', 'stamp']" />
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                :disabled="row.drawsUsed > 0 && isOpen"
-                :aria-label="
-                  row.drawsUsed > 0 && isOpen
-                    ? 'Cannot delete - player has drawn (garapon is open)'
-                    : 'Delete drawing link'
-                "
-                :title="
-                  row.drawsUsed > 0 && isOpen
-                    ? 'Player has already drawn - close the garapon to delete this link (its draws stay in the log)'
-                    : 'Delete drawing link'
-                "
-                @click="garapons.deletePlayer(row)"
-              >
-                <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
-            </div>
-          </template>
-          <template #empty>
-            <EmptyState text="No drawing links match your search." />
-          </template>
-        </DataTable>
-        <PaginationBar
-          v-if="linkView.totalPages > 1"
-          class="mt-12"
-          :page="linkPage"
-          :total-pages="linkView.totalPages"
-          @go="(p: number) => (linkPage = p)"
-        />
-      </template>
-      <EmptyState v-else text="No drawing links yet." />
+      <h2 class="section-heading">Drawing Links ({{ garapons.garaponPlayers.length }})</h2>
+      <p v-if="garapons.garaponPlayers.some(isKept)" class="text-muted text-sm mb-12">
+        A link that has drawn can be deleted once the garapon is closed. Its draws stay in the log.
+      </p>
+      <KitDataTable
+        v-model:sort="linkSort"
+        :rows="garapons.garaponPlayers"
+        :columns="linkColumns"
+        row-key="id"
+        label="Drawing links"
+        :searchable="garapons.garaponPlayers.length > 10"
+        :page-size="25"
+        stack-below="40rem"
+        :loading="garapons.detailLoading"
+        empty-title="No drawing links yet"
+      >
+        <template #cell-actions="{ row }">
+          <div class="record-buttons">
+            <KitIconButton
+              variant="secondary"
+              size="small"
+              :label="`Copy ${row.playerName}'s drawing link`"
+              @click="garapons.copyPlayerLink(row)"
+            >
+              <font-awesome-icon :icon="['fas', 'link']" />
+            </KitIconButton>
+            <KitIconButton
+              v-if="row.stampCardToken"
+              variant="secondary"
+              size="small"
+              :label="`Copy ${row.playerName}'s stamp card link`"
+              @click="garapons.copyStampCardLink(row)"
+            >
+              <font-awesome-icon :icon="['fas', 'stamp']" />
+            </KitIconButton>
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Delete ${row.playerName}'s drawing link`"
+              :disabled="isKept(row)"
+              @click="garapons.deletePlayer(row)"
+            >
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </div>
+        </template>
+        <template #cell-createdAt="{ row }">
+          <MomentText :text="momentLabel(row.createdAt)" />
+        </template>
+      </KitDataTable>
     </AdminPanel>
 
-    <!-- -- Draw Log sub-page ----------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'log' && garapons.selectedGarapon">
-      <SubPageHeader @back="backToDetail">
-        <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Draw Log -
-        {{ garapons.selectedGarapon.title }}
+    <!-- -- Draw log ------------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'log' && garapon">
+      <SubPageHeader
+        :icon="['fad', 'clipboard-list']"
+        :title="`Draw Log - ${garapon.title}`"
+        @back="back"
+      >
+        <template #status><RecordStatus :record="garapon" /></template>
       </SubPageHeader>
-
-      <template v-if="garapons.garaponDraws.length">
-        <DataTableToolbar :count="logView.total" :total="garapons.garaponDraws.length" noun="draw">
-          <template #search>
-            <SearchInput
-              v-model="logSearch"
-              placeholder="Search by player or prize..."
-              aria-label="Search draw log"
-            />
-          </template>
-          <template #filters>
-            <select v-model="logPrizeFilter" aria-label="Filter by prize" class="w-170">
-              <option value="">All prizes</option>
-              <option v-for="f in logView.facets.prizeName" :key="f.value" :value="f.value">
-                {{ f.value }} ({{ f.count }})
-              </option>
-            </select>
-          </template>
-          <template #actions>
-            <button
-              type="button"
-              class="btn-view btn-sm"
-              :disabled="!logView.total"
-              title="Download the draws currently shown, as CSV"
-              @click="logTableRef?.exportCsv('garapon-draw-log')"
-            >
-              <font-awesome-icon :icon="['fas', 'file-arrow-down']" /> Export CSV
-            </button>
-          </template>
-        </DataTableToolbar>
-        <DataTable
-          ref="logTableRef"
-          v-model:page="logPage"
-          :columns="logColumns"
-          :rows="garapons.garaponDraws"
-          row-key="id"
-          :filter="logSearch"
-          :filter-fn="logMatches"
-          :column-filters="logFilters"
-          :page-size="10"
-          :default-sort="logSort"
-          resizable
-          @update:view="logView = $event"
-        >
-          <template #cell-prizeName="{ row }">
-            <span class="prize-cell"
-              ><BallSwatch :color="row.ballColor" size="sm" /> {{ row.prizeName }}</span
-            >
-          </template>
-          <template #cell-drawnAt="{ row }">
-            <span class="text-sm text-muted">{{ created(row.drawnAt) }}</span>
-          </template>
-          <template #empty>
-            <EmptyState text="No draws match your search." />
-          </template>
-        </DataTable>
-        <PaginationBar
-          v-if="logView.totalPages > 1"
-          class="mt-12"
-          :page="logPage"
-          :total-pages="logView.totalPages"
-          @go="(p: number) => (logPage = p)"
-        />
-      </template>
-      <EmptyState v-else text="No draws yet." />
+      <KitDataTable
+        v-model:sort="logSort"
+        :rows="garapons.garaponDraws"
+        :columns="logColumns"
+        row-key="id"
+        label="Draws"
+        :searchable="garapons.garaponDraws.length > 0"
+        search-label="Search by character or prize"
+        :page-size="25"
+        :csv="garapons.garaponDraws.length ? 'garapon-draw-log' : undefined"
+        resizable
+        stack-below="40rem"
+        :loading="garapons.detailLoading"
+        empty-title="No draws yet"
+      >
+        <template #cell-prizeName="{ row }">
+          <span class="record-named">
+            <BallSwatch :color="row.ballColor" size="sm" /> {{ row.prizeName }}
+          </span>
+        </template>
+        <template #cell-drawnAt="{ row }">
+          <MomentText :text="momentLabel(row.drawnAt)" />
+        </template>
+      </KitDataTable>
     </AdminPanel>
 
     <!-- -- List ---------------------------------------------------------------- -->
-    <ManagerView v-else title="Garapon" :icon="['fad', 'ferris-wheel']">
-      <template #actions>
-        <button type="button" class="btn-confirm btn-sm" @click="openNew">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Garapon
-        </button>
-      </template>
-
-      <LoadingSpinner
-        v-if="garapons.garaponsLoading && garapons.garapons.length === 0"
-        block
-        label="Loading garapons..."
-      />
-      <template v-else>
-        <!-- Current (open) garapons -->
-        <h4 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'ferris-wheel']" /> Current Garapons
-        </h4>
-        <div v-if="garapons.openGarapons.length" class="card-grid">
-          <div
-            v-for="g in garapons.openGarapons"
-            :key="g.id"
-            class="media-card"
-            role="button"
-            tabindex="0"
-            @click="openGarapon(g)"
-            @keydown.enter="openGarapon(g)"
-            @keydown.space.prevent="openGarapon(g)"
-          >
-            <img
-              v-if="g.grandPrizeImage"
-              :src="assetUrl(g.grandPrizeImage)"
-              class="media-card-image"
-              alt="Grand prize"
-            />
-            <div class="media-card-body">
-              <h3>{{ g.title }}</h3>
-              <p class="text-muted text-sm">
-                {{ g.playerCount || 0 }} drawing{{ g.playerCount === 1 ? '' : 's' }} -
-                {{ g.drawCount || 0 }} draw{{ g.drawCount === 1 ? '' : 's' }}
-              </p>
-              <!-- @click.stop so deleting doesn't also open the detail view. -->
-              <div class="garapon-card-actions">
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  aria-label="Delete garapon"
-                  title="Delete garapon and all its links and results"
-                  @click.stop="garapons.deleteGarapon(g.id)"
-                >
-                  <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <EmptyState v-else text="No current garapons." />
-
-        <!-- Closed garapons table -->
-        <h4 class="section-heading mt-20">
-          <font-awesome-icon :icon="['fad', 'lock']" /> Closed Garapons
-        </h4>
-        <template v-if="garapons.closedGarapons.length">
-          <DataTableToolbar
-            :count="closedView.total"
-            :total="garapons.closedGarapons.length"
-            noun="closed garapon"
-          >
-            <template #search>
-              <SearchInput
-                v-model="closedSearch"
-                placeholder="Search closed garapons..."
-                aria-label="Search closed garapons"
-              />
-            </template>
-          </DataTableToolbar>
-          <DataTable
-            v-model:page="closedPage"
-            :columns="closedColumns"
-            :rows="garapons.closedGarapons"
-            row-key="id"
-            :filter="closedSearch"
-            :filter-fn="closedMatches"
-            :page-size="10"
-            @update:view="closedView = $event"
-          >
-            <template #cell-playerCount="{ row }">{{ row.playerCount || 0 }}</template>
-            <template #cell-drawCount="{ row }">{{ row.drawCount || 0 }}</template>
-            <template #cell-createdAt="{ row }">
-              <span class="text-sm">{{ created(row.createdAt) }}</span>
-            </template>
-            <template #cell-actions="{ row }">
-              <div class="row-actions">
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="View"
-                  title="View"
-                  @click="openGarapon(row)"
-                >
-                  <font-awesome-icon :icon="['fas', 'eye']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="Copy to new garapon"
-                  title="Copy to new garapon"
-                  @click="copyGarapon(row)"
-                >
-                  <font-awesome-icon :icon="['fas', 'copy']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  aria-label="Delete"
-                  title="Delete"
-                  @click="garapons.deleteGarapon(row.id)"
-                >
-                  <font-awesome-icon :icon="['fas', 'trash']" />
-                </button>
-              </div>
-            </template>
-            <template #empty>
-              <EmptyState text="No closed garapons match your search." />
-            </template>
-          </DataTable>
-          <PaginationBar
-            v-if="closedView.totalPages > 1"
-            class="mt-12"
-            :page="closedPage"
-            :total-pages="closedView.totalPages"
-            @go="(p: number) => (closedPage = p)"
+    <RecordList
+      v-else
+      title="Garapon"
+      :icon="['fad', 'ferris-wheel']"
+      noun="garapons"
+      new-label="New Garapon"
+      :records="garapons.garapons"
+      :loading="garapons.garaponsLoading"
+      :image="(g) => g.grandPrizeImage"
+      :columns="columns"
+      undated
+      @new="openNew"
+      @open="openGarapon"
+    >
+      <template #note="{ row }">{{ drawsLabel(row) }}</template>
+      <template #actions="{ row }">
+        <RecordActions
+          row
+          :record="row"
+          @edit="editGarapon(row)"
+          @duplicate="copyGarapon(row)"
+          @set-closed="garapons.setGaraponClosed(row, $event)"
+          @delete="deleteGarapon(row)"
+        >
+          <RecordAction
+            label="Drawing Links"
+            :icon="['fas', 'link']"
+            :record="row.title"
+            @click="openPart(row, 'links')"
           />
-        </template>
-        <EmptyState v-else text="No closed garapons yet." />
+          <RecordAction
+            label="Draw Log"
+            :icon="['fas', 'clipboard-list']"
+            :record="row.title"
+            @click="openPart(row, 'log')"
+          />
+        </RecordActions>
       </template>
-    </ManagerView>
+    </RecordList>
   </div>
 </template>
-
-<style scoped>
-.garapon-table-wrap {
-  overflow-x: auto;
-}
-
-/* List-level delete on a Current Garapons card. */
-.garapon-card-actions {
-  margin-top: 10px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Prize-name cell: swatch + label aligned on one baseline. */
-.prize-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.grand-star {
-  color: var(--highlight);
-  margin-right: 4px;
-}
-</style>

@@ -55,14 +55,14 @@ const responseRows = (w: Scope) =>
   allByRole(w, 'row').filter((r) => hasRole(r, ['cell', 'gridcell']))
 
 /** The response dialog. */
-const responseDialog = () => byRole(page(), 'dialog', { name: 'A response' })
+const responseDialog = () => byRole(page(), 'dialog', { name: /^Response Sent/ })
 
 /**
  * A response's answers by section, as a screen reader reads down the dialog: each section's
  * heading, then the questions and answers (terms and definitions) under it.
  */
 function answersBySection(dialog: DOMWrapper<Element>): Record<string, string> {
-  const sections = allByRole(dialog, 'heading', { level: 4 }).map((h) => h.element)
+  const sections = allByRole(dialog, 'heading', { level: 3 }).map((h) => h.element)
   const headings = allByRole(dialog, 'heading').map((h) => h.element)
   const out: Record<string, string> = {}
   let current: string | undefined
@@ -101,10 +101,7 @@ describe('FormResponsesTable', () => {
 
   it('shows a removed question’s column behind its switch', async () => {
     const wrapper = await mountTable()
-    // A checkbox today; the component kit may draw it as a switch.
-    await byRole(wrapper, ['checkbox', 'switch'], { name: 'Show removed questions' }).trigger(
-      'click',
-    )
+    await byRole(wrapper, 'checkbox', { name: 'Show removed questions' }).trigger('click')
     expect(headers(wrapper)).toContain('(removed) Budget')
     expect(responseRows(wrapper)[1]!.text()).toContain('500,000')
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -121,7 +118,7 @@ describe('FormResponsesTable', () => {
 
   it('opens a whole response, by section, and deletes it', async () => {
     const wrapper = await mountTable()
-    await allByRole(wrapper, 'button', { name: 'View this response' })[1]!.trigger('click')
+    await allByRole(byRole(wrapper, 'table'), 'button', { name: /2026/ })[1]!.trigger('click')
     const dialog = responseDialog()
     expect(dialog.text()).toContain('Answered revision 1 of the questions.')
     const sections = answersBySection(dialog)
@@ -145,7 +142,7 @@ describe('FormResponsesTable', () => {
 
   it('says when a response left a question unanswered', async () => {
     const wrapper = await mountTable()
-    await allByRole(wrapper, 'button', { name: 'View this response' })[0]!.trigger('click')
+    await allByRole(byRole(wrapper, 'table'), 'button', { name: /2026/ })[0]!.trigger('click')
     const dialog = responseDialog()
     expect(dialog.text()).toContain('No answer')
     // A removed question it never answered isn't listed.
@@ -184,7 +181,7 @@ describe('FormResponsesTable', () => {
   it('says when there are none yet, with nothing to export or delete', async () => {
     responses = { columns: formResponses().columns, responses: [] }
     const wrapper = await mountTable()
-    expect(wrapper.text()).toContain('No responses yet.')
+    expect(wrapper.text()).toContain('No responses yet')
     expect(button(wrapper, 'Export CSV').attributes('disabled')).toBeDefined()
     expect(button(wrapper, 'Delete All').attributes('disabled')).toBeDefined()
     expect(await axeFindings(wrapper.element)).toEqual([])

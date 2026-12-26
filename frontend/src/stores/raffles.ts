@@ -17,7 +17,7 @@ import {
   type RaffleSettlement,
   type RaffleWinner,
 } from '@/api/client'
-import { utcToDatetimeLocal, datetimeLocalToUtc, parseServerTimestamp } from '@/lib/datetime'
+import { parseServerTimestamp } from '@/lib/datetime'
 import type { RaffleMode } from '@/types/api'
 import { useUiStore } from './ui'
 import { withLoading } from '@/lib/withLoading'
@@ -38,7 +38,7 @@ export type SettledEntry = Pick<RaffleEntry, 'numEntries' | 'paidEntries' | 'amo
 /** The admin form model for a raffle (id 0 = new). */
 export interface RaffleForm extends Omit<RaffleInput, 'availableFrom' | 'availableTo'> {
   id: number
-  /** `datetime-local` value in this admin's wall clock; '' for none. */
+  /** A moment in UTC, as the API writes one; '' for none. */
   availableFrom: string
   availableTo: string
 }
@@ -418,9 +418,6 @@ export const useRafflesStore = defineStore('raffles', () => {
   }
 
   function editRaffleForm(raffle: Raffle): void {
-    // Availability dates are stored as UTC; convert to local time so the
-    // datetime-local inputs show the correct wall-clock for *this* admin's
-    // timezone (a window set by an admin in another zone reads correctly).
     raffleForm.value = {
       id: raffle.id,
       title: raffle.title,
@@ -433,8 +430,8 @@ export const useRafflesStore = defineStore('raffles', () => {
       // The tier editor always needs a row to type into, even for a raffle
       // saved in another mode (whose stored ladder is empty by design).
       tierCosts: raffle.tierCosts.length ? [...raffle.tierCosts] : [0],
-      availableFrom: utcToDatetimeLocal(raffle.availableFrom),
-      availableTo: utcToDatetimeLocal(raffle.availableTo),
+      availableFrom: raffle.availableFrom ?? '',
+      availableTo: raffle.availableTo ?? '',
       prizeImage: raffle.prizeImage,
       payImage: raffle.payImage,
       festivalMapId: raffle.festivalMapId,
@@ -566,8 +563,6 @@ export const useRafflesStore = defineStore('raffles', () => {
     }
     savingRaffle.value = true
     try {
-      // The form holds local datetime-local values; convert the availability
-      // window to UTC so the stored instant is timezone-unambiguous.
       const { id, ...rest } = f
       const body: RaffleInput = {
         ...rest,
@@ -575,8 +570,8 @@ export const useRafflesStore = defineStore('raffles', () => {
         maxEntries: f.entryMode === 'custom' ? tiers.length : f.maxEntries,
         costPerEntry: f.entryMode === 'single' ? f.costPerEntry : 0,
         tierCosts: f.entryMode === 'custom' ? tiers : [],
-        availableFrom: datetimeLocalToUtc(f.availableFrom) || null,
-        availableTo: datetimeLocalToUtc(f.availableTo) || null,
+        availableFrom: f.availableFrom || null,
+        availableTo: f.availableTo || null,
       }
       if (id) {
         await unwrap(api.PUT('/raffles/{id}', { params: { path: { id } }, body }))
@@ -587,6 +582,9 @@ export const useRafflesStore = defineStore('raffles', () => {
       }
       raffleForm.value = null
       await loadRaffles()
+      if (id && selectedRaffle.value?.id === id) {
+        await loadRaffleDetail(id)
+      }
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -596,9 +594,10 @@ export const useRafflesStore = defineStore('raffles', () => {
     }
   }
 
-  async function deleteRaffle(id: number): Promise<void> {
+  async function deleteRaffle(raffle: Pick<Raffle, 'id' | 'title'>): Promise<void> {
+    const { id, title } = raffle
     if (
-      !(await ui.confirm('Delete this raffle and all its entries?', {
+      !(await ui.confirm(`Delete "${title}" and all its entries?`, {
         title: 'Delete raffle',
         confirmText: 'Delete',
       }))
@@ -906,19 +905,15 @@ export const useRafflesStore = defineStore('raffles', () => {
   }
 
   /**
-   * Close or reopen the selected raffle without picking a winner - what a raffle
+   * Close or reopen a raffle without picking a winner - what a raffle
    * that drew no entries needs, and what a details-only one always needs, since
    * its draw happens outside the app. Closing asks first: it takes the raffle off
    * the public list, and an accidental close on a live raffle is disruptive.
    */
-  async function setRaffleClosed(closed: boolean): Promise<void> {
-    const raffle = selectedRaffle.value
-    if (!raffle) {
-      return
-    }
+  async function setRaffleClosed(raffle: Raffle, closed: boolean): Promise<void> {
     if (
       closed &&
-      !(await ui.confirm('Close this raffle? It will stop appearing on the public list.', {
+      !(await ui.confirm(`Close "${raffle.title}"? It will stop appearing on the public list.`, {
         title: 'Close raffle',
         confirmText: 'Close',
       }))

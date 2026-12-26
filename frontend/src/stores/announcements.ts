@@ -49,8 +49,8 @@ export interface AnnouncementButtonForm extends AnnouncementButton {
 /**
  * Form model for the admin announcement create/edit form (id 0 = new). Holds
  * *local* wall-clock strings and a friendly recurrence builder in place of the
- * wire's schedule fields: `startLocal`/`endLocal`/`onceLocal` are `datetime-local`
- * values; `timeLocal` is an "HH:mm" wall-clock time anchored to `timezone` (an IANA
+ * wire's schedule fields: `startLocal`/`endLocal`/`onceLocal` are
+ * `YYYY-MM-DDTHH:mm` values; `timeLocal` is an "HH:mm" wall-clock time anchored to `timezone` (an IANA
  * name, so recurring times survive DST); `weekdays` are weekday numbers
  * (0=Sun..6=Sat) in that zone.
  */
@@ -75,6 +75,14 @@ export interface AnnouncementForm extends Omit<
   weekOfMonth: number
   /** Optional Discord link buttons (max 5) rendered beneath the embed. */
   buttons: AnnouncementButtonForm[]
+}
+
+/** The most link buttons a Discord post holds under it. */
+export const MAX_ANNOUNCEMENT_BUTTONS = 5
+
+/** Whether a button row has what its post needs: its words, and a whole link. */
+export function isPostButton(button: AnnouncementButtonForm): boolean {
+  return !!button.label.trim() && /^https?:\/\//i.test(button.url.trim())
 }
 
 /** A blank announcement-type form (used for "Add type" and reset after save). */
@@ -263,8 +271,8 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
         await unwrap(api.POST('/announcement-types', { body }))
       }
       ui.notify(id ? 'Type updated' : 'Type added', 'success')
-      resetTypeForm()
       await loadTypes()
+      resetTypeForm()
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -324,8 +332,8 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
         await unwrap(api.POST('/announcement-roles', { body }))
       }
       ui.notify(id ? 'Role updated' : 'Role added', 'success')
-      resetRoleForm()
       await loadRoles()
+      resetRoleForm()
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -360,6 +368,16 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
 
   function resetForm(): void {
     form.value = emptyForm()
+  }
+
+  function addButton(): void {
+    if (form.value.buttons.length < MAX_ANNOUNCEMENT_BUTTONS) {
+      form.value.buttons.push({ label: '', emoji: '', url: '', _uid: nextUid() })
+    }
+  }
+
+  function removeButton(index: number): void {
+    form.value.buttons.splice(index, 1)
   }
 
   function editAnnouncement(a: Announcement): void {
@@ -410,9 +428,9 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
       location: f.location,
       mention: f.mention,
       buttons: f.buttons
+        .filter(isPostButton)
         .map((b) => ({ label: b.label.trim(), emoji: (b.emoji || '').trim(), url: b.url.trim() }))
-        .filter((b) => b.label && /^https?:\/\//i.test(b.url))
-        .slice(0, 5),
+        .slice(0, MAX_ANNOUNCEMENT_BUTTONS),
       timezone: f.timezone,
       startLocal: f.startLocal,
       endLocal: f.endLocal,
@@ -482,8 +500,8 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
         await unwrap(api.POST('/announcements', { body }))
       }
       ui.notify(f.id ? 'Announcement updated' : 'Announcement created', 'success')
-      resetForm()
       await loadAnnouncements()
+      resetForm()
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -593,6 +611,8 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
     saveRole,
     deleteRole,
     resetForm,
+    addButton,
+    removeButton,
     editAnnouncement,
     save,
     deleteAnnouncement,

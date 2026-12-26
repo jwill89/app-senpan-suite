@@ -14,7 +14,8 @@
  * that has left the list, has to survive being edited on a form that would not
  * offer that value.
  */
-import { computed, useId } from 'vue'
+import { computed } from 'vue'
+import { KitFormField, KitSelect } from '@jwill89/shared-components-vue'
 import { FF14_WORLDS } from '@/lib/constants'
 
 const props = withDefaults(
@@ -39,9 +40,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
-/** Ties the caption to the select; the picker renders once per form that uses it. */
-const selectId = useId()
-
 /**
  * A stored world the list does not offer (a hand-typed one, or one that has left
  * the list). Surfaced as its own option so opening the form does not quietly
@@ -55,23 +53,36 @@ const unknownValue = computed(() => {
   const known = FF14_WORLDS.some((dc) => dc.worlds.includes(current))
   return known ? '' : current
 })
+
+/** The worlds by data center, after the stored one the list doesn't have. */
+const options = computed(() => [
+  ...(unknownValue.value
+    ? [{ value: unknownValue.value, label: `${unknownValue.value} (not listed)` }]
+    : []),
+  ...FF14_WORLDS.flatMap((dc) =>
+    dc.worlds.map((w) => ({ value: w, label: w, group: `${dc.name} (${dc.region})` })),
+  ),
+])
 </script>
 
 <template>
-  <div class="field">
-    <label :for="selectId" class="field-label">{{ label }}</label>
-    <select
-      :id="selectId"
-      :value="modelValue"
+  <KitFormField v-if="label" v-slot="field" :label="label">
+    <KitSelect
+      v-bind="field"
+      :model-value="modelValue"
+      :options="options"
+      :placeholder="placeholder"
       :disabled="disabled"
-      :aria-label="label || 'World'"
-      @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
-    >
-      <option value="" disabled>{{ placeholder }}</option>
-      <option v-if="unknownValue" :value="unknownValue">{{ unknownValue }} (not listed)</option>
-      <optgroup v-for="dc in FF14_WORLDS" :key="dc.name" :label="`${dc.name} (${dc.region})`">
-        <option v-for="w in dc.worlds" :key="w" :value="w">{{ w }}</option>
-      </optgroup>
-    </select>
-  </div>
+      @update:model-value="emit('update:modelValue', $event)"
+    />
+  </KitFormField>
+  <KitSelect
+    v-else
+    :model-value="modelValue"
+    :options="options"
+    :placeholder="placeholder"
+    :disabled="disabled"
+    aria-label="World"
+    @update:model-value="emit('update:modelValue', $event)"
+  />
 </template>

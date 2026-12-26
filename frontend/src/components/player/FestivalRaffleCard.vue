@@ -9,13 +9,21 @@
  * the entry they already hold rather than starting a second one.
  */
 import { computed, ref, useTemplateRef } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDisclosure,
+  KitFormField,
+  KitNumberField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import { useFestivalDashboardStore } from '@/stores/festivalDashboard'
 import { raffleAcceptsSignups, raffleCostLabel, raffleEntryCost } from '@/stores/raffles'
 import { assetUrl } from '@/lib/assets'
 import { participantLabel } from '@/lib/participant'
+import { PAYMENTS, STANDINGS } from '@/lib/records'
 import type { FestivalRaffle } from '@/api/client'
 
 const props = defineProps<{
@@ -23,13 +31,6 @@ const props = defineProps<{
   /** Cloudflare Turnstile site key ('' = the check is off). */
   turnstileSiteKey: string
 }>()
-
-/** Payment status wording + badge tint, as on the raffle page's search. */
-const PAYMENT_LABELS: Record<string, { text: string; badge: string }> = {
-  paid: { text: 'Paid', badge: 'badge--success' },
-  partial: { text: 'Partly paid', badge: 'badge--warning' },
-  unpaid: { text: 'Not paid yet', badge: 'badge--muted' },
-}
 
 const store = useFestivalDashboardStore()
 
@@ -47,13 +48,13 @@ const takesSignups = computed(() => raffleAcceptsSignups(priced.value))
 const costLabel = computed(() => raffleCostLabel(priced.value))
 const confirmation = computed(() => store.entered[raffle.value.id] ?? null)
 const payment = computed(() =>
-  props.row.entry ? (PAYMENT_LABELS[props.row.entry.paymentState] ?? null) : null,
+  props.row.entry ? (PAYMENTS[props.row.entry.paymentState] ?? null) : null,
 )
 
 const formOpen = ref(false)
 const count = ref(1)
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 /** The count actually sent: a whole number inside what the visitor may still add. */
 const clamped = computed(() =>
@@ -97,11 +98,13 @@ async function submit(): Promise<void> {
         alt="Prize"
       />
       <div>
-        <h4 class="festival-raffle-title">
+        <h3 class="festival-raffle-title">
           {{ raffle.title }}
-          <span v-if="row.running" class="status-badge status-badge-open">running</span>
-          <span v-else class="status-badge status-badge-closed">closed</span>
-        </h4>
+          <StatusText v-if="row.running" tone="success" :icon="STANDINGS.open.icon">
+            Running
+          </StatusText>
+          <StatusText v-else :icon="STANDINGS.closed.icon">Closed</StatusText>
+        </h3>
         <p v-if="raffle.stallName" class="text-sm text-muted m-0">
           <font-awesome-icon :icon="['fad', 'store']" /> {{ raffle.stallName }}
         </p>
@@ -118,18 +121,18 @@ async function submit(): Promise<void> {
         You hold <strong>{{ row.entry.numEntries }}</strong>
         {{ row.entry.numEntries === 1 ? 'entry' : 'entries' }}
       </span>
-      <span v-if="payment" :class="['badge', payment.badge]">
-        {{ payment.text }}
+      <StatusText v-if="payment" :tone="payment.tone">
+        {{ payment.label }}
         <template v-if="row.entry.paymentState === 'partial'">
           ({{ row.entry.paidEntries }}/{{ row.entry.numEntries }})
         </template>
-      </span>
+      </StatusText>
     </p>
 
     <!-- Drawn. -->
-    <div v-if="row.isWinner" class="callout">
-      <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> You won this raffle!
-    </div>
+    <KitAlert v-if="row.isWinner" tone="success" title="You won this raffle!"
+      ><template #icon><font-awesome-icon :icon="['fad', 'champagne-glasses']" /></template
+    ></KitAlert>
     <p v-else-if="row.winner" class="text-sm m-0">
       <font-awesome-icon :icon="['fad', 'trophy']" /> Won by
       <strong>{{ participantLabel(row.winner.characterName, row.winner.world) }}</strong>
@@ -154,19 +157,21 @@ async function submit(): Promise<void> {
       </figure>
     </div>
 
-    <details class="festival-raffle-about">
-      <summary>About this raffle</summary>
+    <KitDisclosure
+      v-if="raffle.description || raffle.rules || (!takesSignups && raffle.signupInstructions)"
+      summary="About this raffle"
+    >
       <MarkdownText v-if="raffle.description" class="game-details" :source="raffle.description" />
       <template v-if="raffle.rules">
-        <h5 class="section-heading">Rules</h5>
+        <h4 class="section-heading">Rules</h4>
         <MarkdownText class="game-details" :source="raffle.rules" />
       </template>
       <!-- A details-only raffle is entered elsewhere: these ARE how to enter. -->
       <template v-if="!takesSignups && raffle.signupInstructions">
-        <h5 class="section-heading">How to enter</h5>
+        <h4 class="section-heading">How to enter</h4>
         <MarkdownText class="game-details" :source="raffle.signupInstructions" />
       </template>
-    </details>
+    </KitDisclosure>
 
     <!-- Entering. -->
     <template v-if="row.running && takesSignups">
@@ -176,40 +181,47 @@ async function submit(): Promise<void> {
       <p v-else-if="remaining === 0" class="text-sm text-muted m-0">
         You hold the most entries this raffle allows.
       </p>
-      <button v-else-if="!formOpen" type="button" class="btn-action btn-sm" @click="toggleForm">
-        <font-awesome-icon :icon="['fas', 'ticket']" />
+      <KitButton v-else-if="!formOpen" variant="primary" size="small" @click="toggleForm">
+        <template #icon><font-awesome-icon :icon="['fas', 'ticket']" /></template>
         {{ row.entry ? 'Add entries' : 'Enter this raffle' }}
-      </button>
+      </KitButton>
 
       <form v-else class="festival-dash-form" @submit.prevent="submit">
         <p class="text-sm m-0">
           Entering as <strong>{{ store.visitorName }} @ {{ store.visitorWorld }}</strong>
         </p>
-        <label v-if="remaining > 1" class="field">
-          <span class="field-label">Entries to add (up to {{ remaining }})</span>
-          <input v-model.number="count" type="number" min="1" step="1" :max="remaining" />
-        </label>
+        <KitFormField
+          v-if="remaining > 1"
+          v-slot="field"
+          :label="`Entries to add (up to ${remaining})`"
+        >
+          <KitNumberField
+            v-bind="field"
+            :model-value="count"
+            :min="1"
+            :max="remaining"
+            @update:model-value="count = $event ?? 1"
+          />
+        </KitFormField>
         <p v-if="addedCost > 0" class="m-0">
           <strong>Cost:</strong> {{ addedCost.toLocaleString() }} gil
         </p>
-        <TurnstileWidget
+        <KitTurnstileWidget
           v-if="turnstileSiteKey"
           ref="turnstile"
+          v-model="turnstileToken"
           :site-key="turnstileSiteKey"
-          @verified="turnstileToken = $event"
-          @expired="turnstileToken = ''"
-          @error="turnstileToken = ''"
         />
         <div class="form-actions">
-          <button
+          <KitButton
             type="submit"
-            class="btn-confirm"
+            variant="success"
+            :loading="store.busy"
             :disabled="store.busy || (!!turnstileSiteKey && !turnstileToken)"
           >
-            <LoadingSpinner v-if="store.busy" label="Entering..." />
-            <template v-else>Enter</template>
-          </button>
-          <button type="button" class="btn-neutral" @click="toggleForm">Cancel</button>
+            Enter
+          </KitButton>
+          <KitButton @click="toggleForm">Cancel</KitButton>
         </div>
       </form>
     </template>

@@ -5,6 +5,7 @@
  * the stack, or delete it. Every change is undoable, so none of them asks first.
  */
 import { computed } from 'vue'
+import { KitIconButton } from '@jwill89/shared-components-vue'
 import { type EmaLayer, type EmaLayers, isAtEnd, layerLabel, topFirst } from '@/lib/emaDesigner'
 
 const props = defineProps<{ layers: EmaLayers; selectedId: string | null }>()
@@ -49,44 +50,41 @@ const rows = computed(() =>
         <font-awesome-icon :icon="['fas', KIND_ICONS[row.layer.kind]]" />
         <span class="ema-layer-name">{{ row.label }}</span>
       </button>
-      <button
-        type="button"
-        class="btn-neutral btn-sm ema-icon-btn"
-        :aria-label="`${row.layer.visible ? 'Hide' : 'Show'} ${row.label}`"
+      <KitIconButton
+        size="small"
+        :label="`${row.layer.visible ? 'Hide' : 'Show'} ${row.label}`"
         :title="row.layer.visible ? 'Hide' : 'Show'"
         @click="emit('toggleVisible', row.layer.id)"
       >
         <font-awesome-icon :icon="['fas', row.layer.visible ? 'eye' : 'eye-slash']" />
-      </button>
-      <button
-        type="button"
-        class="btn-neutral btn-sm ema-icon-btn"
-        :aria-label="`Move ${row.label} up`"
+      </KitIconButton>
+      <KitIconButton
+        size="small"
+        :label="`Move ${row.label} up`"
         title="Move up"
         :disabled="row.isTop"
         @click="emit('move', row.layer.id, 'up')"
       >
         <font-awesome-icon :icon="['fas', 'chevron-up']" />
-      </button>
-      <button
-        type="button"
-        class="btn-neutral btn-sm ema-icon-btn"
-        :aria-label="`Move ${row.label} down`"
+      </KitIconButton>
+      <KitIconButton
+        size="small"
+        :label="`Move ${row.label} down`"
         title="Move down"
         :disabled="row.isBottom"
         @click="emit('move', row.layer.id, 'down')"
       >
         <font-awesome-icon :icon="['fas', 'chevron-down']" />
-      </button>
-      <button
-        type="button"
-        class="btn-danger btn-sm ema-icon-btn"
-        :aria-label="`Delete ${row.label}`"
+      </KitIconButton>
+      <KitIconButton
+        variant="danger"
+        size="small"
+        :label="`Delete ${row.label}`"
         title="Delete"
         @click="emit('remove', row.layer.id)"
       >
         <font-awesome-icon :icon="['fas', 'trash']" />
-      </button>
+      </KitIconButton>
     </li>
   </ul>
 </template>

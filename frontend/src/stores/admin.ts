@@ -1,10 +1,8 @@
 /**
- * Admin navigation store: tracks the active tab + open section (for sidebar
- * highlighting) and triggers the relevant per-tab data loads.
+ * Admin navigation store: tracks the open tab and triggers its data loads.
  *
  * Navigation is handled by Vue Router (`/admin/...` routes); the router guard
- * calls `setTabFromRoute()` whenever an admin child route is matched, which both
- * updates the highlight state and performs the tab's data load.
+ * calls `setTabFromRoute()` whenever an admin child route is matched.
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -35,8 +33,6 @@ import { useLogsStore } from './logs'
 import { useHistoryStore } from './history'
 import type { BOOK_CLUBS } from '@/lib/constants'
 import { createFreshness } from '@/lib/freshness'
-
-export type AdminSection = 'bingo' | 'teahouse' | 'festival' | 'atelier' | 'system'
 
 /** One tab per registered book club, e.g. 'bookclub-yaoi' | 'bookclub-yuri'. */
 export type BookClubTab = `bookclub-${(typeof BOOK_CLUBS)[number]['slug']}`
@@ -132,7 +128,6 @@ const TAB_KEYS = [
 
 export const useAdminStore = defineStore('admin', () => {
   const adminTab = ref<AdminTab>('bingo-game')
-  const adminSection = ref<AdminSection>('bingo')
 
   /** Runs `load` unless `key`'s data was already loaded within the freshness TTL. */
   function loadFresh(key: string, load: () => void): void {
@@ -144,29 +139,10 @@ export const useAdminStore = defineStore('admin', () => {
   }
 
   /**
-   * Called by the router guard when an admin child route is matched. Updates
-   * the active tab + section (for sidebar highlight) and runs the per-tab data
-   * load.
+   * Called by the router guard when an admin child route is matched: takes the
+   * open tab, and runs its data load.
    */
   function setTabFromRoute(tab: AdminTab): void {
-    if (tab.startsWith('bingo-')) {
-      adminSection.value = 'bingo'
-    }
-    // Raffles sit under Festival (alongside Garapon) but keep the
-    // `teahouse-raffles` id, so map it to 'festival' before the generic
-    // teahouse- check below.
-    else if (tab === 'teahouse-raffles' || tab.startsWith('festival-')) {
-      adminSection.value = 'festival'
-    }
-    // The Senpan Tea House section holds Announcement Management and the book
-    // clubs (bookclub-*).
-    else if (tab.startsWith('teahouse-') || tab.startsWith('bookclub-')) {
-      adminSection.value = 'teahouse'
-    } else if (tab.startsWith('atelier-')) {
-      adminSection.value = 'atelier'
-    } else if (tab.startsWith('system-')) {
-      adminSection.value = 'system'
-    }
     adminTab.value = tab
 
     const game = useGameStore()
@@ -568,5 +544,5 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  return { adminTab, adminSection, setTabFromRoute, refreshResource, refreshOpenTab }
+  return { adminTab, setTabFromRoute, refreshResource, refreshOpenTab }
 })

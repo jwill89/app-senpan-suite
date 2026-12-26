@@ -32,8 +32,16 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import ColorPicker from '@/components/common/ui/ColorPicker.vue'
+import {
+  KitButton,
+  KitCheckbox,
+  KitColorField,
+  KitFormField,
+  KitIconButton,
+  KitSegmentedControl,
+} from '@jwill89/shared-components-vue'
 import { FALLBACK_GOOGLE_FONTS } from '@/lib/constants'
+import { toHexColor } from '@/lib/color'
 import { triggerDownload } from '@/lib/download'
 import {
   EMA_PAINT_COLOR,
@@ -92,6 +100,16 @@ const layers = shallowRef<EmaLayers>([])
 const history = shallowRef<EmaHistory<string>>(createHistory(serializeLayers([])))
 const selectedId = ref<string | null>(null)
 const tool = ref<EmaTool>('move')
+const TOOLS: { value: EmaTool; label: string }[] = [
+  { value: 'move', label: 'Move' },
+  { value: 'erase', label: 'Eraser' },
+  { value: 'paint', label: 'Brush' },
+]
+const TOOL_ICONS: Record<EmaTool, string> = {
+  move: 'arrow-pointer',
+  erase: 'eraser',
+  paint: 'paintbrush',
+}
 // The brush and the eraser keep a size each: a fine brush and a broad eraser
 // are both common, and switching between them shouldn't reset either.
 const eraserSize = ref(28)
@@ -516,7 +534,11 @@ function isTypingInto(target: EventTarget | null): boolean {
 }
 
 function onKeydown(e: KeyboardEvent): void {
-  if (e.defaultPrevented || ui.confirmState.show || isTypingInto(e.target)) {
+  if (
+    e.defaultPrevented ||
+    document.querySelector('[role="alertdialog"]') ||
+    isTypingInto(e.target)
+  ) {
     return
   }
   // Kept mounted but hidden (a parent's v-show), the designer isn't what the keys are for.
@@ -638,69 +660,43 @@ onBeforeUnmount(() => {
     <section class="ema-workspace" :aria-labelledby="`${uid}-plaque`">
       <h3 :id="`${uid}-plaque`" class="sr-only">Your plaque</h3>
       <div class="ema-toolbar" role="toolbar" aria-label="Designer tools">
-        <div class="toggle-group" role="group" aria-label="Tool">
-          <button
-            type="button"
-            class="toggle-btn"
-            :class="{ 'is-active': tool === 'move' }"
-            :aria-pressed="tool === 'move'"
-            @click="tool = 'move'"
-          >
-            <font-awesome-icon :icon="['fas', 'arrow-pointer']" /> Move
-          </button>
-          <button
-            type="button"
-            class="toggle-btn"
-            :class="{ 'is-active': tool === 'erase' }"
-            :aria-pressed="tool === 'erase'"
-            @click="tool = 'erase'"
-          >
-            <font-awesome-icon :icon="['fas', 'eraser']" /> Eraser
-          </button>
-          <button
-            type="button"
-            class="toggle-btn"
-            :class="{ 'is-active': tool === 'paint' }"
-            :aria-pressed="tool === 'paint'"
-            @click="tool = 'paint'"
-          >
-            <font-awesome-icon :icon="['fas', 'paintbrush']" /> Brush
-          </button>
-        </div>
+        <KitSegmentedControl v-model="tool" aria-label="Tool" :options="TOOLS">
+          <template #icon="{ option }">
+            <font-awesome-icon :icon="['fas', TOOL_ICONS[option.value]]" />
+          </template>
+        </KitSegmentedControl>
         <div class="ema-toolbar-group">
-          <button
-            type="button"
-            class="btn-neutral btn-sm ema-icon-btn"
-            aria-label="Undo"
+          <KitIconButton
+            size="small"
+            label="Undo"
             title="Undo (Ctrl+Z)"
             :disabled="!canUndo"
             @click="undo"
           >
             <font-awesome-icon :icon="['fas', 'arrow-rotate-left']" />
-          </button>
-          <button
-            type="button"
-            class="btn-neutral btn-sm ema-icon-btn"
-            aria-label="Redo"
+          </KitIconButton>
+          <KitIconButton
+            size="small"
+            label="Redo"
             title="Redo (Shift+Ctrl+Z)"
             :disabled="!canRedo"
             @click="redo"
           >
             <font-awesome-icon :icon="['fas', 'arrow-rotate-right']" />
-          </button>
+          </KitIconButton>
         </div>
         <div class="ema-toolbar-group push-right">
-          <button
-            type="button"
-            class="btn-confirm btn-sm"
+          <KitButton
+            variant="success"
+            size="small"
             :disabled="!ready || reading > 0"
             @click="pickImages"
           >
-            <font-awesome-icon :icon="['fas', 'image']" /> Picture
-          </button>
-          <button type="button" class="btn-confirm btn-sm" :disabled="!ready" @click="addText">
-            <font-awesome-icon :icon="['fas', 'font']" /> Text
-          </button>
+            <template #icon><font-awesome-icon :icon="['fas', 'image']" /></template> Picture
+          </KitButton>
+          <KitButton variant="success" size="small" :disabled="!ready" @click="addText">
+            <template #icon><font-awesome-icon :icon="['fas', 'font']" /></template> Text
+          </KitButton>
         </div>
         <input
           ref="fileInput"
@@ -739,14 +735,14 @@ onBeforeUnmount(() => {
           <font-awesome-icon :icon="['fad', 'eraser']" /> Eraser
         </h3>
         <EmaSlider v-model="eraserSize" label="Size" :min="4" :max="120" unit=" px" />
-        <button
+        <KitButton
           v-if="selected && hasErasing(selected.strokes)"
-          type="button"
-          class="btn-caution btn-sm"
+          variant="warning"
+          size="small"
           @click="restoreErased"
         >
           Bring back everything erased from this layer
-        </button>
+        </KitButton>
       </section>
 
       <section v-if="tool === 'paint'" class="subpanel ema-panel" :aria-labelledby="`${uid}-brush`">
@@ -754,10 +750,14 @@ onBeforeUnmount(() => {
           <font-awesome-icon :icon="['fad', 'paintbrush']" /> Brush
         </h3>
         <EmaSlider v-model="paintSize" label="Size" :min="2" :max="120" unit=" px" />
-        <div class="field" role="group" :aria-labelledby="`${uid}-brush-color`">
-          <span :id="`${uid}-brush-color`" class="field-label">Color</span>
-          <ColorPicker :value="paintColor" @change="paintColor = $event.rgba" />
-        </div>
+        <KitFormField v-slot="field" label="Color">
+          <KitColorField
+            v-bind="field"
+            :model-value="toHexColor(paintColor)"
+            alpha
+            @update:model-value="paintColor = $event || EMA_PAINT_COLOR"
+          />
+        </KitFormField>
       </section>
 
       <section
@@ -794,25 +794,24 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="subpanel ema-panel">
-        <label class="checkbox-inline ema-check">
-          <input v-model="keepInside" type="checkbox" />
+        <KitCheckbox
+          v-model="keepInside"
+          hint="Anything hanging over the edge is trimmed off, so there's no need to erase it."
+        >
           Keep the design inside the plaque
-        </label>
-        <p class="ema-panel-note">
-          Anything hanging over the edge is trimmed off, so there's no need to erase it.
-        </p>
+        </KitCheckbox>
       </section>
     </div>
 
     <div class="ema-actions">
-      <button type="button" class="btn-neutral" @click="onCancel">Cancel</button>
-      <button type="button" class="btn-view push-right" :disabled="!canFinish" @click="download">
-        <font-awesome-icon :icon="['fas', 'download']" /> Download
-      </button>
-      <button type="button" class="btn-action ema-send" :disabled="!canFinish" @click="send">
-        <font-awesome-icon :icon="['fas', 'paper-plane']" />
+      <KitButton @click="onCancel">Cancel</KitButton>
+      <KitButton class="push-right" :disabled="!canFinish" @click="download">
+        <template #icon><font-awesome-icon :icon="['fas', 'download']" /></template> Download
+      </KitButton>
+      <KitButton variant="primary" class="ema-send" :disabled="!canFinish" @click="send">
+        <template #icon><font-awesome-icon :icon="['fas', 'paper-plane']" /></template>
         {{ busy ? 'Sending...' : 'Send for posting' }}
-      </button>
+      </KitButton>
     </div>
   </div>
 </template>

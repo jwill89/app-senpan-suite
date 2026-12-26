@@ -5,99 +5,92 @@
  * <character>, made by <artist>" - marks the request complete, and keeps no copy.
  * There is no review step; the artist is staff.
  */
-import { ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import { computed, ref, watch } from 'vue'
+import {
+  KitDialog,
+  KitFileField,
+  KitFormField,
+  type KitFileKind,
+} from '@jwill89/shared-components-vue'
 import { participantLabel } from '@/lib/participant'
 import { useEmaStore } from '@/stores/ema'
-import { useUiStore } from '@/stores/ui'
 import type { EmaPlaque } from '@/api/client'
 
 const props = defineProps<{ request: EmaPlaque }>()
 const emit = defineEmits<{ close: [] }>()
 
 const ema = useEmaStore()
-const ui = useUiStore()
 
 /** Discord's default upload limit, which the server holds too. */
 const MAX_BYTES = 10 * 1024 * 1024
 /** The image types Discord shows inline, which are all the server accepts. */
-const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp'
+const KINDS: KitFileKind[] = [
+  { type: 'image/png', name: 'PNG' },
+  { type: 'image/jpeg', name: 'JPEG' },
+  { type: 'image/gif', name: 'GIF' },
+  { type: 'image/webp', name: 'WebP' },
+]
 
-const file = ref<File | null>(null)
+const who = computed(() => participantLabel(props.request.characterName, props.request.world))
+const files = ref<File[]>([])
 const preview = ref('')
+const problem = ref('')
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const picked = input.files?.[0] ?? null
-  file.value = null
+watch(files, ([picked]) => {
   preview.value = ''
+  problem.value = ''
   if (!picked) {
     return
   }
-  if (picked.size > MAX_BYTES) {
-    ui.notify('That image is too large - Discord takes up to 10 MB', 'error')
-    input.value = ''
-    return
-  }
-  file.value = picked
   const reader = new FileReader()
   // A data: URL, not a blob: one - the site's Content-Security-Policy allows the
   // former for images and not the latter.
   reader.onload = () => {
-    if (typeof reader.result === 'string') {
+    if (typeof reader.result === 'string' && files.value[0] === picked) {
       preview.value = reader.result
     }
   }
   reader.readAsDataURL(picked)
-}
+})
 
 async function post(): Promise<void> {
-  if (file.value && (await ema.postRequest(props.request, file.value))) {
+  const [picked] = files.value
+  if (!picked) {
+    problem.value = 'Pick the finished plaque.'
+    return
+  }
+  if (await ema.postRequest(props.request, picked)) {
     emit('close')
   }
 }
 </script>
 
 <template>
-  <ModalOverlay aria-label="Post a finished plaque" @close="emit('close')">
-    <div class="flex-between mb-12">
-      <h3>
-        <font-awesome-icon :icon="['fab', 'discord']" />
-        Post {{ participantLabel(request.characterName, request.world) }}'s Plaque
-      </h3>
-      <button type="button" class="btn-neutral btn-sm" @click="emit('close')">Close</button>
+  <KitDialog
+    open
+    :title="`Post ${who}'s Plaque`"
+    :description="`Goes to ${request.windowLabel}'s Discord channel under their name and the artist's, and completes the request. The site keeps no copy.`"
+    submit-label="Post to Discord"
+    :busy="ema.postingRequest"
+    @submit="post"
+    @update:open="!$event && emit('close')"
+  >
+    <template #submit-icon><font-awesome-icon :icon="['fab', 'discord']" /></template>
+    <div class="form-stack">
+      <div>
+        <p class="text-sm text-muted m-0">They asked for</p>
+        <p class="ema-request-text m-0">{{ request.description }}</p>
+      </div>
+      <KitFormField v-slot="field" label="Finished Plaque" :error="problem" group>
+        <KitFileField
+          v-bind="field"
+          v-model="files"
+          :accept="KINDS"
+          :max-size="MAX_BYTES"
+          choose-label="Choose an image"
+        />
+      </KitFormField>
+      <img v-if="preview" :src="preview" class="ema-review-image" alt="The finished plaque" />
     </div>
-
-    <p class="text-sm text-muted m-0">They asked for:</p>
-    <p class="ema-request-text mb-12">{{ request.description }}</p>
-
-    <FormField label="Finished Plaque" help="PNG, JPEG, GIF or WebP, up to 10 MB.">
-      <input type="file" :accept="ACCEPT" aria-label="Finished plaque image" @change="onPick" />
-    </FormField>
-    <img v-if="preview" :src="preview" class="ema-review-image mb-12" alt="The finished plaque" />
-
-    <p class="text-sm m-0">
-      Posts to {{ request.windowLabel }}'s Discord channel as requested by
-      <strong>{{ participantLabel(request.characterName, request.world) }}</strong> and made by the
-      board's artist, then marks the request complete. The image isn't kept on the site.
-    </p>
-
-    <FormActions>
-      <button type="button" class="btn-neutral" @click="emit('close')">Cancel</button>
-      <button
-        type="button"
-        class="btn-action"
-        :disabled="!file || ema.postingRequest"
-        @click="post"
-      >
-        <LoadingSpinner v-if="ema.postingRequest" label="Posting..." />
-        <template v-else>
-          <font-awesome-icon :icon="['fab', 'discord']" /> Post to Discord
-        </template>
-      </button>
-    </FormActions>
-  </ModalOverlay>
+  </KitDialog>
 </template>

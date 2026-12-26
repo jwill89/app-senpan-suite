@@ -78,26 +78,13 @@ beforeEach(() => {
   setActivePinia(createPinia())
 })
 
-describe('setTabFromRoute (section highlight + per-tab load)', () => {
-  const cases: { tab: string; section: string }[] = [
-    { tab: 'bingo-game', section: 'bingo' },
-    { tab: 'teahouse-raffles', section: 'festival' }, // raffles sit under Festival
-    { tab: 'festival-garapon', section: 'festival' },
-    { tab: 'teahouse-announcements', section: 'teahouse' },
-    { tab: 'bookclub-yaoi', section: 'teahouse' },
-    { tab: 'atelier-fonts', section: 'atelier' },
-    { tab: 'system-users', section: 'system' },
-  ]
-  for (const { tab, section } of cases) {
-    it(`maps ${tab} -> ${section}`, () => {
-      stubLoaders()
-      const admin = useAdminStore()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the table holds plain strings; the store takes the AdminTab union
-      admin.setTabFromRoute(tab as any)
-      expect(admin.adminTab).toBe(tab)
-      expect(admin.adminSection).toBe(section)
-    })
-  }
+describe('setTabFromRoute (the open tab + its load)', () => {
+  it('takes the tab the route names', () => {
+    stubLoaders()
+    const admin = useAdminStore()
+    admin.setTabFromRoute('system-users')
+    expect(admin.adminTab).toBe('system-users')
+  })
 
   it('loads garapons (once) when entering the garapon tab', () => {
     const { garapons } = stubLoaders()

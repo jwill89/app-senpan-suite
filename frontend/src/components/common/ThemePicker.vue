@@ -7,6 +7,7 @@
  * choose from (a lone "Default" option is pointless).
  */
 import { onMounted, ref } from 'vue'
+import { KitSelect } from '@jwill89/shared-components-vue'
 import { api, unwrap, type PublicStyle } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 
@@ -22,20 +23,25 @@ onMounted(async () => {
   }
 })
 
-function onChange(e: Event): void {
-  void app.setThemePreference((e.target as HTMLSelectElement).value)
+function onChange(id: string): void {
+  void app.setThemePreference(id)
 }
 </script>
 
 <template>
-  <label v-if="publicThemes.length" class="theme-picker">
+  <div v-if="publicThemes.length" class="theme-picker">
     <font-awesome-icon :icon="['fad', 'palette']" />
     <span class="theme-picker__label">Theme</span>
-    <select :value="app.themePreference" aria-label="Choose a theme" @change="onChange">
-      <option value="default">Default</option>
-      <option v-for="t in publicThemes" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
-    </select>
-  </label>
+    <KitSelect
+      :model-value="app.themePreference"
+      aria-label="Choose a theme"
+      :options="[
+        { value: 'default', label: 'Default' },
+        ...publicThemes.map((t) => ({ value: String(t.id), label: t.name })),
+      ]"
+      @update:model-value="onChange"
+    />
+  </div>
 </template>
 
 <style scoped>
@@ -48,9 +54,5 @@ function onChange(e: Event): void {
 
 .theme-picker__label {
   font-weight: 600;
-}
-
-.theme-picker select {
-  width: auto;
 }
 </style>

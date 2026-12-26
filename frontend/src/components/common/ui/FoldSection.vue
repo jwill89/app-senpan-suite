@@ -22,9 +22,9 @@ withDefaults(
     summary?: string
     collapsed: boolean
     /** The heading's level. */
-    level?: 2 | 3 | 4 | 5
+    level?: 2 | 3 | 4
   }>(),
-  { icon: undefined, summary: '', level: 3 },
+  { icon: undefined, summary: '', level: 2 },
 )
 
 const emit = defineEmits<{ toggle: [] }>()

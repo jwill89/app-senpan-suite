@@ -101,7 +101,7 @@ export const usePlayerStore = defineStore('player', () => {
   const stampEmoji = ref(resolveStoredShape().emoji)
   /**
    * The stamp tint as a full CSS color string *including its own alpha channel*
-   * (e.g. `rgba(229,49,112,0.55)`). Chosen via the color-picker modal. A preset id
+   * (e.g. `rgba(229,49,112,0.55)`). Chosen with the board's color field. A preset id
    * (e.g. `"pink"`) may also be stored here - `resolveStoredColor()` maps it to
    * its value. This alpha is
    * deliberately separate from `stampOpacity` (below): the alpha tints only the

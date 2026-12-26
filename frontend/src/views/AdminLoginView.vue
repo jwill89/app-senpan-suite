@@ -9,9 +9,13 @@
  */
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitFormField,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
 import { api, unwrap } from '@/api/client'
 import { passkeysSupported } from '@/lib/passkeys'
 import { discordSignInError, discordStartUrl } from '@/lib/discordSignIn'
@@ -38,7 +42,7 @@ function safeRedirect(value: unknown): string {
 // backend; when present, the widget renders and a token is required to log in.
 const turnstileSiteKey = ref('')
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 /** Whether the server has Discord sign-in set up (from GET /config). */
 const discordSignIn = ref(false)
@@ -100,67 +104,63 @@ function goHome(): void {
 <template>
   <div class="admin-login">
     <div class="box">
-      <h2><font-awesome-icon :icon="['fad', 'lock']" /> Sign In</h2>
+      <h1><font-awesome-icon :icon="['fad', 'lock']" /> Sign In</h1>
       <p>Enter your username and password</p>
-      <form class="login-form" autocomplete="off" @submit.prevent="submit">
-        <FormField label="Username" html-for="login-username">
-          <input id="login-username" v-model="username" type="text" autocomplete="username" />
-        </FormField>
-        <FormField label="Password" html-for="login-password">
-          <input
-            id="login-password"
+      <form class="login-form form-stack" autocomplete="off" @submit.prevent="submit">
+        <KitFormField id="login-username" v-slot="field" label="Username">
+          <KitTextField v-bind="field" v-model="username" autocomplete="username" />
+        </KitFormField>
+        <KitFormField id="login-password" v-slot="field" label="Password">
+          <KitTextField
+            v-bind="field"
             v-model="password"
             type="password"
             autocomplete="current-password"
           />
-        </FormField>
+        </KitFormField>
         <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
-        <TurnstileWidget
+        <KitTurnstileWidget
           v-if="turnstileSiteKey"
           ref="turnstile"
+          v-model="turnstileToken"
           :site-key="turnstileSiteKey"
-          @verified="turnstileToken = $event"
-          @expired="turnstileToken = ''"
-          @error="turnstileToken = ''"
         />
         <div class="btns">
-          <button type="button" class="btn-neutral" :disabled="auth.loggingIn" @click="goHome">
-            Back
-          </button>
-          <button
+          <KitButton :disabled="auth.loggingIn" @click="goHome"> Back </KitButton>
+          <KitButton
             type="submit"
-            class="btn-action"
+            variant="primary"
+            :loading="auth.loggingIn"
             :disabled="auth.loggingIn || (!!turnstileSiteKey && !turnstileToken)"
           >
-            <LoadingSpinner v-if="auth.loggingIn" label="Logging in..." />
-            <template v-else>Login</template>
-          </button>
+            Login
+          </KitButton>
         </div>
       </form>
       <template v-if="passkeysSupported() || discordSignIn">
         <div class="login-or"><span>or</span></div>
         <div class="login-alternatives">
-          <button
+          <KitButton
             v-if="discordSignIn"
-            type="button"
-            class="btn-neutral w-full"
+            class="w-full"
             :disabled="auth.loggingIn"
             @click="discordLogin"
           >
-            <font-awesome-icon :icon="['fab', 'discord']" /> Sign in with Discord
-          </button>
-          <button
+            <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Sign in with
+            Discord
+          </KitButton>
+          <KitButton
             v-if="passkeysSupported()"
-            type="button"
-            class="btn-neutral w-full"
+            class="w-full"
             :disabled="auth.loggingIn"
             @click="passkeyLogin"
           >
-            <font-awesome-icon :icon="['fad', 'user-key']" /> Sign in with a passkey
-          </button>
+            <template #icon><font-awesome-icon :icon="['fad', 'user-key']" /></template> Sign in
+            with a passkey
+          </KitButton>
         </div>
       </template>
-      <p v-if="shownError" class="error-msg" role="alert">{{ shownError }}</p>
+      <KitAlert v-if="shownError" tone="error" live>{{ shownError }}</KitAlert>
     </div>
   </div>
 </template>

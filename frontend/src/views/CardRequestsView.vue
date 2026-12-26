@@ -6,11 +6,18 @@
  * (mirroring the backend) and blocks submission until it's a valid card; the
  * server additionally rejects a taken ID or a duplicate board with a clear message.
  */
-import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitFormField,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import BingoCardEditor from '@/components/common/BingoCardEditor.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import { useCardRequestsStore } from '@/stores/cardRequests'
 import { useAppStore } from '@/stores/app'
@@ -22,10 +29,9 @@ const app = useAppStore()
 
 // Cloudflare Turnstile bot check (empty site key = disabled).
 const turnstileSiteKey = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 /** Ties each field caption to its input. */
-const fieldId = useId()
 
 onMounted(async () => {
   cr.reset()
@@ -49,18 +55,11 @@ const touched = computed(
     !!(cr.characterName || cr.world || cr.cardId) || cr.board.some((r) => r.some((n) => n !== 0)),
 )
 
-function onCardIdInput(e: Event): void {
-  cr.cardId = (e.target as HTMLInputElement).value
+function onCardIdInput(typed: string): void {
+  cr.cardId = typed
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 6)
-}
-
-function onTurnstileVerified(token: string): void {
-  cr.turnstileToken = token
-}
-function onTurnstileCleared(): void {
-  cr.turnstileToken = ''
 }
 
 async function submit(): Promise<void> {
@@ -78,27 +77,19 @@ function back(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="back">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Back
-      </button>
-      <h2>Personal Card Request</h2>
-      <span></span>
-    </div>
+    <PageBar title="Personal Card Request" back="Back" @back="back" />
     <div class="tab-body card-request-body">
       <!-- Success state -->
       <div v-if="cr.result" class="request-result">
-        <h3 class="mb-8">
+        <h2 class="mb-8">
           <font-awesome-icon :icon="['fad', 'circle-check']" /> Request submitted!
-        </h3>
+        </h2>
         <p>
           Your custom card <strong class="code-highlight">{{ cr.result.id }}</strong> is now
           <strong>pending staff approval</strong>. Once it's approved (and paid for), it becomes
           playable on regular bingo nights.
         </p>
-        <button type="button" class="btn-view mt-12" @click="cr.reset()">
-          Request another card
-        </button>
+        <KitButton class="mt-12" @click="cr.reset()"> Request another card </KitButton>
       </div>
 
       <!-- Request form -->
@@ -114,79 +105,69 @@ function back(): void {
           </p>
         </div>
 
-        <div class="card-request-form">
-          <div class="field">
-            <label :for="`${fieldId}-name`" class="field-label">Character Name</label>
-            <input
-              :id="`${fieldId}-name`"
+        <div class="card-request-form form-stack">
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField
+              v-bind="field"
               v-model="cr.characterName"
               placeholder="Character Name"
               maxlength="60"
-              aria-label="Character name"
             />
-          </div>
+          </KitFormField>
 
           <WorldPicker v-model="cr.world" />
 
-          <div class="field">
-            <label :for="`${fieldId}-card-id`" class="field-label">Custom Card ID</label>
-            <input
-              :id="`${fieldId}-card-id`"
-              :value="cr.cardId"
+          <KitFormField
+            v-slot="field"
+            label="Custom Card ID"
+            hint="6 letters or numbers - your card's join code."
+          >
+            <KitTextField
+              v-bind="field"
+              :model-value="cr.cardId"
               placeholder="ABC123"
               maxlength="6"
               autocapitalize="characters"
               autocomplete="off"
               spellcheck="false"
-              aria-label="Custom card ID"
-              @input="onCardIdInput"
+              @update:model-value="onCardIdInput"
             />
-            <p class="text-muted text-xs mt-4">6 letters or numbers - your card's join code.</p>
-          </div>
+          </KitFormField>
 
-          <div class="field">
-            <span class="field-label">Your Card</span>
-            <p class="text-muted text-sm mb-8">
-              Enter a number in each cell (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75), or use
-              “Generate Random” and tweak from there. The center is a free space.
-            </p>
+          <FieldGroup
+            label="Your Card"
+            hint="Enter a number in each cell (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75), or use “Generate Random” and tweak from there. The center is a free space."
+          >
             <div class="card-editor-wrap">
               <BingoCardEditor v-model="cr.board" />
             </div>
-          </div>
+          </FieldGroup>
 
-          <!-- Validation error, shown as a danger callout above the bot check. -->
-          <div
-            v-if="touched && validationMessage"
-            class="form-alert form-alert-danger"
-            role="alert"
-          >
-            <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-            <span>{{ validationMessage }}</span>
-          </div>
+          <!-- What is still wrong, above the bot check. -->
+          <KitAlert v-if="touched && validationMessage" tone="error" live>
+            {{ validationMessage }}
+          </KitAlert>
 
           <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
           <div v-if="turnstileSiteKey" class="turnstile-row">
-            <TurnstileWidget
+            <KitTurnstileWidget
               ref="turnstile"
+              v-model="cr.turnstileToken"
               :site-key="turnstileSiteKey"
-              @verified="onTurnstileVerified"
-              @expired="onTurnstileCleared"
-              @error="onTurnstileCleared"
             />
           </div>
 
-          <button
-            type="button"
-            class="btn-confirm card-request-submit"
+          <KitButton
+            variant="success"
+            class="card-request-submit"
+            :loading="cr.submitting"
             :disabled="
               cr.submitting || !!validationMessage || (!!turnstileSiteKey && !cr.turnstileToken)
             "
             @click="submit"
           >
-            <LoadingSpinner v-if="cr.submitting" label="Submitting..." />
-            <template v-else>Submit Request</template>
-          </button>
+            Submit Request
+          </KitButton>
         </div>
       </template>
     </div>
@@ -214,21 +195,12 @@ function back(): void {
   padding: 20px;
 }
 
-.card-request-form input,
-.card-request-form select {
-  width: 100%;
-}
-
 /* Group + center the bingo card editor in a raised sub-panel. */
 .card-editor-wrap {
   background: var(--panel-raised-bg);
   border-radius: var(--radius, 8px);
   padding: 16px;
 }
-
-/* The validation callout and the bot-check row are the shared `.form-alert` /
-   `.turnstile-row` objects (utilities.css) - the stamp-rally sign-up form needs
-   both too. */
 
 .card-request-submit {
   width: 100%;

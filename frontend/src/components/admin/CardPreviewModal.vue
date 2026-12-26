@@ -1,134 +1,92 @@
 <script setup lang="ts">
 /**
- * Card preview modal (admin) - shows a card's board, a Copy-ID button, and
- * inline-editable player name + details (double-click to edit, Enter/blur to
- * save, Escape to cancel). The edit input is focused by a template ref watched
- * against the editing field.
+ * A card opened from the Cards list: its board, whose it is and a note, both edited in
+ * place, and buttons that copy its ID or its page's address. Saving sends only what was
+ * changed here, so a field left alone keeps whatever another admin saves meanwhile.
  */
-import { nextTick, useTemplateRef, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
+import { KitButton, KitDialog, KitFormField, KitTextField } from '@jwill89/shared-components-vue'
 import BingoBoard from '@/components/common/BingoBoard.vue'
-import { useCardsStore } from '@/stores/cards'
+import { useCardsStore, type CardField } from '@/stores/cards'
 import { useUiStore } from '@/stores/ui'
 
 const cards = useCardsStore()
 const ui = useUiStore()
 const router = useRouter()
 
-const editInput = useTemplateRef<HTMLInputElement>('editInput')
+const FIELDS: CardField[] = ['playerName', 'details']
+const draft = reactive<Record<CardField, string>>({ playerName: '', details: '' })
+const saving = ref(false)
 
-/** Copies the card's full playable URL (origin + /play/:cardId) to clipboard. */
-function copyCardUrl(): void {
-  if (!cards.previewCard) {
-    return
-  }
-  const href = router.resolve({ name: 'player', params: { cardId: cards.previewCard.id } }).href
-  ui.copyToClipboard(window.location.origin + href)
-}
-
-// Focus the inline-edit input when an edit begins.
+// The fields follow the card, but for one with something typed in it.
 watch(
-  () => cards.previewCardEditing,
-  async (field) => {
-    if (field) {
-      await nextTick()
-      editInput.value?.focus()
+  () => cards.previewCard,
+  (card, was) => {
+    for (const field of card ? FIELDS : []) {
+      if (was?.id !== card?.id || draft[field] === (was?.[field] ?? '')) {
+        draft[field] = card?.[field] ?? ''
+      }
     }
   },
+  { immediate: true },
 )
+
+async function save(): Promise<void> {
+  const card = cards.previewCard
+  if (!card || saving.value) {
+    return
+  }
+  const changes: Partial<Record<CardField, string>> = {}
+  for (const field of FIELDS) {
+    if (draft[field].trim() !== card[field]) {
+      changes[field] = draft[field].trim()
+    }
+  }
+  saving.value = true
+  const saved = await cards.savePreviewCard(changes)
+  saving.value = false
+  if (saved) {
+    cards.closePreview()
+  }
+}
+
+/** Copies the card's full playable URL (origin + /play/:cardId) to clipboard. */
+function copyCardUrl(id: string): void {
+  const href = router.resolve({ name: 'player', params: { cardId: id } }).href
+  ui.copyToClipboard(window.location.origin + href)
+}
 </script>
 
 <template>
-  <ModalOverlay
+  <KitDialog
     v-if="cards.previewCard"
-    :box-style="{ maxWidth: '560px' }"
-    @close="cards.closePreview()"
+    open
+    :title="`Card ${cards.previewCard.id}`"
+    submit-label="Save"
+    :busy="saving"
+    @submit="save"
+    @update:open="cards.closePreview()"
   >
-    <div class="flex-between mb-12">
-      <h3 class="nowrap">
-        Card <span class="code-highlight">{{ cards.previewCard.id }}</span>
-      </h3>
-      <div class="flex-toolbar flex-toolbar--tight">
-        <button
-          type="button"
-          class="btn-view btn-sm nowrap"
-          title="Copy card ID"
-          @click="ui.copyToClipboard(cards.previewCard.id)"
-        >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Copy ID
-        </button>
-        <button
-          type="button"
-          class="btn-view btn-sm nowrap"
-          title="Copy playable card URL"
-          @click="copyCardUrl"
-        >
-          <font-awesome-icon :icon="['fas', 'link']" /> Copy URL
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="cards.closePreview()">
-          Close
-        </button>
-      </div>
-    </div>
     <div class="flex-center">
       <BingoBoard :board="cards.previewCard.boardData" mode="preview" preview />
     </div>
-    <div class="mt-12 text-center">
-      <template v-if="cards.previewCardEditing === 'playerName'">
-        <input
-          ref="editInput"
-          v-model="cards.previewCardEditValue"
-          placeholder="Player name"
-          class="inline-edit-input ta-center fw-semibold"
-          maxlength="100"
-          @blur="cards.savePreviewCardField('playerName')"
-          @keydown.enter="($event.target as HTMLInputElement).blur()"
-          @keydown.escape="cards.previewCardEditing = null"
-        />
-      </template>
-      <p
-        v-else
-        class="fw-semibold cursor-pointer"
-        role="button"
-        tabindex="0"
-        :title="
-          cards.previewCard.playerName ? 'Double-click to edit' : 'Double-click to set player name'
-        "
-        @dblclick="cards.startPreviewCardEdit('playerName')"
-        @keydown.enter="cards.startPreviewCardEdit('playerName')"
-        @keydown.space.prevent="cards.startPreviewCardEdit('playerName')"
-      >
-        {{ cards.previewCard.playerName || 'No player assigned' }}
-        <span v-if="!cards.previewCard.playerName" class="text-muted text-sm">
-          (double-click to edit)</span
-        >
-      </p>
-      <template v-if="cards.previewCardEditing === 'details'">
-        <input
-          ref="editInput"
-          v-model="cards.previewCardEditValue"
-          placeholder="Details (e.g. character name)"
-          class="inline-edit-input text-muted text-sm ta-center"
-          maxlength="1000"
-          @blur="cards.savePreviewCardField('details')"
-          @keydown.enter="($event.target as HTMLInputElement).blur()"
-          @keydown.escape="cards.previewCardEditing = null"
-        />
-      </template>
-      <p
-        v-else
-        class="text-muted text-sm cursor-pointer"
-        role="button"
-        tabindex="0"
-        :title="cards.previewCard.details ? 'Double-click to edit' : 'Double-click to set details'"
-        @dblclick="cards.startPreviewCardEdit('details')"
-        @keydown.enter="cards.startPreviewCardEdit('details')"
-        @keydown.space.prevent="cards.startPreviewCardEdit('details')"
-      >
-        {{ cards.previewCard.details || 'No details' }}
-        <span v-if="!cards.previewCard.details" class="opacity-50"> (double-click to edit)</span>
-      </p>
-    </div>
-  </ModalOverlay>
+    <KitFormField v-slot="field" label="Player Name">
+      <KitTextField v-bind="field" v-model="draft.playerName" maxlength="100" autocomplete="off" />
+    </KitFormField>
+    <KitFormField v-slot="field" label="Details" hint="A note for staff.">
+      <KitTextField v-bind="field" v-model="draft.details" maxlength="1000" autocomplete="off" />
+    </KitFormField>
+
+    <template #footer-start>
+      <KitButton @click="ui.copyToClipboard(cards.previewCard.id)">
+        <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template>
+        Copy ID
+      </KitButton>
+      <KitButton @click="copyCardUrl(cards.previewCard.id)">
+        <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template>
+        Copy URL
+      </KitButton>
+    </template>
+  </KitDialog>
 </template>

@@ -3,9 +3,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { PublicFestivalMapSummary } from '@/api/client'
 
-const push = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
-
 // The home page's cards read the public lists; only the client's calls are faked.
 const maps = vi.hoisted(() => ({ list: [] as unknown[], boards: [] as unknown[] }))
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -27,6 +24,21 @@ import HomeView from '@/views/HomeView.vue'
 import { useAppStore } from '@/stores/app'
 import { festivalEma } from '@/__tests__/emaFixtures'
 import { axeFindings } from '@/__tests__/axe'
+import { memoryRouter } from '@/__tests__/memoryRouter'
+import { byRole, hasRole } from '@/__tests__/queries'
+
+/** The routes the home page's rows lead to. */
+const PLACES = [
+  'admin-login',
+  'card-requests',
+  'festival-dashboard',
+  'festival-maps',
+  'raffles',
+  'stamp-rallies',
+  'gpose-booths',
+  'gil-lotteries',
+  'ema-plaques',
+]
 
 function festival(id: number, slug: string): PublicFestivalMapSummary {
   return {
@@ -44,62 +56,54 @@ function festival(id: number, slug: string): PublicFestivalMapSummary {
 
 async function mountHome() {
   const wrapper = mount(HomeView, {
-    global: { stubs: { MarkdownText: true, LoadingSpinner: true } },
+    global: { plugins: [memoryRouter(...PLACES)], stubs: { MarkdownText: true } },
   })
   useAppStore().settingsLoaded = true
   await flushPromises()
   return wrapper
 }
 
-function festivalButton(wrapper: Awaited<ReturnType<typeof mountHome>>) {
-  return wrapper.findAll('button').find((b) => b.text() === 'View Festival Maps')!
+/** Where a place's row leads. */
+function leadsTo(wrapper: Awaited<ReturnType<typeof mountHome>>, place: string) {
+  return byRole(wrapper, 'link', { name: place }).attributes('href')
 }
 
 describe('HomeView festival card', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    push.mockReset()
     maps.boards = []
   })
 
   it('goes straight to the dashboard when only one festival is published', async () => {
     maps.list = [festival(6, 'obon-matsuri')]
     const wrapper = await mountHome()
-    await festivalButton(wrapper).trigger('click')
-    expect(push).toHaveBeenCalledWith({
-      name: 'festival-dashboard',
-      params: { id: 'obon-matsuri' },
-    })
+    expect(leadsTo(wrapper, 'Festival Map')).toBe('/festival-dashboard/obon-matsuri')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('opens the list to choose from when there are more', async () => {
     maps.list = [festival(6, 'obon-matsuri'), festival(7, '')]
     const wrapper = await mountHome()
-    await festivalButton(wrapper).trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'festival-maps' })
+    expect(leadsTo(wrapper, 'Festival Map')).toBe('/festival-maps')
   })
 })
 
 describe('HomeView ema card', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    push.mockReset()
     maps.list = []
   })
 
   it('offers the plaque boards while one is open', async () => {
     maps.boards = [festivalEma()]
     const wrapper = await mountHome()
-    const view = wrapper.findAll('button').find((b) => b.text() === 'View Ema Plaques')!
-    await view.trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'ema-plaques' })
+    expect(leadsTo(wrapper, 'Ema Plaques')).toBe('/ema-plaques')
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 
   it('offers no card when none is', async () => {
     maps.boards = []
     const wrapper = await mountHome()
-    expect(wrapper.findAll('button').some((b) => b.text() === 'View Ema Plaques')).toBe(false)
+    expect(hasRole(wrapper, 'link', { name: 'Ema Plaques' })).toBe(false)
   })
 })

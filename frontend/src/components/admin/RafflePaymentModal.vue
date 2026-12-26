@@ -16,9 +16,7 @@
  * and `close` otherwise.
  */
 import { computed, ref } from 'vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import { KitButton, KitDialog, KitFormField, KitNumberField } from '@jwill89/shared-components-vue'
 import {
   useRafflesStore,
   entryAmountCollected,
@@ -28,6 +26,7 @@ import {
   raffleHasCost,
 } from '@/stores/raffles'
 import type { Raffle, RaffleEntry } from '@/api/client'
+import StatusText from '@/components/common/ui/StatusText.vue'
 
 const props = defineProps<{ raffle: Raffle; entry: RaffleEntry }>()
 const emit = defineEmits<{ saved: []; close: [] }>()
@@ -95,23 +94,15 @@ async function clearPayment(): Promise<void> {
 </script>
 
 <template>
-  <ModalOverlay aria-label="Record payment" @close="emit('close')">
-    <div class="flex-between mb-12">
-      <h3>
-        <font-awesome-icon :icon="['fad', 'coins']" /> {{ entry.characterName }} @
-        {{ entry.world }}
-      </h3>
-      <button type="button" class="btn-neutral btn-sm" @click="emit('close')">Close</button>
-    </div>
-
+  <KitDialog open :title="`${entry.characterName} @ ${entry.world}`" @update:open="emit('close')">
     <ul class="stack mb-16">
       <li class="stack-row">
         <span class="stack-label">Entries</span>
         <strong>{{ entry.numEntries }}</strong>
-        <span v-if="state === 'partial'" class="badge badge--warning">
+        <StatusText v-if="state === 'partial'" tone="warning">
           {{ entry.paidEntries }} paid, {{ unsettled }} outstanding
-        </span>
-        <span v-else-if="state === 'paid'" class="badge badge--success">Fully paid</span>
+        </StatusText>
+        <StatusText v-else-if="state === 'paid'" tone="success">Fully paid</StatusText>
       </li>
       <template v-if="charges">
         <li class="stack-row">
@@ -134,33 +125,34 @@ async function clearPayment(): Promise<void> {
       <!-- Part payments: dial the count back to settle only some of the tickets
            ("gil for two now, the third later"). Only worth offering when the entry
            holds more than one. -->
-      <FormField
+      <KitFormField
         v-if="entry.numEntries > 1"
+        v-slot="field"
         label="Entries Paid For"
-        :help="`Out of ${entry.numEntries}. Lower it to record a part payment.`"
+        :hint="`Out of ${entry.numEntries}. Lower it to record a part payment.`"
       >
-        <input
-          v-model.number="ticketsPaid"
-          type="number"
-          min="1"
+        <KitNumberField
+          v-bind="field"
+          :model-value="ticketsPaid"
+          :min="1"
           :max="entry.numEntries"
-          aria-label="Entries paid for"
+          @update:model-value="ticketsPaid = $event ?? 1"
         />
-      </FormField>
-      <FormField
+      </KitFormField>
+      <KitFormField
         v-if="charges"
+        v-slot="field"
         label="Amount Waived"
-        help="Gil forgiven on this payment only - it is added to anything waived earlier, never replacing it."
+        hint="Gil forgiven on this payment only - it is added to anything waived earlier, never replacing it."
       >
-        <input
-          v-model.number="waived"
-          type="number"
-          min="0"
+        <KitNumberField
+          v-bind="field"
+          :model-value="waived"
+          :min="0"
           :max="outstanding"
-          step="1"
-          aria-label="Amount waived"
+          @update:model-value="waived = $event ?? 0"
         />
-      </FormField>
+      </KitFormField>
       <p v-if="charges" class="mb-12">
         <span class="text-muted">
           {{ isPartPayment ? 'This payment' : 'Outstanding' }} {{ gil(payingFor) }}
@@ -171,23 +163,6 @@ async function clearPayment(): Promise<void> {
       <p v-if="isPartPayment" class="text-muted text-sm mb-12">
         Leaves {{ entry.numEntries - ticketsSettled }} of {{ entry.numEntries }} unpaid.
       </p>
-      <div class="flex-toolbar">
-        <button type="button" class="btn-confirm" :disabled="raffles.settlingEntry" @click="settle">
-          <LoadingSpinner v-if="raffles.settlingEntry" label="Saving..." />
-          <template v-else>
-            <font-awesome-icon :icon="['fas', 'circle-check']" /> Mark Paid
-          </template>
-        </button>
-        <button
-          v-if="state === 'partial'"
-          type="button"
-          class="btn-danger"
-          :disabled="raffles.settlingEntry"
-          @click="clearPayment"
-        >
-          Clear Payment
-        </button>
-      </div>
     </template>
 
     <!-- Fully settled: the only move left is to undo it. -->
@@ -195,15 +170,27 @@ async function clearPayment(): Promise<void> {
       <p class="text-muted mb-12">
         Clearing this resets the entry to unpaid and removes everything waived on it.
       </p>
-      <button
-        type="button"
-        class="btn-danger"
-        :disabled="raffles.settlingEntry"
-        @click="clearPayment"
-      >
-        <LoadingSpinner v-if="raffles.settlingEntry" label="Saving..." />
-        <template v-else>Mark Unpaid</template>
-      </button>
     </template>
-  </ModalOverlay>
+
+    <template #footer>
+      <template v-if="state !== 'paid'">
+        <KitButton variant="success" :loading="raffles.settlingEntry" @click="settle">
+          <template #icon><font-awesome-icon :icon="['fas', 'circle-check']" /></template> Mark Paid
+        </KitButton>
+        <KitButton
+          v-if="state === 'partial'"
+          variant="danger"
+          :disabled="raffles.settlingEntry"
+          @click="clearPayment"
+        >
+          Clear Payment
+        </KitButton>
+      </template>
+      <template v-else>
+        <KitButton variant="danger" :loading="raffles.settlingEntry" @click="clearPayment">
+          Mark Unpaid
+        </KitButton>
+      </template>
+    </template>
+  </KitDialog>
 </template>

@@ -15,9 +15,7 @@ import { byRole, byText } from '@/__tests__/queries'
 
 // Stub the real Turnstile widget so its script-loading onMounted never runs.
 const stubs = {
-  TurnstileWidget: { name: 'TurnstileWidget', template: '<div />' },
-  LoadingSpinner: true,
-  FormField: { template: '<div class="ff"><slot /></div>' },
+  KitTurnstileWidget: { name: 'KitTurnstileWidget', template: '<div />' },
 }
 
 /** The form's submit button, by the name it reads. */
@@ -27,7 +25,7 @@ function createButton(wrapper: VueWrapper) {
 
 /** Whether the bot check is drawn: the widget itself, since Cloudflare's frame has no role here. */
 function hasChallenge(wrapper: VueWrapper): boolean {
-  return wrapper.findComponent({ name: 'TurnstileWidget' }).exists()
+  return wrapper.findComponent({ name: 'KitTurnstileWidget' }).exists()
 }
 
 describe('RegisterView Turnstile', () => {
@@ -44,7 +42,7 @@ describe('RegisterView Turnstile', () => {
     expect(hasChallenge(wrapper)).toBe(true)
     expect(createButton(wrapper).attributes('disabled')).toBeDefined()
 
-    await wrapper.findComponent({ name: 'TurnstileWidget' }).vm.$emit('verified', 'tok')
+    await wrapper.findComponent({ name: 'KitTurnstileWidget' }).vm.$emit('update:modelValue', 'tok')
     expect(createButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
@@ -61,7 +59,7 @@ describe('RegisterView Turnstile', () => {
     config.mockResolvedValue({ turnstileSiteKey: '' })
     // The real FormField, whose label names each field.
     const wrapper = mount(RegisterView, {
-      global: { stubs: { TurnstileWidget: stubs.TurnstileWidget, LoadingSpinner: true } },
+      global: { stubs: { KitTurnstileWidget: stubs.KitTurnstileWidget } },
     })
     await flushPromises()
     expect(await axeFindings(wrapper.element)).toEqual([])

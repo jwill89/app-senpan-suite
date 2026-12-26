@@ -1,29 +1,32 @@
 <script setup lang="ts">
 /**
- * Admin Raffle create/edit form. Markdown fields (description, rules, sign-up
- * instructions), the entry mode and its costs, availability window, and prize
- * image.
+ * Admin raffle create/edit form, in the groups every system's form keeps (docs/admin-ui.md):
+ * what it is, its dates and festival, how entering works, and what a player is told.
  *
- * The entry mode decides which cost controls exist at all:
+ * The entry type decides which cost controls exist at all:
  *   Details Only        - no costs, no public sign-up form.
- *   Single Cost/Entry   - one price + a per-player max.
- *   Custom Cost/Entry   - a ladder of per-entry prices; its length IS the max.
+ *   Single Cost/Entry   - one price and a per-player maximum.
+ *   Custom Cost/Entry   - a ladder of per-entry prices; its length IS the maximum.
  *
- * Hosted as a Back sub-page of the Raffles manager (RafflesTab): it emits `saved`
- * on a successful save and `cancel`/`back` to return to the list, rather than
- * navigating routes itself.
+ * Hosted by the Raffles manager (RafflesTab): it emits `saved` on a successful save and
+ * `cancel` to go back.
  */
 import { computed, onMounted } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitButton,
+  KitDatePicker,
+  KitFormField,
+  KitIconButton,
+  KitNumberField,
+  KitSegmentedControl,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormSection from '@/components/common/ui/FormSection.vue'
-import FormRow from '@/components/common/ui/FormRow.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
 import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
+import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
 import { useRafflesStore } from '@/stores/raffles'
 import { RAFFLE_MODES, type RaffleMode } from '@/types/api'
 import { RAFFLE_MAX_ENTRIES } from '@/lib/constants'
@@ -33,40 +36,45 @@ const raffles = useRafflesStore()
 
 onMounted(() => raffles.loadFormSources())
 
-/** Pin the raffle to one stall on the linked map (null -> not pinned). */
-function setOccupant(id: number | null): void {
-  if (raffles.raffleForm) {
-    raffles.raffleForm.occupantId = id
-  }
-}
+const form = computed(() => raffles.raffleForm)
 
-const mode = computed<RaffleMode>(() => raffles.raffleForm?.entryMode ?? 'single')
+const problems = computed(() => ({
+  title: form.value?.title.trim() ? '' : 'Give the raffle a title.',
+}))
 
-/** Help text for the selected mode, shown under the picker. */
+const mode = computed<RaffleMode>({
+  get: () => form.value?.entryMode ?? 'single',
+  set: (value) => {
+    if (form.value) {
+      form.value.entryMode = value
+    }
+  },
+})
+
+/** What the chosen entry type means, shown under it. */
 const modeHelp = computed(() => RAFFLE_MODES.find((m) => m.value === mode.value)?.help ?? '')
 
 /** True once the ladder is as long as a player is allowed to buy. */
-const ladderFull = computed(() => (raffles.raffleForm?.tierCosts.length ?? 0) >= RAFFLE_MAX_ENTRIES)
+const ladderFull = computed(() => (form.value?.tierCosts.length ?? 0) >= RAFFLE_MAX_ENTRIES)
 
 /** Running total of the custom ladder - what buying every entry costs. */
 const tiersTotal = computed(() =>
-  (raffles.raffleForm?.tierCosts ?? []).reduce((sum, c) => sum + (Number.isFinite(c) ? c : 0), 0),
+  (form.value?.tierCosts ?? []).reduce((sum, c) => sum + (Number.isFinite(c) ? c : 0), 0),
 )
 
-function setMode(value: RaffleMode): void {
-  if (raffles.raffleForm) {
-    raffles.raffleForm.entryMode = value
+/** Pin the raffle to one stall on the linked map (null -> not pinned). */
+function setOccupant(id: number | null): void {
+  if (form.value) {
+    form.value.occupantId = id
   }
 }
 
-/** Save the form; on success let the parent return to the list. */
 async function save(): Promise<void> {
   if (await raffles.saveRaffle()) {
     emit('saved')
   }
 }
 
-/** Discard the form and return to the list. */
 function cancel(): void {
   raffles.cancelRaffleForm()
   emit('cancel')
@@ -74,204 +82,166 @@ function cancel(): void {
 </script>
 
 <template>
-  <AdminPanel>
-    <SubPageHeader
-      :icon="['fad', 'plus']"
-      :title="`${raffles.raffleForm && raffles.raffleForm.id ? 'Edit' : 'New'} Raffle`"
-      @back="cancel"
-    />
-    <template v-if="raffles.raffleForm">
-      <FormSection title="Raffle">
-        <FormField label="Title" required>
-          <input
-            v-model="raffles.raffleForm.title"
-            placeholder="Raffle Title"
-            aria-label="Raffle title"
-          />
-        </FormField>
-        <FormField label="Description">
-          <MarkdownEditor
-            v-model="raffles.raffleForm.description"
-            min-height="120px"
-            placeholder="Description (supports markdown - bold, italics, lists, links...)"
-          />
-        </FormField>
-        <FormField label="Rules">
-          <MarkdownEditor
-            v-model="raffles.raffleForm.rules"
-            min-height="120px"
-            placeholder="Rules (supports markdown)"
-          />
-        </FormField>
-        <FormField
-          label="Prize Image"
-          help="Pick from any image category. Upload new images on the System -> Images page."
-        >
-          <ImagePicker v-model="raffles.raffleForm.prizeImage" />
-        </FormField>
-        <!-- Festival Map: files the raffle under a festival and, optionally, pins it
-             to one stall so the public plan links to it. -->
-        <FestivalStallPicker
-          :maps="raffles.festivalMaps"
-          :stalls="raffles.mapStalls"
-          :festival-map-id="raffles.raffleForm.festivalMapId"
-          :occupant-id="raffles.raffleForm.occupantId"
-          festival-help="Optional. Files this raffle under a festival, the same way a stamp rally is."
-          stall-help="Optional. The stall running it - its panel on the map links here while the raffle is open and inside its dates."
-          @update:festival-map-id="raffles.setFestivalMap($event)"
-          @update:occupant-id="setOccupant"
-        />
-      </FormSection>
+  <RecordForm
+    v-if="form"
+    v-slot="{ problems: shown }"
+    :title="form.id ? 'Edit Raffle' : 'New Raffle'"
+    :icon="['fad', 'ticket']"
+    :form="form"
+    save-label="Save Raffle"
+    :saving="raffles.savingRaffle"
+    :problems="problems"
+    @save="save"
+    @cancel="cancel"
+  >
+    <FormSection title="Basics">
+      <div class="form-columns form-columns--lead">
+        <div class="form-stack">
+          <KitFormField v-slot="field" label="Title" required :error="shown.title">
+            <KitTextField v-bind="field" v-model="form.title" autocomplete="off" />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Description" group>
+            <MarkdownEditor
+              v-bind="field"
+              v-model="form.description"
+              placeholder="What the raffle is for, and what it gives away"
+            />
+          </KitFormField>
+        </div>
+        <FieldGroup label="Image" hint="The prize, shown on the raffle's card and page.">
+          <ImagePicker v-model="form.prizeImage" />
+        </FieldGroup>
+      </div>
+    </FormSection>
 
-      <FormSection title="Signing Up">
-        <FormRow>
-          <FormField label="Available From">
-            <input
-              v-model="raffles.raffleForm.availableFrom"
-              type="datetime-local"
-              aria-label="Available from"
-            />
-          </FormField>
-          <FormField label="Available To">
-            <input
-              v-model="raffles.raffleForm.availableTo"
-              type="datetime-local"
-              aria-label="Available to"
-            />
-          </FormField>
-        </FormRow>
-        <FormField
-          label="Sign-Up Instructions"
-          :help="
-            mode === 'details'
-              ? 'Shown on the raffle page itself - this is how players enter.'
-              : 'Shown after a player signs up (how to pay, where to send the gil...).'
-          "
-        >
-          <MarkdownEditor
-            v-model="raffles.raffleForm.signupInstructions"
-            min-height="120px"
-            placeholder="Sign-up instructions (supports markdown)"
-          />
-        </FormField>
-        <FormField
-          label="Where to Pay"
-          help="Usually a screenshot of where in the area to go to pay. Shown to players beneath the sign-up instructions."
-        >
-          <ImagePicker v-model="raffles.raffleForm.payImage" />
-        </FormField>
-      </FormSection>
+    <FormSection title="Dates" half>
+      <KitFormField v-slot="field" label="Opens" hint="Empty: open as soon as it is saved." group>
+        <KitDatePicker v-bind="field" v-model="form.availableFrom" time />
+      </KitFormField>
+      <KitFormField v-slot="field" label="Closes" hint="Empty: open until you close it." group>
+        <KitDatePicker v-bind="field" v-model="form.availableTo" time />
+      </KitFormField>
+    </FormSection>
 
-      <FormSection title="Entries">
-        <!-- Entry mode: decides which cost controls below exist at all. -->
-        <FormField label="Entry Type" :help="modeHelp">
-          <div class="toggle-group">
-            <button
-              v-for="m in RAFFLE_MODES"
-              :key="m.value"
-              type="button"
-              class="toggle-btn"
-              :class="{ 'is-active': mode === m.value }"
-              :aria-pressed="mode === m.value"
-              @click="setMode(m.value)"
-            >
-              {{ m.label }}
-            </button>
-          </div>
-        </FormField>
-        <!-- Single cost per entry: one price, one cap. -->
-        <FormRow v-if="mode === 'single'">
-          <FormField label="Max Entries Per Person" :help="`Up to ${RAFFLE_MAX_ENTRIES}.`">
-            <input
-              v-model.number="raffles.raffleForm.maxEntries"
-              type="number"
-              min="1"
-              :max="RAFFLE_MAX_ENTRIES"
-              aria-label="Max entries per person"
-            />
-          </FormField>
-          <FormField label="Cost Per Entry">
-            <input
-              v-model.number="raffles.raffleForm.costPerEntry"
-              type="number"
-              min="0"
-              step="1"
-              aria-label="Cost per entry"
-            />
-          </FormField>
-        </FormRow>
-        <!-- Custom cost per entry: a price ladder whose length is the cap. -->
-        <FormField
-          v-else-if="mode === 'custom'"
-          label="Cost Per Entry"
-          :help="`One price per entry, in order. The number of rows is also the maximum a player may buy (up to ${RAFFLE_MAX_ENTRIES}).`"
+    <!-- Files the raffle under a festival and, optionally, pins it to one stall, so the
+         stall's panel on the public plan links to it. -->
+    <FormSection title="Festival" half>
+      <FestivalStallPicker
+        :maps="raffles.festivalMaps"
+        :stalls="raffles.mapStalls"
+        :festival-map-id="form.festivalMapId"
+        :occupant-id="form.occupantId"
+        festival-help="Shows the raffle on that festival's page."
+        stall-help="The stall running it: its panel on the map links to the raffle while it is open."
+        @update:festival-map-id="raffles.setFestivalMap($event)"
+        @update:occupant-id="setOccupant"
+      />
+    </FormSection>
+
+    <FormSection title="Entries">
+      <KitFormField v-slot="field" label="Entry Type" :hint="modeHelp" group>
+        <KitSegmentedControl v-bind="field" v-model="mode" :options="RAFFLE_MODES" />
+      </KitFormField>
+      <!-- A custom ladder's length is the maximum, so only the other two ask for one. -->
+      <div v-if="mode !== 'custom'" class="form-line">
+        <KitFormField v-if="mode === 'single'" v-slot="field" label="Cost Per Entry" hint="In gil.">
+          <KitNumberField
+            v-bind="field"
+            :model-value="form.costPerEntry"
+            :min="0"
+            @update:model-value="form.costPerEntry = $event ?? 0"
+          />
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
+          label="Max Entries Per Person"
+          :hint="`Up to ${RAFFLE_MAX_ENTRIES}.`"
         >
-          <div class="stack">
-            <div v-for="(_, i) in raffles.raffleForm.tierCosts" :key="i" class="stack-row">
-              <span class="field-label field-label--inline flex-fixed-72">Entry {{ i + 1 }}</span>
-              <input
-                v-model.number="raffles.raffleForm.tierCosts[i]"
-                type="number"
-                min="0"
-                step="1"
-                class="flex-1 min-w-100"
-                :aria-label="`Cost of entry ${i + 1}`"
+          <KitNumberField
+            v-bind="field"
+            :model-value="form.maxEntries"
+            :min="1"
+            :max="RAFFLE_MAX_ENTRIES"
+            @update:model-value="form.maxEntries = $event ?? 1"
+          />
+        </KitFormField>
+      </div>
+      <template v-else>
+        <div class="form-line">
+          <KitFormField
+            v-for="(cost, i) in form.tierCosts"
+            :key="i"
+            v-slot="field"
+            :label="`Cost of Entry ${i + 1}`"
+          >
+            <div class="form-repeat">
+              <KitNumberField
+                v-bind="field"
+                :model-value="cost"
+                :min="0"
+                @update:model-value="form.tierCosts[i] = $event ?? 0"
               />
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                :disabled="raffles.raffleForm.tierCosts.length <= 1"
-                :aria-label="`Remove entry ${i + 1}`"
-                title="Remove this entry"
+              <KitIconButton
+                variant="danger"
+                size="small"
+                :label="`Remove entry ${i + 1}`"
+                :disabled="form.tierCosts.length <= 1"
                 @click="raffles.removeRaffleTier(i)"
               >
                 <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
+              </KitIconButton>
             </div>
-          </div>
-          <div class="flex-toolbar mt-8">
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
-              :disabled="ladderFull"
-              :title="ladderFull ? `A player may buy at most ${RAFFLE_MAX_ENTRIES} entries` : ''"
-              @click="raffles.addRaffleTier()"
-            >
-              <font-awesome-icon :icon="['fas', 'plus']" /> Add Entry Cost
-            </button>
-            <span class="text-sm text-muted">
-              All {{ raffles.raffleForm.tierCosts.length }} entries:
-              {{ tiersTotal.toLocaleString() }} gil
-            </span>
-          </div>
-        </FormField>
-        <!-- Details only: no costs to set, but the per-person cap is still worth
-             publishing, since staff record the entries by hand. -->
-        <FormField v-else label="Max Entries Per Person" :help="`Up to ${RAFFLE_MAX_ENTRIES}.`">
-          <input
-            v-model.number="raffles.raffleForm.maxEntries"
-            type="number"
-            min="1"
-            :max="RAFFLE_MAX_ENTRIES"
-            aria-label="Max entries per person"
-          />
-        </FormField>
-      </FormSection>
+          </KitFormField>
+        </div>
+        <div class="flex-toolbar">
+          <KitButton
+            variant="success"
+            size="small"
+            :disabled="ladderFull"
+            :title="
+              ladderFull ? `A player may buy at most ${RAFFLE_MAX_ENTRIES} entries` : undefined
+            "
+            @click="raffles.addRaffleTier()"
+          >
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+            Add Entry Cost
+          </KitButton>
+          <span class="text-sm text-muted">
+            A player may buy {{ form.tierCosts.length }}, for {{ tiersTotal.toLocaleString() }} gil
+            in all.
+          </span>
+        </div>
+      </template>
+    </FormSection>
 
-      <FormActions align="start">
-        <button type="button" class="btn-neutral" :disabled="raffles.savingRaffle" @click="cancel">
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="!raffles.raffleForm.title.trim() || raffles.savingRaffle"
-          @click="save"
+    <FormSection title="Signing Up">
+      <div class="form-columns">
+        <KitFormField v-slot="field" label="Rules" group>
+          <MarkdownEditor v-bind="field" v-model="form.rules" placeholder="Rules" />
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
+          label="Sign-up Instructions"
+          :hint="
+            mode === 'details'
+              ? 'Shown on the raffle\'s page: this is how players enter.'
+              : 'Shown after a player signs up: how to pay, and who to.'
+          "
+          group
         >
-          <LoadingSpinner v-if="raffles.savingRaffle" label="Saving..." />
-          <template v-else>Save Raffle</template>
-        </button>
-      </FormActions>
-    </template>
-  </AdminPanel>
+          <MarkdownEditor
+            v-bind="field"
+            v-model="form.signupInstructions"
+            placeholder="Sign-up instructions"
+          />
+        </KitFormField>
+      </div>
+      <FieldGroup
+        label="Where to Pay"
+        hint="A screenshot of the place to go to pay, shown under the instructions."
+      >
+        <ImagePicker v-model="form.payImage" />
+      </FieldGroup>
+    </FormSection>
+  </RecordForm>
 </template>

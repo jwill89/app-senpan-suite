@@ -22,12 +22,19 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDisclosure,
+  KitEmptyState,
+  KitFormField,
+  KitLoadingState,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import FoldSection from '@/components/common/ui/FoldSection.vue'
@@ -42,11 +49,13 @@ import { useTopicFeed } from '@/composables/useTopicFeed'
 import { formatGil } from '@/stores/gilLotteries'
 import GaraponPanel from '@/components/player/GaraponPanel.vue'
 import StampCardPanel from '@/components/player/StampCardPanel.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import { useFestivalDashboardStore } from '@/stores/festivalDashboard'
 import { useGaraponsStore } from '@/stores/garapons'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { api, unwrap } from '@/api/client'
 import { formatEventRange } from '@/lib/festivalmap'
+import { STANDINGS } from '@/lib/records'
 
 // The route param is the festival's shortcode OR its numeric id - the server
 // resolves either, so it is passed through as typed.
@@ -342,7 +351,7 @@ watch(
 const signupName = ref('')
 const signupWorld = ref('')
 const signupTurnstile = ref('')
-const signupWidget = useTemplateRef<InstanceType<typeof TurnstileWidget>>('signupWidget')
+const signupWidget = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('signupWidget')
 
 // The sign-up form starts from whoever the visitor said they are.
 watch(
@@ -390,34 +399,25 @@ function goBack(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="goBack">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Festivals
-      </button>
-      <h2>
-        <font-awesome-icon :icon="['fad', 'map-location-dot']" />
-        {{ store.map?.title ?? 'Festival' }}
-      </h2>
-      <span></span>
-    </div>
+    <PageBar :title="store.map?.title ?? 'Festival'" back="Festivals" @back="goBack" />
 
     <div class="tab-body content-container festival-dash">
-      <LoadingSpinner v-if="store.loading && !store.map" block label="Loading the festival..." />
+      <KitLoadingState v-if="store.loading && !store.map" label="Loading the festival..." />
 
-      <EmptyState
+      <KitEmptyState
         v-else-if="store.notFound || !store.map"
-        :icon="['fad', 'map-location-dot']"
-        text="That festival isn't available."
-        hint="It may not be published yet, or the festival is over."
-      />
+        title="That festival isn't available."
+        message="It may not be published yet, or the festival is over."
+        ><template #icon><font-awesome-icon :icon="['fad', 'map-location-dot']" /></template
+      ></KitEmptyState>
 
       <template v-else>
         <!-- The festival, and who is visiting it -->
         <header class="festival-dash-header">
           <div class="festival-dash-when">
-            <span v-if="store.map.isActive" class="status-badge status-badge-open m-0">
+            <StatusText v-if="store.map.isActive" tone="success" :icon="STANDINGS.open.icon">
               Happening now
-            </span>
+            </StatusText>
             <dl v-if="days.length" class="festival-dash-days">
               <div v-for="(day, i) in days" :key="i" class="festival-dash-day">
                 <dt>
@@ -429,10 +429,9 @@ function goBack(): void {
             </dl>
           </div>
 
-          <details v-if="store.map.description" class="festival-dash-about">
-            <summary>About this festival</summary>
-            <MarkdownText class="game-details" :source="store.map.description" />
-          </details>
+          <KitDisclosure v-if="store.map.description" summary="About this festival">
+            <MarkdownText :source="store.map.description" />
+          </KitDisclosure>
 
           <FestivalVisitorBand
             :name="store.visitorName"
@@ -443,9 +442,9 @@ function goBack(): void {
             Your character name finds your raffle entries and fills in your sign-ups. It's kept on
             this device only.
             <template #actions>
-              <button type="button" class="btn-caution btn-sm" @click="forget">
+              <KitButton variant="warning" size="small" @click="forget">
                 Forget this device
-              </button>
+              </KitButton>
             </template>
           </FestivalVisitorBand>
         </header>
@@ -496,7 +495,7 @@ function goBack(): void {
                   class="stamp-entry mt-8"
                   @submit.prevent="stampFromStall"
                 >
-                  <input
+                  <KitTextField
                     v-model="stallCode"
                     class="stamp-entry-input"
                     placeholder="Stamp password"
@@ -504,62 +503,50 @@ function goBack(): void {
                     autocomplete="off"
                     :disabled="stampRallies.submitting"
                   />
-                  <button
+                  <KitButton
                     type="submit"
-                    class="btn-confirm btn-sm"
+                    variant="success"
+                    size="small"
                     :disabled="stampRallies.submitting || !stallCode.trim()"
                   >
-                    <font-awesome-icon :icon="['fas', 'stamp']" /> Stamp
-                  </button>
+                    <template #icon><font-awesome-icon :icon="['fas', 'stamp']" /></template> Stamp
+                  </KitButton>
                 </form>
-                <button
-                  v-else-if="!store.card && rally"
-                  type="button"
-                  class="link-btn"
-                  @click="goTo('stamps')"
-                >
+                <KitButton v-else-if="!store.card && rally" size="small" @click="goTo('stamps')">
                   {{ rally.signupOpen ? 'Get a stamp card' : 'Find your stamp card' }}
-                </button>
+                </KitButton>
               </template>
               <template #raffle-action="{ occupant }">
-                <button
+                <KitButton
                   v-if="occupant.raffle"
-                  type="button"
-                  class="link-btn"
+                  size="small"
                   @click="goTo('raffles', `festival-raffle-${occupant.raffle.id}`)"
                 >
                   See the raffle
-                </button>
+                </KitButton>
               </template>
               <template #gpose-action="{ occupant }">
-                <button
+                <KitButton
                   v-if="occupant.gposeBooth"
-                  type="button"
-                  class="link-btn"
+                  size="small"
                   @click="goTo('gpose', `gpose-booth-${occupant.gposeBooth.id}`)"
                 >
                   Sign up for a gpose
-                </button>
+                </KitButton>
               </template>
               <template #gil-lottery-action="{ occupant }">
-                <button
+                <KitButton
                   v-if="occupant.gilLottery"
-                  type="button"
-                  class="link-btn"
+                  size="small"
                   @click="goTo('gil-lotteries', `gil-lottery-${occupant.gilLottery.id}`)"
                 >
                   See the lottery
-                </button>
+                </KitButton>
               </template>
               <template #ema-action="{ occupant }">
-                <button
-                  v-if="occupant.emaBoard && data?.ema"
-                  type="button"
-                  class="link-btn"
-                  @click="goTo('ema')"
-                >
+                <KitButton v-if="occupant.emaBoard && data?.ema" size="small" @click="goTo('ema')">
                   Hang a plaque
-                </button>
+                </KitButton>
               </template>
             </FestivalMapWidget>
           </FoldSection>
@@ -589,22 +576,21 @@ function goBack(): void {
                   title="Get a Stamp Card"
                   description="Visit the marked stalls, enter each stall's password here, and collect a prize when your card is done."
                 >
-                  <FormField label="Character Name">
-                    <input v-model="signupName" autocomplete="off" />
-                  </FormField>
+                  <KitFormField v-slot="field" label="Character Name">
+                    <KitTextField v-bind="field" v-model="signupName" autocomplete="off" />
+                  </KitFormField>
                   <WorldPicker v-model="signupWorld" />
-                  <TurnstileWidget
+                  <KitTurnstileWidget
                     v-if="turnstileSiteKey"
                     ref="signupWidget"
+                    v-model="signupTurnstile"
                     :site-key="turnstileSiteKey"
-                    @verified="signupTurnstile = $event"
-                    @expired="signupTurnstile = ''"
-                    @error="signupTurnstile = ''"
                   />
                   <div class="form-actions">
-                    <button
+                    <KitButton
                       type="submit"
-                      class="btn-confirm"
+                      variant="success"
+                      :loading="stampRallies.submitting"
                       :disabled="
                         stampRallies.submitting ||
                         !signupName.trim() ||
@@ -612,17 +598,14 @@ function goBack(): void {
                         (!!turnstileSiteKey && !signupTurnstile)
                       "
                     >
-                      <LoadingSpinner v-if="stampRallies.submitting" label="Signing up..." />
-                      <template v-else>Get my stamp card</template>
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-view"
+                      Get my stamp card
+                    </KitButton>
+                    <KitButton
                       :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
                       @click="findCard"
                     >
                       I already have one
-                    </button>
+                    </KitButton>
                   </div>
                 </FormSection>
               </form>
@@ -633,19 +616,17 @@ function goBack(): void {
                     you were given and choose <strong>Open the festival dashboard</strong>, or find
                     it by the name it was issued under.
                   </template>
-                  <FormField label="Character Name">
-                    <input v-model="signupName" autocomplete="off" />
-                  </FormField>
+                  <KitFormField v-slot="field" label="Character Name">
+                    <KitTextField v-bind="field" v-model="signupName" autocomplete="off" />
+                  </KitFormField>
                   <WorldPicker v-model="signupWorld" />
                   <div class="form-actions">
-                    <button
-                      type="button"
-                      class="btn-view"
+                    <KitButton
                       :disabled="store.busy || !signupName.trim() || !signupWorld.trim()"
                       @click="findCard"
                     >
                       Find my card
-                    </button>
+                    </KitButton>
                   </div>
                 </FormSection>
               </div>
@@ -666,8 +647,7 @@ function goBack(): void {
           >
             <!-- Without the drawing link there is nothing to spin: say why, and
                  how to get there. -->
-            <p v-if="!garapon.player" class="form-alert form-alert-info" role="status">
-              <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
+            <KitAlert v-if="!garapon.player" class="mb-16" tone="info" live>
               <span v-if="garapon.hasPairedLink">
                 <strong>{{ garapon.pairedDrawsLeft }}</strong>
                 {{ garapon.pairedDrawsLeft === 1 ? 'draw is' : 'draws are' }} waiting on your
@@ -683,7 +663,7 @@ function goBack(): void {
                 {{ garapon.defaultDraws === 1 ? 'draw' : 'draws' }} with it.
               </span>
               <span v-else>Draws come with a stamp card from staff.</span>
-            </p>
+            </KitAlert>
             <GaraponPanel :token="store.garaponToken" :show-details="!garapon.player" />
           </FoldSection>
 
@@ -754,7 +734,7 @@ function goBack(): void {
             :class="{ 'is-current': current === 'gpose' }"
             @toggle="toggle('gpose')"
           >
-            <p class="text-sm text-muted m-0">
+            <p class="text-sm text-muted mb-12">
               Keep this page open: when it's your turn it rings, vibrates and flashes its tab until
               you dismiss it.
             </p>

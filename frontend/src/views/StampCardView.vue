@@ -9,7 +9,8 @@
  * the card already in it and keeps it on this device.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitLinkCard, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import StampCardPanel from '@/components/player/StampCardPanel.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { festivalConnectState } from '@/stores/festivalDashboard'
@@ -53,17 +54,16 @@ const festivalTarget = computed(() => {
 
 <template>
   <div v-if="store.publicCard">
-    <div class="topbar">
-      <span></span>
-      <h2>{{ store.publicCard.rally.title }}</h2>
-      <span></span>
-    </div>
+    <PageBar :title="store.publicCard.rally.title" />
 
     <div class="tab-body content-container content-container--narrow">
-      <RouterLink v-if="festivalTarget" :to="festivalTarget" class="link-card mb-16">
-        <font-awesome-icon :icon="['fad', 'map-location-dot']" />
-        <span>Open the festival dashboard</span>
-      </RouterLink>
+      <KitLinkCard
+        v-if="festivalTarget"
+        :to="festivalTarget"
+        title="Open the festival dashboard"
+        class="link-row mb-16"
+        ><template #icon><font-awesome-icon :icon="['fad', 'map-location-dot']" /></template
+      ></KitLinkCard>
       <StampCardPanel :token="token" />
     </div>
   </div>
@@ -78,6 +78,6 @@ const festivalTarget = computed(() => {
 
   <!-- Loading -->
   <div v-else-if="store.publicLoading" class="tab-body">
-    <LoadingSpinner block label="Loading stamp card..." />
+    <KitLoadingState label="Loading stamp card..." />
   </div>
 </template>

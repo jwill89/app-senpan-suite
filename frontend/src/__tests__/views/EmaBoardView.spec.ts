@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { choose } from '@/__tests__/kitControls'
 import { emaPlaque, festivalEma } from '@/__tests__/emaFixtures'
 
 // The page's reads; the festival's stream is not opened in jsdom.
@@ -32,6 +33,7 @@ import EmaBoardView from '@/views/EmaBoardView.vue'
 import { saveFestivalVisit, savedFestivalVisit } from '@/lib/signups'
 import { axeFindings } from '@/__tests__/axe'
 import { controlLabeled } from '@/__tests__/labels'
+import { byRole } from '@/__tests__/queries'
 
 function router() {
   return createRouter({
@@ -43,11 +45,15 @@ function router() {
   })
 }
 
+/** The page's place in the app: its bar is a banner only outside the main landmark. */
+const main = document.createElement('main')
+document.body.append(main)
+
 async function mountPage() {
   const wrapper = mount(EmaBoardView, {
     props: { id: '1' },
     global: { plugins: [router()] },
-    attachTo: document.body,
+    attachTo: main,
   })
   await flushPromises()
   return wrapper
@@ -66,7 +72,7 @@ describe('EmaBoardView', () => {
 
   it("asks who's visiting, then shows their plaques and keeps them for the festival", async () => {
     const wrapper = await mountPage()
-    expect(wrapper.get('h2').text()).toContain('Wishing Wall')
+    expect(wrapper.get('h1').text()).toContain('Wishing Wall')
     expect(wrapper.get('a[href="/festival/obon#festival-ema"]').text()).toContain(
       'open the festival dashboard',
     )
@@ -75,7 +81,7 @@ describe('EmaBoardView', () => {
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     await controlLabeled(wrapper, 'Character Name').setValue('Aria')
-    await wrapper.get('select').setValue('Gilgamesh')
+    await choose(byRole(wrapper, 'combobox', { name: 'World' }), 'Gilgamesh')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toContain('Visiting as')

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { FestivalMap } from '@/api/client'
 
 // The store calls the API client; only its calls are faked (unwrap is the real
 // one). Each fake answers a call's `{ data, error, response }`.
@@ -19,48 +18,8 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
 import { useUiStore } from '@/stores/ui'
-
-function makeMap(over: Partial<FestivalMap> = {}): FestivalMap {
-  return {
-    id: 7,
-    title: 'Obon Matsuri 2026',
-    slug: 'obon-2026',
-    publicPath: 'obon-2026',
-    description: 'Come along.',
-    times: [{ label: 'Day 1', start: '2026-08-01T18:00:00Z', end: '2026-08-01T22:00:00Z' }],
-    mapImage: 'images/festival_maps/plan.png',
-    status: 'published',
-    createdAt: '2026-07-01T00:00:00Z',
-    stallCount: 1,
-    stalls: [
-      {
-        id: 11,
-        shape: 'rect',
-        color: '#e0a480',
-        selectionColor: '',
-        textColor: '',
-        placement: { x: 10, y: 20, width: 15, height: 10, rotation: 0 },
-        sortOrder: 0,
-        occupants: [
-          {
-            id: 21,
-            affiliateId: 3,
-            affiliateName: 'Flora Teahouse',
-            title: 'Flora Teahouse',
-            description: 'Tea and cakes.',
-            eventCarrd: '',
-            stallType: 'food',
-            typeLabel: '',
-            times: [{ label: 'Day 1', start: '2026-08-01T19:00:00Z', end: null }],
-            sortOrder: 0,
-            hideAffiliate: false,
-          },
-        ],
-      },
-    ],
-    ...over,
-  }
-}
+import { festivalMap as makeMap } from '@/__tests__/festivalMapFixtures'
+import { lastToast } from '../toasts'
 
 /** The body of the most recent call a method made. */
 function lastPayload(fn: { mock: { calls: unknown[][] } }): Record<string, unknown> {
@@ -81,7 +40,7 @@ describe('festivalMaps store', () => {
   })
 
   describe('status buckets', () => {
-    it('splits the list by publish state', () => {
+    it('counts the published maps, for the sidebar', () => {
       const store = useFestivalMapsStore()
       store.maps = [
         makeMap({ id: 1, status: 'published' }),
@@ -89,33 +48,44 @@ describe('festivalMaps store', () => {
         makeMap({ id: 3, status: 'closed' }),
       ]
       expect(store.publishedMaps.map((m) => m.id)).toEqual([1])
-      expect(store.draftMaps.map((m) => m.id)).toEqual([2])
-      expect(store.closedMaps.map((m) => m.id)).toEqual([3])
     })
   })
 
-  describe('editMapForm', () => {
-    it('converts stored UTC ranges into local datetime-local values', () => {
+  describe('openMapForm', () => {
+    it('reads the whole map first: a list row has no pitches, and a save replaces them all', async () => {
       const store = useFestivalMapsStore()
-      store.editMapForm(makeMap())
-      // The exact local string depends on the runner's zone; what matters is
-      // that it is the `datetime-local` shape, not the stored RFC-3339 one.
-      const start = store.mapForm?.times[0]!.start ?? ''
-      expect(start).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-      expect(start).not.toContain('Z')
+      expect(await store.openMapForm(makeMap({ stalls: [], description: '' }))).toBe(true)
+      expect(store.mapForm?.stalls).toHaveLength(1)
+      expect(store.mapForm?.times[0]).toMatchObject({
+        start: '2026-08-01T18:00:00Z',
+        end: '2026-08-01T22:00:00Z',
+      })
+      // An end left out is an empty box.
+      expect(store.mapForm?.stalls[0]!.occupants[0]!.times[0]!.end).toBe('')
     })
 
-    it('gives every row a stable client key for the repeaters', () => {
+    it("opens nothing when the map can't be read", async () => {
+      api.GET.mockResolvedValueOnce({
+        error: { title: 'Not Found', detail: 'There is no such festival map.' },
+        response: new Response(null, { status: 404 }),
+      })
       const store = useFestivalMapsStore()
-      store.editMapForm(makeMap())
+      expect(await store.openMapForm(makeMap())).toBe(false)
+      expect(store.mapForm).toBeNull()
+      expect(lastToast()?.title).toBe('There is no such festival map.')
+    })
+
+    it('gives every row a stable client key for the repeaters', async () => {
+      const store = useFestivalMapsStore()
+      await store.openMapForm(makeMap())
       expect(store.mapForm?.times[0]!._uid).toBeTypeOf('number')
       expect(store.mapForm?.stalls[0]!._uid).toBeTypeOf('number')
       expect(store.mapForm?.stalls[0]!.occupants[0]!._uid).toBeTypeOf('number')
     })
 
-    it("loads a pitch's occupants, keeping their ids so a rally keeps naming them", () => {
+    it("loads a pitch's occupants, keeping their ids so a rally keeps naming them", async () => {
       const store = useFestivalMapsStore()
-      store.editMapForm(makeMap())
+      await store.openMapForm(makeMap())
       const occupants = store.mapForm?.stalls[0]!.occupants ?? []
       expect(occupants).toHaveLength(1)
       expect(occupants[0]!.id).toBe(21)
@@ -123,10 +93,10 @@ describe('festivalMaps store', () => {
     })
   })
 
-  describe('copyMapForm', () => {
-    it('keeps the layout but drops every id and datetime from the run that happened', () => {
+  describe('openMapForm, to copy', () => {
+    it('keeps the layout but drops every id and datetime from the run that happened', async () => {
       const store = useFestivalMapsStore()
-      store.copyMapForm(makeMap())
+      await store.openMapForm(makeMap(), true)
       const form = store.mapForm
       expect(form?.id).toBe(0)
       expect(form?.title).toBe('Obon Matsuri 2026 (Copy)')
@@ -207,11 +177,10 @@ describe('festivalMaps store', () => {
   describe('saveMap', () => {
     it('refuses a map with no title, without calling the API', async () => {
       const store = useFestivalMapsStore()
-      const ui = useUiStore()
       store.newMapForm()
       expect(await store.saveMap()).toBe(false)
       expect(api.POST).not.toHaveBeenCalled()
-      expect(ui.toast.message).toBe('Title is required')
+      expect(lastToast()?.title).toBe('Title is required')
     })
 
     /**
@@ -222,7 +191,6 @@ describe('festivalMaps store', () => {
      */
     it('refuses a stall whose occupant names no affiliate', async () => {
       const store = useFestivalMapsStore()
-      const ui = useUiStore()
       store.newMapForm()
       store.mapForm!.title = 'Obon'
       store.addStall('food')
@@ -230,13 +198,12 @@ describe('festivalMaps store', () => {
 
       expect(await store.saveMap()).toBe(false)
       expect(api.POST).not.toHaveBeenCalled()
-      expect(ui.toast.message).toMatch(/affiliate/i)
+      expect(lastToast()?.title).toMatch(/affiliate/i)
     })
 
     /** With its affiliate hidden, the title is all that names a stall on the map. */
     it('refuses a stall that hides its affiliate without a title', async () => {
       const store = useFestivalMapsStore()
-      const ui = useUiStore()
       store.newMapForm()
       store.mapForm!.title = 'Obon'
       store.addStall('other')
@@ -247,7 +214,7 @@ describe('festivalMaps store', () => {
 
       expect(await store.saveMap()).toBe(false)
       expect(api.POST).not.toHaveBeenCalled()
-      expect(ui.toast.message).toBe('Stall 1 hides its affiliate, so it needs a title')
+      expect(lastToast()?.title).toBe('Stall 1 hides its affiliate, so it needs a title')
 
       occupant.title = 'Front Desk'
       expect(await store.saveMap()).toBe(true)
@@ -319,14 +286,19 @@ describe('festivalMaps store', () => {
       const store = useFestivalMapsStore()
       store.newMapForm()
       store.mapForm!.title = 'Obon'
-      store.mapForm!.times[0] = { label: 'Day 1', start: '2026-08-01T18:00', end: '', _uid: 99 }
+      store.mapForm!.times[0] = {
+        label: 'Day 1',
+        start: '2026-08-01T18:00:00Z',
+        end: '',
+        _uid: 99,
+      }
       store.addStall('game')
       store.mapForm!.stalls[0]!.occupants[0]!.affiliateId = 7 // required before a map will save
       await store.saveMap()
 
       const payload = lastPayload(api.POST)
       const times = payload.times as Record<string, unknown>[]
-      expect(times[0]!.start).toMatch(/Z$/)
+      expect(times[0]).toMatchObject({ start: '2026-08-01T18:00:00Z', end: null })
       expect(times[0]).not.toHaveProperty('_uid')
       const pitch = (payload.stalls as Record<string, unknown>[])[0]!
       expect(pitch).not.toHaveProperty('_uid')
@@ -335,7 +307,7 @@ describe('festivalMaps store', () => {
 
     it('updates rather than creates once the map has an id', async () => {
       const store = useFestivalMapsStore()
-      store.editMapForm(makeMap())
+      await store.openMapForm(makeMap())
       expect(await store.saveMap()).toBe(true)
       expect(api.PUT).toHaveBeenCalled()
       expect(api.POST).not.toHaveBeenCalled()
@@ -348,9 +320,43 @@ describe('festivalMaps store', () => {
       const listed = makeMap({ status: 'in_progress' })
       store.maps = [listed]
       store.selectedMap = listed
-      await store.setStatus(7, 'published')
+      await store.setStatus(listed, 'published')
       expect(store.maps[0]!.status).toBe('published')
       expect(store.selectedMap.status).toBe('published')
+    })
+  })
+
+  describe('setMapClosed', () => {
+    it('asks before closing, and not before reopening, which puts it back in progress', async () => {
+      const store = useFestivalMapsStore()
+      const ui = useUiStore()
+      const confirm = vi.spyOn(ui, 'confirm').mockResolvedValueOnce(false)
+      await store.setMapClosed(makeMap(), true)
+      expect(confirm.mock.lastCall![0]).toContain('Close "Obon Matsuri 2026"?')
+      expect(api.PATCH).not.toHaveBeenCalled()
+
+      confirm.mockResolvedValueOnce(true)
+      await store.setMapClosed(makeMap(), true)
+      expect(lastPayload(api.PATCH)).toEqual({ status: 'closed' })
+      expect(lastToast()?.title).toBe('Festival map closed')
+
+      await store.setMapClosed(makeMap({ status: 'closed' }), false)
+      expect(lastPayload(api.PATCH)).toEqual({ status: 'in_progress' })
+      expect(lastToast()?.title).toBe('Festival map reopened')
+      expect(confirm).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('deleteMap', () => {
+    it('names the map it asks about, and drops it from the list and the page', async () => {
+      const store = useFestivalMapsStore()
+      const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
+      store.maps = [makeMap()]
+      store.selectedMap = makeMap()
+      await store.deleteMap(makeMap())
+      expect(confirm.mock.lastCall![0]).toContain('Delete "Obon Matsuri 2026"')
+      expect(store.maps).toEqual([])
+      expect(store.selectedMap).toBeNull()
     })
   })
 

@@ -11,11 +11,11 @@ defineProps<{ patterns: GamePattern[] }>()
 
 <template>
   <div v-if="patterns && patterns.length" class="patterns-panel">
-    <h3>Win Pattern{{ patterns.length > 1 ? 's' : '' }}</h3>
+    <h2>Win Pattern{{ patterns.length > 1 ? 's' : '' }}</h2>
     <div class="pattern-cards">
       <div v-for="(p, i) in patterns" :key="i" class="pattern-card">
-        <span :title="p.name">{{ p.name }}</span>
         <PatternMini :pattern-data="p.patternData" />
+        <span>{{ p.name }}</span>
       </div>
     </div>
   </div>

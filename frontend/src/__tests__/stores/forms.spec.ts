@@ -29,20 +29,11 @@ vi.mock('@/lib/download', async (importOriginal) => ({
   triggerDownload,
 }))
 
-import { formStatusLabel, responsesLabel, useFormsStore } from '@/stores/forms'
+import { responsesLabel, useFormsStore } from '@/stores/forms'
 import { useUiStore } from '@/stores/ui'
 import { form, formDetail, formResponses, publicForm } from '@/__tests__/formFixtures'
 
 describe('form wording', () => {
-  it('names each status, an open form by why it takes no responses', () => {
-    expect(formStatusLabel(form({ status: 'draft', refusal: 'draft' }))).toBe('Draft')
-    expect(formStatusLabel(form({ status: 'closed', refusal: 'closed' }))).toBe('Closed')
-    expect(formStatusLabel(form({ refusal: 'upcoming' }))).toBe('Scheduled')
-    expect(formStatusLabel(form({ refusal: 'ended' }))).toBe('Window passed')
-    expect(formStatusLabel(form({ refusal: 'full' }))).toBe('Full')
-    expect(formStatusLabel(form())).toBe('Open')
-  })
-
   it('counts responses, against the most when there is one', () => {
     expect(responsesLabel({ responses: 1, maxResponses: 0 })).toBe('1 response')
     expect(responsesLabel({ responses: 3, maxResponses: 0 })).toBe('3 responses')
@@ -63,23 +54,13 @@ describe('forms store', () => {
     return store
   }
 
-  it('splits the list into current and closed forms', async () => {
-    const store = useFormsStore()
-    api.GET.mockResolvedValueOnce(
-      ok({ forms: [form(), form({ id: 4, status: 'draft' }), form({ id: 5, status: 'closed' })] }),
-    )
-    await store.loadForms()
-    expect(store.openForms.map((f) => f.id)).toEqual([3, 4])
-    expect(store.closedForms.map((f) => f.id)).toEqual([5])
-  })
-
   it('opens a form with its questions as a draft and its settings', async () => {
     const store = await opened({ availableTo: '2026-12-20T18:00:00Z', maxResponses: 50 })
     expect(api.GET).toHaveBeenCalledWith('/forms/{id}', { params: { path: { id: 3 } } })
     expect(store.draft?.sections[0]?.questions).toHaveLength(2)
     expect(store.draftRevision).toBe(2)
     expect(store.settingsForm?.maxResponses).toBe(50)
-    expect(store.settingsForm?.availableTo).toMatch(/^2026-12-2\dT\d\d:\d\d$/)
+    expect(store.settingsForm?.availableTo).toBe('2026-12-20T18:00:00Z')
     expect(store.dirty).toBe(false)
 
     store.draft!.sections[0]!.title = 'Who You Are'
@@ -174,7 +155,7 @@ describe('forms store', () => {
 
   it('saves the settings with the window in UTC, and shows each refused field', async () => {
     const store = await opened()
-    store.settingsForm!.availableFrom = '2026-12-10T18:00'
+    store.settingsForm!.availableFrom = '2026-12-10T18:00:00Z'
     store.settingsForm!.maxResponses = 25.7
     api.PUT.mockResolvedValueOnce(ok(form({ maxResponses: 25 })))
     expect(await store.saveSettings()).toBe(true)
@@ -184,7 +165,7 @@ describe('forms store', () => {
         title: 'Commission Request',
         description: '',
         confirmation: '',
-        availableFrom: new Date('2026-12-10T18:00').toISOString(),
+        availableFrom: '2026-12-10T18:00:00Z',
         availableTo: null,
         maxResponses: 25,
       },
@@ -192,7 +173,7 @@ describe('forms store', () => {
     // The questions are kept as they were.
     expect(store.selected?.definition.sections).toHaveLength(1)
 
-    store.settingsForm!.availableTo = '2026-12-01T00:00'
+    store.settingsForm!.availableTo = '2026-12-01T00:00:00Z'
     api.PUT.mockResolvedValueOnce(
       refused(422, 'validation failed', [
         { location: 'body.availableTo', message: 'It must close after it opens.' },
@@ -209,7 +190,7 @@ describe('forms store', () => {
   it('opens and closes the form', async () => {
     const store = await opened({ status: 'draft' })
     api.PATCH.mockResolvedValueOnce(ok(form({ status: 'open' })))
-    await store.setStatus('open')
+    await store.setStatus(form({ status: 'draft' }), 'open')
     expect(api.PATCH).toHaveBeenCalledWith('/forms/{id}', {
       params: { path: { id: 3 } },
       body: { status: 'open' },
@@ -218,17 +199,72 @@ describe('forms store', () => {
     expect(store.selected?.definition.sections).toHaveLength(1)
   })
 
+  it('opens a form from the list without opening its page', async () => {
+    const store = useFormsStore()
+    api.GET.mockResolvedValueOnce(ok({ forms: [form({ status: 'draft' })] }))
+    await store.loadForms()
+    api.PATCH.mockResolvedValueOnce(ok(formDetail({ status: 'open' })))
+    await store.setStatus(store.forms[0]!, 'open')
+    expect(store.forms[0]?.status).toBe('open')
+    expect(store.selected).toBeNull()
+  })
+
+  it('asks before closing a form, and not before reopening it', async () => {
+    const store = await opened()
+    const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false)
+    await store.setFormClosed(form(), true)
+    expect(api.PATCH).not.toHaveBeenCalled()
+
+    confirm.mockResolvedValue(true)
+    api.PATCH.mockResolvedValueOnce(ok(formDetail({ status: 'closed' })))
+    await store.setFormClosed(form(), true)
+    expect(store.selected?.status).toBe('closed')
+
+    confirm.mockClear()
+    api.PATCH.mockResolvedValueOnce(ok(formDetail({ status: 'open' })))
+    await store.setFormClosed(form({ status: 'closed' }), false)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(store.selected?.status).toBe('open')
+  })
+
+  it('puts the settings back as they were saved', async () => {
+    const store = await opened()
+    store.settingsForm!.title = 'Other'
+    store.draft!.sections[0]!.title = 'Mine'
+    store.discardSettings()
+    expect(store.settingsForm?.title).toBe('Commission Request')
+    expect(store.settingsDirty).toBe(false)
+    // The questions' own changes stay.
+    expect(store.questionsDirty).toBe(true)
+  })
+
+  it('copies a link from the list, reading it first, and makes one for a form without', async () => {
+    const store = useFormsStore()
+    api.GET.mockResolvedValueOnce(ok({ forms: [form({ hasLink: false })] }))
+    await store.loadForms()
+    const copy = vi.spyOn(useUiStore(), 'copyToClipboard').mockImplementation(() => undefined)
+    api.POST.mockResolvedValueOnce(ok({ link: 'https://apps.senpan.cafe/f/one' }, 201))
+    await store.copyLink(store.forms[0]!)
+    expect(copy).toHaveBeenLastCalledWith('https://apps.senpan.cafe/f/one', 'New link copied')
+    expect(store.forms[0]?.hasLink).toBe(true)
+
+    api.GET.mockResolvedValueOnce(ok(formDetail({ link: 'https://apps.senpan.cafe/f/one' })))
+    await store.copyLink(store.forms[0]!)
+    expect(copy).toHaveBeenLastCalledWith('https://apps.senpan.cafe/f/one', 'Link copied')
+    expect(store.selected).toBeNull()
+  })
+
   it('asks before replacing a link, then copies the new one', async () => {
     const store = await opened()
     const ui = useUiStore()
     const confirm = vi.spyOn(ui, 'confirm').mockResolvedValue(false)
     const copy = vi.spyOn(ui, 'copyToClipboard').mockImplementation(() => undefined)
-    await store.makeLink()
+    await store.makeLink(store.selected!)
     expect(api.POST).not.toHaveBeenCalled()
 
     confirm.mockResolvedValue(true)
     api.POST.mockResolvedValueOnce(ok({ link: 'https://apps.senpan.cafe/f/new' }, 201))
-    await store.makeLink()
+    await store.makeLink(store.selected!)
     expect(store.selected?.link).toBe('https://apps.senpan.cafe/f/new')
     expect(copy).toHaveBeenCalledWith('https://apps.senpan.cafe/f/new', 'New link copied')
   })
@@ -238,7 +274,7 @@ describe('forms store', () => {
     const confirm = vi.spyOn(useUiStore(), 'confirm')
     vi.spyOn(useUiStore(), 'copyToClipboard').mockImplementation(() => undefined)
     api.POST.mockResolvedValueOnce(ok({ link: 'https://apps.senpan.cafe/f/one' }, 201))
-    await store.makeLink()
+    await store.makeLink(store.selected!)
     expect(confirm).not.toHaveBeenCalled()
     expect(store.selected?.hasLink).toBe(true)
   })
@@ -247,7 +283,7 @@ describe('forms store', () => {
     const store = await opened()
     vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
     api.DELETE.mockResolvedValueOnce(ok(null, 204))
-    await store.deleteLink()
+    await store.deleteLink(store.selected!)
     expect(api.DELETE).toHaveBeenCalledWith('/forms/{id}/link', { params: { path: { id: 3 } } })
     expect(store.selected?.link).toBeNull()
     expect(store.selected?.hasLink).toBe(false)

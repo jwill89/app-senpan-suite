@@ -6,28 +6,38 @@
  * link in OneDrive, which staff copy or replace.
  */
 import { computed, ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDataTable,
+  KitDialog,
+  KitFormField,
+  KitIconButton,
+  KitSwitch,
+  KitTextField,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
 import type { McdfFolder, McdfUploadLink } from '@/api/client'
-import { formatServerTimestamp } from '@/lib/datetime'
+import { momentLabel } from '@/lib/datetime'
 import { useMcdfStore } from '@/stores/mcdf'
+import { ACTIONS, momentColumn } from '@/lib/tables'
 
 const props = defineProps<{ folder: McdfFolder }>()
 const emit = defineEmits<{ close: [] }>()
 
 const mcdf = useMcdfStore()
 
-const columns: DataColumn[] = [
-  { key: 'label', label: 'Label', sortable: true },
-  { key: 'createdAt', label: 'Made', sortable: true },
-  { key: 'lastUsedAt', label: 'Last used', sortable: true },
-  { key: 'files', label: 'MCDFs', sortable: true, align: 'right' },
+const columns: KitColumn<McdfUploadLink>[] = [
+  { key: 'label', label: 'Label', sortable: true, rowHeader: true },
+  momentColumn('createdAt', 'Made', (l) => l.createdAt),
+  {
+    ...momentColumn<McdfUploadLink>('lastUsedAt', 'Last used', (l) => l.lastUsedAt),
+    text: (l) => momentLabel(l.lastUsedAt) || 'Never',
+  },
+  { key: 'files', label: 'MCDFs', sortable: true, align: 'end' },
   { key: 'uploadsOpen', label: 'Accepting uploads' },
-  { key: 'actions', label: '', align: 'right' },
+  ACTIONS,
 ]
 
 const label = ref('')
@@ -61,49 +71,39 @@ function selectAll(e: FocusEvent): void {
 </script>
 
 <template>
-  <ModalOverlay
-    :aria-label="`Links of ${folder.name}`"
-    :box-style="{ maxWidth: '920px', width: '95vw' }"
-    @close="emit('close')"
-  >
-    <h3 class="section-heading">
-      <font-awesome-icon :icon="['fad', 'link']" /> Links: {{ folder.name }}
-    </h3>
-
-    <h4 class="section-heading">Upload Links</h4>
+  <KitDialog open width="widest" :title="`Links: ${folder.name}`" @update:open="emit('close')">
+    <h3 class="section-heading">Upload Links</h3>
     <p class="text-muted text-sm">
       Whoever holds an upload link can send MCDFs into this folder, and nothing else: they never see
       what is in it. Make one link per person, so each MCDF says whose link brought it.
     </p>
-    <DataTable :columns="columns" :rows="folder.links" row-key="id">
+    <KitDataTable
+      :rows="folder.links"
+      :columns="columns"
+      row-key="id"
+      label="Upload links"
+      stack-below="46rem"
+      empty-title="No upload links yet"
+    >
       <template #cell-createdAt="{ row }">
-        <span class="text-sm">{{ formatServerTimestamp(row.createdAt) }}</span>
+        <MomentText :text="momentLabel(row.createdAt)" />
       </template>
       <template #cell-lastUsedAt="{ row }">
-        <span class="text-sm">{{
-          row.lastUsedAt ? formatServerTimestamp(row.lastUsedAt) : 'Never'
-        }}</span>
+        <MomentText :text="momentLabel(row.lastUsedAt) || 'Never'" />
       </template>
       <template #cell-uploadsOpen="{ row }">
-        <button
-          type="button"
-          class="switch"
-          role="switch"
-          :class="{ 'is-on': row.uploadsOpen }"
-          :aria-checked="row.uploadsOpen"
+        <KitSwitch
+          :model-value="row.uploadsOpen"
           :aria-label="`${row.label} accepts uploads`"
           :disabled="mcdf.saving"
-          @click="mcdf.updateLink(row, { uploadsOpen: !row.uploadsOpen })"
-        >
-          <span class="switch-knob"></span>
-        </button>
+          @update:model-value="mcdf.updateLink(row, { uploadsOpen: $event })"
+        />
       </template>
       <template #cell-actions="{ row }">
-        <div class="row-actions">
-          <button
-            type="button"
-            class="btn-view btn-sm"
-            :aria-label="`Copy ${row.label}'s link`"
+        <div class="record-buttons">
+          <KitIconButton
+            size="small"
+            :label="`Copy ${row.label}'s link`"
             :title="
               row.link ? 'Copy Link' : 'Made under another seal key: revoke it and make a new one'
             "
@@ -111,103 +111,79 @@ function selectAll(e: FocusEvent): void {
             @click="mcdf.copyLink(row)"
           >
             <font-awesome-icon :icon="['fas', 'copy']" />
-          </button>
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :aria-label="`Revoke ${row.label}`"
+          </KitIconButton>
+          <KitIconButton
+            variant="danger"
+            size="small"
+            :label="`Revoke ${row.label}`"
             title="Revoke"
             @click="mcdf.revokeLink(row)"
           >
             <font-awesome-icon :icon="['fas', 'link-slash']" />
-          </button>
+          </KitIconButton>
         </div>
       </template>
-      <template #empty>
-        <EmptyState text="No upload links yet." />
-      </template>
-    </DataTable>
+    </KitDataTable>
 
     <form class="mt-16" novalidate @submit.prevent="makeLink">
-      <FormField
+      <KitFormField
+        v-slot="field"
         label="New link's label"
-        html-for="mcdf-link-label"
-        :help="
+        required
+        :error="labelProblem"
+        :hint="
           labelTaken
             ? 'Another link has this label: it can, but the two will read alike.'
             : 'Who it is for, kept with each MCDF it brings.'
         "
       >
-        <input
-          id="mcdf-link-label"
-          v-model="label"
-          type="text"
-          maxlength="100"
-          autocomplete="off"
-          :aria-invalid="labelProblem ? 'true' : undefined"
-          :aria-describedby="labelProblem ? 'mcdf-link-label-problem' : undefined"
-        />
-        <p v-if="labelProblem" id="mcdf-link-label-problem" class="form-question-problem">
-          {{ labelProblem }}
-        </p>
-      </FormField>
-      <FormActions align="start">
-        <button type="submit" class="btn-confirm btn-sm" :disabled="mcdf.saving">
-          <LoadingSpinner v-if="mcdf.saving" label="Making..." />
-          <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> New Link</template>
-        </button>
-      </FormActions>
-    </form>
-    <FormField v-if="made?.link" :label="`${made.label}'s link`" html-for="mcdf-link-made">
-      <div class="copy-field">
-        <input
-          id="mcdf-link-made"
-          class="copy-field-input"
-          :value="made.link"
-          readonly
-          @focus="selectAll"
-        />
-        <button type="button" class="btn-view" @click="mcdf.copyLink(made)">
-          <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-        </button>
+        <KitTextField v-bind="field" v-model="label" maxlength="100" autocomplete="off" />
+      </KitFormField>
+      <div class="form-actions form-actions--start">
+        <KitButton type="submit" variant="success" size="small" :loading="mcdf.saving">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Link
+        </KitButton>
       </div>
-    </FormField>
+    </form>
+    <KitFormField
+      v-if="made?.link"
+      id="mcdf-link-made"
+      v-slot="field"
+      :label="`${made.label}'s link`"
+    >
+      <KitTextField v-bind="field" :model-value="made.link" readonly @focus="selectAll"
+        ><template #button
+          ><KitButton @click="mcdf.copyLink(made)">
+            <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+          </KitButton></template
+        ></KitTextField
+      >
+    </KitFormField>
 
-    <h4 class="section-heading mt-20">Folder Link</h4>
+    <h3 class="section-heading mt-20">Folder Link</h3>
     <p class="text-muted text-sm">
       The folder's view-only link opens it in OneDrive, outside the app: anyone holding it can view
       and download every MCDF and screenshot in it. Keep it among staff, and make a new one if it is
       passed on.
     </p>
-    <p v-if="folder.shareMissing" class="form-alert form-alert-warning">
-      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-      <span>The daily check found this folder's link removed in OneDrive. Make a new one.</span>
-    </p>
-    <FormField v-if="folder.shareLink" label="Folder link" html-for="mcdf-folder-link">
-      <div class="copy-field">
-        <input
-          id="mcdf-folder-link"
-          class="copy-field-input"
-          :value="folder.shareLink"
-          readonly
-          @focus="selectAll"
-        />
-        <button type="button" class="btn-view" @click="mcdf.copyShareLink(folder)">
-          <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-        </button>
-      </div>
-    </FormField>
-    <FormActions align="between">
-      <button
-        type="button"
-        class="btn-action btn-sm"
-        :disabled="!mcdf.available"
-        @click="mcdf.makeShareLink(folder)"
+    <KitAlert v-if="folder.shareMissing" tone="warning">
+      The daily check found this folder's link removed in OneDrive. Make a new one.
+    </KitAlert>
+    <KitFormField v-if="folder.shareLink" id="mcdf-folder-link" v-slot="field" label="Folder link">
+      <KitTextField v-bind="field" :model-value="folder.shareLink" readonly @focus="selectAll"
+        ><template #button
+          ><KitButton @click="mcdf.copyShareLink(folder)">
+            <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+          </KitButton></template
+        ></KitTextField
       >
-        <font-awesome-icon :icon="['fas', 'link']" />
+    </KitFormField>
+    <div>
+      <KitButton size="small" :disabled="!mcdf.available" @click="mcdf.makeShareLink(folder)">
+        <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template>
         {{ folder.shareLink ? 'New Folder Link' : 'Make Folder Link' }}
-      </button>
-      <button type="button" class="btn-neutral" @click="emit('close')">Close</button>
-    </FormActions>
-  </ModalOverlay>
+      </KitButton>
+    </div>
+    <template #footer><KitButton @click="emit('close')">Close</KitButton></template>
+  </KitDialog>
 </template>

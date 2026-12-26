@@ -8,7 +8,7 @@
  * collects stamps by password.
  */
 import { defineStore } from 'pinia'
-import { computed, ref, toRaw } from 'vue'
+import { computed, ref } from 'vue'
 import {
   api,
   unwrap,
@@ -32,8 +32,8 @@ import type {
   StampRallyStampForm,
   StampType,
 } from '@/types/api'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { stampTypeForStall } from '@/lib/festivalmap'
+import { participantLabel } from '@/lib/participant'
 import { withLoading } from '@/lib/withLoading'
 import { useUiStore } from './ui'
 
@@ -80,28 +80,6 @@ export function toPlaceholderSize(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.min(100, Math.round(value * 10) / 10) : 0
 }
 
-/**
- * Reorders a flat (already search+sorted) log so every participant's rows are
- * contiguous: groups by participant name (the snapshot, which survives card
- * deletion), ordering the groups by first appearance and keeping each group's rows in
- * their incoming (sorted) order. A permutation, so the row count is unchanged.
- * Exported for testing.
- */
-export function groupedByParticipant(rows: StampRallyLogEntry[]): StampRallyLogEntry[] {
-  const groups = new Map<string, StampRallyLogEntry[]>()
-  const order: string[] = []
-  for (const r of rows) {
-    let g = groups.get(r.participantName)
-    if (!g) {
-      g = []
-      groups.set(r.participantName, g)
-      order.push(r.participantName)
-    }
-    g.push(r)
-  }
-  return order.flatMap((name) => groups.get(name) ?? [])
-}
-
 export const useStampRalliesStore = defineStore('stampRallies', () => {
   const ui = useUiStore()
 
@@ -123,8 +101,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
    */
   const mapStalls = ref<FestivalStallOccupant[]>([])
   /** New-card form state. */
-  const cardAdd = ref<{ participantName: string }>({ participantName: '' })
-  /** Stamps loaded for an expanded "Manage stalls" panel on a list card, by rally id. */
+  const cardAdd = ref({ participantName: '', world: '' })
+  /** The stamps of the rally whose stalls are being paused from the list, by rally id. */
   const cardStamps = ref<Record<number, StampRallyStamp[]>>({})
 
   const ralliesLoading = ref(false)
@@ -132,10 +110,10 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
   // Monotonic token guarding loadRallyDetail against a last-write-wins race
   // (a slow earlier open overwriting a newer one). Only the latest request applies.
   let detailSeq = 0
-  /** The rallies read by `loadRallyDetail`, the only ones that carry all their stamps and prizes. */
-  const fromDetail = new WeakSet()
   const logsLoading = ref(false)
   const savingRally = ref(false)
+  /** A rally is being read for the form, so a second press doesn't read it again. */
+  let openingForm = false
   const creatingCard = ref(false)
 
   // -- Public state ---------------------------------------------------------
@@ -147,7 +125,6 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
 
   // -- Computed -------------------------------------------------------------
   const openRallies = computed(() => rallies.value.filter((r) => r.status !== 'closed'))
-  const closedRallies = computed(() => rallies.value.filter((r) => r.status === 'closed'))
 
   const drawsRemaining = computed(() => {
     const c = publicCard.value
@@ -198,8 +175,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     await withLoading(ralliesLoading, async () => {
       rallies.value = (await unwrap(api.GET('/stamp-rallies'))).stampRallies
     })
-    // A live invalidation (admin.ts) re-runs loadRallies; refresh any expanded
-    // "Manage stalls" panels too so their cached stamps don't go stale forever.
+    // A live change (admin.ts) reads the list again, so the stalls being paused from it
+    // are read again too.
     await refreshLoadedCardStamps()
   }
 
@@ -211,7 +188,6 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       if (reqId !== detailSeq) {
         return // a newer load superseded this one
       }
-      fromDetail.add(data.stampRally)
       selectedRally.value = data.stampRally
       rallyCards.value = data.cards
     } catch (e) {
@@ -237,7 +213,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     selectedRally.value = r
     rallyCards.value = []
     rallyLogs.value = []
-    cardAdd.value = { participantName: '' }
+    cardAdd.value = { participantName: '', world: '' }
     void loadRallyDetail(r.id)
   }
 
@@ -358,32 +334,41 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
   }
 
   /**
-   * True when `r` carries its child collections, i.e. it came from a detail fetch
-   * rather than the list.
+   * Opens the form on a rally, or with `copy` on a copy of it; false when it can't be read.
    *
-   * The list leaves `stamps` and `prizes` empty, and a save is a FULL REPLACE - so
-   * seeding the form from a list row and saving it would delete every stamp on the
-   * rally and every participant's collected rows. Only a rally read by
-   * `loadRallyDetail` is complete, so only that one may seed the form.
+   * It is read again first, and there is no other way to the form: the list leaves `stamps`
+   * and `prizes` empty and a save is a FULL REPLACE, so a form filled from a row would
+   * delete every stamp on the rally and every participant's collected rows.
    */
-  function hasRallyDetail(r: StampRally | null | undefined): boolean {
-    return !!r && fromDetail.has(toRaw(r))
-  }
-
-  function editRallyForm(r: StampRally): boolean {
-    if (!hasRallyDetail(r)) {
-      ui.notify('This rally is still loading. Try again in a moment.', 'error')
+  async function openRallyForm(r: StampRally, copy = false): Promise<boolean> {
+    if (openingForm) {
       return false
     }
-    rallyForm.value = {
+    openingForm = true
+    try {
+      const { stampRally } = await unwrap(
+        api.GET('/stamp-rallies/{id}', { params: { path: { id: r.id } } }),
+      )
+      rallyForm.value = copy ? copyOf(stampRally) : formOf(stampRally)
+      return true
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+      return false
+    } finally {
+      openingForm = false
+    }
+  }
+
+  /** The form a rally, read whole, is edited in. */
+  function formOf(r: StampRally): StampRallyForm {
+    return {
       id: r.id,
       title: r.title,
       cardImage: r.cardImage,
       notStampedImage: r.notStampedImage,
       placeholderSize: r.placeholderSize,
-      // Stored UTC -> this admin's local wall-clock for the datetime-local inputs.
-      availableFrom: utcToDatetimeLocal(r.availableFrom),
-      availableTo: utcToDatetimeLocal(r.availableTo),
+      availableFrom: r.availableFrom ?? '',
+      availableTo: r.availableTo ?? '',
       details: r.details,
       redeemInstructions: r.redeemInstructions,
       redeemImage: r.redeemImage,
@@ -400,8 +385,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         password: s.password,
         stampType: s.stampType === 'game' ? 'game' : 'food',
         placement: { ...s.placement },
-        activeFrom: utcToDatetimeLocal(s.activeFrom),
-        activeTo: utcToDatetimeLocal(s.activeTo),
+        activeFrom: s.activeFrom ?? '',
+        activeTo: s.activeTo ?? '',
         paused: s.paused,
       })),
       prizes: r.prizes.map((p) => ({
@@ -411,11 +396,10 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         requiresAllStamps: p.requiresAllStamps,
       })),
     }
-    return true
   }
 
   /**
-   * Seed a brand-new rally form from an existing one - the same event run again,
+   * The form of a brand-new rally made from an existing one - the same event run again,
    * with its stalls, prizes, artwork and instructions already in place.
    *
    * What it deliberately does NOT carry over is everything tied to the run that
@@ -424,14 +408,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
    * silently gate a stall on dates from the last event. Issued cards belong to the
    * original rally and are not touched at all.
    */
-  function copyRallyForm(r: StampRally): boolean {
-    if (!editRallyForm(r)) {
-      return false
-    }
-    const f = rallyForm.value
-    if (!f) {
-      return false
-    }
+  function copyOf(r: StampRally): StampRallyForm {
+    const f = formOf(r)
     f.id = 0
     f.title = `${r.title} (Copy)`
     f.availableFrom = ''
@@ -449,7 +427,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       stamp.activeTo = ''
       stamp.paused = false
     }
-    return true
+    return f
   }
 
   function cancelRallyForm(): void {
@@ -495,20 +473,18 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     }
     savingRally.value = true
     try {
-      // The form holds local datetime-local values; convert the event + per-stamp
-      // windows to stored UTC before sending (mirrors the raffle store).
       const { id, ...fields } = f
       const body = {
         ...fields,
-        availableFrom: datetimeLocalToUtc(f.availableFrom) || null,
-        availableTo: datetimeLocalToUtc(f.availableTo) || null,
+        availableFrom: f.availableFrom || null,
+        availableTo: f.availableTo || null,
         requiredFood,
         requiredGame,
         placeholderSize: toPlaceholderSize(f.placeholderSize),
         stamps: f.stamps.map((s) => ({
           ...s,
-          activeFrom: datetimeLocalToUtc(s.activeFrom) || null,
-          activeTo: datetimeLocalToUtc(s.activeTo) || null,
+          activeFrom: s.activeFrom || null,
+          activeTo: s.activeTo || null,
         })),
       }
       if (id) {
@@ -520,6 +496,10 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       }
       rallyForm.value = null
       await loadRallies()
+      // Edited from its own page: the page goes back to showing it, as it now is.
+      if (id && selectedRally.value?.id === id) {
+        await loadRallyDetail(id)
+      }
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -529,9 +509,10 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     }
   }
 
-  async function deleteRally(id: number): Promise<void> {
+  async function deleteRally(r: StampRally): Promise<void> {
+    const { id } = r
     if (
-      !(await ui.confirm('Delete this stamp rally and all its cards and stamp records?', {
+      !(await ui.confirm(`Delete "${r.title}" and all its cards and stamp records?`, {
         title: 'Delete stamp rally',
         confirmText: 'Delete',
       }))
@@ -550,49 +531,63 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     }
   }
 
-  /** Open/close a rally (closed = read-only, moves to the closed table, unlinkable). */
-  async function setRallyStatus(id: number, status: 'open' | 'closed'): Promise<void> {
+  /** Closes a rally, once the admin agrees, or opens it again. */
+  async function setRallyClosed(r: StampRally, closed: boolean): Promise<void> {
+    const { id } = r
+    if (
+      closed &&
+      !(await ui.confirm(`Close "${r.title}"? It takes no more stamps and no more sign-ups.`, {
+        title: 'Close stamp rally',
+        confirmText: 'Close',
+      }))
+    ) {
+      return
+    }
     try {
       const params = { params: { path: { id } } }
       const changed = await unwrap(
-        status === 'closed'
+        closed
           ? api.POST('/stamp-rallies/{id}/close', params)
           : api.POST('/stamp-rallies/{id}/reopen', params),
       )
       if (selectedRally.value?.id === id) {
         selectedRally.value.status = changed.status
       }
-      const inList = rallies.value.find((r) => r.id === id)
+      const inList = rallies.value.find((other) => other.id === id)
       if (inList) {
         inList.status = changed.status
       }
-      ui.notify(status === 'closed' ? 'Stamp rally closed' : 'Stamp rally reopened', 'success')
+      ui.notify(closed ? 'Stamp rally closed' : 'Stamp rally reopened', 'success')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     }
   }
 
-  /** Loads a rally's stamps for the inline "Manage stalls" panel on a list card. */
-  async function loadCardStamps(rallyId: number): Promise<void> {
-    if (rallyId in cardStamps.value) {
-      return // already loaded
-    }
+  /** Loads a rally's stamps, to pause its stalls from the list; false when they can't be read. */
+  async function loadCardStamps(rallyId: number): Promise<boolean> {
     try {
       const data = await unwrap(
         api.GET('/stamp-rallies/{id}', { params: { path: { id: rallyId } } }),
       )
       cardStamps.value = { ...cardStamps.value, [rallyId]: data.stampRally.stamps }
+      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+      return false
     }
   }
 
+  /** Lets go of them once the admin is done, so the list no longer keeps them fresh. */
+  function dropCardStamps(rallyId: number): void {
+    cardStamps.value = Object.fromEntries(
+      Object.entries(cardStamps.value).filter(([id]) => Number(id) !== rallyId),
+    )
+  }
+
   /**
-   * Silently re-fetches the stamps for every rally whose inline "Manage stalls"
-   * panel is currently loaded. Called after a list reload (initial load is a
-   * no-op - nothing is expanded yet) so a live invalidation refreshes the cached
-   * panels instead of leaving them stale. Errors are swallowed: a background
-   * refresh must not toast, and the existing cache stays put on a transient fail.
+   * Reads the stalls being paused from the list again, after the list itself was. Errors
+   * are swallowed: a refresh nobody asked for must not toast, and what was read before
+   * stays on screen.
    */
   async function refreshLoadedCardStamps(): Promise<void> {
     const ids = Object.keys(cardStamps.value).map(Number)
@@ -602,7 +597,10 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
           const data = await unwrap(
             api.GET('/stamp-rallies/{id}', { params: { path: { id: rallyId } } }),
           )
-          cardStamps.value = { ...cardStamps.value, [rallyId]: data.stampRally.stamps }
+          // Unless the admin was done with them meanwhile.
+          if (rallyId in cardStamps.value) {
+            cardStamps.value = { ...cardStamps.value, [rallyId]: data.stampRally.stamps }
+          }
         } catch {
           /* leave the cached stamps in place on a transient error */
         }
@@ -620,8 +618,8 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     )
   }
 
-  /** Pause/resume a stall from the list card's inline panel, updating that card's
-   *  loaded stamps and its "active stalls" count without a reload. */
+  /** Pause/resume a stall from the list, updating the row's count of open stalls without
+   *  a reload. */
   async function setStampPausedInList(
     rallyId: number,
     stampId: number,
@@ -667,7 +665,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     }
     const name = cardAdd.value.participantName.trim()
     if (!name) {
-      ui.notify('Participant name is required', 'error')
+      ui.notify('Character name is required', 'error')
       return
     }
     creatingCard.value = true
@@ -675,7 +673,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
       const card = await unwrap(
         api.POST('/stamp-rallies/{id}/cards', {
           params: { path: { id: selectedRally.value.id } },
-          body: { participantName: name },
+          body: { participantName: name, world: cardAdd.value.world },
         }),
       )
       let copied = false
@@ -689,7 +687,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
         copied ? 'Card link created and copied to clipboard' : 'Card link created',
         'success',
       )
-      cardAdd.value = { participantName: '' }
+      cardAdd.value = { participantName: '', world: '' }
       await loadRallyDetail(selectedRally.value.id)
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -704,7 +702,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     }
     if (
       !(await ui.confirm(
-        `Delete the card for ${card.participantName}? Their stamp record is removed.`,
+        `Delete the card for ${participantLabel(card.participantName, card.world)}? Their stamp record is removed.`,
         {
           title: 'Delete card',
           confirmText: 'Delete',
@@ -979,7 +977,6 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     lastCollectedId,
     // computed
     openRallies,
-    closedRallies,
     drawsRemaining,
     cardProgress,
     // admin actions
@@ -991,9 +988,7 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     setFestivalMap,
     setStampStall,
     newRallyForm,
-    hasRallyDetail,
-    editRallyForm,
-    copyRallyForm,
+    openRallyForm,
     cancelRallyForm,
     addStamp,
     removeStamp,
@@ -1001,8 +996,9 @@ export const useStampRalliesStore = defineStore('stampRallies', () => {
     removePrize,
     saveRally,
     deleteRally,
-    setRallyStatus,
+    setRallyClosed,
     loadCardStamps,
+    dropCardStamps,
     refreshLoadedCardStamps,
     setStampPausedInList,
     setStampPaused,

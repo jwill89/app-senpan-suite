@@ -10,7 +10,7 @@
 import type { CSSProperties } from 'vue'
 import type { StallShape, StallType, StampType } from '@/types/api'
 import type { EventTime, Placement, PublicFestivalStall, PublicStallOccupant } from '@/api/client'
-import { parseServerTimestamp } from '@/lib/datetime'
+import { dayLabel, parseServerTimestamp } from '@/lib/datetime'
 
 /** A stall type, with the defaults it seeds. */
 interface StallTypeMeta {
@@ -217,6 +217,18 @@ export function formatEventRange(start: string | null | undefined, end?: string 
 export function formatEventTime(time: EventTime): string {
   const span = formatEventRange(time.start, time.end)
   return time.label.trim() ? `${time.label.trim()} - ${span}` : span
+}
+
+/**
+ * The days a festival spans in its list, from its first date to its last: one day alone where
+ * it has one, and none where it has no dates yet.
+ */
+export function festivalDays(times: readonly EventTime[]): string[] {
+  const starts = times
+    .map((time) => time.start)
+    .sort((a, b) => parseServerTimestamp(a) - parseServerTimestamp(b))
+  const days = [starts[0], starts.at(-1)].map((start) => dayLabel(start)).filter(Boolean)
+  return [...new Set(days)]
 }
 
 /** Whether `now` falls inside a range, treating a missing bound as unbounded. */

@@ -9,8 +9,7 @@
 
    What is drawn ON the canvas is Konva's and takes nothing from here.
    Loaded after festival.css: the designer opens from the festival
-   dashboard, and it raises a few shared objects (buttons, the opacity
-   slider, the color well) to thumb size in its own context.
+   dashboard.
    ================================================================ */
 
 .ema-designer {
@@ -24,15 +23,23 @@
   color: var(--text);
 }
 
-/* Every control is at least a thumb tall. */
-.ema-designer button {
+/* Its own two kinds of button, a layer and a font, are a thumb tall, as the kit's are. */
+.ema-layer-pick,
+.ema-font-option {
   min-height: 44px;
 }
 
-/* An icon-only button: square, and no narrower than it is tall. */
-.ema-icon-btn {
-  min-width: 44px;
-  padding-inline: 10px;
+/* The dialog it opens in takes the whole screen while a plaque is drawn, and shrinks to the
+   picture once it is only being checked. */
+.kit-dialog:has(.ema-designer):not(:has(.festival-ema-confirm)) {
+  width: calc(100% - 16px);
+  max-width: 1600px;
+  height: calc(100% - 16px);
+  max-height: none;
+}
+
+.kit-dialog:has(.ema-designer) .kit-dialog__body {
+  flex: 1 1 auto;
 }
 
 /* -- Workspace ------------------------------------------------------------- */
@@ -115,9 +122,7 @@
   gap: 10px;
 }
 
-/* Outranks `.modal-overlay__box h3`, whose bottom margin is meant for a dialog's
-   title. */
-.ema-panel .ema-panel-title {
+.ema-panel-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -130,16 +135,6 @@
   margin: 0;
   font-size: 0.85rem;
   color: var(--text-muted);
-}
-
-.ema-check {
-  min-height: 44px;
-  font-weight: 600;
-}
-
-.ema-check input {
-  width: 20px;
-  height: 20px;
 }
 
 /* -- Layer list ------------------------------------------------------------ */
@@ -199,36 +194,6 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   margin-bottom: 14px;
-}
-
-.ema-props .color-field-input {
-  width: 56px;
-  height: 44px;
-}
-
-/* The player's stamp opacity slider, stretched across the panel. */
-.ema-slider {
-  margin-bottom: 8px;
-}
-
-.ema-slider .label {
-  flex: 0 0 96px;
-}
-
-/* A thumb-tall hit area around the same thin track. The global `input` chrome
-   (border, padding) would box the track in, so it is taken off. */
-.ema-slider input[type='range'] {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  height: 44px;
-  padding: 0;
-  border: 0;
-}
-
-.ema-slider .opacity-val {
-  min-width: 52px;
-  text-align: right;
 }
 
 /* -- Font picker ----------------------------------------------------------- */

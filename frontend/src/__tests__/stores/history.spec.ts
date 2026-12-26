@@ -41,7 +41,7 @@ describe('history', () => {
     const history = useHistoryStore()
     api.GET.mockResolvedValue(ok(page([entry({})], 2, 120)))
     await history.load(2)
-    expect(history.totalPages).toBe(3)
+    expect([history.page, history.total]).toEqual([2, 120])
     await history.load()
     expect(api.GET.mock.calls.map(([, init]) => init.params.query.page)).toEqual([2, 2])
   })

@@ -8,8 +8,13 @@
  * which is when the designer records an undo step. A one-tap change (a font, bold,
  * alignment) emits both at once.
  */
-import { useId } from 'vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import { onBeforeUnmount, useId } from 'vue'
+import {
+  KitColorField,
+  KitFormField,
+  KitIconButton,
+  KitTextarea,
+} from '@jwill89/shared-components-vue'
 import type { EmaFontChoices, EmaLayer, EmaLayerPatch, EmaTextAlign } from '@/lib/emaDesigner'
 import EmaFontPicker from './EmaFontPicker.vue'
 import EmaSlider from './EmaSlider.vue'
@@ -31,24 +36,38 @@ function set(patch: EmaLayerPatch): void {
   emit('commit')
 }
 
-function inputValue(e: Event): string {
-  return (e.target as HTMLInputElement | HTMLTextAreaElement).value
+// The color field says every step of a drag and not where it ends, so a color is one change
+// once it has stood still for a moment, or the panel goes.
+const COLOR_SETTLES_MS = 400
+let settling: number | undefined
+function settle(): void {
+  if (settling !== undefined) {
+    window.clearTimeout(settling)
+    settling = undefined
+    emit('commit')
+  }
 }
+function setColor(patch: EmaLayerPatch): void {
+  emit('patch', patch)
+  window.clearTimeout(settling)
+  settling = window.setTimeout(settle, COLOR_SETTLES_MS)
+}
+onBeforeUnmount(settle)
 </script>
 
 <template>
   <div class="ema-props">
     <template v-if="layer.kind === 'text'">
-      <FormField label="Words" :html-for="`${id}-words`">
-        <textarea
-          :id="`${id}-words`"
+      <KitFormField :id="`${id}-words`" v-slot="field" label="Words">
+        <KitTextarea
+          v-bind="field"
           class="ema-words"
-          rows="3"
-          :value="layer.text"
-          @input="emit('patch', { text: inputValue($event) })"
+          :rows="3"
+          :model-value="layer.text"
+          @update:model-value="emit('patch', { text: $event })"
           @change="emit('commit')"
         />
-      </FormField>
+      </KitFormField>
 
       <div class="field">
         <span class="field-label">
@@ -73,74 +92,53 @@ function inputValue(e: Event): string {
       />
 
       <div class="ema-style-row">
-        <div class="toggle-group" role="group" aria-label="Style">
-          <button
-            type="button"
-            class="toggle-btn ema-icon-btn"
-            :class="{ 'is-active': layer.bold }"
-            :aria-pressed="layer.bold"
-            aria-label="Bold"
+        <div class="ema-toolbar-group" role="group" aria-label="Style">
+          <KitIconButton
+            label="Bold"
             title="Bold"
+            :pressed="layer.bold"
             @click="set({ bold: !layer.bold })"
           >
             <font-awesome-icon :icon="['fas', 'bold']" />
-          </button>
-          <button
-            type="button"
-            class="toggle-btn ema-icon-btn"
-            :class="{ 'is-active': layer.italic }"
-            :aria-pressed="layer.italic"
-            aria-label="Italic"
+          </KitIconButton>
+          <KitIconButton
+            label="Italic"
             title="Italic"
+            :pressed="layer.italic"
             @click="set({ italic: !layer.italic })"
           >
             <font-awesome-icon :icon="['fas', 'italic']" />
-          </button>
+          </KitIconButton>
         </div>
-        <div class="toggle-group" role="group" aria-label="Alignment">
-          <button
+        <div class="ema-toolbar-group" role="group" aria-label="Alignment">
+          <KitIconButton
             v-for="a in ALIGNS"
             :key="a.value"
-            type="button"
-            class="toggle-btn ema-icon-btn"
-            :class="{ 'is-active': layer.align === a.value }"
-            :aria-pressed="layer.align === a.value"
-            :aria-label="a.label"
+            :label="a.label"
             :title="a.label"
+            :pressed="layer.align === a.value"
             @click="set({ align: a.value })"
           >
             <font-awesome-icon :icon="['fas', a.icon]" />
-          </button>
+          </KitIconButton>
         </div>
       </div>
 
       <div class="form-row">
-        <FormField label="Color" :html-for="`${id}-fill`">
-          <span class="color-field">
-            <input
-              :id="`${id}-fill`"
-              type="color"
-              class="color-field-input"
-              :value="layer.fill"
-              @input="emit('patch', { fill: inputValue($event) })"
-              @change="emit('commit')"
-            />
-            <code class="color-field-hex">{{ layer.fill }}</code>
-          </span>
-        </FormField>
-        <FormField label="Outline" :html-for="`${id}-stroke`">
-          <span class="color-field">
-            <input
-              :id="`${id}-stroke`"
-              type="color"
-              class="color-field-input"
-              :value="layer.stroke"
-              @input="emit('patch', { stroke: inputValue($event) })"
-              @change="emit('commit')"
-            />
-            <code class="color-field-hex">{{ layer.stroke }}</code>
-          </span>
-        </FormField>
+        <KitFormField v-slot="field" label="Color">
+          <KitColorField
+            v-bind="field"
+            :model-value="layer.fill"
+            @update:model-value="setColor({ fill: $event || '#000000' })"
+          />
+        </KitFormField>
+        <KitFormField v-slot="field" label="Outline">
+          <KitColorField
+            v-bind="field"
+            :model-value="layer.stroke"
+            @update:model-value="setColor({ stroke: $event || '#000000' })"
+          />
+        </KitFormField>
       </div>
 
       <EmaSlider

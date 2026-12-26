@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Image picker - a preview (or empty placeholder), a Remove button, and a
- * browser over the central image library (System -> Images): pick any category,
- * then click an image in it. Every category is available to every picker, and
- * images are listed alphabetically by file name.
+ * Image picker - the picture picked (or an empty placeholder) with a Remove button in
+ * its corner, and a browser over the central image library (System -> Images): pick any
+ * category, then click an image in it. Every category is available to every picker, and
+ * images are listed alphabetically by file name. The browser sits beside the picture
+ * where the field is wide, and under it where it isn't, so neither squeezes the other.
  *
  * Users holding `system-images` also get a compact Upload button beside the
  * category select (and can drop files straight onto the thumbnail grid), so a
@@ -23,7 +24,7 @@
  * up to `max`.
  */
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitButton, KitIconButton, KitSelect } from '@jwill89/shared-components-vue'
 import { assetUrl } from '@/lib/assets'
 import { useAuthStore } from '@/stores/auth'
 import { useImagesStore } from '@/stores/images'
@@ -105,10 +106,6 @@ function browseDir(dir: string): void {
   }
 }
 
-function onDirChange(e: Event): void {
-  browseDir((e.target as HTMLSelectElement).value)
-}
-
 // -- Uploading ---------------------------------------------------------------
 // Only `system-images` holders may upload; every other editor sees the picker
 // without the Upload button (the backend enforces the same permission on the endpoint).
@@ -125,18 +122,6 @@ const busy = ref(false)
 
 /** Narrow the file dialog to the picker's extensions when it has any. */
 const accept = computed(() => props.extensions?.join(',') ?? '.jpg,.jpeg,.png,.webp,.gif,.svg')
-
-/** Compact progress text - this sits inside a small button, so keep it short. */
-const uploadLabel = computed(() => {
-  const p = images.uploadProgress
-  if (p < 0) {
-    return 'Uploading...'
-  }
-  if (p < 100) {
-    return `${p}%`
-  }
-  return 'Saving...'
-})
 
 function pickFiles(): void {
   fileInput.value?.click()
@@ -194,169 +179,132 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div :class="listMode ? 'stack stack--loose' : 'flex-row items-start'">
-    <!-- Several pictures: the ones picked, in order, each with its remove button. -->
-    <template v-if="list">
-      <ul v-if="list.length" class="thumb-grid">
-        <li v-for="(value, i) in list" :key="value" class="thumb-grid-item">
-          <img
-            :src="assetUrl(value)"
-            :alt="`${itemLabel} ${i + 1}`"
-            loading="lazy"
-            decoding="async"
-          />
-          <button
-            type="button"
-            class="btn-danger btn-sm thumb-grid-remove"
-            :aria-label="`Remove ${itemLabel.toLowerCase()} ${i + 1}`"
-            title="Remove"
-            @click="pick(value)"
-          >
-            <font-awesome-icon :icon="['fas', 'trash']" />
-          </button>
-        </li>
-      </ul>
-      <p v-else class="text-muted text-sm m-0">None picked yet.</p>
-    </template>
-    <div v-else class="image-picker__main">
-      <img v-if="model" :src="assetUrl(model)" class="image-picker__preview" alt="Image preview" />
-      <div v-else class="image-picker__preview media-empty">
-        <font-awesome-icon :icon="['fad', 'image']" />
-      </div>
-      <button v-if="model" type="button" class="btn-neutral btn-sm mt-8" @click="model = ''">
-        Remove
-      </button>
-    </div>
-    <div class="image-picker__reuse">
-      <span class="field-label">
-        <template v-if="list">
-          Pick uploaded images<template v-if="max"> ({{ list.length }} of {{ max }})</template>
-        </template>
-        <template v-else>Select an uploaded image</template>
-      </span>
-      <p v-if="!images.sortedCategories.length" class="text-muted text-sm">
-        No image categories yet - create one on the System -> Images page.
-      </p>
-      <template v-else>
-        <div class="image-picker__bar">
-          <select
-            class="image-picker__category"
-            :value="selectedDir"
-            aria-label="Image category"
-            @change="onDirChange"
-          >
-            <option v-for="cat in images.sortedCategories" :key="cat.dir" :value="cat.dir">
-              {{ cat.name }}
-            </option>
-          </select>
-          <template v-if="canUpload">
-            <button
-              type="button"
-              class="btn-neutral btn-sm image-picker__upload"
-              :disabled="busy || !selectedDir"
-              title="Upload images into this category"
-              aria-label="Upload images into this category"
-              @click="pickFiles"
-            >
-              <LoadingSpinner v-if="busy" :label="uploadLabel" />
-              <template v-else><font-awesome-icon :icon="['fas', 'upload']" /> Upload</template>
-            </button>
-            <input
-              ref="fileInput"
-              type="file"
-              :accept="accept"
-              multiple
-              hidden
-              aria-label="Images to upload into this category"
-              @change="onFilesSelected"
+  <div class="image-picker">
+    <div class="image-picker__layout" :class="{ 'is-list': listMode }">
+      <!-- Several pictures: the ones picked, in order, each with its remove button. -->
+      <template v-if="list">
+        <ul v-if="list.length" class="thumb-grid">
+          <li v-for="(value, i) in list" :key="value" class="thumb-grid-item">
+            <img
+              :src="assetUrl(value)"
+              :alt="`${itemLabel} ${i + 1}`"
+              loading="lazy"
+              decoding="async"
             />
-          </template>
-        </div>
-        <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- a drop target: dragging files in has no keyboard form, and the Upload button above is the keyboard path -->
-        <div
-          class="image-picker__drop"
-          :class="{ 'is-dragover': dragOver }"
-          @dragover.prevent="onDragOver"
-          @dragenter.prevent="onDragOver"
-          @dragleave.prevent="dragOver = false"
-          @drop.prevent="onDrop"
-        >
-          <div v-if="entries.length" class="image-picker__grid">
-            <button
-              v-for="img in entries"
-              :key="img.name"
-              type="button"
-              class="image-picker__thumb"
-              :class="{ 'is-active': chosen(img[valueKey]) }"
-              :title="img.name"
-              :aria-label="`Use ${img.name}`"
-              :aria-pressed="chosen(img[valueKey])"
-              :disabled="atMax && !chosen(img[valueKey])"
-              @click="pick(img[valueKey])"
+            <KitIconButton
+              variant="danger"
+              size="small"
+              class="thumb-grid-remove"
+              :label="`Remove ${itemLabel.toLowerCase()} ${i + 1}`"
+              title="Remove"
+              @click="pick(value)"
             >
-              <!-- The grid paints 72x48 thumbs from the ORIGINALS, so without
-                   lazy loading opening a form fetches and decodes every image in
-                   the category at full resolution. Lazy resolves against the
-                   clipping .image-picker__grid scrollport, so only visible rows load. -->
-              <img :src="assetUrl(img.path)" alt="" loading="lazy" decoding="async" />
-            </button>
-          </div>
-          <p v-else-if="images.loadingImages" class="text-muted text-sm">Loading images...</p>
-          <p v-else class="text-muted text-sm">
-            No images in this category yet.<span v-if="canUpload"> Upload or drop one here.</span>
-          </p>
-        </div>
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </li>
+        </ul>
+        <p v-else class="text-muted text-sm m-0">None picked yet.</p>
       </template>
+      <div v-else class="image-picker__picked">
+        <img
+          v-if="model"
+          :src="assetUrl(model)"
+          class="image-picker__preview"
+          alt="Image preview"
+        />
+        <div v-else class="image-picker__preview media-empty">
+          <font-awesome-icon :icon="['fad', 'image']" />
+        </div>
+        <KitIconButton
+          v-if="model"
+          variant="danger"
+          size="small"
+          class="thumb-grid-remove"
+          label="Remove image"
+          title="Remove"
+          @click="model = ''"
+        >
+          <font-awesome-icon :icon="['fas', 'trash']" />
+        </KitIconButton>
+      </div>
+      <div class="image-picker__library">
+        <span class="field-label">
+          <template v-if="list">
+            Pick uploaded images<template v-if="max"> ({{ list.length }} of {{ max }})</template>
+          </template>
+          <template v-else>Select an uploaded image</template>
+        </span>
+        <p v-if="!images.sortedCategories.length" class="text-muted text-sm">
+          No image categories yet - create one on the System -> Images page.
+        </p>
+        <template v-else>
+          <div class="image-picker__bar">
+            <KitSelect
+              class="image-picker__category"
+              :model-value="selectedDir"
+              aria-label="Image category"
+              :options="images.sortedCategories.map((cat) => ({ value: cat.dir, label: cat.name }))"
+              @update:model-value="browseDir"
+            />
+            <template v-if="canUpload">
+              <KitButton
+                size="small"
+                class="image-picker__upload"
+                :loading="busy"
+                :disabled="busy || !selectedDir"
+                title="Upload images into this category"
+                aria-label="Upload images into this category"
+                @click="pickFiles"
+              >
+                <template #icon><font-awesome-icon :icon="['fas', 'upload']" /></template> Upload
+              </KitButton>
+              <input
+                ref="fileInput"
+                type="file"
+                :accept="accept"
+                multiple
+                hidden
+                aria-label="Images to upload into this category"
+                @change="onFilesSelected"
+              />
+            </template>
+          </div>
+          <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- a drop target: dragging files in has no keyboard form, and the Upload button above is the keyboard path -->
+          <div
+            class="image-picker__drop"
+            :class="{ 'is-dragover': dragOver }"
+            @dragover.prevent="onDragOver"
+            @dragenter.prevent="onDragOver"
+            @dragleave.prevent="dragOver = false"
+            @drop.prevent="onDrop"
+          >
+            <div v-if="entries.length" class="image-picker__grid">
+              <button
+                v-for="img in entries"
+                :key="img.name"
+                type="button"
+                class="image-picker__thumb"
+                :class="{ 'is-active': chosen(img[valueKey]) }"
+                :title="img.name"
+                :aria-label="`Use ${img.name}`"
+                :aria-pressed="chosen(img[valueKey])"
+                :disabled="atMax && !chosen(img[valueKey])"
+                @click="pick(img[valueKey])"
+              >
+                <!-- The grid paints small thumbs from the ORIGINALS, so without
+                     lazy loading opening a form fetches and decodes every image in
+                     the category at full resolution. Lazy resolves against the
+                     clipping .image-picker__grid scrollport, so only visible rows load. -->
+                <img :src="assetUrl(img.path)" alt="" loading="lazy" decoding="async" />
+              </button>
+            </div>
+            <p v-else-if="images.loadingImages" class="text-muted text-sm">Loading images...</p>
+            <p v-else class="text-muted text-sm">
+              No images in this category yet.<span v-if="canUpload"> Upload or drop one here.</span>
+            </p>
+          </div>
+        </template>
+      </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.image-picker__main {
-  flex: 0 0 150px;
-}
-
-.image-picker__reuse {
-  flex: 1;
-  min-width: 160px;
-}
-
-.image-picker__preview {
-  width: 150px;
-  height: 85px;
-  object-fit: cover;
-  border-radius: var(--radius-media);
-  margin-bottom: 8px;
-}
-
-.image-picker__bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.image-picker__category {
-  flex: 1 1 auto;
-  max-width: 280px;
-}
-
-.image-picker__upload {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* The thumbnail grid doubles as the drop target, so drag-to-upload costs no
-   extra vertical space. The outline only appears mid-drag. */
-.image-picker__drop {
-  border-radius: var(--radius-media);
-  outline: 2px dashed transparent;
-  outline-offset: 3px;
-  transition: outline-color 0.15s ease;
-}
-
-.image-picker__drop.is-dragover {
-  outline-color: var(--accent);
-}
-</style>

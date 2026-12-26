@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Shared emoji-picker modal - the `vue3-emoji-picker` inside a centered
- * ModalOverlay, lazy-loaded (picker + its CSS in one on-demand chunk) and
+ * KitDialog, lazy-loaded (picker + its CSS in one on-demand chunk) and
  * re-skinned to the app theme. Render it with `v-if` when open; it emits the
  * chosen emoji character via `select` and a `close` request.
  *
@@ -10,7 +10,7 @@
  */
 import { defineAsyncComponent } from 'vue'
 import type { EmojiExt } from 'vue3-emoji-picker'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
+import { KitButton, KitDialog } from '@jwill89/shared-components-vue'
 
 defineProps<{
   /** Show a "No emoji" button that selects an empty string (clears the value). */
@@ -32,39 +32,17 @@ function onSelect(e: EmojiExt): void {
 </script>
 
 <template>
-  <ModalOverlay
-    centered
-    aria-label="Emoji picker"
-    :box-style="{ maxWidth: 'fit-content' }"
-    @close="emit('close')"
-  >
-    <div class="emoji-picker-modal__head">
-      <!-- An h4, since the picker heads its emoji groups with h5. -->
-      <h4 class="text-lg"><font-awesome-icon :icon="['fad', 'face-smile']" /> Pick an Emoji</h4>
-      <button
-        v-if="allowClear"
-        type="button"
-        class="btn-neutral btn-sm"
-        @click="emit('select', '')"
-      >
-        No emoji
-      </button>
-    </div>
+  <KitDialog open title="Pick an Emoji" @update:open="emit('close')">
     <div class="emoji-picker-modal__wrap">
       <EmojiPicker set="native" theme="dark" recent="recent" @select="onSelect" />
     </div>
-  </ModalOverlay>
+    <template v-if="allowClear" #footer>
+      <KitButton @click="emit('select', '')">No emoji</KitButton>
+    </template>
+  </KitDialog>
 </template>
 
 <style scoped>
-.emoji-picker-modal__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 .emoji-picker-modal__wrap {
   display: flex;
   justify-content: center;

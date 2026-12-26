@@ -6,6 +6,7 @@
  * connects and disconnects here; everyone else sees how it stands.
  */
 import { computed } from 'vue'
+import { KitAlert, KitButton } from '@jwill89/shared-components-vue'
 import { formatServerTimestamp } from '@/lib/datetime'
 import { formatSize } from '@/lib/format'
 import { useMcdfStore } from '@/stores/mcdf'
@@ -42,18 +43,16 @@ const used = computed(() => {
 
 <template>
   <div v-if="o" class="subpanel mb-16">
-    <h4 class="section-heading">
+    <h3 class="section-heading">
       <font-awesome-icon :icon="['fad', 'cloud-arrow-up']" /> OneDrive
-    </h4>
+    </h3>
 
-    <p v-if="why" class="form-alert form-alert-warning">
-      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-      <span>{{ why }}</span>
-    </p>
-    <p v-if="o.error" class="form-alert form-alert-danger">
-      <font-awesome-icon :icon="['fas', 'circle-exclamation']" class="form-alert-icon" />
-      <span>{{ o.error }}</span>
-    </p>
+    <KitAlert v-if="why" tone="warning">
+      {{ why }}
+    </KitAlert>
+    <KitAlert v-if="o.error" tone="error">
+      {{ o.error }}
+    </KitAlert>
 
     <ul class="stack mb-12">
       <li class="stack-row">
@@ -88,23 +87,18 @@ const used = computed(() => {
 
     <div v-if="canConnect" class="flex-toolbar flex-toolbar--tight">
       <!-- Connecting again replaces a sign-in the last check found wrong. -->
-      <button
+      <KitButton
         v-if="!o.connected || o.error"
-        type="button"
-        class="btn-action btn-sm"
+        variant="primary"
+        size="small"
         @click="mcdf.connect()"
       >
-        <font-awesome-icon :icon="['fas', 'link']" />
+        <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template>
         {{ o.connected ? 'Connect Again' : 'Connect' }}
-      </button>
-      <button
-        v-if="o.connected"
-        type="button"
-        class="btn-caution btn-sm"
-        @click="mcdf.disconnect()"
-      >
-        <font-awesome-icon :icon="['fas', 'link-slash']" /> Disconnect
-      </button>
+      </KitButton>
+      <KitButton v-if="o.connected" variant="warning" size="small" @click="mcdf.disconnect()">
+        <template #icon><font-awesome-icon :icon="['fas', 'link-slash']" /></template> Disconnect
+      </KitButton>
     </div>
   </div>
 </template>

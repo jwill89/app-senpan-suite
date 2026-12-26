@@ -24,11 +24,12 @@ import {
 } from '@/api/client'
 import type { GaraponForm, GaraponPrizeForm } from '@/types/api'
 import { useUiStore } from './ui'
+import { participantLabel } from '@/lib/participant'
 import { nextUid } from '@/lib/uid'
 import { withLoading } from '@/lib/withLoading'
 
 /** A sensible default ball color for a fresh prize row (a festival highlight). */
-const DEFAULT_BALL_COLOR = '#e5b53f'
+export const DEFAULT_BALL_COLOR = '#e5b53f'
 
 /** A fresh prize row for the editor (the first/grand row defaults to a higher weight). */
 function blankPrize(rate: number, isGrand = false): GaraponPrizeForm {
@@ -44,10 +45,10 @@ export const useGaraponsStore = defineStore('garapons', () => {
   const garaponPlayers = ref<GaraponPlayer[]>([])
   const garaponDraws = ref<GaraponDraw[]>([])
   const garaponForm = ref<GaraponForm | null>(null)
-  /** Open stamp rallies offered in the "Linked Stamp Rally" picker on the form. */
+  /** The stamp rallies the form offers (see loadStampRallyOptions). */
   const stampRallyOptions = ref<StampRally[]>([])
-  /** Admin "generate drawing" form (issue a new per-player link). */
-  const playerAdd = ref<{ playerName: string; maxDraws: number }>({ playerName: '', maxDraws: 1 })
+  /** The "Add Drawing Link" form. */
+  const playerAdd = ref({ playerName: '', world: '', maxDraws: 1 })
 
   const garaponsLoading = ref(false)
   const detailLoading = ref(false)
@@ -55,6 +56,8 @@ export const useGaraponsStore = defineStore('garapons', () => {
   // (a slow earlier open overwriting a newer one). Only the latest request applies.
   let detailSeq = 0
   const savingGarapon = ref(false)
+  /** A garapon is being read for the form, so a second press doesn't read it again. */
+  let openingForm = false
   const creatingPlayer = ref(false)
 
   // -- Public (player view) state -------------------------------------------
@@ -71,7 +74,6 @@ export const useGaraponsStore = defineStore('garapons', () => {
 
   // -- Computed -------------------------------------------------------------
   const openGarapons = computed(() => garapons.value.filter((g) => g.status === 'open'))
-  const closedGarapons = computed(() => garapons.value.filter((g) => g.status === 'closed'))
 
   /** The flagged grand prize of the currently-viewed public garapon (if any). */
   const grandPrize = computed<PublicGaraponPrize | null>(
@@ -144,15 +146,19 @@ export const useGaraponsStore = defineStore('garapons', () => {
   function resetPlayerAdd(): void {
     playerAdd.value = {
       playerName: '',
+      world: '',
       maxDraws: Math.max(1, selectedGarapon.value?.defaultDraws ?? 1),
     }
   }
 
-  /** Loads the OPEN stamp rallies for the form's "Linked Stamp Rally" picker. */
+  /** Loads the open stamp rallies for the form, and the one it is linked to, closed or not. */
   async function loadStampRallyOptions(): Promise<void> {
     try {
       const data = await unwrap(api.GET('/stamp-rallies'))
-      stampRallyOptions.value = data.stampRallies.filter((r) => r.status !== 'closed')
+      const linked = garaponForm.value?.stampRallyId
+      stampRallyOptions.value = data.stampRallies.filter(
+        (r) => r.status !== 'closed' || r.id === linked,
+      )
     } catch {
       stampRallyOptions.value = []
     }
@@ -171,7 +177,8 @@ export const useGaraponsStore = defineStore('garapons', () => {
     }
   }
 
-  function editGaraponForm(g: Garapon): void {
+  /** The form a garapon, read whole, is edited in. */
+  function formOf(g: Garapon): GaraponForm {
     const prizes = g.prizes.map((p) => ({
       name: p.name,
       ballColor: p.ballColor || DEFAULT_BALL_COLOR,
@@ -184,7 +191,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
     if (firstPrize && !prizes.some((p) => p.isGrand)) {
       firstPrize.isGrand = true
     }
-    garaponForm.value = {
+    return {
       id: g.id,
       title: g.title,
       details: g.details,
@@ -196,7 +203,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
   }
 
   /**
-   * Seed a brand-new garapon form from an existing one - the same drum run again,
+   * The form of a brand-new garapon made from an existing one - the same drum run again,
    * with its prize table, ball colors, rates and artwork already in place.
    *
    * The stamp-rally link is deliberately dropped: it points at the rally the
@@ -204,15 +211,34 @@ export const useGaraponsStore = defineStore('garapons', () => {
    * issuing draws off one rally's sign-ups. Pick the new rally on the form. The
    * original's draw log and issued links stay with it.
    */
-  function copyGaraponForm(g: Garapon): void {
-    editGaraponForm(g)
-    const f = garaponForm.value
-    if (!f) {
-      return
+  function copyOf(g: Garapon): GaraponForm {
+    return { ...formOf(g), id: 0, title: `${g.title} (Copy)`, stampRallyId: null }
+  }
+
+  /**
+   * Opens the form on a garapon, or with `copy` on a copy of it; false when it can't be read.
+   *
+   * It is read again first, and there is no other way to the form: a row of the list
+   * carries no prizes and a save replaces them whole, so a form filled from one would empty
+   * the drum.
+   */
+  async function openGaraponForm(g: Garapon, copy = false): Promise<boolean> {
+    if (openingForm) {
+      return false
     }
-    f.id = 0
-    f.title = `${g.title} (Copy)`
-    f.stampRallyId = null
+    openingForm = true
+    try {
+      const { garapon } = await unwrap(
+        api.GET('/garapons/{id}', { params: { path: { id: g.id } } }),
+      )
+      garaponForm.value = copy ? copyOf(garapon) : formOf(garapon)
+      return true
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+      return false
+    } finally {
+      openingForm = false
+    }
   }
 
   function cancelGaraponForm(): void {
@@ -291,6 +317,10 @@ export const useGaraponsStore = defineStore('garapons', () => {
       }
       garaponForm.value = null
       await loadGarapons()
+      // Edited from its own page: the page goes back to showing it, as it now is.
+      if (f.id && selectedGarapon.value?.id === f.id) {
+        await loadGaraponDetail(f.id)
+      }
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -300,9 +330,10 @@ export const useGaraponsStore = defineStore('garapons', () => {
     }
   }
 
-  async function deleteGarapon(id: number): Promise<void> {
+  async function deleteGarapon(g: Garapon): Promise<void> {
+    const { id } = g
     if (
-      !(await ui.confirm('Delete this garapon and all its drawing links and results?', {
+      !(await ui.confirm(`Delete "${g.title}" and all its drawing links and draws?`, {
         title: 'Delete garapon',
         confirmText: 'Delete',
       }))
@@ -321,11 +352,22 @@ export const useGaraponsStore = defineStore('garapons', () => {
     }
   }
 
-  async function setGaraponStatus(id: number, status: 'open' | 'closed'): Promise<void> {
+  /** Closes a garapon, once the admin agrees, or opens it again. */
+  async function setGaraponClosed(g: Garapon, closed: boolean): Promise<void> {
+    const { id } = g
+    if (
+      closed &&
+      !(await ui.confirm(`Close "${g.title}"? Its drawing links take no more draws.`, {
+        title: 'Close garapon',
+        confirmText: 'Close',
+      }))
+    ) {
+      return
+    }
     try {
       const params = { params: { path: { id } } }
       const changed = await unwrap(
-        status === 'closed'
+        closed
           ? api.POST('/garapons/{id}/close', params)
           : api.POST('/garapons/{id}/reopen', params),
       )
@@ -336,7 +378,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
       if (inList) {
         inList.status = changed.status
       }
-      ui.notify(status === 'closed' ? 'Garapon closed' : 'Garapon reopened', 'success')
+      ui.notify(closed ? 'Garapon closed' : 'Garapon reopened', 'success')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     }
@@ -349,7 +391,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
     }
     const name = playerAdd.value.playerName.trim()
     if (!name) {
-      ui.notify('Player name is required', 'error')
+      ui.notify('Character name is required', 'error')
       return
     }
     const max = Math.max(1, Math.floor(playerAdd.value.maxDraws || 1))
@@ -358,7 +400,7 @@ export const useGaraponsStore = defineStore('garapons', () => {
       const player = await unwrap(
         api.POST('/garapons/{id}/players', {
           params: { path: { id: selectedGarapon.value.id } },
-          body: { playerName: name, maxDraws: max },
+          body: { playerName: name, world: playerAdd.value.world, maxDraws: max },
         }),
       )
       // Copy the new link straight to the clipboard so the admin can paste it to
@@ -391,12 +433,13 @@ export const useGaraponsStore = defineStore('garapons', () => {
     }
     // Deleting a link keeps its draws in the log (they detach, not delete), so
     // reassure the admin when the player has already drawn.
+    const who = participantLabel(player.playerName, player.world)
     const msg =
       player.drawsUsed > 0
-        ? `Delete the drawing link for ${player.playerName}? Their ${player.drawsUsed} draw${
+        ? `Delete the drawing link for ${who}? Their ${player.drawsUsed} draw${
             player.drawsUsed === 1 ? '' : 's'
           } stay in the draw log.`
-        : `Delete the drawing link for ${player.playerName}?`
+        : `Delete the drawing link for ${who}?`
     if (!(await ui.confirm(msg, { title: 'Delete drawing link', confirmText: 'Delete' }))) {
       return
     }
@@ -559,7 +602,6 @@ export const useGaraponsStore = defineStore('garapons', () => {
     drawing,
     // computed
     openGarapons,
-    closedGarapons,
     grandPrize,
     otherPrizes,
     drawsRemaining,
@@ -571,15 +613,14 @@ export const useGaraponsStore = defineStore('garapons', () => {
     viewGarapon,
     loadStampRallyOptions,
     newGaraponForm,
-    editGaraponForm,
-    copyGaraponForm,
+    openGaraponForm,
     cancelGaraponForm,
     addPrizeRow,
     removePrizeRow,
     setGrandPrize,
     saveGarapon,
     deleteGarapon,
-    setGaraponStatus,
+    setGaraponClosed,
     createPlayer,
     deletePlayer,
     copyPlayerLink,

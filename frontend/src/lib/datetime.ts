@@ -1,54 +1,7 @@
 /**
- * Date/time helpers for converting between stored UTC timestamps and the value
- * an `<input type="datetime-local">` works with (LOCAL wall-clock, no timezone).
- *
- * Raffle availability dates are stored/transmitted as UTC (RFC-3339, e.g.
- * "2026-06-13T20:00:00.000Z"). The datetime-local input, however, always deals
- * in the *browser's* local time. Converting on the way in/out means an admin in
- * one timezone sees the correct local time for a window another admin set in a
- * different timezone - and the server can compare a single, unambiguous instant.
+ * Times stored as moments in UTC ("2026-06-13T20:00:00Z"), read and written on the viewer's own
+ * clock. An announcement's, kept on the clock of the zone it names, are `lib/wallClock.ts`'s.
  */
-
-/**
- * Converts a stored UTC timestamp into the "YYYY-MM-DDTHH:mm" (LOCAL time) value
- * a datetime-local input expects. Returns '' for empty/invalid input.
- *
- * Accepts both RFC-3339 strings ("...Z" / with an offset) and naive strings (no
- * timezone), the latter interpreted as UTC to match how the server compares them.
- */
-export function utcToDatetimeLocal(value: string | null | undefined): string {
-  if (!value) {
-    return ''
-  }
-  // A trailing Z or ±HH:MM means the string already carries its zone; otherwise
-  // it's a naive value we treat as UTC by appending Z.
-  const hasZone = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(value)
-  const date = new Date(hasZone ? value : `${value}Z`)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  )
-}
-
-/**
- * Converts a datetime-local input value (LOCAL wall-clock, no timezone) into a
- * UTC RFC-3339 string for storage. Returns '' for empty/invalid input.
- */
-export function datetimeLocalToUtc(value: string | null | undefined): string {
-  if (!value) {
-    return ''
-  }
-  // `new Date("YYYY-MM-DDTHH:mm")` parses the (zone-less) value as LOCAL time.
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return date.toISOString()
-}
 
 /**
  * Parses a backend timestamp into epoch milliseconds.
@@ -101,15 +54,47 @@ export function windowTiming(
   return ''
 }
 
-/** An event's window in a line, for a table: "from - to", or "Always open". */
+/** A moment in the viewer's zone, to the minute: "Feb 1, 2027, 12:00 PM"; '' for none. */
+export function momentLabel(ts: string | null | undefined): string {
+  const ms = parseServerTimestamp(ts)
+  return Number.isFinite(ms)
+    ? new Date(ms).toLocaleString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : ''
+}
+
+/** The day alone, for a table where the hour says nothing: "Feb 1, 2027"; '' for none. */
+export function dayLabel(ts: string | null | undefined): string {
+  const ms = parseServerTimestamp(ts)
+  return Number.isFinite(ms)
+    ? new Date(ms).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : ''
+}
+
+/**
+ * An event's window in a line, for a table: "Feb 1, 2027, 12:00 PM - Feb 14, ...", "From" or
+ * "Until" where it has one end alone, or "Always open".
+ */
 export function windowLabel(
   from: string | null | undefined,
   to: string | null | undefined,
 ): string {
-  const start = formatServerTimestamp(from)
-  const end = formatServerTimestamp(to)
-  if (!start && !end) {
-    return 'Always open'
+  const start = momentLabel(from)
+  const end = momentLabel(to)
+  if (start && end) {
+    return `${start} - ${end}`
   }
-  return `${start || '-'} - ${end || '-'}`
+  if (start) {
+    return `From ${start}`
+  }
+  return end ? `Until ${end}` : 'Always open'
 }

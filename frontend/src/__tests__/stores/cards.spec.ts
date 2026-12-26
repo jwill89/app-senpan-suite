@@ -174,18 +174,14 @@ describe('the card preview', () => {
     return cards
   }
 
-  it('follows the list read again while open, keeping what is typed in the field being edited', async () => {
+  it('follows the list read again while open', async () => {
     const cards = await openPreview()
-    cards.startPreviewCardEdit('details')
-    cards.previewCardEditValue = 'Front row'
 
     // Another admin renames the player and rewrites the note meanwhile.
     cards.setCards([entry('ABC123', 'Tifa', 'Somebody else'), entry('ZZZ999')])
 
     expect(cards.previewCard).toMatchObject({ playerName: 'Tifa', details: 'Somebody else' })
     expect(cards.previewCard!.boardData).toEqual([[1, 16, 31, 46, 61]])
-    expect(cards.previewCardEditing).toBe('details')
-    expect(cards.previewCardEditValue).toBe('Front row')
   })
 
   it('closes when the list read again no longer has its card', async () => {
@@ -194,15 +190,11 @@ describe('the card preview', () => {
     expect(cards.previewCard).toBeNull()
   })
 
-  it('saving sends only the field this person changed', async () => {
+  it('saving sends only what was changed, and takes in the card answered', async () => {
     const cards = await openPreview()
-    cards.startPreviewCardEdit('playerName')
-    cards.previewCardEditValue = '  Aerith '
-    // Another admin's note lands while the name is being typed.
-    cards.setCards([entry('ABC123', 'Cloud', 'Newer note')])
     api.PATCH.mockResolvedValueOnce(ok(full('ABC123', 'Aerith', 'Newer note')))
 
-    await cards.savePreviewCardField('playerName')
+    expect(await cards.savePreviewCard({ playerName: 'Aerith' })).toBe(true)
 
     expect(api.PATCH).toHaveBeenCalledTimes(1)
     expect(api.PATCH).toHaveBeenCalledWith('/cards/{id}', {
@@ -213,21 +205,9 @@ describe('the card preview', () => {
     expect(cards.cards[0]).toMatchObject({ playerName: 'Aerith', details: 'Newer note' })
   })
 
-  it('saving a field left as it was sends nothing, even when another admin changed it', async () => {
+  it('saving with nothing changed sends nothing', async () => {
     const cards = await openPreview()
-    cards.startPreviewCardEdit('details')
-    cards.setCards([entry('ABC123', 'Cloud', 'Changed elsewhere')])
-    await cards.savePreviewCardField('details')
-    expect(api.PATCH).not.toHaveBeenCalled()
-    expect(cards.previewCard!.details).toBe('Changed elsewhere')
-  })
-
-  it('an edit canceled with Escape is not saved by the blur that follows', async () => {
-    const cards = await openPreview()
-    cards.startPreviewCardEdit('playerName')
-    cards.previewCardEditValue = 'Discarded'
-    cards.previewCardEditing = null
-    await cards.savePreviewCardField('playerName')
+    expect(await cards.savePreviewCard({})).toBe(true)
     expect(api.PATCH).not.toHaveBeenCalled()
   })
 })

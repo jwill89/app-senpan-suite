@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { DOMWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import ChangelogModal from '@/components/admin/ChangelogModal.vue'
 import { changelog } from '@/lib/changelog'
 import { axeFindings } from '@/__tests__/axe'
@@ -11,8 +11,11 @@ import { allByRole, byRole, byText, closestRole, hasRole, nameOf } from '@/__tes
 
 enableAutoUnmount(afterEach)
 
-const open = (component: 'app' | 'plugin') =>
-  mount(ChangelogModal, { props: { component }, attachTo: document.body })
+async function open(component: 'app' | 'plugin') {
+  const wrapper = mount(ChangelogModal, { props: { component }, attachTo: document.body })
+  await flushPromises()
+  return wrapper
+}
 
 /** The changelog dialog, found in the page: the component kit draws a dialog in a portal. */
 const dialog = () => byRole(new DOMWrapper(document.body), 'dialog')
@@ -29,13 +32,13 @@ const isCurrent = (item: DOMWrapper<Element>) =>
 
 /** The release shown: its entry, an article titled by its version. */
 const entry = () => byRole(dialog(), 'article')
-const entryTitle = () => nameOf(allByRole(entry(), 'heading', { level: 4 })[0]!)
+const entryTitle = () => nameOf(allByRole(entry(), 'heading', { level: 3 })[0]!)
 
 const INSTALL_HEADING = 'Installing the plugin (Dalamud)'
 
 describe('ChangelogModal', () => {
-  it('lists every version and shows the latest release with labeled groups', () => {
-    open('app')
+  it('lists every version and shows the latest release with labeled groups', async () => {
+    await open('app')
     const versions = changelog.app.entries
 
     // One rail item per version (the app has no install item).
@@ -55,7 +58,7 @@ describe('ChangelogModal', () => {
   })
 
   it('navigates to an older version when its rail item is clicked', async () => {
-    open('app')
+    await open('app')
     const versions = changelog.app.entries
     expect(railItems().map(isCurrent).slice(0, 2)).toEqual([true, false])
     // Click the second-newest version.
@@ -64,8 +67,8 @@ describe('ChangelogModal', () => {
     expect(railItems().filter(isCurrent).map(nameOf)).toEqual([nameOf(railItems()[1]!)])
   })
 
-  it('opens the plugin on a distinct install view with the copyable repo URL', () => {
-    open('plugin')
+  it('opens the plugin on a distinct install view with the copyable repo URL', async () => {
+    await open('plugin')
 
     // The install rail item exists and the install view is shown by default.
     expect(hasRole(rail(), RAIL_ITEM, { name: INSTALL })).toBe(true)
@@ -82,7 +85,7 @@ describe('ChangelogModal', () => {
   })
 
   it('switches from the plugin install view to a version', async () => {
-    open('plugin')
+    await open('plugin')
     // First non-install rail item = newest plugin version.
     await versionItems()[0]!.trigger('click')
     expect(railItems().filter(isCurrent).map(nameOf)).toEqual([nameOf(versionItems()[0]!)])
@@ -92,10 +95,10 @@ describe('ChangelogModal', () => {
   })
 
   it('has nothing axe flags on a version or on the install view', async () => {
-    const app = open('app')
+    const app = await open('app')
     expect(await axeFindings(app.element)).toEqual([])
     app.unmount()
-    const plugin = open('plugin')
+    const plugin = await open('plugin')
     expect(await axeFindings(plugin.element)).toEqual([])
   })
 })

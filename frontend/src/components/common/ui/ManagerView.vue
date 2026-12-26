@@ -9,8 +9,8 @@
  * slot, and an optional `#pagination` slot.
  *
  * Pair with `ListRow` (list items), `SearchInput` (toolbar), `SubPageHeader`
- * (the sub-screens the header actions open), and DataTable/PaginationBar/
- * EmptyState as needed. Convention: the tab component holds a `screen` ref and
+ * (the sub-screens the header actions open), and the kit's KitDataTable and
+ * KitEmptyState as needed. Convention: the tab component holds a `screen` ref and
  * the `#actions` buttons switch it; each sub-screen opens with `SubPageHeader`.
  */
 import type { IconPrefix } from '@fortawesome/fontawesome-svg-core'
@@ -25,9 +25,9 @@ defineProps<{
 <template>
   <div class="admin-panel">
     <div class="manager-header">
-      <h3 v-if="title || $slots.title">
+      <h2 v-if="title || $slots.title">
         <slot name="title"><font-awesome-icon v-if="icon" :icon="icon" />{{ title }}</slot>
-      </h3>
+      </h2>
       <div v-if="$slots.actions" class="manager-view__actions"><slot name="actions" /></div>
     </div>
     <div v-if="$slots.toolbar" class="manager-toolbar"><slot name="toolbar" /></div>

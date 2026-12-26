@@ -5,6 +5,7 @@
  * permitted admin page to land on.
  */
 import { useRouter } from 'vue-router'
+import { KitButton } from '@jwill89/shared-components-vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -19,13 +20,13 @@ async function signOut(): Promise<void> {
 <template>
   <div class="admin-login">
     <div class="box">
-      <h2><font-awesome-icon :icon="['fad', 'lock']" /> No Access Yet</h2>
+      <h1><font-awesome-icon :icon="['fad', 'lock']" /> No Access Yet</h1>
       <p>
         Your account is active, but an administrator hasn’t granted you access to any pages yet.
         Please check back later.
       </p>
       <div class="btns">
-        <button type="button" class="btn-neutral" @click="signOut">Sign Out</button>
+        <KitButton @click="signOut">Sign Out</KitButton>
       </div>
     </div>
   </div>

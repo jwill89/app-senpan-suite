@@ -9,12 +9,12 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitEmptyState, KitLinkCard, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { assetUrl } from '@/lib/assets'
 import { savedSignups } from '@/lib/signups'
-import type { SignupRally } from '@/api/client'
 
 const router = useRouter()
 const store = useStampRalliesStore()
@@ -33,78 +33,54 @@ onMounted(() => {
   void store.loadSignupRallies()
 })
 
-function openRally(r: SignupRally): void {
-  void router.push({ name: 'stamp-rally-signup', params: { id: String(r.id) } })
-}
-
 function goHome(): void {
   void router.push({ name: 'home' })
-}
-
-function goLookup(): void {
-  void router.push({ name: 'stamp-lookup' })
 }
 </script>
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="goHome">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Home
-      </button>
-      <h2><font-awesome-icon :icon="['fad', 'stamp']" /> Stamp Rallies</h2>
-      <span></span>
-    </div>
+    <PageBar title="Stamp Rallies" :icon="['fad', 'stamp']" back="Home" @back="goHome" />
 
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="store.signupLoading" block label="Loading stamp rallies..." />
+      <KitLoadingState v-if="store.signupLoading" label="Loading stamp rallies..." />
 
       <template v-else-if="store.signupRallies.length">
-        <div class="card-grid card-grid--center">
-          <div
-            v-for="r in store.signupRallies"
-            :key="r.id"
-            class="media-card"
-            role="button"
-            tabindex="0"
-            @click="openRally(r)"
-            @keydown.enter="openRally(r)"
-            @keydown.space.prevent="openRally(r)"
-          >
-            <img
-              v-if="r.cardImage"
-              :src="assetUrl(r.cardImage)"
-              class="media-card-image"
-              alt="Stamp card"
-            />
-            <div class="media-card-body">
-              <h3>
-                {{ r.title }}
-                <!-- Signing up again would only 409 on the duplicate name, so say
-                     so here rather than letting someone walk into the error. -->
-                <span v-if="signedUpIds.has(r.id)" class="badge badge--success">Signed up</span>
-              </h3>
+        <ul class="card-grid">
+          <li v-for="r in store.signupRallies" :key="r.id">
+            <KitLinkCard
+              :title="r.title"
+              :to="{ name: 'stamp-rally-signup', params: { id: String(r.id) } }"
+            >
+              <template v-if="r.cardImage" #media
+                ><img :src="assetUrl(r.cardImage)" alt=""
+              /></template>
+              <!-- Signing up again would only 409 on the duplicate name, so say so here
+                   rather than letting someone walk into the error. -->
+              <template v-if="signedUpIds.has(r.id)" #badge>
+                <StatusText tone="success" :icon="['fas', 'circle-check']">Signed up</StatusText>
+              </template>
               <p v-if="r.garaponTitle" class="text-sm text-muted">
                 <font-awesome-icon :icon="['fad', 'circle-dot']" /> Includes a
                 {{ r.garaponTitle }} garapon draw
               </p>
-            </div>
-          </div>
-        </div>
+            </KitLinkCard>
+          </li>
+        </ul>
       </template>
 
-      <EmptyState
+      <KitEmptyState
         v-else
-        :icon="['fad', 'stamp']"
-        text="No stamp rallies are open for sign-up."
-        hint="Check back soon - rallies appear here when sign-ups go live."
-      />
+        title="No stamp rallies are open for sign-up."
+        message="Check back soon - rallies appear here when sign-ups go live."
+        ><template #icon><font-awesome-icon :icon="['fad', 'stamp']" /></template
+      ></KitEmptyState>
 
       <!-- Always offered, even with nothing open: someone hunting for a lost link
            is far more likely to arrive here than to have kept the lookup URL. -->
       <p class="stamp-signup-lookup-line">
         Already signed up and lost your link?
-        <button type="button" class="link-btn" @click="goLookup">Find my links</button>
+        <RouterLink :to="{ name: 'stamp-lookup' }">Find my links</RouterLink>
       </p>
     </div>
   </div>

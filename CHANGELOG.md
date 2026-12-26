@@ -8,6 +8,61 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.24.0] - 2026-12-25
+
+### Added
+
+- Raffles, lotteries, garapons, stamp rallies, gpose booths, plaque boards, festival maps and forms can be edited, duplicated, closed, reopened and deleted straight from the list, without opening them first, and have their link copied where they have a public page.
+- A festival map is published and unpublished, a form opened and its link made, and a gposer or plaque artist marked away, from the list too.
+- A garapon's drawing links and draw log, and a rally's cards and stamp log, open straight from the list too.
+- The forms of all of these keep Save on screen however long they are, and say whether there are unsaved changes.
+- Staff adding a drawing link or a stamp card pick the character's world, as raffles already ask.
+- The theme editor's contrast check covers every button, field, message and list the site draws, and can check every saved theme at once.
+- A stamp or prize can be placed on a rally's card by number as well as by dragging, so it can be done from the keyboard and lined up exactly.
+- Announcements, tea rooms, affiliates and book club items show their Discord post as it will look while it is being written.
+- Every list put in order by hand can be ordered from the keyboard and by Up and Down buttons, as well as by dragging.
+- A pattern can be renamed and moved to another category from its Edit button.
+- A picture opened large, such as a plaque waiting for review, can be zoomed and moved about, by touch too.
+
+### Changed
+
+- The Raffles, Gil Lottery, Garapon, Stamp Rally, Gpose Booth, Ema Plaques, Festival Map and Forms pages are laid out alike: current and closed ones in matching tables with one search over both, a status that says Open, Scheduled or Dates passed in words, and the buttons in the same order everywhere.
+- Their forms put the same things in the same places: Basics, Dates, Festival, how it works, then signing up or redeeming. Dates sit beside the festival, and the picture beside the title and description, so the forms are shorter.
+- The forms of Tea Rooms, Affiliates, Announcements, Game Presets and Book Club items are laid out the same way, with Save always on screen. A reading list's items, and each Discord webhook, are edited on a screen of their own.
+- Statuses in the admin's tables and lists are plain colored words with no box around them, so they no longer look like something to press.
+- An announcement's time zone is found by typing part of its name.
+- A row's buttons in the Tea Rooms, Affiliates, Announcements and Book Club lists go under its words where they would squeeze them.
+- Saving an item with something missing says what, beside the field, in place of a Save button that is grayed out.
+- On and off options in every admin form are now full rows with a line on what they do and a clear On or Off, in place of small checkboxes that were easy to miss.
+- Dates in the admin's lists no longer show seconds, and say From or Until when there is only one.
+- Closing or deleting an item asks about it by name. Closing a garapon or a stamp rally now asks first.
+- A rally's stalls are paused from a button in the list's Stalls column, with a switch for each, in place of a panel that folded out of its card.
+- A plaque board's page and a gpose booth's list everyone in tables that sort and filter, and draw as cards on a phone.
+- A form's questions, responses and settings are tabs, and a response opens from its date.
+- Every button, field, table, window and message across the site is drawn from one shared set, in each theme's own colors, so they look and work alike on every page.
+- Each page's title is a bar across the top, and an item's page no longer repeats its system's icon.
+- The admin's pages are listed as links, so one opens in a new tab, and on a phone the list opens from the Menu button.
+- The text editor reads and writes formatting as Discord does where the text is posted there, and as the site draws it everywhere else.
+- Tables have one search, a count, pages and a choice of rows in the same places everywhere, and can be sorted from the keyboard.
+- The home page and the cards that lead to another page are links, so they open in a new tab.
+- Statuses on the public pages are plain colored words too.
+- A player's board settings have their labels back beside each control, and a pattern's whole name shows under it.
+- The New Pattern and Category forms are laid out like every other form.
+
+### Fixed
+
+- A half-filled book club item is no longer cleared when another admin changes the list.
+- An announcement's button, an affiliate's opening hours or a book's source that is missing its link or time is pointed out when saving, in place of being left out without a word.
+- On a phone, the button that removes an affiliate's opening hours is on the screen, and the Users page no longer slides sideways.
+- A theme's name shows in full in the theme list, where it was cut short beside its statuses.
+- The space bar draws the next number only when nothing else has the focus, so choosing from a list with it no longer calls one.
+- A win pattern, a stamp's picture and a sortable table heading can all be reached from the keyboard.
+- Deleting a Carrd folder can be done from the keyboard, and its button says which folder it deletes.
+- The human check on sign-in and sign-up says so when it can't load, in place of an empty space.
+- A gil lottery's description is open when its page opens.
+- On a phone, the form builder's question names no longer run down the page a letter at a time, and its buttons stay on the screen.
+- On a festival's page, a lottery's pot no longer runs out of its tile, and the tiles' names stay on one line.
+
 ## [5.23.0] - 2026-12-24
 
 ### Added
@@ -943,7 +998,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.23.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.24.0...HEAD
+[5.24.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...v5.23.0
 [5.22.2]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.1...v5.22.2
 [5.22.1]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.0...v5.22.1

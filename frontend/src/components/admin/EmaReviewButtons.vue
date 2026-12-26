@@ -4,33 +4,38 @@
  * tiles and its full-size view both offer them. Both wait while the plaque is
  * being posted, from this console or another.
  */
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed } from 'vue'
+import { KitButton } from '@jwill89/shared-components-vue'
 import type { EmaPlaque } from '@/api/client'
 import { useEmaStore } from '@/stores/ema'
 
-defineProps<{ plaque: EmaPlaque }>()
+const props = defineProps<{ plaque: EmaPlaque }>()
 
 const ema = useEmaStore()
+const posting = computed(
+  () => ema.reviewing.has(props.plaque.id) || props.plaque.status === 'posting',
+)
 </script>
 
 <template>
-  <div class="form-actions">
-    <button
-      type="button"
-      class="btn-confirm btn-sm"
-      :disabled="ema.reviewing.has(plaque.id) || plaque.status === 'posting'"
+  <div class="record-buttons record-buttons--start">
+    <KitButton
+      size="small"
+      variant="success"
+      :disabled="posting"
       @click="ema.review(plaque, 'approve')"
     >
-      <LoadingSpinner v-if="ema.reviewing.has(plaque.id)" label="Posting..." />
-      <template v-else><font-awesome-icon :icon="['fas', 'check']" /> Approve</template>
-    </button>
-    <button
-      type="button"
-      class="btn-danger btn-sm"
-      :disabled="ema.reviewing.has(plaque.id) || plaque.status === 'posting'"
+      <template #icon><font-awesome-icon :icon="['fas', 'circle-check']" /></template>
+      {{ posting ? 'Posting...' : 'Approve' }}
+    </KitButton>
+    <KitButton
+      size="small"
+      variant="danger"
+      :disabled="posting"
       @click="ema.review(plaque, 'reject')"
     >
-      <font-awesome-icon :icon="['fas', 'circle-xmark']" /> Reject
-    </button>
+      <template #icon><font-awesome-icon :icon="['fas', 'circle-xmark']" /></template>
+      Reject
+    </KitButton>
   </div>
 </template>

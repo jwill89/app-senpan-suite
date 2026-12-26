@@ -2,36 +2,49 @@
 /**
  * Admin Patterns manager - one tab (under Bingo) in the standard manager model:
  *
- *   - list: patterns grouped by category, collapsible, drag to reorder / move
- *     between categories, with a search box + category filter. A search query
- *     flattens the body to the matching patterns (drag is a no-search affordance).
+ *   - list: patterns grouped by category, each category open or closed, its
+ *     patterns put in order by hand, with a search box + category filter. A search
+ *     shows the matching patterns alone. Edit renames one or moves it to another
+ *     category.
  *   - "+ New Pattern": the 5x5 grid editor on a Back sub-page.
  *   - "Manage Categories": category create / rename / delete / reorder sub-page.
  *
  * All state + actions come from the patterns store.
  */
-import { computed, onMounted, ref } from 'vue'
-import { VueDraggable } from 'vue-draggable-plus'
-import PatternMini from '@/components/common/PatternMini.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, ref } from 'vue'
+import {
+  KitButton,
+  KitDataTable,
+  KitDialog,
+  KitDisclosure,
+  KitEmptyState,
+  KitFormField,
+  KitIconButton,
+  KitLoadingState,
+  KitReorderList,
+  KitSelect,
+  KitTextField,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
 import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
+import PatternCard from './PatternCard.vue'
 import { usePatternsStore } from '@/stores/patterns'
-import type { PatternCategory } from '@/api/client'
+import type { Pattern, PatternCategory } from '@/api/client'
+import { ACTIONS } from '@/lib/tables'
 
 const patterns = usePatternsStore()
 
 type Screen = 'list' | 'new' | 'categories' | 'category-form'
 const screen = ref<Screen>('list')
 
-const categoryColumns: DataColumn[] = [
-  { key: 'name', label: 'Category' },
-  { key: 'actions', label: '', align: 'right' },
+const categoryColumns: KitColumn<PatternCategory>[] = [
+  { key: 'name', label: 'Category', rowHeader: true },
+  ACTIONS,
 ]
 
 /**
@@ -68,31 +81,60 @@ async function saveCategory(): Promise<void> {
   }
 }
 
-onMounted(() => patterns.rebuildEditableGroups())
-
-/** Persist after any drag (reorder within / move between categories). */
-function onChange(): void {
-  void patterns.applyGroupedOrder()
-}
-
 /** True when a text search is active - switches the body to a flat result list. */
 const searching = computed(() => patterns.patternSearchQuery.trim().length > 0)
 
 /** Groups for the grouped (no-search) view, limited by the category filter. */
 const visibleGroups = computed(() =>
   patterns.patternCategoryFilter
-    ? patterns.editableGroups.filter((g) => g.category.id === patterns.patternCategoryFilter)
-    : patterns.editableGroups,
+    ? patterns.patternsByCategory.filter((g) => g.category.id === patterns.patternCategoryFilter)
+    : patterns.patternsByCategory,
 )
 
 function goNew(): void {
   patterns.clearPatternEditor()
   screen.value = 'new'
 }
+/** The new pattern as its form shows it, and what it still wants. */
+const newPattern = computed(() => ({
+  name: patterns.newPatternName,
+  category: patterns.newPatternCategoryId,
+  grid: patterns.newPatternGrid,
+}))
+const newProblems = computed(() => ({
+  name: patterns.newPatternName.trim() ? '' : 'Give the pattern a name.',
+  squares: patterns.newPatternGrid.flat().some(Boolean) ? '' : 'Press at least one square.',
+}))
 async function saveNew(): Promise<void> {
   if (await patterns.savePattern()) {
     screen.value = 'list'
   }
+}
+
+// -- Editing one ---------------------------------------------------------------
+const editing = ref<Pattern | null>(null)
+const editName = ref('')
+const editCategory = ref(0)
+const editProblem = ref('')
+const saving = ref(false)
+
+function openEdit(p: Pattern): void {
+  editing.value = p
+  editName.value = p.name
+  editCategory.value = p.categoryId
+  editProblem.value = ''
+}
+async function saveEdit(): Promise<void> {
+  const p = editing.value
+  editProblem.value = editName.value.trim() ? '' : 'Give the pattern a name.'
+  if (!p || editProblem.value) {
+    return
+  }
+  saving.value = true
+  if (await patterns.updatePattern(p.id, editName.value.trim(), editCategory.value)) {
+    editing.value = null
+  }
+  saving.value = false
 }
 </script>
 
@@ -101,240 +143,158 @@ async function saveNew(): Promise<void> {
     <!-- -- List ------------------------------------------------------------ -->
     <ManagerView v-if="screen === 'list'" title="Patterns" :icon="['fad', 'grid']">
       <template #actions>
-        <button type="button" class="btn-view btn-sm" @click="screen = 'categories'">
-          <font-awesome-icon :icon="['fad', 'folder-open']" /> Manage Categories
-        </button>
-        <button type="button" class="btn-confirm btn-sm" @click="goNew">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Pattern
-        </button>
+        <KitButton size="small" @click="screen = 'categories'">
+          <template #icon><font-awesome-icon :icon="['fad', 'folder-open']" /></template> Manage
+          Categories
+        </KitButton>
+        <KitButton variant="success" size="small" @click="goNew">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Pattern
+        </KitButton>
       </template>
 
       <template #toolbar>
-        <SearchInput
-          v-model="patterns.patternSearchQuery"
-          placeholder="Search patterns..."
-          aria-label="Search patterns"
-        />
-        <select
-          v-model="patterns.patternCategoryFilter"
-          aria-label="Filter by category"
-          class="manager-filter"
-        >
-          <option :value="null">All categories</option>
-          <option v-for="c in patterns.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        <SearchInput v-model="patterns.patternSearchQuery" label="Search patterns" />
+        <KitFormField v-slot="field" label="Category" class="manager-filter"
+          ><KitSelect
+            :model-value="patterns.patternCategoryFilter ?? 0"
+            v-bind="field"
+            :options="[
+              { value: 0, label: 'All categories' },
+              ...patterns.categories.map((c) => ({ value: c.id, label: c.name })),
+            ]"
+            @update:model-value="patterns.patternCategoryFilter = $event || null"
+        /></KitFormField>
         <span class="text-muted text-xs push-right">
           {{ patterns.patterns.length }} pattern{{ patterns.patterns.length === 1 ? '' : 's' }}
         </span>
       </template>
 
-      <LoadingSpinner
+      <KitLoadingState
         v-if="patterns.patternsLoading && patterns.patterns.length === 0"
-        block
         label="Loading patterns..."
       />
 
-      <EmptyState
+      <KitEmptyState
         v-else-if="patterns.patterns.length === 0"
-        text="No patterns saved yet. Use “New Pattern” to add one."
+        title="No patterns yet"
+        message="Press New Pattern to add one."
       />
 
-      <!-- Flat search results (no drag while searching) -->
+      <!-- Search results -->
       <template v-else-if="searching">
-        <div v-if="patterns.gameFilteredPatterns.length" class="saved-patterns">
-          <div v-for="p in patterns.gameFilteredPatterns" :key="p.id" class="saved-pattern">
-            <span
-              class="del-x"
-              role="button"
-              tabindex="0"
-              :aria-label="`Delete pattern ${p.name}`"
-              title="Delete pattern"
-              @click="patterns.confirmDeletePattern(p.id)"
-              @keydown.enter.prevent="patterns.confirmDeletePattern(p.id)"
-              @keydown.space.prevent="patterns.confirmDeletePattern(p.id)"
-              >&times;</span
-            >
-            <PatternMini :pattern-data="p.patternData" />
-            <input
-              v-if="patterns.editingPatternId === p.id"
-              v-model="patterns.editingPatternName"
-              aria-label="Pattern name"
-              class="inline-edit-input pattern-name-input"
-              @blur="patterns.finishPatternRename(p.id)"
-              @keyup.enter="patterns.finishPatternRename(p.id)"
-              @keyup.escape="patterns.editingPatternId = null"
-            />
-            <span
-              v-else
-              class="pattern-name"
-              role="button"
-              tabindex="0"
-              :aria-label="`Rename pattern ${p.name}`"
-              title="Rename (double-click or press Enter)"
-              @dblclick="patterns.startPatternRename(p)"
-              @keydown.enter.prevent="patterns.startPatternRename(p)"
-            >
-              {{ p.name }}
-            </span>
-            <span class="text-muted text-xs">{{ p.categoryName }}</span>
-          </div>
+        <div v-if="patterns.gameFilteredPatterns.length" class="pattern-tiles">
+          <PatternCard
+            v-for="p in patterns.gameFilteredPatterns"
+            :key="p.id"
+            :pattern="p"
+            category
+            @edit="openEdit(p)"
+            @delete="patterns.confirmDeletePattern(p.id)"
+          />
         </div>
-        <EmptyState v-else :text="`No patterns match “${patterns.patternSearchQuery}”.`" />
+        <KitEmptyState v-else title="No patterns match the search" />
       </template>
 
-      <!-- Grouped, draggable view -->
+      <!-- By category, each put in order by hand -->
       <template v-else>
         <div class="flex-toolbar mb-12">
-          <button
-            type="button"
-            class="btn-neutral btn-sm"
-            @click="patterns.togglePatternsCollapsed()"
-          >
-            <font-awesome-icon
-              :icon="['fas', patterns.patternsCollapsed ? 'chevron-right' : 'chevron-down']"
-            />
+          <KitButton size="small" @click="patterns.togglePatternsCollapsed()">
+            <template #icon
+              ><font-awesome-icon
+                :icon="['fas', patterns.patternsCollapsed ? 'chevron-right' : 'chevron-down']"
+            /></template>
             {{ patterns.patternsCollapsed ? 'Show all' : 'Hide all' }}
-          </button>
+          </KitButton>
         </div>
 
-        <template v-for="group in visibleGroups" :key="group.category.id">
-          <div
-            class="pattern-group-head"
-            role="button"
-            tabindex="0"
-            :aria-expanded="!patterns.isCategoryCollapsed(group.category.id)"
-            :aria-label="`Toggle category ${group.category.name}`"
-            @click="patterns.toggleCategoryCollapsed(group.category.id)"
-            @keydown.enter.prevent="patterns.toggleCategoryCollapsed(group.category.id)"
-            @keydown.space.prevent="patterns.toggleCategoryCollapsed(group.category.id)"
+        <KitDisclosure
+          v-for="group in visibleGroups"
+          :key="group.category.id"
+          class="pattern-group"
+          :summary="`${group.category.name} (${group.patterns.length})`"
+          :heading-level="3"
+          :open="!patterns.isCategoryCollapsed(group.category.id)"
+          @update:open="patterns.toggleCategoryCollapsed(group.category.id)"
+        >
+          <KitReorderList
+            v-if="group.patterns.length"
+            :model-value="group.patterns"
+            layout="grid"
+            class="pattern-tiles"
+            :label="`${group.category.name}, in order`"
+            row-key="id"
+            row-label="name"
+            @update:model-value="patterns.reorderCategory(group.category.id, $event)"
           >
-            <span class="text-muted">
-              <font-awesome-icon
-                :icon="[
-                  'fas',
-                  patterns.isCategoryCollapsed(group.category.id)
-                    ? 'chevron-right'
-                    : 'chevron-down',
-                ]"
+            <template #row="{ row }">
+              <PatternCard
+                :pattern="row"
+                @edit="openEdit(row)"
+                @delete="patterns.confirmDeletePattern(row.id)"
               />
-            </span>
-            <h4>
-              {{ group.category.name }}
-              <span class="text-muted fw-normal">({{ group.patterns.length }})</span>
-            </h4>
-          </div>
-
-          <VueDraggable
-            v-show="!patterns.isCategoryCollapsed(group.category.id)"
-            v-model="group.patterns"
-            class="saved-patterns pattern-drop-zone"
-            :group="{ name: 'patterns' }"
-            handle=".drag-handle"
-            :animation="150"
-            ghost-class="is-dragging"
-            draggable=".saved-pattern"
-            @end="onChange"
-          >
-            <div v-for="p in group.patterns" :key="p.id" class="saved-pattern">
-              <span class="drag-handle pattern-drag"
-                ><font-awesome-icon :icon="['fad', 'bars']"
-              /></span>
-              <span
-                class="del-x"
-                role="button"
-                tabindex="0"
-                :aria-label="`Delete pattern ${p.name}`"
-                title="Delete pattern"
-                @click="patterns.confirmDeletePattern(p.id)"
-                @keydown.enter.prevent="patterns.confirmDeletePattern(p.id)"
-                @keydown.space.prevent="patterns.confirmDeletePattern(p.id)"
-                >&times;</span
-              >
-              <PatternMini :pattern-data="p.patternData" />
-              <input
-                v-if="patterns.editingPatternId === p.id"
-                v-model="patterns.editingPatternName"
-                aria-label="Pattern name"
-                class="inline-edit-input pattern-name-input"
-                @blur="patterns.finishPatternRename(p.id)"
-                @keyup.enter="patterns.finishPatternRename(p.id)"
-                @keyup.escape="patterns.editingPatternId = null"
-              />
-              <span
-                v-else
-                class="pattern-name"
-                role="button"
-                tabindex="0"
-                :aria-label="`Rename pattern ${p.name}`"
-                title="Rename (double-click or press Enter)"
-                @dblclick="patterns.startPatternRename(p)"
-                @keydown.enter.prevent="patterns.startPatternRename(p)"
-              >
-                {{ p.name }}
-              </span>
-            </div>
-            <div v-if="group.patterns.length === 0" class="drop-placeholder">
-              Drop patterns here
-            </div>
-          </VueDraggable>
-        </template>
-
-        <p class="text-muted text-xs mt-12">
-          Double-click a name to rename. Drag to reorder or move between categories.
-        </p>
+            </template>
+          </KitReorderList>
+          <p v-else class="text-muted text-sm m-0">No patterns in this category yet.</p>
+        </KitDisclosure>
       </template>
     </ManagerView>
 
     <!-- -- New pattern ----------------------------------------------------- -->
-    <div v-else-if="screen === 'new'" class="admin-panel">
-      <SubPageHeader title="New Pattern" :icon="['fad', 'plus']" @back="screen = 'list'" />
-      <div class="pattern-editor">
-        <div class="field">
-          <input
-            v-model="patterns.newPatternName"
-            placeholder="Pattern name (e.g. Diagonal)"
-            aria-label="Pattern name"
-            class="flex-1 min-w-140"
-            @keyup.enter="saveNew"
-          />
-          <select v-model="patterns.newPatternCategoryId" aria-label="Pattern category">
-            <option :value="null" disabled>Category...</option>
-            <option v-for="c in patterns.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
+    <RecordForm
+      v-else-if="screen === 'new'"
+      v-slot="{ problems }"
+      title="New Pattern"
+      :icon="['fad', 'plus']"
+      :form="newPattern"
+      save-label="Save Pattern"
+      :saving="patterns.savingPattern"
+      :problems="newProblems"
+      @save="saveNew"
+      @cancel="screen = 'list'"
+    >
+      <FormSection title="Basics">
+        <div class="form-columns">
+          <KitFormField v-slot="field" label="Name" required :error="problems.name">
+            <KitTextField
+              v-bind="field"
+              v-model="patterns.newPatternName"
+              placeholder="Diagonal"
+              maxlength="100"
+              autocomplete="off"
+            />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Category">
+            <KitSelect
+              v-bind="field"
+              :model-value="patterns.newPatternCategoryId ?? undefined"
+              :options="patterns.categories.map((c) => ({ value: c.id, label: c.name }))"
+              @update:model-value="patterns.newPatternCategoryId = $event"
+            />
+          </KitFormField>
         </div>
-        <p class="text-center text-muted text-sm mb-4">Click cells to toggle</p>
-        <div class="pattern-editor-grid">
-          <template v-for="(row, ri) in patterns.newPatternGrid" :key="'r' + ri">
-            <div
-              v-for="(cell, ci) in row"
-              :key="ri + '-' + ci"
-              :class="['pattern-editor-cell', cell ? 'is-on' : '']"
-              role="button"
-              tabindex="0"
-              :aria-label="`Row ${ri + 1}, column ${ci + 1}`"
-              :aria-pressed="cell"
-              @click="patterns.toggleNewPatternCell(ri, ci)"
-              @keydown.enter="patterns.toggleNewPatternCell(ri, ci)"
-              @keydown.space.prevent="patterns.toggleNewPatternCell(ri, ci)"
-            ></div>
-          </template>
-        </div>
-        <div class="btns">
-          <button type="button" class="btn-caution btn-sm" @click="patterns.clearPatternEditor()">
-            Clear
-          </button>
-          <button
-            type="button"
-            class="btn-confirm"
-            :disabled="!patterns.newPatternName.trim() || patterns.savingPattern"
-            @click="saveNew"
-          >
-            <LoadingSpinner v-if="patterns.savingPattern" label="Saving..." />
-            <template v-else>Save Pattern</template>
-          </button>
-        </div>
-      </div>
-    </div>
+      </FormSection>
+      <FormSection title="Squares" description="Press the squares a card needs to win.">
+        <FieldGroup label="Winning Squares" required :error="problems.squares">
+          <div class="pattern-editor-grid">
+            <template v-for="(row, ri) in patterns.newPatternGrid" :key="ri">
+              <button
+                v-for="(cell, ci) in row"
+                :key="ci"
+                type="button"
+                :class="['pattern-editor-cell', cell ? 'is-on' : '']"
+                :aria-label="`Row ${ri + 1}, column ${ci + 1}`"
+                :aria-pressed="cell"
+                @click="patterns.toggleNewPatternCell(ri, ci)"
+              ></button>
+            </template>
+          </div>
+          <KitButton size="small" @click="patterns.clearNewPatternGrid()">
+            <template #icon><font-awesome-icon :icon="['fas', 'eraser']" /></template> Clear the
+            Squares
+          </KitButton>
+        </FieldGroup>
+      </FormSection>
+    </RecordForm>
 
     <!-- -- Manage categories (table) --------------------------------------- -->
     <div v-else-if="screen === 'categories'" class="admin-panel">
@@ -344,79 +304,99 @@ async function saveNew(): Promise<void> {
         @back="screen = 'list'"
       />
       <div class="flex-toolbar flex-end mb-16">
-        <button type="button" class="btn-confirm btn-sm" @click="goNewCategory">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Category
-        </button>
+        <KitButton variant="success" size="small" @click="goNewCategory">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Category
+        </KitButton>
       </div>
-      <DataTable :columns="categoryColumns" :rows="patterns.categories" row-key="id">
-        <template #cell-name="{ row }">{{ row.name }}</template>
+      <KitDataTable
+        :rows="patterns.categories"
+        :columns="categoryColumns"
+        row-key="id"
+        label="Pattern categories"
+        :loading="patterns.patternsLoading"
+        empty-title="No categories yet"
+      >
         <template #cell-actions="{ row }">
-          <div class="row-actions">
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
-              aria-label="Edit"
+          <div class="record-buttons">
+            <KitIconButton
+              variant="success"
+              size="small"
+              :label="`Edit ${row.name}`"
               title="Edit"
               @click="goEditCategory(row)"
             >
               <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
-              aria-label="Delete"
+            </KitIconButton>
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Delete ${row.name}`"
               title="Delete"
               :disabled="patterns.categories.length <= 1"
               @click="patterns.confirmDeleteCategory(row.id)"
             >
               <font-awesome-icon :icon="['fas', 'trash']" />
-            </button>
+            </KitIconButton>
           </div>
         </template>
-        <template #empty><EmptyState text="No categories yet." /></template>
-      </DataTable>
+      </KitDataTable>
     </div>
 
     <!-- -- Category form (add / edit) -------------------------------------- -->
-    <div v-else class="admin-panel">
-      <SubPageHeader
-        :title="patterns.categoryForm.id ? 'Edit Category' : 'New Category'"
-        :icon="['fad', 'folder-open']"
-        @back="screen = 'categories'"
-      />
-      <FormField label="Title" required>
-        <input
-          v-model="patterns.categoryForm.name"
-          placeholder="Category name"
-          aria-label="Category name"
-          @keyup.enter="saveCategory"
-        />
-      </FormField>
-      <FormField label="Position">
-        <select
-          v-model="patterns.categoryForm.position"
-          aria-label="Category position"
-          class="manager-filter"
+    <RecordForm
+      v-else
+      v-slot="{ problems }"
+      :title="patterns.categoryForm.id ? 'Edit Category' : 'New Category'"
+      :icon="['fad', 'folder-open']"
+      :form="patterns.categoryForm"
+      save-label="Save Category"
+      :saving="patterns.savingCategory"
+      :problems="{ name: patterns.categoryForm.name.trim() ? '' : 'Give the category a name.' }"
+      @save="saveCategory"
+      @cancel="screen = 'categories'"
+    >
+      <FormSection title="Basics">
+        <div class="form-columns">
+          <KitFormField v-slot="field" label="Name" required :error="problems.name">
+            <KitTextField v-bind="field" v-model="patterns.categoryForm.name" autocomplete="off" />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Position">
+            <KitSelect
+              v-bind="field"
+              v-model="patterns.categoryForm.position"
+              :options="categoryPositionOptions"
+            />
+          </KitFormField>
+        </div>
+      </FormSection>
+    </RecordForm>
+
+    <KitDialog
+      v-if="editing"
+      open
+      width="narrow"
+      :title="`Edit ${editing.name}`"
+      submit-label="Save"
+      :busy="saving"
+      @submit="saveEdit"
+      @update:open="editing = null"
+    >
+      <div class="form-stack">
+        <KitFormField v-slot="field" label="Name" required :error="editProblem">
+          <KitTextField v-bind="field" v-model="editName" maxlength="100" autocomplete="off" />
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
+          label="Category"
+          hint="Another one takes it in after the patterns it has."
         >
-          <option v-for="o in categoryPositionOptions" :key="o.value" :value="o.value">
-            {{ o.label }}
-          </option>
-        </select>
-      </FormField>
-      <FormActions align="start">
-        <button type="button" class="btn-neutral" @click="screen = 'categories'">Cancel</button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="!patterns.categoryForm.name.trim() || patterns.savingCategory"
-          @click="saveCategory"
-        >
-          <LoadingSpinner v-if="patterns.savingCategory" label="Saving..." />
-          <template v-else>{{
-            patterns.categoryForm.id ? 'Save Changes' : 'Add Category'
-          }}</template>
-        </button>
-      </FormActions>
-    </div>
+          <KitSelect
+            v-bind="field"
+            v-model="editCategory"
+            :options="patterns.categories.map((c) => ({ value: c.id, label: c.name }))"
+          />
+        </KitFormField>
+      </div>
+    </KitDialog>
   </div>
 </template>

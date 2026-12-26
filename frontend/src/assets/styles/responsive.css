@@ -16,22 +16,13 @@
     gap: 18px;
   }
 
-  .tab-body {
+  .tab-body,
+  .admin-panel {
     padding: 16px;
   }
 
-  .topbar {
+  .page-bar {
     padding: 12px 14px;
-  }
-
-  .topbar h2 {
-    font-size: 1rem;
-  }
-
-  /* Reclaim space in the crowded admin topbar (hamburger + title + actions):
-     the username chip is non-essential here - the account is implied. */
-  .topbar-user {
-    display: none;
   }
 
   /* All three columns become wrapped, full-width blocks on phones - drop the
@@ -71,7 +62,16 @@
     font-size: 2rem;
   }
 
-  /* Home: tighter rhythm; the rows are already full-width at every size. */
+  /* The kinds of sound, and the plaque designer's tools, on one line by their words alone. */
+  :is(.setting-row, .ema-toolbar) .kit-segmented-control__icon {
+    display: none;
+  }
+
+  :is(.setting-row, .ema-toolbar) .kit-segmented-control__option {
+    padding-inline: 10px;
+  }
+
+  /* Home: tighter rhythm. */
   .home {
     gap: 22px;
   }
@@ -79,23 +79,10 @@
   .home-card {
     padding: 20px 18px;
   }
-
-  /* A destination card stacks its label above its action so the button keeps a
-     full-width target instead of being squeezed beside the text. */
-  .home-card--dest {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
 }
 
 /* Respect reduced-motion: replace animations with a static indicator. */
 @media (prefers-reduced-motion: reduce) {
-  .loading-spinner__spinner {
-    animation: none;
-    border-top-color: var(--accent);
-  }
-
   .route-progress-bar__bar {
     animation: none;
     width: 100%;

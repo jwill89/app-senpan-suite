@@ -1,245 +1,42 @@
 /*
- * Shared components - toasts, modals, pagination, loading & empty states, and the
+ * Shared components - toasts, modals, loading & empty states, and the
  * Markdown editor.
  */
 
 /* ================================================================
-   4. TOAST NOTIFICATION - Fixed top-right feedback popup
+   4. STICKY ALERTS - what someone should act on, kept until dismissed
    ================================================================ */
 
-/* The top-right column every toast and sticky alert stacks in. It ignores the
-   pointer so the page under its empty space stays clickable; its children opt back
-   in. */
-.toast-notification {
+/* Stacked in the top-right corner, over everything but the toasts, which start below them
+   (StickyAlerts.vue). The empty space between takes no pointer, so the page under it
+   stays clickable. */
+.sticky-alerts {
   position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 1000;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: var(--kit-layer-toast);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 10px;
-  max-width: min(380px, calc(100vw - 32px));
+  width: min(100%, var(--kit-width-toast));
   pointer-events: none;
 }
 
-/* Base toast - slides in from the right */
-.toast-notification__toast {
-  padding: 14px 24px;
-  border-radius: var(--radius);
-  font-weight: 600;
-  animation: slide-in 0.3s ease;
-  cursor: pointer;
+.sticky-alerts:not(:empty) {
+  padding: 16px 16px 0;
+}
+
+/* It floats, so it takes a surface and a shadow of its own under the kit's wash. */
+.sticky-alerts__alert {
+  border: 1px solid var(--control-border);
+  background-color: var(--panel-bg);
+  box-shadow: 0 8px 24px var(--shadow);
   pointer-events: auto;
 }
 
-/* A sticky alert: a raised card with a warning stripe rather than a solid fill
-   (text-on-fill can't be trusted on the light --warning), dismissed only by its
-   own button - clicking the card itself does nothing, since it may hold an action. */
-.toast-notification__toast--alert {
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--panel-bg);
-  color: var(--text);
-  border: 1px solid var(--control-border);
-  border-left: 4px solid var(--warning);
-  box-shadow: 0 8px 24px var(--shadow);
-  font-weight: normal;
-  cursor: default;
-}
-
-.toast-notification__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toast-notification__icon {
-  color: var(--warning);
-}
-
-.toast-notification__title {
-  flex: 1;
-}
-
-.toast-notification__close {
-  padding: 0 2px;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-}
-
-.toast-notification__close:hover {
-  color: var(--text);
-}
-
-.toast-notification__body {
-  margin: 6px 0 0;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-
-.toast-notification__actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
-
-/* Toast color variants */
-.toast-notification__toast--success {
-  background: var(--success);
-  color: var(--text-on-fill);
-}
-
-.toast-notification__toast--error {
-  background: var(--danger);
-  color: var(--text-on-fill);
-}
-
-.toast-notification__toast--info {
-  background: var(--accent-2);
-  color: var(--text-on-fill);
-}
-
-/* Slide-in animation for toast appearance */
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(40px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 /* ================================================================
-   5. MODALS - Overlay + dialog box (card preview, winner verify)
+   5. PICTURES THAT OPEN LARGER
    ================================================================ */
-
-/* Fullscreen semi-transparent overlay. A dialog opened over another paints above
-   it whatever their order in the page: ModalOverlay sets `--modal-depth`, its
-   place in the stack of open dialogs. */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--modal-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: calc(500 + var(--modal-depth, 0));
-}
-
-/* Centered modal content box */
-.modal-overlay__box {
-  background: var(--panel-bg);
-  border-radius: 0;
-  padding: 24px;
-  max-width: 440px;
-  width: 90%;
-}
-
-.modal-overlay__box h3 {
-  margin-bottom: 12px;
-}
-
-/* Themed confirm dialog (ui.confirm) - message + action button row */
-.modal-overlay__box .confirm-modal__msg {
-  color: var(--text-muted);
-  font-size: 0.95rem;
-  line-height: 1.5;
-  margin-bottom: 20px;
-}
-
-.modal-overlay__box .confirm-modal__btns {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-
-/* Centered confirm dialogs put the buttons in the middle */
-.modal-overlay__box.modal-overlay__box--centered .confirm-modal__btns {
-  justify-content: center;
-}
-
-/* A picture as large as the window allows (ImageLightbox.vue): the frame takes
-   the box's height and scrolls when the picture is shown at its actual size. */
-.image-lightbox .modal-overlay__box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 96vw;
-  max-width: 96vw;
-  height: 94dvh;
-  max-height: 94dvh;
-  padding: 12px;
-}
-
-.image-lightbox__frame {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  background: var(--panel-raised-bg);
-  border-radius: var(--radius-media);
-}
-
-/* The picture is the zoom control, so it wears no button chrome, and it doesn't
-   shrink when pressed the way a button does. */
-.image-lightbox__zoom {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  cursor: zoom-in;
-}
-
-.image-lightbox__zoom:active {
-  transform: none;
-}
-
-.image-lightbox__zoom:focus-visible {
-  outline: 2px solid var(--highlight);
-  outline-offset: -2px;
-}
-
-.image-lightbox__frame--actual .image-lightbox__zoom {
-  width: max-content;
-  height: max-content;
-  min-width: 100%;
-  min-height: 100%;
-  cursor: zoom-out;
-}
-
-/* Fitted, the picture fills the frame either way it can, a small one enlarged. */
-.image-lightbox__image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.image-lightbox__frame--actual .image-lightbox__image {
-  width: auto;
-  height: auto;
-}
-
-.image-lightbox__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.image-lightbox__hint {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
 
 /* A thumbnail that opens its picture larger: the picture is the button, so it
    wears no button chrome and shows it can be opened with a keyline on hover. */
@@ -262,31 +59,6 @@
   outline-offset: 2px;
 }
 
-/* A secret shown once to be copied - an access token, a sign-up link: the value in
-   a read-only field that takes the row's width, its Copy button beside it. */
-.copy-field {
-  display: flex;
-  gap: 8px;
-}
-
-.copy-field-input {
-  flex: 1;
-  min-width: 0;
-  font-family: monospace;
-}
-
-/* ================================================================
-   6. PAGINATION BAR - Page navigation controls
-   ================================================================ */
-
-/* Centered row of page buttons for winners log and other tables */
-.pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
 /* ================================================================
    7. LOADING & ASYNC STATES - disabled buttons, spinners, top
        route-progress bar, and empty-state text. All styles use the
@@ -295,97 +67,19 @@
    ================================================================ */
 
 /* Disabled buttons: dim, non-interactive, and no hover/press feedback. */
-button:disabled,
-button[disabled] {
+button:where(:not([class*='kit-'])):disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-button:disabled:hover,
-button[disabled]:hover {
+button:where(:not([class*='kit-'])):disabled:hover {
   /* Cancel the per-variant hover changes while disabled. */
   background: inherit;
   border-color: inherit;
 }
 
-button:disabled:active {
+button:where(:not([class*='kit-'])):disabled:active {
   transform: none;
-}
-
-/* Spinning indicator ring. */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.loading-spinner__spinner {
-  display: inline-block;
-  width: 1.1em;
-  height: 1.1em;
-  border: 2px solid var(--panel-raised-bg);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: -0.2em;
-  flex: 0 0 auto;
-}
-
-/* Inline spinner + optional label (e.g. inside a button). */
-.loading-spinner {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Standalone centered loading block for list/data loads. */
-.loading-spinner--block {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 40px;
-  color: var(--text-muted);
-}
-
-.loading-spinner__label {
-  color: var(--text-muted);
-}
-
-/* Empty-state (no rows/cards to show): centered stack of a large muted glyph,
-   the message, an optional hint line, and an optional action button. Plain
-   `text`-only usages still render just the centered message. */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  color: var(--text-muted);
-  padding: 40px 24px;
-}
-
-.empty-state__icon {
-  font-size: 2.4rem;
-  opacity: 0.5;
-  margin-bottom: 6px;
-  color: var(--text-muted);
-}
-
-.empty-state__title {
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-.empty-state__hint {
-  font-size: 0.82rem;
-  opacity: 0.85;
-  max-width: 44ch;
-  line-height: 1.45;
-}
-
-.empty-state__action {
-  margin-top: 10px;
 }
 
 /* Top-of-viewport route-loading progress bar (indeterminate). */
@@ -436,21 +130,8 @@ kbd {
   line-height: 1.4;
 }
 
-/* Count badge shown after an admin sidebar nav label (e.g. Open Raffles (3)).
-   Inline count text, not a pill - intentionally not the `.badge` object. */
-.nav-count {
-  margin-left: 6px;
-  font-size: 0.78em;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.admin-nav-items button.is-active .nav-count {
-  color: var(--text);
-}
-
 /* "Live" badge - shown next to the admin Game heading while a game is active.
-   Pill chrome from the `.badge` object; only colors + margin here. Styled to
+   Pill chrome from the badge object (utilities.css); only colors + margin here. Styled to
    match the player site's connected/"Live" indicator (.conn-badge.is-open): a
    soft SUCCESS-tinted pill + a glowing green dot, so a live game reads as a
    positive, connected state rather than an alarming red. */
@@ -486,7 +167,7 @@ kbd {
   background: var(--panel-raised-bg);
   color: var(--text);
 
-  /* Named for the same reason as `.badge`: this clock is an inline child of the
+  /* Named for the same reason as a badge's: this clock is an inline child of the
      Current Game <h3>, and a display serif at 0.8rem with tabular figures is
      illegible. */
   font-family: var(--body-font);
@@ -501,13 +182,11 @@ kbd {
   font-size: 0.75rem;
 }
 
-/* Live dot in the admin sidebar's game nav item: sits just after the label,
-   tinted SUCCESS green (matching the Current Game "Live" badge + the player
-   site's connected indicator) so a live game reads as a positive state. */
+/* The live dot on the sidebar's game page, at its icon's corner. */
 .nav-live-dot {
-  display: inline-block;
-  margin-left: 8px;
-  vertical-align: middle;
+  position: absolute;
+  top: -2px;
+  right: -4px;
   background: var(--success);
 }
 
@@ -579,164 +258,20 @@ kbd {
 }
 
 /* ================================================================
-   8. MARKDOWN EDITOR - MarkdownEditor.vue: its toolbar, its link row, and
-       the editable text with the prose inside it.
+   8. MARKDOWN EDITOR - MarkdownEditor.vue: the kit's editor.
    ================================================================ */
 
-/* Framed like any other form control: the input fill, the control outline, and
-   the focus color of a text field. */
+/* The space it takes, kept while the kit's editor loads. */
 .markdown-editor {
-  border: 2px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--input-bg);
+  min-height: 180px;
 }
 
-.markdown-editor:focus-within {
-  border-color: var(--accent-2);
+.markdown-editor--short {
+  min-height: 120px;
 }
 
-.markdown-editor__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-  border-bottom: 1px solid var(--control-border);
-  background: var(--panel-raised-bg);
-}
-
-/* Compact text-style picker, the toolbar's first control. */
-.markdown-editor__style {
-  padding: 5px 8px;
-  font-size: 0.85rem;
-}
-
-/* A thin rule between groups of tools. */
-.markdown-editor__separator {
-  align-self: stretch;
-  width: 1px;
-  margin: 2px;
-  background: var(--control-border);
-}
-
-/* Icon-only buttons, tighter than `.btn-sm` so the toolbar fits a narrow panel. */
-.markdown-editor__tool {
-  padding: 6px 8px;
-}
-
-/* The address row under the toolbar, open while a link is being set. */
-.markdown-editor__link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-bottom: 1px solid var(--control-border);
-}
-
-.markdown-editor__link-input {
-  flex: 1 1 200px;
-  min-width: 0;
-  padding: 6px 10px;
-  font-size: 0.9rem;
-}
-
-.markdown-editor__link-note {
-  flex-basis: 100%;
-  font-size: 0.85rem;
-  color: var(--danger);
-}
-
-/* The editable text. Its height floor comes from the component's `min-height`. */
-.markdown-editor__surface {
-  min-height: var(--markdown-editor-min-height, 180px);
-  padding: 0.6rem 0.85rem;
-  line-height: 1.5;
-  color: var(--text);
-  outline: none;
-}
-
-.markdown-editor__surface > * + * {
-  margin-top: 0.6em;
-}
-
-.markdown-editor__surface :is(h1, h2, h3) {
-  line-height: 1.25;
-}
-
-.markdown-editor__surface h1 {
-  font-size: 1.5rem;
-}
-
-.markdown-editor__surface h2 {
-  font-size: 1.3rem;
-}
-
-.markdown-editor__surface h3 {
-  font-size: 1.15rem;
-}
-
-.markdown-editor__surface :is(h4, h5, h6) {
-  font-size: 1rem;
-}
-
-.markdown-editor__surface :is(ul, ol) {
-  padding-left: 1.5em;
-}
-
-.markdown-editor__surface blockquote {
-  padding-left: 0.75em;
-  border-left: 3px solid var(--control-border);
-  color: var(--text-muted);
-}
-
-.markdown-editor__surface hr {
-  margin: 0.9em 0;
-  border: none;
-  border-top: 1px solid var(--control-border);
-}
-
-.markdown-editor__surface :is(code, pre) {
-  border-radius: var(--radius);
-  background: var(--panel-raised-bg);
-  font-family: ui-monospace, monospace;
-  font-size: 0.9em;
-}
-
-.markdown-editor__surface code {
-  padding: 0.1em 0.3em;
-}
-
-.markdown-editor__surface pre {
-  padding: 0.5em 0.75em;
-}
-
-.markdown-editor__surface pre code {
-  padding: 0;
-  background: none;
-}
-
-/* The placeholder, shown in the first paragraph while the editor is empty. */
-.markdown-editor__surface p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-/* Markdown the editor keeps as written (an image), shown as its source. */
-.markdown-editor__source {
-  padding: 0.1em 0.3em;
-  border-radius: var(--radius);
-  background: var(--panel-raised-bg);
-  color: var(--text-muted);
-  font-family: ui-monospace, monospace;
-  font-size: 0.85em;
-}
-
-.markdown-editor__source.ProseMirror-selectednode {
-  outline: 2px solid var(--accent-2);
+.markdown-editor--short .kit-markdown-editor__text {
+  min-height: 72px;
 }
 
 /* ================================================================

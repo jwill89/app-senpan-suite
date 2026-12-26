@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { axeViolations } from '@jwill89/test-a11y'
-import { PLAYER, expect, test, title } from './fixtures.ts'
+import { PLAYER, expect, pick, test, title } from './fixtures.ts'
 
 /**
  * The public pages, each opened by its own address: it shows its heading and what the
@@ -34,13 +34,13 @@ const pages: { path: string; heading: string; shows: (page: Page) => Promise<voi
   {
     path: '/stamp-rallies',
     heading: 'Stamp Rallies',
-    shows: (page) => expect(page.getByRole('button', { name: 'Find my links' })).toBeVisible(),
+    shows: (page) =>
+      expect(page.getByRole('link', { name: /find my links/i }).first()).toBeVisible(),
   },
   {
     path: '/stamp-lookup',
     heading: 'Find My Links',
-    shows: (page) =>
-      expect(page.getByRole('textbox', { name: 'The name you signed up with' })).toBeVisible(),
+    shows: (page) => expect(page.getByRole('textbox', { name: 'Character Name' })).toBeVisible(),
   },
   {
     path: '/admin/login',
@@ -48,6 +48,26 @@ const pages: { path: string; heading: string; shows: (page: Page) => Promise<voi
     shows: (page) => expect(page.getByLabel('Username')).toBeVisible(),
   },
 ]
+
+// The order the page meets the layers in is their order, and how the build splits the styles into
+// files decides that. The other way round, a rule for a bare element restyles the kit.
+test('the element rules sit in a layer under the component kit’s', async ({ page }) => {
+  await page.goto('/')
+  const layers = await page.evaluate(() => [
+    ...new Set(
+      [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .flatMap((rule) =>
+          rule instanceof CSSLayerStatementRule
+            ? [...rule.nameList]
+            : rule instanceof CSSLayerBlockRule
+              ? [rule.name]
+              : [],
+        ),
+    ),
+  ])
+  expect(layers).toEqual(['base', 'kit'])
+})
 
 for (const { path, heading, shows } of pages) {
   test(`${path} loads and passes axe`, async ({ page }) => {
@@ -114,17 +134,17 @@ test('/gpose-booths/:id shows the booth, takes a sign-up, and passes axe', async
 }) => {
   await page.goto(`/gpose-booths/${String(gposeBooth.id)}`)
   // The page's title and the booth panel's both carry its name, one level apart.
-  await expect(page.getByRole('heading', { level: 2, name: title(gposeBooth.title) })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 3, name: gposeBooth.title })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: title(gposeBooth.title) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: gposeBooth.title })).toBeVisible()
   await expect(page.getByText(gposeBooth.description)).toBeVisible()
   await expect(page.getByText('5 of 5 places left')).toBeVisible()
   expect(await axeViolations(page)).toEqual([])
 
   // Signed up, the visitor's place shows under a heading of its own, one level below.
   await page.getByRole('textbox', { name: 'Character name' }).fill(PLAYER)
-  await page.getByRole('combobox', { name: 'World' }).selectOption('Balmung')
+  await pick(page.getByRole('combobox', { name: 'World' }), 'Balmung')
   await page.getByRole('button', { name: 'Sign up' }).click()
-  await expect(page.getByRole('heading', { level: 4, name: 'Your sign-ups' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: 'Your sign-ups' })).toBeVisible()
   await expect(page.getByText('#1 in line')).toBeVisible()
   expect(await axeViolations(page)).toEqual([])
 })

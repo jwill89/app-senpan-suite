@@ -1,0 +1,847 @@
+/* ================================================================
+   RECORDS - the admin's lists, item pages and forms
+
+   The shared layout of every system whose items open and close
+   (docs/admin-ui.md): RecordList, RecordActions, RecordForm and
+   OptionRow. The kit draws the controls; what is here places them.
+   ================================================================ */
+
+/* -- The list -------------------------------------------------------------- */
+
+/* A container, so the actions know when the tables draw as cards. */
+.record-list {
+  container: record-list / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.record-list__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A picture's place is kept where an item has none, so the titles line up. */
+.record-list__image {
+  flex: none;
+  width: 64px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: var(--radius-media);
+}
+
+.record-list__image--none {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--control-border);
+  color: var(--text-muted);
+}
+
+.record-list__words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 9rem;
+}
+
+/* What a row is called, which opens it, so it reads as a link does. */
+.record-open {
+  padding: 4px 0;
+  background: none;
+  color: var(--kit-accent);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.record-open:hover {
+  text-decoration-thickness: 2px;
+}
+
+.record-list__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* A status or a button in a cell is a word or two, which the table would otherwise break to
+   save room. */
+:is(.record-list, .record-sections) .status-text,
+:is(.record-list, .record-sections) td .kit-button {
+  white-space: nowrap;
+}
+
+/* Where a thing stands: its words in the status's color, and no box, which would read as a chip
+   to press. */
+.status-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--kit-text-muted);
+  font-family: var(--kit-font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.status-text--success {
+  color: var(--kit-success);
+}
+
+.status-text--warning {
+  color: var(--kit-warning);
+}
+
+.status-text--error {
+  color: var(--kit-danger);
+}
+
+.status-text--info {
+  color: var(--kit-info);
+}
+
+/* Lowered as an icon in running text is, so it sits level with the words. */
+.status-text__icon {
+  flex: none;
+  translate: 0 0.125em;
+}
+
+/* Several on a line, set apart by the space between them. */
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+/* A cell's second line, for what qualifies the first. */
+.record-list__under {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* A day or a time, which a narrow column breaks between, never inside. */
+.moment-text__piece {
+  white-space: nowrap;
+}
+
+/* Drawn as cards, an item's title heads its card across the full width, without the
+   column's name beside it. */
+@container record-list (width < 54rem) {
+  .record-list tbody th {
+    display: block;
+  }
+
+  .record-list tbody th::before {
+    content: none;
+  }
+}
+
+/* -- An item's actions ----------------------------------------------------- */
+
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.record-actions--row {
+  gap: 0 4px;
+}
+
+/* In a table's row an action is its icon, its word kept for a screen reader, and the
+   buttons stay on one line. RecordList draws its tables as cards below the same width. */
+@container record-list (width >= 54rem) {
+  .record-actions--row {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  /* Six or more are more than a laptop's table has room for in one line: they take two, three
+     to a line, or four where there are seven. */
+  .record-actions--row:has(> :nth-child(6)) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 8.75rem;
+    margin-inline-start: auto;
+  }
+
+  .record-actions--row:has(> :nth-child(7)) {
+    width: 11.75rem;
+  }
+
+  .record-action--row .record-action__words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Where the table is as wide as the page lets it be, six are back in one line. */
+@container record-list (width >= 68rem) {
+  .record-actions--row:has(> :nth-child(6)):not(:has(> :nth-child(7))) {
+    flex-wrap: nowrap;
+    width: auto;
+  }
+}
+
+/* -- The form -------------------------------------------------------------- */
+
+.record-form {
+  container: record-form / inline-size;
+}
+
+/* A field reaches as far as the rows and boxes above and under it, rather than stopping at the
+   kit's own width for one, so a group's edges line up. */
+:is(.record-form, .record-sections, .record-link, .game-setup) {
+  --kit-width-field: 100%;
+}
+
+.record-form-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* Each group is a box of its own here, where a form elsewhere sets them apart by a rule. */
+.record-form-groups > .form-section {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--panel-raised-bg);
+}
+
+.record-form-groups > .form-section--half {
+  grid-column: auto;
+}
+
+@container record-form (width < 46rem) {
+  .record-form-groups > .form-section--half {
+    grid-column: 1 / -1;
+  }
+}
+
+@container record-form (width < 28rem) {
+  .record-form-groups > .form-section {
+    padding: 14px;
+  }
+
+  .form-box {
+    padding: 12px;
+  }
+}
+
+/* Fields side by side where each has room to be read, one under another where not. */
+.form-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 16px 24px;
+}
+
+/* Never more than two, for fields that belong in pairs (a start over how it is shown). */
+.form-columns--two {
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 18rem), 50% - 12px), 1fr));
+}
+
+/* Fields each as wide as what is in them (a row of choices, a time), as many to a line as fit. */
+.form-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.form-flow > :not(:has(.kit-segmented-control)) {
+  flex: 0 1 10rem;
+}
+
+.form-flow > .form-flow-date {
+  flex-basis: 20rem;
+}
+
+/* A field of Senpan's own (the world picker) beside the kit's is captioned as they are. */
+.form-columns > .field {
+  margin-bottom: 0;
+}
+
+.form-columns > .field > .field-label {
+  margin-bottom: 4px;
+  font-size: 1rem;
+}
+
+/* The words, and the picture beside them at the width an image picker reads well in. */
+.form-columns--lead {
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+/* The words' last text box grows to the picture's foot, so the two end level. */
+.form-columns--lead .form-stack > :last-child:has(.markdown-editor),
+.form-columns--lead .markdown-editor,
+.form-columns--lead
+  :is(
+    .kit-markdown-editor,
+    .kit-markdown-editor__box,
+    .kit-markdown-editor__frame,
+    .kit-markdown-editor__surface,
+    .kit-markdown-editor__text
+  ) {
+  flex: 1 1 auto;
+}
+
+.form-columns--lead .markdown-editor,
+.form-columns--lead
+  :is(
+    .kit-markdown-editor__box,
+    .kit-markdown-editor__frame,
+    .kit-markdown-editor__surface:not([hidden])
+  ) {
+  display: flex;
+  flex-direction: column;
+}
+
+@container record-form (width < 46rem) {
+  .form-columns--lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A form's Discord post, on the ground a channel is. */
+.discord-post {
+  padding: 16px;
+  border: 1px solid var(--control-border);
+  background: var(--panel-bg);
+}
+
+/* A thing arranged by hand, what it is beside it, and where and when it goes under it. Narrow,
+   what it is comes straight after the thing itself. */
+.form-arranger {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: auto 1fr;
+  gap: 16px 24px;
+}
+
+.form-arranger-what {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+@container record-form (width < 46rem) {
+  .form-arranger {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .form-arranger-what {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+/* Fields one under another inside a column. */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Short fields (numbers) in a line, two to a half-width group, each wide enough between its
+   buttons for a price in the millions. */
+.form-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: 16px 24px;
+}
+
+/* Never more than two, so a pair spans its column however wide that is. */
+.form-line--two {
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 12.5rem), 50% - 12px), 1fr));
+}
+
+/* The same for short numbers in half the form's width. */
+.form-line--short {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 8px 16px;
+}
+
+/* -- An on or off option --------------------------------------------------- */
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 16px;
+  border: 1px solid var(--kit-control-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+}
+
+/* Several of them, side by side where there is room. */
+.option-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 8px;
+}
+
+/* On, it takes the accent's edge, so what is switched on stands out down a form. */
+.option-row.is-on {
+  border-color: var(--kit-accent);
+  box-shadow: inset 4px 0 0 var(--kit-accent);
+}
+
+.option-row__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.option-row__label {
+  font-weight: 600;
+}
+
+.option-row__hint {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* What an option needs once it is on, under it and tied to it by the same accent. */
+.option-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-inline-start: 16px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--kit-accent);
+}
+
+/* One thing of several within a group, with fields of its own: a stall's occupant. */
+.form-box {
+  padding: 16px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+}
+
+/* What the fields below are of, and the button that takes it away. */
+.form-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 44px;
+}
+
+/* How a festival's stall is drawn: its shape and angle, then its colors on a line of their own. */
+.stall-look {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 16px 24px;
+}
+
+.stall-look-colors {
+  grid-column-start: 1;
+}
+
+/* The buttons that add each kind of thing. */
+.form-adds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* A value to copy, with its buttons. */
+.copy-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.copy-line > :first-child {
+  flex: 1 1 16rem;
+}
+
+/* One of a repeated field, with the button that takes it away. */
+.form-repeat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Rows of short fields, one row a prize or a price, each ending in the button that takes it
+   away. The fields' names show once, over the first row, so the rows read as a table; where
+   the form is narrow, each row is a box with its names in it. */
+.record-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-row {
+  display: grid;
+  align-items: end;
+  gap: 8px 16px;
+}
+
+.record-row--prize {
+  grid-template-columns: minmax(10rem, 1fr) 11rem 10rem 7rem auto auto;
+}
+
+.record-row--times {
+  grid-template-columns: repeat(2, minmax(0, 24rem)) auto;
+  justify-content: start;
+}
+
+/* A named stretch of time: a festival's day, a stall's hours. */
+.record-row--dates {
+  grid-template-columns: minmax(8rem, 1fr) repeat(2, minmax(0, 19rem)) auto;
+}
+
+.record-row--type {
+  grid-template-columns: minmax(8rem, 14rem) 13rem auto;
+  justify-content: start;
+}
+
+/* A timeslot booth's type has a length as well as a price. */
+.record-row--timed {
+  grid-template-columns: minmax(8rem, 14rem) 13rem 11rem auto;
+  justify-content: start;
+}
+
+/* When a place is open: which days, and the times on them. */
+.record-row--hours {
+  grid-template-columns: minmax(8rem, 1fr) repeat(2, 9.5rem) auto;
+}
+
+/* A link's words and its address: a post's button, whose emoji comes first, or a source. */
+.record-row--link {
+  grid-template-columns: 3.5rem minmax(7rem, 16rem) minmax(0, 1fr) auto;
+}
+
+.record-row--source {
+  grid-template-columns: minmax(6rem, 2fr) minmax(0, 3fr) auto;
+}
+
+/* A plaque board's day has more to it than one line holds: its times, then where its plaques
+   go and how many the artist takes. It is a box (`.form-box`) with its names in it at every
+   width. */
+.record-row--day {
+  grid-template-columns: minmax(9rem, 1fr) repeat(2, minmax(0, 19rem));
+  align-items: start;
+  gap: 12px 16px;
+}
+
+.record-row--day > .record-row-wide {
+  grid-column: span 2;
+}
+
+/* A box's last field, and the button that takes the box away at its far end. */
+.record-row-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.record-row-end > .kit-form-field {
+  flex: 1;
+}
+
+.record-row-end > :last-child {
+  margin-inline-start: auto;
+}
+
+/* What a row is, where that isn't a field. */
+.record-row-name {
+  align-self: end;
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+}
+
+/* Words beside the fields, level with them. */
+.record-row-note {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* A row's color is always one: the kit's button that takes a color away has no place here. */
+.record-row .kit-color-field > .kit-button {
+  display: none;
+}
+
+/* A post's color is always one too, so the button that puts Senpan's back shows on any other. */
+.embed-color.is-default > .kit-button {
+  display: none;
+}
+
+.record-rows-problem {
+  margin: 0;
+  color: var(--kit-danger);
+  font-size: 0.85rem;
+}
+
+@container record-form (width >= 56rem) {
+  .record-row:not(:first-child, .record-row--day) .kit-form-field > :first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container record-form (width < 56rem) {
+  .record-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+    padding: 12px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius);
+  }
+
+  .record-row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .record-row > :last-child {
+    justify-self: end;
+  }
+}
+
+/* On a phone, one field to a line, the last two sharing theirs. */
+@container record-form (width < 28rem) {
+  .record-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .record-row > :not(:nth-last-child(-n + 2)) {
+    grid-column: 1 / -1;
+  }
+
+  /* A price in the millions needs the whole line, so the button goes up beside the name. */
+  .record-row--type > :first-child {
+    grid-column: 1;
+  }
+
+  .record-row--type > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .record-row--type > :last-child {
+    grid-area: 1 / 2;
+  }
+
+  .record-row-note {
+    min-height: 0;
+  }
+}
+
+/* Two dates share a line while each has room to be read whole, one to a line where not. */
+@container record-form (40rem <= width < 56rem) {
+  .record-row:is(.record-row--dates, .record-row--times) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+
+  .record-row--times > :first-child {
+    grid-column: auto;
+  }
+
+  .record-row--day {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container record-form (width < 40rem) {
+  .record-row:is(.record-row--dates, .record-row--times) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .record-row--times > :not(:nth-last-child(-n + 2)) {
+    grid-column: 1 / -1;
+  }
+
+  /* A date needs the whole line to stay on one, so the button goes up beside the label. */
+  .record-row--dates > :first-child {
+    grid-column: 1;
+  }
+
+  .record-row--dates > :not(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+
+  .record-row--dates > :last-child {
+    grid-area: 1 / 2;
+  }
+
+  /* A row within a box is set apart by a rule alone, so the two boxes' edges don't both take
+     from its fields. */
+  .form-box .record-row {
+    padding: 12px 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .record-row--day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .record-row--day > * {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Narrow, what the row is keeps the button that takes it away beside it, and the times or the
+   address go on the line under them. */
+@container record-form (width < 56rem) {
+  .record-row.record-row--link {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  }
+
+  /* Its two times are the same width, so its button shares the label's place. */
+  .record-row.record-row--hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .record-row.record-row--source {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .record-row.record-row--hours > :first-child {
+    grid-area: 1 / 1 / auto / -1;
+    margin-inline-end: 60px;
+  }
+
+  .record-row.record-row--hours > :nth-child(2) {
+    grid-area: 2 / 1;
+  }
+
+  .record-row.record-row--hours > :nth-child(3) {
+    grid-area: 2 / 2;
+  }
+
+  .record-row.record-row--link > * {
+    grid-column: auto;
+  }
+
+  .record-row.record-row--link > :nth-child(3) {
+    grid-area: 2 / 1 / auto / span 3;
+  }
+
+  .record-row.record-row--source > :first-child {
+    grid-column: 1;
+  }
+
+  .record-row.record-row--source > :nth-child(2) {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .record-row:is(.record-row--hours, .record-row--link, .record-row--source) > :last-child {
+    grid-area: 1 / -2;
+  }
+}
+
+@container record-form (width < 56rem) {
+  .record-row--day > :is(.record-row-wide, .record-row-end) {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+/* A thing in a table by its picture or its color, and its name. */
+.record-named {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* A row's buttons in a table, on one line, each with its words whole. */
+.record-buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.record-buttons > .kit-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Drawn as cards, a table's rows have the width of the page for their buttons. */
+.kit-data-table.is-stacked .record-buttons {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+/* A choice made in the row, as wide as a day and a time. */
+.record-buttons > .kit-select {
+  width: 14rem;
+}
+
+.record-buttons--start {
+  justify-content: flex-start;
+}
+
+/* -- The item page --------------------------------------------------------- */
+
+/* The lists an item holds, one after another: their tables draw as cards below 57rem, where a
+   row's buttons, words and all, no longer fit beside what they act on. */
+.record-sections {
+  container: record-sections / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@container record-sections (width < 57rem) {
+  .record-list__under {
+    white-space: normal;
+  }
+
+  .record-buttons {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+/* What an item is, with its picture beside it. */
+.record-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 24px;
+}
+
+.record-facts > img {
+  max-width: min(300px, 100%);
+  max-height: 200px;
+  border-radius: var(--radius-media);
+}
+
+.record-facts > .kit-description-list {
+  flex: 1 1 20rem;
+}

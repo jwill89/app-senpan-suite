@@ -17,10 +17,6 @@
   gap: 8px;
 }
 
-.gap-md {
-  gap: 12px;
-}
-
 /* Visually hidden but available to screen readers */
 .sr-only {
   position: absolute;
@@ -89,21 +85,8 @@
   font-weight: 600;
 }
 
-/* Opacity steps, for a line that sits back from the text around it. */
-.opacity-50 {
-  opacity: 0.5;
-}
-
-.opacity-80 {
-  opacity: 0.8;
-}
-
 .opacity-85 {
   opacity: 0.85;
-}
-
-.cursor-pointer {
-  cursor: pointer;
 }
 
 .code-highlight {
@@ -121,20 +104,12 @@
   margin-top: 0;
 }
 
-.mb-4 {
-  margin-bottom: 4px;
-}
-
 .mb-6 {
   margin-bottom: 6px;
 }
 
 .mb-8 {
   margin-bottom: 8px;
-}
-
-.mb-10 {
-  margin-bottom: 10px;
 }
 
 .mb-12 {
@@ -149,20 +124,12 @@
   margin-bottom: 20px;
 }
 
-.mt-4 {
-  margin-top: 4px;
-}
-
 .mt-6 {
   margin-top: 6px;
 }
 
 .mt-8 {
   margin-top: 8px;
-}
-
-.mt-10 {
-  margin-top: 10px;
 }
 
 .mt-12 {
@@ -210,56 +177,13 @@
 
 /* Width utilities: a control that should not take its whole row (a filter's select,
    a time, a small number). The min-/max- steps bound a field that flexes. */
-.w-70 {
-  width: 70px;
-}
-
-.w-100 {
-  width: 100px;
-}
-
-.w-110 {
-  width: 110px;
-}
-
-.w-170 {
-  width: 170px;
-}
-
-.min-w-80 {
-  min-width: 80px;
-}
-
-.min-w-100 {
-  min-width: 100px;
-}
-
-.min-w-110 {
-  min-width: 110px;
-}
-
-.min-w-120 {
-  min-width: 120px;
-}
-
-.min-w-140 {
-  min-width: 140px;
-}
 
 .min-w-160 {
   min-width: 160px;
 }
 
-.min-w-200 {
-  min-width: 200px;
-}
-
 .min-w-240 {
   min-width: 240px;
-}
-
-.max-w-160 {
-  max-width: 160px;
 }
 
 .max-w-360 {
@@ -278,30 +202,6 @@
 
 .flex-2 {
   flex: 2;
-}
-
-.flex-auto {
-  flex: 1 1 auto;
-}
-
-.flex-none {
-  flex: 0 0 auto;
-}
-
-.flex-fixed-72 {
-  flex: 0 0 72px;
-}
-
-.flex-fixed-96 {
-  flex: 0 0 96px;
-}
-
-.flex-fixed-120 {
-  flex: 0 0 120px;
-}
-
-.flex-fixed-140 {
-  flex: 0 0 140px;
 }
 
 /* Object: horizontal toolbar (search/filter/action controls). `.manager-toolbar`
@@ -324,14 +224,6 @@
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
-}
-
-.items-start {
-  align-items: flex-start;
-}
-
-.items-stretch {
-  align-items: stretch;
 }
 
 .flex-center {
@@ -372,24 +264,15 @@
   margin-bottom: 6px;
 }
 
-/* Modifier: a label that sits in a row beside its control, not above it. */
-.field-label--inline {
-  margin: 0;
-}
-
-.field-input-full {
-  width: 100%;
-}
-
 /* ----------------------------------------------------------------
-   FORM & TABLE PRIMITIVES - shared structure behind the ui/ admin
-   components (FormField, FormRow, FormActions, DataTable, AdminPanel).
-   Every admin form/table routes through these so pages stay consistent
-   by construction. All use theme tokens so custom themes restyle them.
+   FORM PRIMITIVES - shared structure behind the ui/ admin components
+   (FormSection, FormActions, RecordForm). Every admin form routes through
+   these so pages stay consistent by construction. All use theme tokens so
+   custom themes restyle them.
    ---------------------------------------------------------------- */
 
-/* FormField: a labeled control. Default vertical rhythm between fields
-   (flex-row field contexts such as .home-card/.pattern-editor set their own).
+/* A labeled control. Default vertical rhythm between fields
+   (flex-row field contexts such as .home-card set their own).
    Wide enough that a field's help text reads as its own, apart from the next
    field's label. */
 .field {
@@ -398,7 +281,7 @@
 
 /* Controls stretch full-width by default, so a direct child needs no
    .field-input-full class. The child combinator keeps flex-row field
-   layouts (.home-card/.pattern-editor) untouched. */
+   layouts (.home-card) untouched. */
 .field > input,
 .field > select,
 .field > textarea {
@@ -410,21 +293,7 @@
   margin-bottom: 0;
 }
 
-/* Pattern editor reuses .field as a centered flex row - keep auto width. */
-.pattern-editor .field > input,
-.pattern-editor .field > select {
-  width: auto;
-}
-
-/* Required-field marker appended to the label. */
-.form-field__required {
-  color: var(--danger);
-  margin-left: 2px;
-}
-
-/* Help text shown beneath a field's control, and the line under a form
-   section's heading, which says what the whole group is for. */
-.form-field__help,
+/* The line under a form section's heading, which says what the whole group is for. */
 .form-section__description {
   display: block;
   margin-top: 6px;
@@ -433,8 +302,8 @@
   line-height: 1.4;
 }
 
-/* FormRow: side-by-side fields that wrap on narrow widths. Direct field
-   children share the width equally. */
+/* Side-by-side fields that wrap on narrow widths. Direct field children share the
+   width equally. */
 .form-row {
   display: flex;
   gap: 16px 20px;
@@ -446,12 +315,6 @@
   flex: 1;
   min-width: 180px;
   margin-bottom: 0;
-}
-
-/* A field holding a date and time box keeps the box whole: the row wraps it onto
-   a line of its own rather than squeezing it below its width. */
-.form-row > .field:has(> input[type='datetime-local']) {
-  min-width: min-content;
 }
 
 /* FormSection: one group of a form's fields, a fieldset named by its heading. Its
@@ -490,12 +353,6 @@
   margin-bottom: 0;
 }
 
-/* A button or a lone checkbox keeps its own width rather than stretching across
-   the group, as it would sitting in a field (a list's Add button). */
-.form-section > :is(button, .checkbox-inline) {
-  align-self: flex-start;
-}
-
 /* The heading, with its line beneath it when it has one. */
 .form-section__header > .form-section__title {
   margin: 0;
@@ -522,167 +379,7 @@
   justify-content: space-between;
 }
 
-/* DataTableToolbar: the one toolbar layout above every admin table. Inputs on
-   the left, state + actions on the right, in a fixed order - see the component
-   for why this is not left to each caller. The two groups wrap as units on a
-   narrow screen, so a table never ends up with its count orphaned above its
-   search box. */
-.data-table-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.data-table-toolbar__start,
-.data-table-toolbar__end {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* The left group takes the slack, which pins the right group to the far edge on
-   every table whether or not a search box is present. */
-.data-table-toolbar__start {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.data-table-toolbar__end {
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-
-/* The search box is a FIXED preferred width here, not flex-grow. Left to grow,
-   it would fill whatever the right-hand group doesn't need, so the same control
-   would come out a different width on each table and read as a different
-   component. It still shrinks when it has to, so narrow viewports are
-   unaffected. */
-.data-table-toolbar__start .search-input {
-  flex: 0 1 320px;
-}
-
-.data-table-toolbar__count {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.data-table-toolbar__perpage {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.data-table-toolbar__perpage select {
-  width: 70px;
-}
-
-/* DataTable: the single admin table style. Wrap scrolls horizontally on narrow
-   screens. */
-.data-table__wrap {
-  overflow-x: auto;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-
-.data-table th,
-.data-table td {
-  padding: 8px 12px;
-  text-align: left;
-  border-bottom: 1px solid var(--panel-raised-bg);
-}
-
-.data-table thead th {
-  border-bottom-width: 2px;
-}
-
-.data-table th {
-  color: var(--text-muted);
-  font-weight: 600;
-  user-select: none;
-  white-space: nowrap;
-}
-
-.data-table th.is-sortable {
-  cursor: pointer;
-}
-
-/* Banded rows. Hover deliberately differs in HUE, not lightness: the band already
-   occupies the lightness axis, so a lighter-still hover would be nearly invisible
-   on a banded row and obvious on an unbanded one. A warm --accent wash plus a
-   2px leading edge reads identically on both. The inset shadow here is a row marker,
-   not elevation. */
-.data-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--panel-raised-bg) 55%, transparent);
-}
-
-/* A row a table singles out - a raffle's or a lottery's picked winner - through
-   `rowClass`. After the bands, so it wins on an even row too. */
-.data-table tbody tr.is-highlighted {
-  background: color-mix(in srgb, var(--highlight) 12%, transparent);
-}
-
-/* Expandable rows: the whole row is the toggle, and the detail band sits under it. */
-.data-table .data-table__expandable {
-  cursor: pointer;
-}
-
-.data-table .data-table__detail-row > td {
-  background: rgb(127 127 127 / 8%);
-}
-
-/* Checkbox column for bulk actions: only as wide as the control. */
-.data-table .data-table__select-col {
-  width: 34px;
-  text-align: center;
-}
-
-/* Resize grip on a column's trailing edge. Full header height so it is easy to
-   grab, but its rule only appears on hover/drag so idle headers stay clean.
-   `touch-action: none` keeps a touch drag from scrolling the table instead. */
-.data-table.is-resizable th {
-  position: relative;
-}
-
-.data-table__resizer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: 8px;
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-}
-
-.data-table__resizer::after {
-  content: '';
-  position: absolute;
-  top: 15%;
-  right: 3px;
-  height: 70%;
-  width: 2px;
-  background: transparent;
-  transition: background 0.15s;
-}
-
-.data-table__resizer:hover::after,
-.data-table__resizer:active::after {
-  background: var(--highlight);
-}
-
-.data-table tbody tr:hover {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  box-shadow: inset 2px 0 0 0 var(--highlight);
-}
-
-/* Cell alignment helpers (used by DataTable column `align`). */
+/* Alignment helpers, which a Markdown table's cells take too (lib/markdown.ts). */
 .ta-left {
   text-align: left;
 }
@@ -704,29 +401,37 @@
 
 /* -- PAGE-level heading - the one heading that owns the screen --------------
    These flex ROWS hold a title beside its action buttons, so the rule sits on the
-   container. They take the loud 2px `--highlight` rule - the same weight
-   `.topbar` uses on the public views (player.css section 9) - against the 1px muted
-   hairline a panel title gets (admin.css `.admin-panel > h3`). One rule per
-   heading, always full-width; the rule's WEIGHT is what says which level you're
-   looking at, so a page title and the panel titles stacked beneath it don't
-   compete for the same emphasis. */
+   container: the loud 2px `--highlight` rule the page bar takes too (player.css
+   section 9). A tab with one panel puts its title in the panel (AdminPanel), drawn
+   the same, so every tab opens on the same heading. */
 .manager-header,
-.sub-page-header {
+.sub-page-header,
+.admin-panel .kit-page-panel__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
   padding-bottom: 12px;
-  margin-bottom: 16px;
   border-bottom: 2px solid var(--highlight);
 }
 
-/* Top step of the heading scale - panel titles are set in admin.css, section
-   labels keep the browser default. */
-.manager-header > h3,
-.sub-page-header > h3 {
+.manager-header,
+.sub-page-header {
+  margin-bottom: 16px;
+}
+
+/* Back stays at the end, whatever stands after the title. */
+.sub-page-header__back {
+  margin-inline-start: auto;
+}
+
+/* Top step of the heading scale. */
+.manager-header > h2,
+.sub-page-header > h2,
+.admin-panel .kit-page-panel__title {
   margin: 0;
+  color: var(--text);
   font-size: 2rem;
   line-height: 1.1;
 }
@@ -734,9 +439,10 @@
 /* Trailing period - the display-face heading convention.
    Applied to the page- and panel-level titles only; `.section-heading`
    (level 3) is a short label inside a panel, where a period reads as noise. */
-.manager-header > h3::after,
-.sub-page-header > h3::after,
-.admin-panel > h3:first-child::after {
+.page-bar .kit-page-header__title::after,
+.manager-header > h2::after,
+.sub-page-header > h2::after,
+.admin-panel .kit-page-panel__title::after {
   content: '.';
 }
 
@@ -747,27 +453,32 @@
   align-items: center;
 }
 
-/* Leading icon in a panel / manager / sub-page heading: space it from the title
+/* Leading icon in a manager / sub-page heading: space it from the title
    (these headings render `<font-awesome-icon/>{{ title }}` with no literal space). */
-.admin-panel > h3 > .svg-inline--fa:first-child,
-.manager-header > h3 > .svg-inline--fa:first-child,
-.sub-page-header > h3 > .svg-inline--fa:first-child {
+.manager-header > h2 > .svg-inline--fa:first-child,
+.sub-page-header > h2 > .svg-inline--fa:first-child {
   margin-right: 0.45em;
 }
 
-/* Manager toolbar = the `.flex-toolbar` object (grouped above) + header spacing. */
+/* As big beside a panel's title as in the headers above. */
+.admin-panel .kit-page-panel__icon {
+  font-size: 2rem;
+}
+
+/* Manager toolbar = the `.flex-toolbar` object (grouped above) + header spacing. Its fields have
+   their labels over them, so a button or a count beside them sits level with the boxes. */
 .manager-toolbar {
+  align-items: flex-end;
   margin-bottom: 16px;
 }
 
 /* A filter control (e.g. category <select>) in a manager toolbar - sits at its
    natural width beside the grow-to-fill SearchInput. */
 .manager-filter {
-  flex: 0 0 auto;
-  max-width: 220px;
+  flex: 0 1 14rem;
 }
 
-/* Row-action button group for DataTable cells - pinned to the far right with
+/* Row-action button group for a table's cells - pinned to the far right with
    consistent spacing (pair with a right-aligned column). */
 .row-actions {
   display: flex;
@@ -778,19 +489,14 @@
 
 /* -- Object: card ----------------------------------------------------------
    A bordered surface tile. The shared chrome lives here; the specific card
-   classes (home/raffle/saved-pattern) only set their own size/radius/hover/
-   layout.
+   class (home) only sets its own padding and layout.
 
-   Chrome only - deliberately NO padding, because the image tiles bleed their
-   picture to the border and pad the body beneath it instead (`.media-card-body`).
-   A card whose content starts at the border is the failure that produces, so a
-   tile used bare needs `.card--padded`. */
+   Chrome only, with no padding, so a tile used bare needs `.card--padded`. A card
+   that is one link is the kit's KitLinkCard. */
 .card,
-.home-card,
-.media-card,
-.saved-pattern {
+.home-card {
   background: var(--panel-bg);
-  border: 2px solid var(--panel-raised-bg);
+  border: var(--kit-control-border-width) solid var(--control-border);
   border-radius: var(--radius);
   transition: border-color 0.2s;
 }
@@ -802,6 +508,69 @@
   padding: 20px;
 }
 
+/* Object: link row - a KitLinkCard laid out as a row: its icon, its words, and at the far end
+   what following it does. The home page's destinations and the links to a festival's
+   dashboard. */
+.link-row {
+  height: auto;
+}
+
+.link-row .kit-link-card__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 14px 20px;
+}
+
+.link-row .kit-link-card__icon {
+  grid-row: 1 / span 2;
+  justify-content: center;
+  width: 1.4em;
+}
+
+.link-row .kit-link-card__heading,
+.link-row .kit-link-card__description {
+  grid-column: 2;
+}
+
+/* With no line under it, the title takes the row's middle. */
+.link-row .kit-link-card__heading:not(:has(+ .kit-link-card__description)) {
+  grid-row: 1 / span 2;
+}
+
+.link-row .kit-link-card__title {
+  font-family: var(--body-font);
+  font-size: 1.1rem;
+}
+
+.link-row .kit-link-card__description {
+  font-size: 0.9rem;
+}
+
+.link-row .kit-link-card__footer {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+@media (width <= 560px) {
+  .link-row .kit-link-card__body {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+
+  .link-row .kit-link-card__footer {
+    grid-column: 2;
+    grid-row: 3;
+    padding-top: 6px;
+  }
+}
+
 /* Object: sub-panel - a raised box nested INSIDE a panel, for an inline "add an
    entry" form or a selected-item detail. Distinct from `.card`, which is a
    bordered tile on the page surface. */
@@ -809,44 +578,6 @@
   background: var(--panel-raised-bg);
   border-radius: var(--radius);
   padding: 14px 16px;
-}
-
-/* Object: callout - a highlight-tinted notice band announcing an outcome ("you
-   won", "card complete"). */
-.callout {
-  text-align: center;
-  background: color-mix(in srgb, var(--highlight) 16%, transparent);
-  border: 1px solid var(--highlight);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 1.05rem;
-}
-
-/* `--warning` recolors the band for a notice the reader has to accept rather than
-   celebrate - e.g. a stamp card whose remaining stalls have closed for good. */
-.callout--warning {
-  background: color-mix(in srgb, var(--warning) 16%, transparent);
-  border-color: var(--warning);
-}
-
-/* Object: inline checkbox - a <label> wrapping a checkbox and its text.
-   `--strong` is the settings-form variant
-   whose label reads as a field heading. */
-.checkbox-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.checkbox-inline input {
-  cursor: pointer;
-}
-
-.checkbox-inline--strong {
-  font-weight: 600;
-  user-select: none;
 }
 
 /* Object: stacked list - a <ul>/<ol> with its markers and indent removed, laid out
@@ -863,45 +594,9 @@
 /* ---------------------------------------------------------------------------
    FILE BROWSER - the upload/grid/delete UI shared by System -> Images and
    Atelier -> Carrd Upload. Both tabs are the same media manager. Named `file-`
-   rather than `media-` because `.media-card` is the raffle tile and
-   `.media-tile` the square thumbnail inside one of these cards.
+   rather than `media-` because `.media-tile` is the square thumbnail inside
+   one of these cards.
    --------------------------------------------------------------------------- */
-.file-dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 28px;
-  margin-bottom: 16px;
-  border: 2px dashed var(--panel-raised-bg);
-  border-radius: var(--radius);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-
-.file-dropzone:hover {
-  border-color: var(--highlight);
-}
-
-.file-dropzone.is-dragover {
-  border-color: var(--highlight);
-  background: color-mix(in srgb, var(--highlight) 12%, transparent);
-  color: var(--highlight);
-}
-
-/* Images can be dropped only once a category is chosen. */
-.file-dropzone.is-disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.file-dropzone .svg-inline--fa {
-  font-size: 1.6rem;
-}
 
 /* Responsive tile grid; the tile itself is `.media-tile` inside `.media-tile-wrap`. */
 .file-grid {
@@ -956,13 +651,20 @@
     opacity 0.15s;
 }
 
+/* Drawn small over a picture, pressed over a touch target's room. */
+.file-del-overlay::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
 .file-del-overlay:hover {
   opacity: 1;
   background: var(--danger);
 }
 
-/* Full-width copy action under each card. Fill + hover come from the `.btn-view`
-   intent; only the full-width layout belongs here. */
+/* Full-width copy action under each card. The button is the kit's; only
+   the full-width layout belongs here. */
 .file-copy-btn {
   margin-top: 4px;
   width: 100%;
@@ -982,77 +684,9 @@
   font: inherit;
 }
 
-/* -- Object: chip ----------------------------------------------------------
-   A raised, rounded, clickable pill with a transparent border that lights up to
-   `--highlight` on hover. Shared by the card manager (card-id chips) and the
-   Carrd manager (sub-folder chips); each consumer keeps only its own layout/
-   extras. `.chip-del` is the muted->danger delete affordance that sits inside a
-   chip. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--panel-raised-bg);
-  color: var(--text);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  padding: 8px 12px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-
-.chip:hover {
-  border-color: var(--highlight);
-}
-
-.chip-del {
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.chip-del:hover {
-  color: var(--danger);
-}
-
-/* Object: a vertical list of checkable rows that scrolls when it gets long (the
-   cards to confirm as winners). `.check-list-item` is one row: box beside label. */
-.check-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-  overflow-y: auto;
-  max-height: 50vh;
-  padding-right: 4px;
-}
-
-.check-list-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-/* Prominent "x" delete glyph - danger by default, dims to `--text` on hover (the
-   loud counterpart to the subtle `.chip-del`). Shared by the card-id chips and
-   the saved-pattern cards; each consumer adds its own positioning/margin. */
-.del-x {
-  color: var(--danger);
-  font-weight: 700;
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: color 0.12s;
-}
-
-.del-x:hover {
-  color: var(--text);
-}
-
 /* -- Object: stack ---------------------------------------------------------
-   A vertical run of sibling rows sharing one rhythm: a field's repeated inputs
-   (the announcement's Discord buttons, a raffle's per-entry cost ladder) or a
-   short read-only list of the same shape. `.stack-row` is one row - controls laid
+   A vertical run of sibling rows sharing one rhythm: a form's questions, or a
+   short read-only list of what a dialog adds up. `.stack-row` is one row - controls laid
    out horizontally and vertically centered, each child sizing itself, so the
    object owns only the rhythm and never a column width. Put it on a <ul> and the
    markers go too, so a list that reads as rows needn't fight `list-style`. */
@@ -1152,130 +786,11 @@
   right: 4px;
 }
 
-.thumb-grid-badge {
-  position: absolute;
-  bottom: 4px;
-  left: 4px;
-}
-
-/* -- Object: toggle group --------------------------------------------------
-   Flex container for a run of `.toggle-btn` segments (the announcement weekday
-   picker, the raffle entry-type picker). Wraps instead of overflowing, so a long
-   run still reads inside a narrow panel. */
-.toggle-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* -- Object: toggle button -------------------------------------------------
-   A segmented/selectable pill: a raised pill with a transparent border that
-   lights to `--accent` on hover and fills with `--accent` / `--text-on-accent`
-   when `.is-active`. Shared by the announcement weekday picker and the book-club
-   view switcher; stack them in a flex container. (Distinct from `.chip`, a plain
-   clickable pill - toggles read as a chosen segment.) */
-.toggle-btn {
-  background: var(--panel-raised-bg);
-  color: var(--text);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  padding: 8px 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-
-.toggle-btn:hover {
-  border-color: var(--accent);
-}
-
-.toggle-btn.is-active {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border-color: var(--accent);
-}
-
-/* Compact variant for a segment that shares a labeled row with other controls
-   rather than standing on its own - the player's Sound and "It's Yoever" rows. */
-.toggle-btn--sm {
-  padding: 4px 10px;
-  font-size: 0.85rem;
-}
-
-/* A segment can be locked by something upstream (the Yoever sound segment is
-   pointless while its effects are hidden), so it needs its own dimmed state -
-   `.toggle-btn` carries no fill of its own to read as unavailable. */
-.toggle-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.toggle-btn:disabled:hover {
-  border-color: transparent;
-}
-
-/* -- Object: switch --------------------------------------------------------
-   An on/off sliding switch: a `<button>` carrying `.switch` (+ `.is-on` when set)
-   wrapping a single `<span class="switch-knob">`. Fills with `--accent` and
-   slides the knob right when on; `:disabled` dims it. Used by the player's
-   secondary-stamp toggle. (Distinct from
-   `.toggle-btn`, which is a labeled segment - this one carries no text.) */
-.switch {
-  position: relative;
-  width: 40px;
-  height: 22px;
-  flex: 0 0 auto;
-  padding: 0;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  background: var(--panel-raised-bg);
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-
-.switch.is-on {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.switch:focus-visible {
-  outline: 2px solid var(--highlight);
-  outline-offset: 2px;
-}
-
-.switch:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.switch-knob {
-  position: absolute;
-  top: 50%;
-  left: 2px;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--panel-bg);
-  transition: left 0.15s;
-}
-
-.switch.is-on .switch-knob {
-  left: calc(100% - 18px);
-  background: var(--text-on-accent);
-}
-
 /* -- Object: badge ---------------------------------------------------------
-   A small uppercase pill. The shared chrome lives here; the specific badge
-   classes (and a `.badge` used directly) only set colors/margins/states. */
-.badge,
-.status-badge,
+   A small uppercase mark: the live game's, the connection's and the changelog's. Each sets
+   only its own colors. A status is plain words instead (StatusText.vue). */
 .live-badge,
 .conn-badge,
-.style-active-badge,
-.style-public-badge,
 .changelog-badge {
   display: inline-flex;
   align-items: center;
@@ -1295,50 +810,88 @@
   white-space: nowrap;
 }
 
-/* Shared badge state modifiers (colors only; chrome from `.badge`). The
-   announcement + book-club status pills draw from this one vocabulary instead
-   of per-page classes. Tints are theme-aware via color-mix so custom themes
-   restyle them. */
-.badge--accent {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--text);
-}
-
-.badge--success {
-  background: color-mix(in srgb, var(--success) 30%, transparent);
-  color: var(--text);
-}
-
-.badge--warning {
-  background: color-mix(in srgb, var(--warning) 22%, transparent);
-  color: var(--text);
-}
-
-.badge--danger {
-  background: color-mix(in srgb, var(--danger) 26%, transparent);
-  color: var(--text);
-}
-
-.badge--muted {
-  background: var(--panel-bg);
-  color: var(--text-muted);
-  border: 1px solid var(--panel-raised-bg);
-}
-
 /* -- Object: media (image picker, thumbnail, cover, placeholder) ------------
    Shared by the announcement + book-club image fields (reuse-an-image pickers,
    cover/preview images, and the empty placeholder shown when none is set). */
-.image-picker__grid {
+
+/* The picture picked, and the library it is picked from: beside it where the field has room
+   for both, and under it where it hasn't, so neither is squeezed. */
+.image-picker {
+  container: image-picker / inline-size;
+}
+
+.image-picker__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 20px;
+}
+
+@container image-picker (width >= 34rem) {
+  .image-picker__layout:not(.is-list) {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+}
+
+.image-picker__picked {
+  position: relative;
+}
+
+/* A long category name shortens in its select rather than widening the column. */
+.image-picker__library {
+  min-width: 0;
+}
+
+/* The whole picture, never a crop of it: a card or a map is judged by its edges. */
+.image-picker__preview {
+  width: 100%;
+  height: 180px;
+  border-radius: var(--radius-media);
+  background: var(--panel-bg);
+  object-fit: contain;
+}
+
+/* The category and Upload on one line, the select taking what Upload leaves. */
+.image-picker__bar {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.image-picker__category {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 280px;
+}
+
+.image-picker__upload {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The thumbnails are the drop target too, so dragging a file in takes no room of its own.
+   The outline shows only mid-drag. */
+.image-picker__drop {
+  border-radius: var(--radius-media);
+  outline: 2px dashed transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.15s ease;
+}
+
+.image-picker__drop.is-dragover {
+  outline-color: var(--accent);
+}
+
+.image-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   gap: 8px;
   max-height: 180px;
   overflow-y: auto;
 }
 
 .image-picker__thumb {
-  width: 72px;
-  height: 48px;
+  aspect-ratio: 3 / 2;
   padding: 0;
   border: 2px solid var(--panel-raised-bg);
   border-radius: var(--radius-media);
@@ -1397,30 +950,20 @@
   border-radius: var(--radius-media);
 } /* small - lookup result */
 .media-cover--book-lg {
-  width: 100px;
-  height: 140px;
-  display: block;
-  margin-bottom: 8px;
+  width: 186px;
+  height: 280px;
 } /* large - form preview */
 
-/* SearchInput: leading icon + grow-to-fill input. */
+/* SearchInput: as wide as a kit table's own search. */
 .search-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 160px;
+  flex: 1 1 16rem;
   max-width: 360px;
-  color: var(--text-muted);
-}
-
-.search-input input {
-  flex: 1;
 }
 
 /* ListRow: one item - optional media (left), body, actions pinned far right.
    The row stretches so a media accent (e.g. a color swatch bar) can run its full
-   height; body + actions stay top-aligned. */
+   height; body + actions stay top-aligned. Where the buttons would squeeze the words
+   (a tea room's seven), they go on a line under them. */
 .list-rows {
   display: flex;
   flex-direction: column;
@@ -1429,6 +972,7 @@
 
 .list-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 12px;
   background: var(--panel-raised-bg);
@@ -1443,9 +987,13 @@
 }
 
 .list-row__body {
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
   align-self: flex-start;
+}
+
+.list-row__media + .list-row__body {
+  flex-basis: 18rem;
 }
 
 .list-row__actions {
@@ -1478,15 +1026,8 @@
   margin: 0 0 4px;
 }
 
-.list-row__meta--inline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
 /* A square media tile in a picker/browser grid (Images, Carrd upload). Distinct
-   from `.image-picker__thumb`, which is the fixed 72x48 thumbnail inside a form's image
+   from `.image-picker__thumb`, which is the small thumbnail inside a form's image
    picker. */
 .media-tile-wrap {
   position: relative;
@@ -1506,51 +1047,6 @@
   object-fit: contain;
 }
 
-/* A repeatable form-row group (affiliate owners + hours, festival-map datetime
-   ranges): a stack of grid rows sharing one column template, which each form
-   declares for its own row shape. */
-.repeater {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-x: auto;
-}
-
-.repeater-row {
-  display: grid;
-  align-items: center;
-  column-gap: 8px;
-}
-
-.repeater-row > input {
-  width: 100%;
-  min-width: 0;
-}
-
-/* A color field: native swatch input beside its hex read-out. One object, so the
-   monospace stack and the uppercase hex are the same on every tab. */
-.color-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.color-field-input {
-  width: 48px;
-  height: 36px;
-  padding: 2px;
-  border: 1px solid var(--panel-raised-bg);
-  border-radius: 0;
-  background: var(--panel-bg);
-  cursor: pointer;
-}
-
-.color-field-hex {
-  font-family: monospace;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 /* Live font preview panel in settings */
 .font-preview {
   background: var(--panel-raised-bg);
@@ -1559,12 +1055,6 @@
   text-align: center;
   color: var(--highlight);
   line-height: 1.4;
-}
-
-/* Modal helpers */
-.modal-overlay__box--centered {
-  max-width: 440px;
-  text-align: center;
 }
 
 /* Scaled-down board preview (admin card preview modal) */
@@ -1585,51 +1075,6 @@
    carrying a validation error (`--danger`) or a caution the reader must act on
    (`--warning`). Distinct from a toast, which is transient and lives in the
    corner - this one sits in the flow, next to what it is about, and stays. */
-.form-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: var(--radius, 8px);
-  font-size: 0.9rem;
-  margin-bottom: 14px;
-  color: var(--text);
-}
-
-.form-alert-danger {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  border: 1px solid var(--danger);
-}
-
-.form-alert-warning {
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-  border: 1px solid var(--warning);
-}
-
-/* Neither a danger nor a warning: a statement of something already true and in the
-   reader's favor (e.g. "we filled your name in from your last entry"). Built on
-   --highlight rather than a new semantic color, since nothing is wrong. */
-.form-alert-info {
-  background: color-mix(in srgb, var(--highlight) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--highlight) 60%, transparent);
-}
-
-.form-alert-icon {
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-
-.form-alert-info .form-alert-icon {
-  color: var(--highlight);
-}
-
-.form-alert-danger .form-alert-icon {
-  color: var(--danger);
-}
-
-.form-alert-warning .form-alert-icon {
-  color: var(--warning);
-}
 
 /* Centers a bot-check widget on its own row in a public form. */
 .turnstile-row {
@@ -1669,10 +1114,6 @@
   padding: 20px;
 }
 
-.stamp-signup-form input {
-  width: 100%;
-}
-
 .stamp-signup-submit {
   width: 100%;
 }
@@ -1702,10 +1143,6 @@
   overflow-wrap: anywhere;
 }
 
-.stamp-signup-link .btn-view {
-  align-self: flex-start;
-}
-
 /* A garapon a lookup found but deliberately did NOT link: the draws are stated,
    not handed over, because a draw is irreversible and the link is the whole
    capability (see StampLookupView). Shaped like .stamp-signup-link's sibling so
@@ -1732,17 +1169,6 @@
   color: var(--text-muted);
 }
 
-.stamp-lookup-form {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.stamp-lookup-form input {
-  flex: 1;
-  min-width: 0;
-}
-
 .stamp-lookup-results {
   display: flex;
   flex-direction: column;
@@ -1767,12 +1193,6 @@
   border-radius: var(--radius-media);
 }
 
-.prize-img-sm {
-  max-width: 300px;
-  max-height: 200px;
-  border-radius: var(--radius-media);
-}
-
 /* Object: highlight sub-section heading - level 3 of the heading scale. No separator
    rule (the color carries it) and the body face, because the display face is not
    readable at this size (see base.css section 1). Uppercase + letter-spacing is what
@@ -1785,18 +1205,4 @@
   font-size: 0.95rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-}
-
-/* Empty-state drop placeholder (dashed border box) */
-.drop-placeholder {
-  padding: 16px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-  border: 2px dashed var(--panel-raised-bg);
-  border-radius: 0;
-  min-height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }

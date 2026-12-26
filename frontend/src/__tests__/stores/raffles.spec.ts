@@ -33,6 +33,7 @@ import {
   entryAmountOutstanding,
   entryTicketPrice,
 } from '@/stores/raffles'
+import { lastToast } from '../toasts'
 
 /** A raffle entry; each test overrides only the settlement fields it cares about. */
 function makeEntry(overrides: Partial<RaffleEntry> = {}): RaffleEntry {
@@ -285,7 +286,6 @@ describe('enterRaffle', () => {
 
   it('shows the server problem and records no confirmation when refused', async () => {
     const raffles = useRafflesStore()
-    const ui = useUiStore()
     raffles.selectedRaffle = raffle(5, 100)
     raffles.raffleSignup = { characterName: 'Aria', world: 'Gilgamesh', numEntries: 1 }
     api.POST.mockResolvedValueOnce({
@@ -296,7 +296,7 @@ describe('enterRaffle', () => {
     await raffles.enterRaffle()
 
     expect(raffles.raffleSignupResult).toBeNull()
-    expect(ui.toast.message).toContain('no longer accepting')
+    expect(lastToast()?.title).toContain('no longer accepting')
   })
 })
 
@@ -509,7 +509,7 @@ describe('saveRaffle payload', () => {
     raffles.editRaffleForm(
       makeRaffle({ id: 7, title: 'Edited', availableFrom: '2026-06-13T20:00:00Z' }),
     )
-    raffles.raffleForm!.availableFrom = '2026-06-13T20:00'
+    raffles.raffleForm!.availableFrom = '2026-06-14T01:30:00Z'
     raffles.raffleForm!.availableTo = ''
 
     await raffles.saveRaffle()
@@ -517,7 +517,7 @@ describe('saveRaffle payload', () => {
     const [path, init] = api.PUT.mock.calls[0]!
     expect(path).toBe('/raffles/{id}')
     expect(init.params).toEqual({ path: { id: 7 } })
-    expect(init.body.availableFrom).toBe(new Date('2026-06-13T20:00').toISOString())
+    expect(init.body.availableFrom).toBe('2026-06-14T01:30:00Z')
     expect(init.body.availableTo).toBeNull()
     expect(init.body).not.toHaveProperty('id')
   })
@@ -856,7 +856,7 @@ describe('setRaffleClosed', () => {
     vi.spyOn(ui, 'confirm').mockResolvedValue(true)
     api.POST.mockResolvedValueOnce(ok(makeRaffle({ entryMode: 'details', status: 'closed' })))
 
-    await raffles.setRaffleClosed(true)
+    await raffles.setRaffleClosed(raffles.selectedRaffle, true)
 
     expect(api.POST).toHaveBeenCalledWith('/raffles/{id}/close', { params: { path: { id: 1 } } })
     expect(raffles.selectedRaffle.status).toBe('closed')
@@ -868,7 +868,7 @@ describe('setRaffleClosed', () => {
     raffles.selectedRaffle = makeRaffle({ status: 'open' })
     vi.spyOn(ui, 'confirm').mockResolvedValue(false)
 
-    await raffles.setRaffleClosed(true)
+    await raffles.setRaffleClosed(raffles.selectedRaffle, true)
 
     expect(api.POST).not.toHaveBeenCalled()
     expect(raffles.selectedRaffle.status).toBe('open')
@@ -881,7 +881,7 @@ describe('setRaffleClosed', () => {
     const confirm = vi.spyOn(ui, 'confirm')
     api.POST.mockResolvedValueOnce(ok(makeRaffle({ status: 'open' })))
 
-    await raffles.setRaffleClosed(false)
+    await raffles.setRaffleClosed(raffles.selectedRaffle, false)
 
     expect(confirm).not.toHaveBeenCalled()
     expect(api.POST).toHaveBeenCalledWith('/raffles/{id}/reopen', { params: { path: { id: 1 } } })
@@ -895,7 +895,7 @@ describe('setRaffleClosed', () => {
     vi.spyOn(ui, 'confirm').mockResolvedValue(true)
     api.POST.mockRejectedValueOnce(new Error('offline'))
 
-    await raffles.setRaffleClosed(true)
+    await raffles.setRaffleClosed(raffles.selectedRaffle, true)
 
     expect(raffles.selectedRaffle.status).toBe('open')
   })

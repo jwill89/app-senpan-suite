@@ -25,7 +25,6 @@ import {
 } from '@/api/client'
 import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { apiUpload } from '@/lib/api'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { saveGposeSignup } from '@/lib/signups'
 import { useUiStore } from './ui'
 
@@ -38,7 +37,7 @@ export interface GposeBoothTypeForm {
   minutes: number
 }
 
-/** One open time, as `datetime-local` values in this admin's wall clock. */
+/** One open time, as UTC timestamps ('' while an end is still to be picked). */
 export interface GposeWindowForm {
   startAt: string
   endAt: string
@@ -59,7 +58,7 @@ export interface GposeBoothForm {
   slotStep: number
   types: GposeBoothTypeForm[]
   windows: GposeWindowForm[]
-  /** When visitors may sign up, as `datetime-local` values ('' = no limit that end). */
+  /** When visitors may sign up, as UTC timestamps ('' = no limit that end). */
   availableFrom: string
   availableTo: string
   festivalMapId: number | null
@@ -123,12 +122,9 @@ export function gposeBoothForm(b: GposeBooth): GposeBoothForm {
     perPerson: b.perPerson,
     slotStep: b.slotStep,
     types: b.types.map((t) => ({ typeId: t.typeId, price: t.price, minutes: t.minutes || 15 })),
-    windows: b.windows.map((w) => ({
-      startAt: utcToDatetimeLocal(w.startAt),
-      endAt: utcToDatetimeLocal(w.endAt),
-    })),
-    availableFrom: utcToDatetimeLocal(b.availableFrom),
-    availableTo: utcToDatetimeLocal(b.availableTo),
+    windows: b.windows.map((w) => ({ startAt: w.startAt, endAt: w.endAt })),
+    availableFrom: b.availableFrom ?? '',
+    availableTo: b.availableTo ?? '',
     festivalMapId: b.festivalMapId,
     occupantId: b.occupantId,
     examples: [...b.examples],
@@ -176,14 +172,9 @@ export function gposeBoothInput(f: GposeBoothForm): GposeBoothInput {
       price: Math.max(0, Math.round(t.price || 0)),
       minutes: timeslot ? Math.round(t.minutes || 0) : 0,
     })),
-    windows: timeslot
-      ? f.windows.map((w) => ({
-          startAt: datetimeLocalToUtc(w.startAt),
-          endAt: datetimeLocalToUtc(w.endAt),
-        }))
-      : [],
-    availableFrom: datetimeLocalToUtc(f.availableFrom) || null,
-    availableTo: datetimeLocalToUtc(f.availableTo) || null,
+    windows: timeslot ? f.windows.map((w) => ({ ...w })) : [],
+    availableFrom: f.availableFrom || null,
+    availableTo: f.availableTo || null,
     examples: [...f.examples],
     gposerName: f.gposerName.trim() || GPOSER_NAME,
     turnDetails: f.turnDetails.trim(),
@@ -276,6 +267,7 @@ export const useGposeStore = defineStore('gpose', () => {
 
   async function createType(name: string): Promise<boolean> {
     if (!name.trim()) {
+      ui.notify('Give the type a name', 'error')
       return false
     }
     try {
@@ -336,7 +328,6 @@ export const useGposeStore = defineStore('gpose', () => {
   const mapStalls = ref<FestivalStallOccupant[]>([])
 
   const openBooths = computed(() => booths.value.filter((b) => b.status === 'open'))
-  const closedBooths = computed(() => booths.value.filter((b) => b.status !== 'open'))
 
   async function loadBooths(): Promise<void> {
     boothsLoading.value = true
@@ -383,13 +374,28 @@ export const useGposeStore = defineStore('gpose', () => {
     boothForm.value = emptyGposeBoothForm()
   }
 
-  function editBoothForm(b: GposeBooth): void {
-    boothForm.value = gposeBoothForm(b)
-  }
+  let openingForm = false
 
-  /** Opens the create form seeded from a booth (see copyGposeBoothForm). */
-  function copyBoothForm(b: GposeBooth): void {
-    boothForm.value = copyGposeBoothForm(b)
+  /**
+   * Fills the form from a booth, or with `copy` a new one seeded from it (see
+   * copyGposeBoothForm); true once it is ready to show. The whole booth is read first: a
+   * list row carries no types or open times, and a save replaces them all.
+   */
+  async function openBoothForm(b: GposeBooth, copy = false): Promise<boolean> {
+    if (openingForm) {
+      return false
+    }
+    openingForm = true
+    try {
+      const whole = await unwrap(api.GET('/gpose-booths/{id}', { params: { path: { id: b.id } } }))
+      boothForm.value = copy ? copyGposeBoothForm(whole) : gposeBoothForm(whole)
+      return true
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+      return false
+    } finally {
+      openingForm = false
+    }
   }
 
   function cancelBoothForm(): void {
@@ -423,20 +429,13 @@ export const useGposeStore = defineStore('gpose', () => {
     }
   }
 
-  /** Closes (after asking) or reopens the booth open on its detail screen. */
-  async function setBoothClosed(closed: boolean): Promise<void> {
-    const b = selectedBooth.value
-    if (!b) {
-      return
-    }
+  /** Closes (after asking) or reopens a booth. */
+  async function setBoothClosed(b: GposeBooth, closed: boolean): Promise<void> {
     if (
       closed &&
       !(await ui.confirm(
-        `Close ${b.title}? It stops taking sign-ups and leaves the public pages.`,
-        {
-          title: 'Close booth',
-          confirmText: 'Close',
-        },
+        `Close "${b.title}"? It stops taking sign-ups and leaves the public pages.`,
+        { title: 'Close booth', confirmText: 'Close' },
       ))
     ) {
       return
@@ -459,13 +458,12 @@ export const useGposeStore = defineStore('gpose', () => {
   }
 
   /**
-   * Marks the open booth's gposer away or back. Nothing else changes: sign-ups go on as
+   * Marks a booth's gposer away or back. Nothing else changes: sign-ups go on as
    * before, and visitors (the booth's page, the festival dashboard) are told gposes are
    * on hold until they're back.
    */
-  async function setGposerAway(away: boolean): Promise<void> {
-    const b = selectedBooth.value
-    if (!b || gposerChanging.value) {
+  async function setGposerAway(b: GposeBooth, away: boolean): Promise<void> {
+    if (gposerChanging.value) {
       return
     }
     gposerChanging.value = true
@@ -493,27 +491,26 @@ export const useGposeStore = defineStore('gpose', () => {
     }
   }
 
-  /** Deletes a booth after asking; true once it is gone. */
-  async function deleteBooth(id: number): Promise<boolean> {
+  /** Deletes a booth after asking. */
+  async function deleteBooth(b: GposeBooth): Promise<void> {
+    const { id } = b
     if (
-      !(await ui.confirm('Delete this booth and all its sign-ups?', {
+      !(await ui.confirm(`Delete "${b.title}" and all its sign-ups?`, {
         title: 'Delete booth',
         confirmText: 'Delete',
       }))
     ) {
-      return false
+      return
     }
     try {
       await unwrap(api.DELETE('/gpose-booths/{id}', { params: { path: { id } } }))
-      booths.value = booths.value.filter((b) => b.id !== id)
+      booths.value = booths.value.filter((x) => x.id !== id)
       if (selectedBooth.value?.id === id) {
         selectedBooth.value = null
       }
       ui.notify('Booth deleted', 'info')
-      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
-      return false
     }
   }
 
@@ -864,7 +861,6 @@ export const useGposeStore = defineStore('gpose', () => {
     booths,
     boothsLoading,
     openBooths,
-    closedBooths,
     selectedBooth,
     signups,
     signupsLoading,
@@ -878,8 +874,7 @@ export const useGposeStore = defineStore('gpose', () => {
     loadSignups,
     viewBooth,
     newBoothForm,
-    editBoothForm,
-    copyBoothForm,
+    openBoothForm,
     cancelBoothForm,
     saveBooth,
     setBoothClosed,

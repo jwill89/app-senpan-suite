@@ -12,7 +12,7 @@ function back(wrapper: VueWrapper) {
 describe('SubPageHeader', () => {
   it('renders the title and a Back button', () => {
     const wrapper = mount(SubPageHeader, { props: { title: 'New Pattern' } })
-    expect(byRole(wrapper, 'heading', { name: 'New Pattern', level: 3 }).text()).toBe('New Pattern')
+    expect(byRole(wrapper, 'heading', { name: 'New Pattern', level: 2 }).text()).toBe('New Pattern')
     expect(back(wrapper).text()).toContain('Back')
   })
 
@@ -24,7 +24,7 @@ describe('SubPageHeader', () => {
 
   it('renders a custom title via the default slot', () => {
     const wrapper = mount(SubPageHeader, { slots: { default: '<span>Edit</span>' } })
-    const heading = byRole(wrapper, 'heading', { name: 'Edit', level: 3 })
+    const heading = byRole(wrapper, 'heading', { name: 'Edit', level: 2 })
     // The slot's own markup, inside the heading.
     expect(byText(heading, 'Edit').element.tagName).toBe('SPAN')
   })

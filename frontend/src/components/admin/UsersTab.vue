@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Admin Users tab (System section) - manages accounts and their per-page
- * permissions. Lists accounts in the shared DataTable with status/role badges and
+ * permissions. Lists accounts in a table with each one's status and role and
  * the Discord account each signs in with, and per-row actions to rename,
  * activate/deactivate, toggle admin, edit permissions, set a password, link or
  * unlink Discord, and delete.
@@ -17,26 +17,31 @@
  * either, so those controls are off on its own row.
  */
 import { computed, onMounted, ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitCheckboxGroup,
+  KitDataTable,
+  KitDialog,
+  KitFormField,
+  KitTextField,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import { useUsersStore } from '@/stores/users'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { ADMIN_PERMISSIONS } from '@/lib/constants'
-import { formatServerTimestamp } from '@/lib/datetime'
+import { momentLabel } from '@/lib/datetime'
 import type { DiscordAccount, DiscordInvite, User } from '@/api/client'
+import { ACTIONS, momentColumn } from '@/lib/tables'
 
 const users = useUsersStore()
 const ui = useUiStore()
 const auth = useAuthStore()
-
-/** Free-text filter on username. */
-const search = ref('')
 
 /** Absolute URL of the hidden registration page (shared with new users). */
 const registrationUrl = `${window.location.origin}/admin/register`
@@ -50,16 +55,6 @@ async function copyRegistrationLink(): Promise<void> {
     ui.notify(registrationUrl, 'info')
   }
 }
-
-const userColumns: DataColumn[] = [
-  { key: 'username', label: 'Username', sortable: false },
-  { key: 'discord', label: 'Discord', sortable: false },
-  { key: 'status', label: 'Status' },
-  { key: 'role', label: 'Role' },
-  { key: 'permissions', label: 'Permissions' },
-  { key: 'lastLogin', label: 'Last Login' },
-  { key: 'actions', label: '', align: 'right' },
-]
 
 /** Whether an account is the signed-in admin's own. */
 function isSelf(u: User): boolean {
@@ -87,38 +82,26 @@ function discordName(d: DiscordAccount): string {
   return d.displayName ? `${d.displayName} (@${d.username})` : `@${d.username}`
 }
 
-const displayedUsers = computed(() => {
-  const term = search.value.trim().toLowerCase()
-  const rows = term
-    ? users.users.filter((u) => u.username.toLowerCase().includes(term))
-    : users.users.slice()
-  // Admins first, then by username.
-  return rows.sort((a, b) => {
-    if (a.isAdmin !== b.isAdmin) {
-      return a.isAdmin ? -1 : 1
-    }
-    return a.username.localeCompare(b.username)
-  })
-})
+/** Admins first, then by username, until the table is sorted another way. */
+const displayedUsers = computed(() =>
+  [...users.users].sort(
+    (a, b) => Number(b.isAdmin) - Number(a.isAdmin) || a.username.localeCompare(b.username),
+  ),
+)
 
 /** Permission keys grouped by section, for the editor's checkbox layout. */
 const permissionGroups = computed(() => {
-  const groups: { section: string; perms: { key: string; label: string }[] }[] = []
+  const groups: { section: string; options: { value: string; label: string }[] }[] = []
   for (const p of ADMIN_PERMISSIONS) {
     let group = groups.find((g) => g.section === p.section)
     if (!group) {
-      group = { section: p.section, perms: [] }
+      group = { section: p.section, options: [] }
       groups.push(group)
     }
-    group.perms.push({ key: p.key, label: p.label })
+    group.options.push({ value: p.key, label: p.label })
   }
   return groups
 })
-
-/** Formats a user's last-login timestamp for the table, or "Never". */
-function formatLastLogin(ts: string | null): string {
-  return ts ? formatServerTimestamp(ts) : 'Never'
-}
 
 /** Human summary of a user's access for the table cell. */
 function permissionSummary(u: User): string {
@@ -131,6 +114,28 @@ function permissionSummary(u: User): string {
   return `${u.permissions.length} page${u.permissions.length === 1 ? '' : 's'}`
 }
 
+const userColumns: KitColumn<User>[] = [
+  { key: 'username', label: 'Username', sortable: true, rowHeader: true },
+  {
+    key: 'discord',
+    label: 'Discord',
+    text: (u) => (u.discord ? discordName(u.discord) : 'Not linked'),
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    sortable: true,
+    text: (u) => (u.isActive ? 'Active' : 'Inactive'),
+  },
+  { key: 'role', label: 'Role', sortable: true, text: roleLabel },
+  { key: 'permissions', label: 'Permissions', text: permissionSummary },
+  {
+    ...momentColumn<User>('lastLogin', 'Last Login', (u) => u.lastLoginAt),
+    text: (u) => momentLabel(u.lastLoginAt) || 'Never',
+  },
+  ACTIONS,
+]
+
 // -- Edit-user modal ----------------------------------------------------------
 // One modal consolidates every per-account action (activate/deactivate, grant/
 // revoke admin, page permissions, set password) so the table row needs only two
@@ -140,7 +145,7 @@ const editUserId = ref<number | null>(null)
 const editUsername = ref('')
 const editActive = ref(false)
 const editAdmin = ref(false)
-const permDraft = ref<Set<string>>(new Set())
+const permDraft = ref<string[]>([])
 const editPassword = ref('')
 const editConfirm = ref('')
 const editError = ref('')
@@ -157,22 +162,13 @@ function openEdit(u: User): void {
   editUsername.value = u.username
   editActive.value = u.isActive
   editAdmin.value = u.isAdmin
-  permDraft.value = new Set(u.permissions)
+  permDraft.value = [...u.permissions]
   editPassword.value = ''
   editConfirm.value = ''
   editError.value = ''
 }
 function closeEdit(): void {
   editUserId.value = null
-}
-function togglePerm(key: string): void {
-  if (permDraft.value.has(key)) {
-    permDraft.value.delete(key)
-  } else {
-    permDraft.value.add(key)
-  }
-  // Reassign to trigger reactivity on the Set.
-  permDraft.value = new Set(permDraft.value)
 }
 async function saveUser(): Promise<void> {
   editError.value = ''
@@ -201,7 +197,7 @@ async function saveUser(): Promise<void> {
       username: editUsername.value,
       isActive: editActive.value,
       isAdmin: editAdmin.value,
-      permissions: [...permDraft.value],
+      permissions: permDraft.value,
     },
     editPassword.value || undefined,
   )
@@ -276,27 +272,27 @@ onMounted(() => {
 
 <template>
   <div class="tab-body">
-    <AdminPanel>
-      <div class="flex-toolbar mb-12">
-        <h3 class="m-0"><font-awesome-icon :icon="['fad', 'users-gear']" /> Users</h3>
-        <button
-          type="button"
-          class="btn-view btn-sm push-right"
+    <AdminPanel title="Users" :icon="['fad', 'users-gear']">
+      <template #actions>
+        <KitButton
+          size="small"
           title="Copy the hidden registration link to share with a new user"
           @click="copyRegistrationLink"
         >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Copy Registration Link
-        </button>
-        <button
+          <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy Registration
+          Link
+        </KitButton>
+        <KitButton
           v-if="users.discordSignIn"
-          type="button"
-          class="btn-action btn-sm"
+          variant="primary"
+          size="small"
           title="Make a one-time link for someone to sign up with their Discord account"
           @click="openDiscord(null)"
         >
-          <font-awesome-icon :icon="['fab', 'discord']" /> Discord Sign-up Link
-        </button>
-      </div>
+          <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Discord
+          Sign-up Link
+        </KitButton>
+      </template>
 
       <p class="text-muted text-xs mb-12">
         Accounts sign in with a username and password, a passkey, or a linked Discord account. New
@@ -306,29 +302,19 @@ onMounted(() => {
         named in the server's config, can't be changed or deleted here.
       </p>
 
-      <SearchInput
-        v-if="users.users.length"
-        v-model="search"
-        class="mb-12"
-        placeholder="Search users by name..."
-        aria-label="Search users by name"
-      />
-
-      <LoadingSpinner
-        v-if="users.loading && users.users.length === 0"
-        block
-        label="Loading users..."
-      />
-
-      <DataTable
-        v-else-if="users.users.length"
-        :columns="userColumns"
+      <KitDataTable
         :rows="displayedUsers"
+        :columns="userColumns"
         row-key="id"
+        label="Users"
+        searchable
+        search-label="Search users"
+        stack-below="54rem"
+        :loading="users.loading"
+        loading-label="Loading users..."
+        empty-title="No accounts yet"
+        no-match-title="No users match the search"
       >
-        <template #cell-username="{ row }">
-          <span class="code-highlight">{{ row.username }}</span>
-        </template>
         <template #cell-discord="{ row }">
           <span v-if="row.discord">
             <font-awesome-icon :icon="['fab', 'discord']" /> {{ discordName(row.discord) }}
@@ -336,202 +322,170 @@ onMounted(() => {
           <span v-else class="text-muted">Not linked</span>
         </template>
         <template #cell-status="{ row }">
-          <span :class="row.isActive ? 'badge-active' : 'badge-inactive'">
+          <StatusText :tone="row.isActive ? 'success' : 'neutral'">
             {{ row.isActive ? 'Active' : 'Inactive' }}
-          </span>
+          </StatusText>
         </template>
         <template #cell-role="{ row }">
-          <span :class="row.isAdmin ? 'badge-admin' : 'text-muted'">{{ roleLabel(row) }}</span>
+          <StatusText :tone="row.isAdmin ? 'info' : 'neutral'">{{ roleLabel(row) }}</StatusText>
         </template>
         <template #cell-permissions="{ row }">
-          <span class="text-muted">{{ permissionSummary(row) }}</span>
+          {{ permissionSummary(row) }}
         </template>
         <template #cell-lastLogin="{ row }">
-          <span class="text-muted">{{ formatLastLogin(row.lastLoginAt) }}</span>
+          <MomentText :text="momentLabel(row.lastLoginAt) || 'Never'" />
         </template>
         <template #cell-actions="{ row }">
-          <div class="row-actions">
-            <button
+          <div class="record-buttons">
+            <KitButton
               v-if="canManageDiscord(row)"
-              type="button"
-              class="btn-view btn-sm"
+              size="small"
               title="Link or unlink this account's Discord account"
               @click="openDiscord(row)"
             >
-              <font-awesome-icon :icon="['fab', 'discord']" /> Discord
-            </button>
-            <template v-if="row.owner">
-              <span class="text-muted text-xs">Owner account</span>
-            </template>
-            <template v-else>
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                title="Edit this account"
-                @click="openEdit(row)"
-              >
-                <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-              </button>
-              <button
+              <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Discord
+            </KitButton>
+            <template v-if="!row.owner">
+              <KitButton size="small" title="Edit this account" @click="openEdit(row)">
+                <template #icon><font-awesome-icon :icon="['fas', 'pen-to-square']" /></template>
+                Edit
+              </KitButton>
+              <KitButton
                 v-if="!isSelf(row)"
-                type="button"
-                class="btn-danger btn-sm"
+                variant="danger"
+                size="small"
                 title="Delete this account"
                 @click="users.deleteUser(row.id, row.username)"
               >
-                <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-              </button>
+                <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Delete
+              </KitButton>
             </template>
           </div>
         </template>
-        <template #empty>
-          <p class="text-muted ta-center p-20">No users match “{{ search }}”.</p>
-        </template>
-      </DataTable>
-
-      <EmptyState v-else-if="!users.loading" text="No accounts yet." />
+      </KitDataTable>
     </AdminPanel>
 
     <!-- Edit user (account + permissions + password in one) -->
-    <ModalOverlay
+    <KitDialog
       v-if="editUser"
-      aria-label="Edit user"
-      box-style="max-width: 560px"
-      @close="closeEdit"
+      open
+      width="wide"
+      :title="`Edit User: ${editUser.username}`"
+      submit-label="Save Changes"
+      :busy="savingUser"
+      @submit="saveUser"
+      @update:open="closeEdit"
     >
-      <h3>
-        <font-awesome-icon :icon="['fad', 'users-gear']" /> Edit User -
-        <span class="code-highlight">{{ editUser.username }}</span>
-      </h3>
-
       <!-- Account -->
       <div class="edit-section">
-        <FormField label="Username" html-for="edit-username">
-          <input
-            id="edit-username"
-            v-model="editUsername"
-            type="text"
-            maxlength="32"
-            autocomplete="off"
+        <KitFormField id="edit-username" v-slot="field" label="Username">
+          <KitTextField v-bind="field" v-model="editUsername" maxlength="32" autocomplete="off" />
+        </KitFormField>
+        <div class="option-list">
+          <OptionRow
+            v-model="editActive"
+            label="Account active"
+            hint="Off, they can't sign in."
+            :disabled="editingSelf"
           />
-        </FormField>
-        <label class="perm-option">
-          <input v-model="editActive" type="checkbox" :disabled="editingSelf" /> Account active
-        </label>
-        <label class="perm-option">
-          <input v-model="editAdmin" type="checkbox" :disabled="editingSelf" /> Administrator (full
-          access to every page)
-        </label>
-        <p v-if="editingSelf" class="text-muted text-xs m-0">
+          <OptionRow
+            v-model="editAdmin"
+            label="Administrator"
+            hint="Full access to every page."
+            :disabled="editingSelf"
+          />
+        </div>
+        <p v-if="editingSelf" class="text-muted text-xs mt-8">
           This is your own account: another admin can deactivate or demote it, but you can't.
         </p>
       </div>
 
       <!-- Page permissions -->
       <div class="edit-section">
-        <h4 class="perm-group-title">Page permissions</h4>
+        <h3 class="perm-group-title">Page permissions</h3>
         <p v-if="editAdmin" class="text-muted text-xs m-0">
           Admins have full access to every page - per-page permissions don't apply.
         </p>
         <div v-else class="perm-groups">
-          <div v-for="group in permissionGroups" :key="group.section">
-            <h4 class="perm-group-title">{{ group.section }}</h4>
-            <label v-for="perm in group.perms" :key="perm.key" class="perm-option">
-              <input
-                type="checkbox"
-                :checked="permDraft.has(perm.key)"
-                @change="togglePerm(perm.key)"
-              />
-              {{ perm.label }}
-            </label>
-          </div>
+          <KitFormField
+            v-for="group in permissionGroups"
+            :key="group.section"
+            v-slot="field"
+            group
+            :label="group.section"
+          >
+            <KitCheckboxGroup v-bind="field" v-model="permDraft" :options="group.options" />
+          </KitFormField>
         </div>
       </div>
 
       <!-- Password (optional) -->
       <div class="edit-section">
-        <h4 class="perm-group-title">Set a new password (optional)</h4>
+        <h3 class="perm-group-title">Set a new password (optional)</h3>
         <p class="text-muted text-xs mb-12">
           It becomes this account's only way in: it is signed out everywhere, and its passkeys,
           Discord link and access token are removed. They can be added again afterwards.
         </p>
-        <FormField label="New password" html-for="edit-pw">
-          <input
-            id="edit-pw"
+        <KitFormField id="edit-pw" v-slot="field" label="New password">
+          <KitTextField
+            v-bind="field"
             v-model="editPassword"
             type="password"
             autocomplete="new-password"
             placeholder="Leave blank to keep current"
           />
-        </FormField>
-        <FormField label="Confirm password" html-for="edit-pw-confirm">
-          <input
-            id="edit-pw-confirm"
+        </KitFormField>
+        <KitFormField id="edit-pw-confirm" v-slot="field" label="Confirm password">
+          <KitTextField
+            v-bind="field"
             v-model="editConfirm"
             type="password"
             autocomplete="new-password"
           />
-        </FormField>
+        </KitFormField>
       </div>
 
-      <p v-if="editError" class="error-msg">{{ editError }}</p>
-      <div class="modal-actions">
-        <button type="button" class="btn-neutral" :disabled="savingUser" @click="closeEdit">
-          Cancel
-        </button>
-        <button type="button" class="btn-action" :disabled="savingUser" @click="saveUser">
-          <LoadingSpinner v-if="savingUser" label="Saving..." />
-          <template v-else>Save Changes</template>
-        </button>
-      </div>
-    </ModalOverlay>
+      <KitAlert v-if="editError" tone="error" live>{{ editError }}</KitAlert>
+    </KitDialog>
 
     <!-- Discord: an account's link and unlink, or a sign-up link -->
-    <ModalOverlay
+    <KitDialog
       v-if="discordOpen"
-      aria-label="Discord sign-in"
-      box-style="max-width: 560px"
-      @close="closeDiscord"
+      open
+      :title="discordUser ? `Discord: ${discordUser.username}` : 'Sign Up with Discord'"
+      @update:open="closeDiscord"
     >
-      <h3>
-        <font-awesome-icon :icon="['fab', 'discord']" />
-        <template v-if="discordUser">
-          Discord - <span class="code-highlight">{{ discordUser.username }}</span>
-        </template>
-        <template v-else>Sign Up with Discord</template>
-      </h3>
-
       <!-- A link just made: shown this once. -->
       <template v-if="madeLink">
-        <FormField label="The link - copy it now, it won't be shown again" html-for="discord-link">
-          <div class="copy-field">
-            <input
-              id="discord-link"
-              class="copy-field-input"
-              :value="madeLink.url"
-              readonly
-              @focus="($event.target as HTMLInputElement).select()"
-            />
-            <button type="button" class="btn-neutral" @click="copyLink">
-              <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-            </button>
-          </div>
-        </FormField>
+        <KitFormField
+          id="discord-link"
+          v-slot="field"
+          label="The link - copy it now, it won't be shown again"
+        >
+          <KitTextField
+            v-bind="field"
+            :model-value="madeLink.url"
+            readonly
+            @focus="($event.target as HTMLInputElement).select()"
+            ><template #button
+              ><KitButton @click="copyLink">
+                <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+              </KitButton></template
+            ></KitTextField
+          >
+        </KitFormField>
         <p class="text-muted text-xs mb-12">
-          It works once, until {{ formatServerTimestamp(madeLink.expiresAt) }}. Whoever opens it
+          It works once, until {{ momentLabel(madeLink.expiresAt) }}. Whoever opens it
           {{ discordUser ? 'signs in to this account' : 'gets an account' }}, so send it only to the
           person it is for.
         </p>
-        <div class="modal-actions">
-          <button type="button" class="btn-action" @click="closeDiscord">Done</button>
-        </div>
       </template>
 
       <!-- An account: its Discord account, a link to link one, unlinking. -->
       <template v-else-if="discordUser">
         <p v-if="discordUser.discord" class="mb-12">
           Linked to <strong>{{ discordName(discordUser.discord) }}</strong> since
-          {{ formatServerTimestamp(discordUser.discord.linkedAt) }}.
+          {{ momentLabel(discordUser.discord.linkedAt) }}.
         </p>
         <p v-else class="text-muted mb-12">No Discord account is linked.</p>
         <p v-if="confirmUnlink && discordUser.discord" class="mb-12">
@@ -544,43 +498,6 @@ onMounted(() => {
           <strong>{{ discordUser.username }}</strong>, so send it only to them. It works once, for a
           day, and replaces a link made before.
         </p>
-        <div class="modal-actions">
-          <template v-if="confirmUnlink && discordUser.discord">
-            <button
-              type="button"
-              class="btn-neutral"
-              :disabled="unlinking"
-              @click="confirmUnlink = false"
-            >
-              Keep It
-            </button>
-            <button type="button" class="btn-danger" :disabled="unlinking" @click="unlink">
-              <LoadingSpinner v-if="unlinking" label="Unlinking..." />
-              <template v-else>Unlink</template>
-            </button>
-          </template>
-          <template v-else>
-            <button type="button" class="btn-neutral" @click="closeDiscord">Close</button>
-            <button
-              v-if="discordUser.discord"
-              type="button"
-              class="btn-danger"
-              @click="confirmUnlink = true"
-            >
-              Unlink
-            </button>
-            <button
-              v-if="users.discordSignIn"
-              type="button"
-              class="btn-action"
-              :disabled="makingLink"
-              @click="makeLink"
-            >
-              <LoadingSpinner v-if="makingLink" label="Making..." />
-              <template v-else>Make Link</template>
-            </button>
-          </template>
-        </div>
       </template>
 
       <!-- A sign-up link. -->
@@ -591,32 +508,44 @@ onMounted(() => {
           pages until you grant them. The link works once, for a week, so send it only to the person
           it is for.
         </p>
-        <div class="modal-actions">
-          <button type="button" class="btn-neutral" @click="closeDiscord">Cancel</button>
-          <button type="button" class="btn-action" :disabled="makingLink" @click="makeLink">
-            <LoadingSpinner v-if="makingLink" label="Making..." />
-            <template v-else>Make Link</template>
-          </button>
-        </div>
       </template>
-    </ModalOverlay>
+
+      <template #footer>
+        <template v-if="madeLink">
+          <KitButton variant="primary" @click="closeDiscord">Done</KitButton>
+        </template>
+        <template v-else-if="discordUser">
+          <template v-if="confirmUnlink && discordUser.discord">
+            <KitButton :disabled="unlinking" @click="confirmUnlink = false"> Keep It </KitButton>
+            <KitButton variant="danger" :loading="unlinking" @click="unlink"> Unlink </KitButton>
+          </template>
+          <template v-else>
+            <KitButton @click="closeDiscord">Close</KitButton>
+            <KitButton v-if="discordUser.discord" variant="danger" @click="confirmUnlink = true">
+              Unlink
+            </KitButton>
+            <KitButton
+              v-if="users.discordSignIn"
+              variant="primary"
+              :loading="makingLink"
+              @click="makeLink"
+            >
+              Make Link
+            </KitButton>
+          </template>
+        </template>
+        <template v-else>
+          <KitButton @click="closeDiscord">Cancel</KitButton>
+          <KitButton variant="primary" :loading="makingLink" @click="makeLink">
+            Make Link
+          </KitButton>
+        </template>
+      </template>
+    </KitDialog>
   </div>
 </template>
 
 <style scoped>
-.badge-active {
-  font-weight: 600;
-}
-
-.badge-inactive {
-  color: var(--text-muted);
-}
-
-.badge-admin {
-  color: var(--highlight);
-  font-weight: 600;
-}
-
 /* Each section of the Edit-user modal, divided by a subtle rule. */
 .edit-section {
   padding: 14px 0;
@@ -641,25 +570,5 @@ onMounted(() => {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
-}
-
-.perm-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-  cursor: pointer;
-}
-
-.perm-option input {
-  width: auto;
-  margin: 0;
-}
-
-.modal-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 16px;
 }
 </style>

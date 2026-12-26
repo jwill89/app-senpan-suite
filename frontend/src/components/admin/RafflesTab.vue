@@ -1,35 +1,38 @@
 <script setup lang="ts">
 /**
- * Admin Raffles manager - one tab in the standard manager model:
+ * Admin Raffles manager, in the layout every system whose items open and close keeps
+ * (docs/admin-ui.md):
  *
- *   - list: "Current Raffles" (every non-closed raffle) as image cards with a
- *     corner status icon (a calendar-clock when it opens later, a red
- *     calendar-circle-exclamation when its open window has already passed), then a
- *     searchable + paginated "Closed Raffles" table (title, winner, open period,
- *     and the gil collected from paid entries) with a Copy action that seeds a new
- *     raffle from a past one.
- *   - detail: the selected raffle (winner pick/verify, add entry, entries table) -
- *     open-only controls are gated by status, so it doubles as the read-only closed
- *     view. Opened with a Back sub-header.
- *   - form: the create/edit/copy form (RaffleFormTab), also a Back sub-page.
+ *   - list: the current raffles and the closed ones, each with every action on its row.
+ *   - detail: the selected raffle (winner pick/verify, add entry, entries table). What
+ *     changes a raffle is there only while it is open, so it doubles as the closed view.
+ *   - form: the create/edit/copy form (RaffleFormTab).
  *
  * All state + actions come from the raffles store.
  */
 import { computed, ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
+import { storeToRefs } from 'pinia'
+import type { RouteLocationRaw } from 'vue-router'
+import {
+  KitButton,
+  KitDataTable,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitFormField,
+  KitIconButton,
+  KitNumberField,
+  KitTextField,
+  type KitButtonVariant,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import ManagerView from '@/components/common/ui/ManagerView.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
+import RecordActions from '@/components/common/ui/RecordActions.vue'
+import RecordList from '@/components/common/ui/RecordList.vue'
+import RecordStatus from '@/components/common/ui/RecordStatus.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import RaffleFormTab from './RaffleFormTab.vue'
 import RafflePaymentModal from './RafflePaymentModal.vue'
 import {
@@ -40,149 +43,116 @@ import {
   raffleCostLabel,
   raffleHasCost,
 } from '@/stores/raffles'
+import { useRecordScreens } from '@/composables/useRecordScreens'
 import { assetUrl } from '@/lib/assets'
-import { windowLabel, windowTiming } from '@/lib/datetime'
+import { windowLabel } from '@/lib/datetime'
+import { participantLabel } from '@/lib/participant'
 import type { Raffle, RaffleEntry } from '@/api/client'
+import { ACTIONS } from '@/lib/tables'
 
 const raffles = useRafflesStore()
 
-type Screen = 'list' | 'detail' | 'form'
-const screen = ref<Screen>('list')
+const { selectedRaffle: raffle } = storeToRefs(raffles)
+const { screen, open, toDetail, toList, back } = useRecordScreens<'form'>(raffle)
+const isOpen = computed(() => raffle.value?.status === 'open')
 
-const isOpen = computed(() => raffles.selectedRaffle?.status === 'open')
-
-// -- Closed-raffle table ------------------------------------------------------
-const closedColumns: DataColumn[] = [
-  { key: 'title', label: 'Title' },
-  { key: 'winner', label: 'Winner' },
-  { key: 'period', label: 'Open period' },
-  { key: 'total', label: 'Total', align: 'right' },
-  { key: 'actions', label: '', align: 'right' },
+// -- The list -----------------------------------------------------------------
+const columns: KitColumn<Raffle>[] = [
+  {
+    key: 'paidTotal',
+    label: 'Collected',
+    sortable: true,
+    align: 'end',
+    text: (r) => gilLabel(r.paidTotal),
+    sortValue: (r) => r.paidTotal,
+  },
 ]
-// Closed-raffle table view. DataTable owns filter -> sort -> paginate; this side
-// keeps only the search box, the page, and the counts it reports back.
-const closedSearch = ref('')
-const closedPage = ref(1)
-const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const closedMatches = (r: Raffle, q: string): boolean =>
-  [r.title, r.winnerName ?? ''].some((s) => s.toLowerCase().includes(q))
+const closedColumns: KitColumn<Raffle>[] = [
+  { key: 'winnerName', label: 'Winner', sortable: true, text: (r) => r.winnerName ?? '-' },
+]
 
-// -- Entries table (DataTable) ------------------------------------------------
-// The Actions column (delete) only exists while the raffle is open; the closed
-// view is read-only, so it's dropped there.
-const entryColumns = computed<DataColumn[]>(() => {
-  const cols: DataColumn[] = [
-    { key: 'character', label: 'Character' },
-    { key: 'numEntries', label: 'Entries', align: 'center' },
-  ]
-  // A details-only (or free) raffle collects nothing, so the money column would
-  // only ever read 0. The paid column stays in every mode: a paying raffle draws on settled tickets.
-  if (charges.value) {
-    cols.push({ key: 'cost', label: 'Cost', align: 'center' })
-  }
-  cols.push({ key: 'paid', label: 'Paid', align: 'center' })
-  if (isOpen.value) {
-    cols.push({ key: 'actions', label: 'Actions', align: 'center' })
-  }
-  return cols
-})
-
-/** Does the selected raffle charge for entries (drives the cost/paid columns)? */
-const charges = computed(() => !!raffles.selectedRaffle && raffleHasCost(raffles.selectedRaffle))
-
-/** Sticker price of one entry row, priced through the raffle's entry mode. */
-function entryCost(e: RaffleEntry): string {
-  if (!raffles.selectedRaffle) {
-    return '-'
-  }
-  return entryTicketPrice(raffles.selectedRaffle, e).toLocaleString()
+function pageOf(r: Raffle): RouteLocationRaw {
+  return { name: 'raffle-detail', params: { id: r.id } }
 }
+
+/** How a raffle is entered, in a line: its price, or that it is details only. */
+function entryLabel(r: Raffle): string {
+  return raffleAcceptsSignups(r) ? raffleCostLabel(r) || 'Free to enter' : 'Details only'
+}
+
+/** Gil amount formatted with thousands separators (or "-" for nothing). */
+function gilLabel(amount: number | null | undefined): string {
+  return amount ? `${amount.toLocaleString()} gil` : '-'
+}
+
+// -- Entries table ------------------------------------------------------------
+/** Does the selected raffle charge for entries (drives the cost column)? */
+const charges = computed(() => !!raffle.value && raffleHasCost(raffle.value))
+
+// A closed raffle is read-only, so its entries lose their actions. A details-only (or
+// free) raffle collects nothing, so the money column would only ever read 0; the paid
+// column stays in every mode, since a paying raffle draws on settled tickets.
+const entryColumns = computed<KitColumn<RaffleEntry>[]>(() => [
+  {
+    key: 'characterName',
+    label: 'Character',
+    rowHeader: true,
+    sortable: true,
+    text: (e) => participantLabel(e.characterName, e.world),
+  },
+  { key: 'numEntries', label: 'Entries', sortable: true, align: 'end' },
+  ...(charges.value
+    ? [
+        {
+          key: 'cost',
+          label: 'Cost',
+          align: 'end',
+          text: (e) => (raffle.value ? gilLabel(entryTicketPrice(raffle.value, e)) : ''),
+        } satisfies KitColumn<RaffleEntry>,
+      ]
+    : []),
+  { key: 'paymentState', label: 'Paid', sortable: true, text: (e) => PAID[e.paymentState].label },
+  ...(isOpen.value ? [ACTIONS] : []),
+])
 
 /** What an entry has actually handed over, once its waivers are netted off. */
 function entryCollected(e: RaffleEntry): number {
-  if (!raffles.selectedRaffle) {
-    return 0
-  }
-  return entryAmountCollected(raffles.selectedRaffle, e)
+  return raffle.value ? entryAmountCollected(raffle.value, e) : 0
 }
 
 // The entry whose payment is being recorded (null = modal closed).
 const payingEntry = ref<RaffleEntry | null>(null)
 
-/** Label + intent for the Paid button, by how far the entry has settled. */
-const PAID_BUTTON = {
-  paid: { label: 'Paid', cls: 'btn-confirm' },
-  partial: { label: 'Partial', cls: 'btn-caution' },
-  unpaid: { label: 'Unpaid', cls: 'btn-neutral' },
-} as const
-
-/** Highlights the winner's row in the entries table. */
-function entryRowClass(e: RaffleEntry): string {
-  return raffles.raffleWinner?.id === e.id ? 'is-highlighted' : ''
-}
-
-// -- Display helpers ----------------------------------------------------------
-
-/**
- * Timing badge for an open raffle relative to its availability window:
- * 'upcoming' when it opens later, 'ended' when its window has passed, '' when
- * it's live (no icon). Closed raffles never show one.
- */
-function raffleTiming(r: Raffle): 'upcoming' | 'ended' | '' {
-  return r.status === 'open' ? windowTiming(r.availableFrom, r.availableTo) : ''
-}
-
-/** Gil amount formatted with thousands separators (or "-" for nothing). */
-function gilLabel(amount: number | null | undefined): string {
-  if (!amount) {
-    return '-'
-  }
-  return `${amount.toLocaleString()} gil`
+/** The Paid button's word and look, by how far the entry has settled. */
+const PAID: Record<RaffleEntry['paymentState'], { label: string; variant: KitButtonVariant }> = {
+  paid: { label: 'Paid', variant: 'success' },
+  partial: { label: 'Partial', variant: 'warning' },
+  unpaid: { label: 'Unpaid', variant: 'secondary' },
 }
 
 // -- Navigation ---------------------------------------------------------------
 function openNew(): void {
   raffles.newRaffleForm()
-  screen.value = 'form'
+  open('form')
 }
 function openRaffle(r: Raffle): void {
+  payingEntry.value = null
   raffles.viewRaffle(r)
-  screen.value = 'detail'
+  toDetail()
 }
-function editSelected(): void {
-  if (!raffles.selectedRaffle) {
-    return
-  }
-  raffles.editRaffleForm(raffles.selectedRaffle)
-  screen.value = 'form'
+function editRaffle(r: Raffle): void {
+  raffles.editRaffleForm(r)
+  open('form')
 }
 function copyRaffle(r: Raffle): void {
   raffles.copyRaffleForm(r)
-  screen.value = 'form'
+  open('form', 'list')
 }
-/** Same as copyRaffle, for the raffle currently open in the detail view. */
-function duplicateSelected(): void {
-  if (raffles.selectedRaffle) {
-    copyRaffle(raffles.selectedRaffle)
-  }
-}
-function backToList(): void {
-  raffles.selectedRaffle = null
-  payingEntry.value = null
-  screen.value = 'list'
-}
-function onFormDone(): void {
-  screen.value = 'list'
-}
-async function deleteSelected(): Promise<void> {
-  const r = raffles.selectedRaffle
-  if (!r) {
-    return
-  }
-  await raffles.deleteRaffle(r.id)
-  // deleteRaffle clears selectedRaffle on success -> return to the list.
-  if (!raffles.selectedRaffle) {
-    screen.value = 'list'
+/** Deletes a raffle; its own page has nothing left to show, so it goes back to the list. */
+async function deleteRaffle(r: Raffle): Promise<void> {
+  await raffles.deleteRaffle(r)
+  if (!raffle.value) {
+    toList()
   }
 }
 </script>
@@ -190,180 +160,154 @@ async function deleteSelected(): Promise<void> {
 <template>
   <div class="tab-body">
     <!-- -- Form ---------------------------------------------------------------- -->
-    <RaffleFormTab v-if="screen === 'form'" @saved="onFormDone" @cancel="onFormDone" />
+    <RaffleFormTab v-if="screen === 'form'" @saved="back" @cancel="back" />
 
     <!-- -- Detail (open controls gated by status; doubles as the closed view) ---- -->
-    <AdminPanel v-else-if="screen === 'detail' && raffles.selectedRaffle">
-      <SubPageHeader @back="backToList">
-        {{ raffles.selectedRaffle.title }}
-        <span :class="['status-badge', 'status-badge-' + raffles.selectedRaffle.status]">
-          {{ raffles.selectedRaffle.status }}
-        </span>
-        <span v-if="!raffleAcceptsSignups(raffles.selectedRaffle)" class="badge badge--muted">
-          Details only
-        </span>
-        <span v-else-if="raffles.selectedRaffle.entryMode === 'custom'" class="badge badge--accent">
-          {{ raffleCostLabel(raffles.selectedRaffle) }}
-        </span>
+    <AdminPanel v-else-if="screen === 'detail' && raffle">
+      <SubPageHeader :title="raffle.title" @back="toList">
+        <template #status><RecordStatus :record="raffle" /></template>
       </SubPageHeader>
-      <div class="flex-toolbar flex-end mb-16">
-        <button v-if="isOpen" type="button" class="btn-confirm btn-sm" @click="editSelected">
-          <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-        </button>
-        <button
-          type="button"
-          class="btn-view btn-sm"
-          title="Start a new raffle pre-filled from this one"
-          @click="duplicateSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
-        </button>
-        <CopyLinkButton
-          :to="{ name: 'raffle-detail', params: { id: raffles.selectedRaffle.id } }"
-          title="Copy the link to this raffle's public page"
-        />
-        <!-- Close without a winner: what a raffle that drew nobody needs, and the
-             only way to retire a details-only one, whose draw happens elsewhere.
-             Verifying a winner still closes as part of that flow. -->
-        <button
-          type="button"
-          class="btn-caution btn-sm"
-          :title="
-            isOpen
-              ? 'Close without picking a winner - it stops appearing publicly'
-              : 'Put this raffle back on the public list'
-          "
-          @click="raffles.setRaffleClosed(isOpen)"
-        >
-          <font-awesome-icon :icon="['fas', isOpen ? 'lock' : 'rotate']" />
-          {{ isOpen ? 'Close' : 'Reopen' }}
-        </button>
-        <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
-          <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-        </button>
-      </div>
+      <!-- Close without a winner: what a raffle that drew nobody needs, and the only
+           way to retire a details-only one, whose draw happens elsewhere. Verifying a
+           winner still closes as part of that flow. -->
+      <RecordActions
+        class="mb-16"
+        :record="raffle"
+        :page="pageOf(raffle)"
+        @edit="editRaffle(raffle)"
+        @duplicate="copyRaffle(raffle)"
+        @set-closed="raffles.setRaffleClosed(raffle, $event)"
+        @delete="deleteRaffle(raffle)"
+      />
 
-      <!-- Prize image -->
-      <div v-if="raffles.selectedRaffle.prizeImage" class="mb-16">
-        <img :src="assetUrl(raffles.selectedRaffle.prizeImage)" class="prize-img-sm" alt="Prize" />
+      <div class="record-facts mb-16">
+        <img v-if="raffle.prizeImage" :src="assetUrl(raffle.prizeImage)" alt="Prize" />
+        <KitDescriptionList>
+          <KitDescriptionItem term="Entry">{{ entryLabel(raffle) }}</KitDescriptionItem>
+          <KitDescriptionItem term="Most each">{{ raffle.maxEntries }}</KitDescriptionItem>
+          <KitDescriptionItem v-if="raffle.paidTotal !== null" term="Collected">
+            {{ gilLabel(raffle.paidTotal) }}
+          </KitDescriptionItem>
+          <KitDescriptionItem term="Dates">
+            {{ windowLabel(raffle.availableFrom, raffle.availableTo) }}
+          </KitDescriptionItem>
+          <KitDescriptionItem v-if="raffle.festivalMapName" term="Festival">
+            {{ raffle.festivalMapName
+            }}<template v-if="raffle.stallName"> - {{ raffle.stallName }}</template>
+          </KitDescriptionItem>
+        </KitDescriptionList>
       </div>
 
       <!-- Winner section -->
       <div v-if="raffles.raffleWinner" class="raffle-winner-panel">
-        <h3 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'trophy']" /> Winner:
-          {{ raffles.raffleWinner.characterName }} @
-          {{ raffles.raffleWinner.world }}
-        </h3>
+        <h2 class="section-heading">
+          <font-awesome-icon :icon="['fad', 'trophy']" />
+          {{ isOpen ? 'Picked' : 'Winner' }}:
+          {{ participantLabel(raffles.raffleWinner.characterName, raffles.raffleWinner.world) }}
+        </h2>
         <p class="text-muted text-sm mb-12">{{ raffles.raffleWinner.numEntries }} entries</p>
         <div v-if="isOpen" class="flex-toolbar">
-          <button
-            type="button"
-            class="btn-action"
+          <KitButton
+            variant="primary"
             :disabled="raffles.pickingWinner"
             @click="raffles.verifyRaffleWinner()"
           >
-            <font-awesome-icon :icon="['fas', 'circle-check']" /> Verify Winner
-          </button>
-          <button
-            type="button"
-            class="btn-caution"
-            :disabled="raffles.pickingWinner"
+            <template #icon><font-awesome-icon :icon="['fas', 'circle-check']" /></template>
+            Confirm Winner
+          </KitButton>
+          <KitButton
+            variant="warning"
+            :loading="raffles.pickingWinner"
             @click="raffles.pickAnotherWinner()"
           >
-            <LoadingSpinner v-if="raffles.pickingWinner" label="Picking..." />
-            <template v-else><font-awesome-icon :icon="['fas', 'rotate']" /> Pick Another</template>
-          </button>
+            <template #icon><font-awesome-icon :icon="['fas', 'rotate']" /></template>
+            Pick Another
+          </KitButton>
         </div>
       </div>
-
-      <!-- Pick winner button -->
-      <div v-if="isOpen && !raffles.raffleWinner" class="mb-16">
-        <button
-          type="button"
-          class="btn-action btn-lg"
-          :disabled="raffles.pickingWinner"
+      <div v-else-if="isOpen" class="mb-16">
+        <KitButton
+          variant="primary"
+          size="large"
+          :loading="raffles.pickingWinner"
           @click="raffles.pickRaffleWinner()"
         >
-          <LoadingSpinner v-if="raffles.pickingWinner" label="Picking..." />
-          <template v-else><font-awesome-icon :icon="['fas', 'dice']" /> Pick a Winner</template>
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'dice']" /></template>
+          Pick a Winner
+        </KitButton>
       </div>
 
       <!-- Add entry (admin, open only) -->
-      <div v-if="isOpen" class="subpanel mt-16 mb-16">
-        <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'plus']" /> Add Entry</h3>
-        <div class="flex-row">
-          <FormField label="Character Name" class="flex-2 min-w-160">
-            <input
+      <form
+        v-if="isOpen"
+        class="subpanel form-stack mb-16"
+        @submit.prevent="raffles.addRaffleEntry()"
+      >
+        <h2 class="section-heading"><font-awesome-icon :icon="['fad', 'plus']" /> Add Entry</h2>
+        <div class="form-columns">
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField
+              v-bind="field"
               v-model="raffles.entryAdd.characterName"
-              placeholder="Character name"
-              aria-label="Character name"
-              @keyup.enter="raffles.addRaffleEntry()"
+              autocomplete="off"
             />
-          </FormField>
-          <FormField label="World" class="flex-1 min-w-120">
-            <input
-              v-model="raffles.entryAdd.world"
-              placeholder="World"
-              aria-label="World"
-              @keyup.enter="raffles.addRaffleEntry()"
+          </KitFormField>
+          <WorldPicker v-model="raffles.entryAdd.world" />
+          <KitFormField v-slot="field" label="Entries">
+            <KitNumberField
+              v-bind="field"
+              :model-value="raffles.entryAdd.numEntries"
+              :min="1"
+              :max="raffle.maxEntries"
+              @update:model-value="raffles.entryAdd.numEntries = $event ?? 1"
             />
-          </FormField>
-          <FormField label="Entries" class="flex-fixed-96 min-w-80">
-            <input
-              v-model.number="raffles.entryAdd.numEntries"
-              type="number"
-              min="1"
-              :max="raffles.selectedRaffle.maxEntries"
-              aria-label="Number of entries"
-            />
-          </FormField>
-        </div>
-        <div class="flex-toolbar flex-between">
-          <div class="flex-toolbar">
-            <label class="checkbox-inline">
-              <input v-model="raffles.entryAdd.paid" type="checkbox" />
-              Mark as paid
-            </label>
-            <label v-if="charges && raffles.entryAdd.paid" class="checkbox-inline">
-              Waived
-              <input
-                v-model.number="raffles.entryAdd.amountWaived"
-                type="number"
-                min="0"
-                step="1"
-                class="w-110"
-                aria-label="Amount waived"
-              />
-            </label>
-          </div>
-          <button
-            type="button"
-            class="btn-confirm btn-sm"
-            :disabled="
-              raffles.addingEntry ||
-              !raffles.entryAdd.characterName.trim() ||
-              !raffles.entryAdd.world.trim()
-            "
-            @click="raffles.addRaffleEntry()"
+          </KitFormField>
+          <KitFormField
+            v-if="charges && raffles.entryAdd.paid"
+            v-slot="field"
+            label="Amount Waived"
+            hint="In gil, off what they paid."
           >
-            <LoadingSpinner v-if="raffles.addingEntry" label="Adding..." />
-            <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> Add Entry</template>
-          </button>
+            <KitNumberField
+              v-bind="field"
+              :model-value="raffles.entryAdd.amountWaived"
+              :min="0"
+              @update:model-value="raffles.entryAdd.amountWaived = $event ?? 0"
+            />
+          </KitFormField>
         </div>
-      </div>
+        <OptionRow
+          v-model="raffles.entryAdd.paid"
+          label="Mark as paid"
+          hint="Records every one of these entries as paid for."
+        />
+        <div>
+          <KitButton type="submit" variant="success" :loading="raffles.addingEntry">
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+            Add Entry
+          </KitButton>
+        </div>
+      </form>
 
       <!-- Entries table -->
-      <h3 class="mb-8 mt-16">Entries ({{ raffles.raffleEntries.length }})</h3>
-      <DataTable
-        v-if="raffles.raffleEntries.length"
-        :columns="entryColumns"
+      <h2 class="section-heading">Entries ({{ raffles.raffleEntries.length }})</h2>
+      <KitDataTable
         :rows="raffles.raffleEntries"
+        :columns="entryColumns"
         row-key="id"
-        :row-class="entryRowClass"
+        label="Entries"
+        :searchable="raffles.raffleEntries.length > 10"
+        :page-size="25"
+        stack-below="40rem"
+        :loading="raffles.detailLoading"
+        empty-title="No entries yet"
       >
-        <template #cell-character="{ row }">{{ row.characterName }} @ {{ row.world }}</template>
+        <template #cell-characterName="{ row }">
+          {{ participantLabel(row.characterName, row.world) }}
+          <StatusText v-if="raffles.raffleWinner?.id === row.id" tone="success">
+            {{ isOpen ? 'Picked' : 'Winner' }}
+          </StatusText>
+        </template>
         <template #cell-numEntries="{ row }">
           {{ row.numEntries }}
           <span v-if="row.paymentState === 'partial'" class="text-muted text-xs nowrap">
@@ -371,7 +315,7 @@ async function deleteSelected(): Promise<void> {
           </span>
         </template>
         <template #cell-cost="{ row }">
-          {{ entryCost(row) }}
+          {{ entryTicketPrice(raffle, row).toLocaleString() }}
           <!-- A waiver only makes sense next to what it reduced, so the collected
                figure rides along with it rather than earning its own column. -->
           <div v-if="row.amountWaived > 0" class="text-muted text-xs nowrap">
@@ -379,33 +323,33 @@ async function deleteSelected(): Promise<void> {
             {{ entryCollected(row).toLocaleString() }}
           </div>
         </template>
-        <template #cell-paid="{ row }">
-          <button
+        <template #cell-paymentState="{ row }">
+          <KitButton
             v-if="isOpen"
-            type="button"
-            :class="['btn-sm', PAID_BUTTON[row.paymentState].cls]"
+            size="small"
+            :variant="PAID[row.paymentState].variant"
             :title="charges ? 'Record a payment' : 'Mark this entry paid'"
             @click="payingEntry = row"
           >
-            <font-awesome-icon v-if="row.paid" :icon="['fas', 'circle-check']" />
-            {{ PAID_BUTTON[row.paymentState].label }}
-          </button>
-          <template v-else>
-            <font-awesome-icon v-if="row.paid" :icon="['fad', 'circle-check']" />
-            <template v-else>{{ PAID_BUTTON[row.paymentState].label }}</template>
-          </template>
+            {{ PAID[row.paymentState].label }}
+          </KitButton>
+          <template v-else>{{ PAID[row.paymentState].label }}</template>
         </template>
         <template #cell-actions="{ row }">
-          <button type="button" class="btn-danger btn-sm" @click="raffles.deleteEntry(row)">
-            &times;
-          </button>
+          <KitIconButton
+            variant="danger"
+            size="small"
+            :label="`Delete ${row.characterName}'s entry`"
+            @click="raffles.deleteEntry(row)"
+          >
+            <font-awesome-icon :icon="['fas', 'trash']" />
+          </KitIconButton>
         </template>
-      </DataTable>
-      <EmptyState v-else text="No entries yet." />
+      </KitDataTable>
 
       <RafflePaymentModal
         v-if="payingEntry"
-        :raffle="raffles.selectedRaffle"
+        :raffle="raffle"
         :entry="payingEntry"
         @saved="payingEntry = null"
         @close="payingEntry = null"
@@ -413,138 +357,33 @@ async function deleteSelected(): Promise<void> {
     </AdminPanel>
 
     <!-- -- List ---------------------------------------------------------------- -->
-    <ManagerView v-else title="Raffles" :icon="['fad', 'ticket']">
-      <template #actions>
-        <CopyLinkButton
-          :to="{ name: 'raffles' }"
-          title="Copy the link to the public raffles page"
+    <RecordList
+      v-else
+      title="Raffles"
+      :icon="['fad', 'ticket']"
+      noun="raffles"
+      new-label="New Raffle"
+      :page="{ name: 'raffles' }"
+      :records="raffles.raffles"
+      :loading="raffles.rafflesLoading"
+      :image="(r) => r.prizeImage"
+      :columns="columns"
+      :closed-columns="closedColumns"
+      @new="openNew"
+      @open="openRaffle"
+    >
+      <template #note="{ row }">{{ entryLabel(row) }}</template>
+      <template #actions="{ row }">
+        <RecordActions
+          row
+          :record="row"
+          :page="pageOf(row)"
+          @edit="editRaffle(row)"
+          @duplicate="copyRaffle(row)"
+          @set-closed="raffles.setRaffleClosed(row, $event)"
+          @delete="deleteRaffle(row)"
         />
-        <button type="button" class="btn-confirm btn-sm" @click="openNew">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Raffle
-        </button>
       </template>
-
-      <LoadingSpinner
-        v-if="raffles.rafflesLoading && raffles.raffles.length === 0"
-        block
-        label="Loading raffles..."
-      />
-      <template v-else>
-        <!-- Current (non-closed) raffles -->
-        <h4 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Current Raffles
-        </h4>
-        <div v-if="raffles.openRaffles.length" class="card-grid">
-          <div
-            v-for="r in raffles.openRaffles"
-            :key="r.id"
-            class="media-card"
-            role="button"
-            tabindex="0"
-            @click="openRaffle(r)"
-            @keydown.enter="openRaffle(r)"
-            @keydown.space.prevent="openRaffle(r)"
-          >
-            <img
-              v-if="r.prizeImage"
-              :src="assetUrl(r.prizeImage)"
-              class="media-card-image"
-              alt="Prize"
-            />
-            <div class="media-card-body">
-              <span v-if="raffleTiming(r) === 'upcoming'" class="badge badge--warning mb-8">
-                <font-awesome-icon :icon="['fad', 'calendar-clock']" /> Scheduled
-              </span>
-              <span v-else-if="raffleTiming(r) === 'ended'" class="badge badge--danger mb-8">
-                <font-awesome-icon :icon="['fad', 'calendar-circle-exclamation']" /> Window passed
-              </span>
-              <h3>{{ r.title }}</h3>
-              <p v-if="raffleCostLabel(r)" class="raffle-cost">{{ raffleCostLabel(r) }}</p>
-              <p v-if="!raffleAcceptsSignups(r)" class="text-sm text-muted">Details only</p>
-            </div>
-          </div>
-        </div>
-        <EmptyState v-else text="No current raffles." />
-
-        <!-- Closed raffles table -->
-        <h4 class="section-heading mt-20">
-          <font-awesome-icon :icon="['fad', 'lock']" /> Closed Raffles
-        </h4>
-        <template v-if="raffles.closedRaffles.length">
-          <DataTableToolbar
-            :count="closedView.total"
-            :total="raffles.closedRaffles.length"
-            noun="closed raffle"
-          >
-            <template #search>
-              <SearchInput
-                v-model="closedSearch"
-                placeholder="Search closed raffles..."
-                aria-label="Search closed raffles"
-              />
-            </template>
-          </DataTableToolbar>
-          <DataTable
-            v-model:page="closedPage"
-            :columns="closedColumns"
-            :rows="raffles.closedRaffles"
-            row-key="id"
-            :filter="closedSearch"
-            :filter-fn="closedMatches"
-            :page-size="10"
-            @update:view="closedView = $event"
-          >
-            <template #cell-title="{ row }">{{ row.title }}</template>
-            <template #cell-winner="{ row }">{{ row.winnerName || '-' }}</template>
-            <template #cell-period="{ row }">
-              <span class="text-sm">{{ windowLabel(row.availableFrom, row.availableTo) }}</span>
-            </template>
-            <template #cell-total="{ row }">{{ gilLabel(row.paidTotal) }}</template>
-            <template #cell-actions="{ row }">
-              <div class="row-actions">
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="View"
-                  title="View"
-                  @click="openRaffle(row)"
-                >
-                  <font-awesome-icon :icon="['fas', 'eye']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="Copy to new raffle"
-                  title="Copy to new raffle"
-                  @click="copyRaffle(row)"
-                >
-                  <font-awesome-icon :icon="['fas', 'copy']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  aria-label="Delete"
-                  title="Delete"
-                  @click="raffles.deleteRaffle(row.id)"
-                >
-                  <font-awesome-icon :icon="['fas', 'trash']" />
-                </button>
-              </div>
-            </template>
-            <template #empty>
-              <EmptyState text="No closed raffles match your search." />
-            </template>
-          </DataTable>
-          <PaginationBar
-            v-if="closedView.totalPages > 1"
-            class="mt-12"
-            :page="closedPage"
-            :total-pages="closedView.totalPages"
-            @go="(p: number) => (closedPage = p)"
-          />
-        </template>
-        <EmptyState v-else text="No closed raffles yet." />
-      </template>
-    </ManagerView>
+    </RecordList>
   </div>
 </template>

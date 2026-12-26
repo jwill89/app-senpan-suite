@@ -32,7 +32,7 @@ const groups = computed(() =>
 
 <template>
   <div class="ema-font-picker" role="group" :aria-label="label">
-    <SearchInput v-model="query" placeholder="Search fonts" aria-label="Search fonts" />
+    <SearchInput v-model="query" label="Search fonts" />
     <div class="ema-font-list">
       <template v-for="group in groups" :key="group.name">
         <p class="ema-font-group">{{ group.name }}</p>

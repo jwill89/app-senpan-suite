@@ -19,6 +19,10 @@ import { useAuthStore } from './stores/auth'
 // so Vite content-hashes the emitted CSS for cache-busting. Vite injects the
 // hashed <link> into <head>; the runtime custom-theme <style> (applyCustomCSS)
 // is appended to <head> afterward, so theme overrides still cascade correctly.
+// The layers' order comes first, then the component kit's stylesheet, then Senpan's own,
+// so Senpan's classes win over the kit's wherever both dress one part.
+import './assets/styles/layers.css'
+import '@jwill89/shared-components-vue/style.css'
 import './assets/app.css'
 
 const app = createApp(App)

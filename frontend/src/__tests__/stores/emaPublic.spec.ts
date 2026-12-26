@@ -19,9 +19,9 @@ vi.mock('@/api/client', async (importOriginal) => ({
 }))
 
 import { useEmaPublicStore } from '@/stores/emaPublic'
-import { useUiStore } from '@/stores/ui'
 import { saveFestivalVisit, savedFestivalVisit } from '@/lib/signups'
 import { emaPlaque, festivalEma } from '@/__tests__/emaFixtures'
+import { lastToast } from '../toasts'
 
 describe('useEmaPublicStore', () => {
   beforeEach(() => {
@@ -88,7 +88,7 @@ describe('useEmaPublicStore', () => {
     expect(store.board?.plaques).toHaveLength(1)
 
     expect(await store.setVisitor('Aria', '')).toBe(false)
-    expect(useUiStore().toast.type).toBe('error')
+    expect(lastToast()?.tone).toBe('error')
   })
 
   it("takes a review of the visitor's plaque and the artist's comings and goings from the stream", async () => {
@@ -105,9 +105,7 @@ describe('useEmaPublicStore', () => {
 
     store.applyPlaque({ id: 5, status: 'posted' })
     expect(store.board?.plaques[0]?.status).toBe('posted')
-    expect(useUiStore().toast.message).toBe(
-      'Your plaque for Day 2 was approved and posted to Discord!',
-    )
+    expect(lastToast()?.title).toBe('Your plaque for Day 2 was approved and posted to Discord!')
 
     store.applyArtist({ boardId: 1, away: true })
     expect(store.board?.artistAway).toBe(true)

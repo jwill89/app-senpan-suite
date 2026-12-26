@@ -1,34 +1,42 @@
 <script setup lang="ts">
 /**
- * Admin Stamp Rally create/edit form. Event fields (title, availability window, card
- * + not-stamped images, markdown details + redeem instructions), then the visual
- * placement editor where stamps and prizes are dragged/resized/rotated onto the card,
- * with a per-item panel below for the selected item's settings (a stamp's stall +
- * image + password + active window + pause; a prize's name + image, and whether it
- * waits for every stamp rather than the card's completion rule).
+ * Admin Stamp Rally create/edit form, in the groups every system's form keeps
+ * (docs/admin-ui.md): what it is and its card, its dates and festival, then the stamps and
+ * prizes placed on the card, what finishes one, and what a finished one is told.
  *
- * A rally can also be LINKED to a Festival Map. When it is, each stamp names one
- * of that map's stalls instead of a bare affiliate - so the map can badge the
- * stalls that are part of the rally, and the stamp log records the stall by the
- * name it carries on the plan.
+ * Stamps and prizes are placed by dragging them on the card, or by the numbers under it,
+ * which reach everything a drag does from the keyboard. The one picked is set up in the
+ * panel beside the card.
  *
- * Hosted as a Back sub-page of the Stamp Rally manager: emits `saved` / `cancel`.
+ * A rally filed under a festival names one of its stalls for each stamp instead of a bare
+ * affiliate, so the festival's map can mark the stalls that are part of the rally and the
+ * stamp log records each by the name it carries there.
+ *
+ * Hosted by the Stamp Rally manager (StampRalliesTab): it emits `saved` on a successful
+ * save and `cancel` to go back.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitButton,
+  KitDatePicker,
+  KitFormField,
+  KitNumberField,
+  KitSegmentedControl,
+  KitSelect,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
+import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
-import FormRow from '@/components/common/ui/FormRow.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
 import PlacementEditor, { type PlaceItem } from './PlacementEditor.vue'
 import { toStampCount, useStampRalliesStore } from '@/stores/stampRallies'
-import { STAMP_TYPES, stampTypeLabel } from '@/lib/stampcard'
 import { occupantListLabel, stallCaption } from '@/lib/festivalmap'
-import type { StampType } from '@/types/api'
+import { STAMP_TYPES, stampTypeLabel } from '@/lib/stampcard'
+import type { RallyCompletionMode, StampRallyStampForm, StampType } from '@/types/api'
 import type { Placement } from '@/api/client'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
@@ -36,11 +44,22 @@ const store = useStampRalliesStore()
 
 onMounted(() => store.loadFormSources())
 
-const selectedKey = ref<string | null>(null)
+const form = computed(() => store.rallyForm)
+
+const problems = computed(() => ({
+  title: form.value?.title.trim() ? '' : 'Give the rally a title.',
+  required:
+    form.value?.completionMode === 'counts' &&
+    form.value.requiredFood + form.value.requiredGame === 0
+      ? 'Ask for at least one stamp of either type.'
+      : '',
+}))
+
+// -- Placing stamps and prizes ------------------------------------------------
 
 /** Combined stamp + prize items for the placement editor (empty image -> placeholder). */
 const items = computed<PlaceItem[]>(() => {
-  const f = store.rallyForm
+  const f = form.value
   if (!f) {
     return []
   }
@@ -60,56 +79,79 @@ const items = computed<PlaceItem[]>(() => {
   }))
   return [...stamps, ...prizes]
 })
+/** The one being set up; the first as the form opens, so its settings are in sight. */
+const selectedKey = ref<string | null>(items.value[0]?.key ?? null)
 
-/** The placeholder size as its field shows it: empty for automatic, which is 0. */
-const placeholderSize = computed({
-  get: () => {
-    const size = store.rallyForm?.placeholderSize ?? 0
-    return size > 0 ? size : ''
-  },
-  set: (value: string | number) => {
-    if (store.rallyForm) {
-      store.rallyForm.placeholderSize = Number(value) || 0
-    }
-  },
-})
-
-/** Apply an editor placement change back onto the matching form item. */
-function applyUpdate(key: string, placement: Placement): void {
-  const f = store.rallyForm
-  if (!f) {
-    return
+/** The stamp or prize picked on the card. */
+const selected = computed(() => {
+  const f = form.value
+  const k = selectedKey.value
+  if (!f || !k) {
+    return null
   }
-  const idx = Number(key.slice(1))
-  const target = key.startsWith('s') ? f.stamps[idx] : f.prizes[idx]
+  const index = Number(k.slice(1))
+  if (k.startsWith('s')) {
+    const stamp = f.stamps[index]
+    return stamp ? { kind: 'stamp' as const, index, stamp, placement: stamp.placement } : null
+  }
+  const prize = f.prizes[index]
+  return prize ? { kind: 'prize' as const, index, prize, placement: prize.placement } : null
+})
+const selectedName = computed(() =>
+  selected.value?.kind === 'stamp'
+    ? `${stampTypeLabel(selected.value.stamp.stampType)} ${selected.value.index + 1}`
+    : `Prize ${(selected.value?.index ?? 0) + 1}`,
+)
+
+/** Puts a stamp or prize where the editor left it. */
+function place(key: string, placement: Placement): void {
+  const f = form.value
+  const index = Number(key.slice(1))
+  const target = key.startsWith('s') ? f?.stamps[index] : f?.prizes[index]
   if (target) {
     Object.assign(target.placement, placement)
   }
 }
 
-/** The currently-selected stamp or prize (for the editing panel). */
-const selected = computed(() => {
-  const f = store.rallyForm
-  const k = selectedKey.value
-  if (!f || !k) {
-    return null
-  }
-  const idx = Number(k.slice(1))
-  if (k.startsWith('s')) {
-    const stamp = f.stamps[idx]
-    return stamp ? { kind: 'stamp' as const, index: idx, stamp } : null
-  }
-  const prize = f.prizes[idx]
-  return prize ? { kind: 'prize' as const, index: idx, prize } : null
+/** The smallest a stamp or prize goes, in percent of the card, as when dragged. */
+const SMALLEST = 3
+
+/**
+ * Where the one picked sits, in numbers: each held to what keeps it on the card, as a drag
+ * is. A turn past a full one is the angle it comes to.
+ */
+const numbers = computed(() => {
+  const p = selected.value?.placement
+  return p
+    ? ([
+        { key: 'x', label: 'From Left (%)', value: p.x, min: 0, max: 100 - p.width },
+        { key: 'y', label: 'From Top (%)', value: p.y, min: 0, max: 100 - p.height },
+        { key: 'width', label: 'Width (%)', value: p.width, min: SMALLEST, max: 100 - p.x },
+        { key: 'height', label: 'Height (%)', value: p.height, min: SMALLEST, max: 100 - p.y },
+        {
+          key: 'rotation',
+          label: 'Turned (degrees)',
+          value: ((p.rotation % 360) + 360) % 360,
+          min: 0,
+          max: 359,
+        },
+      ] as const)
+    : []
 })
+
+function setNumber(key: keyof Placement, value: number | undefined): void {
+  if (selected.value && value !== undefined) {
+    selected.value.placement[key] = value
+  }
+}
 
 function addStamp(type: StampType): void {
   store.addStamp(type)
-  selectedKey.value = `s${(store.rallyForm?.stamps.length ?? 1) - 1}`
+  selectedKey.value = `s${(form.value?.stamps.length ?? 1) - 1}`
 }
 function addPrize(): void {
   store.addPrize()
-  selectedKey.value = `p${(store.rallyForm?.prizes.length ?? 1) - 1}`
+  selectedKey.value = `p${(form.value?.prizes.length ?? 1) - 1}`
 }
 function removeSelected(): void {
   const sel = selected.value
@@ -121,81 +163,91 @@ function removeSelected(): void {
   } else {
     store.removePrize(sel.index)
   }
-  selectedKey.value = null
+  selectedKey.value = items.value[0]?.key ?? null
 }
 
-/** How many stamps of each type the card carries - the ceiling on what completion
- *  can require (the server clamps to the same numbers on save). */
+// -- A stamp's stall ----------------------------------------------------------
+/**
+ * Whether this rally names a festival's stalls instead of bare affiliates. Read off the
+ * form rather than off the loaded stalls, which are momentarily empty while a newly picked
+ * festival's are fetched.
+ */
+const inFestival = computed(() => form.value?.festivalMapId != null)
+
+/** What a stamp's stall can be: one of the festival's, or an affiliate, '' for none. */
+const stalls = computed<{ value: number | ''; label: string }[]>(() =>
+  inFestival.value
+    ? [
+        { value: '', label: 'Pick a stall' },
+        ...store.mapStalls.map((o) => ({
+          value: o.id,
+          label: `${occupantListLabel(o)} (${stallCaption(o) || 'Other'})`,
+        })),
+      ]
+    : [
+        { value: '', label: 'Senpan Tea House' },
+        ...store.affiliates.map((a) => ({ value: a.id, label: a.name })),
+      ],
+)
+
+function stallOf(stamp: StampRallyStampForm): number | '' {
+  return (inFestival.value ? stamp.occupantId : stamp.affiliateId) ?? ''
+}
+
+function setStall(index: number, value: number | ''): void {
+  const id = value === '' ? null : value
+  if (inFestival.value) {
+    store.setStampStall(index, id)
+    return
+  }
+  const stamp = form.value?.stamps[index]
+  if (stamp) {
+    stamp.affiliateId = id
+  }
+}
+
+// -- What finishes a card -----------------------------------------------------
+const COMPLETION: { value: RallyCompletionMode; label: string; help: string }[] = [
+  { value: 'all', label: 'Every Stamp', help: 'A card is complete with every stamp on it.' },
+  {
+    value: 'counts',
+    label: 'Some of Each Type',
+    help: 'A card is complete with this many of each, and the rest of the stalls are optional.',
+  },
+]
+const completionHelp = computed(
+  () => COMPLETION.find((c) => c.value === form.value?.completionMode)?.help,
+)
+
+/** How many stamps of each type the card carries, the most completion can ask for. */
 const foodCount = computed(
-  () => store.rallyForm?.stamps.filter((s) => s.stampType !== 'game').length ?? 0,
+  () => form.value?.stamps.filter((s) => s.stampType !== 'game').length ?? 0,
 )
 const gameCount = computed(
-  () => store.rallyForm?.stamps.filter((s) => s.stampType === 'game').length ?? 0,
+  () => form.value?.stamps.filter((s) => s.stampType === 'game').length ?? 0,
 )
 
-/** Set a stamp's affiliate from the select ('' -> Senpan Tea House default). */
-function setAffiliate(stampIndex: number, value: string): void {
-  const f = store.rallyForm
-  if (!f?.stamps[stampIndex]) {
-    return
+// Removing stamps (or switching one between food and game) lowers what can be asked for,
+// so what is asked settles to it instead of showing a number the save would reduce.
+watch([foodCount, gameCount], () => {
+  const f = form.value
+  if (f) {
+    f.requiredFood = Math.min(foodCount.value, toStampCount(f.requiredFood))
+    f.requiredGame = Math.min(gameCount.value, toStampCount(f.requiredGame))
   }
-  f.stamps[stampIndex].affiliateId = value ? Number(value) : null
-}
+})
 
 /**
- * Whether this rally names Festival Map stalls instead of bare affiliates. The
- * link is what swaps the "Stall / Vendor" select's contents, so it is read off
- * the form rather than off the loaded stall list (which is momentarily empty
- * while a newly-picked map's stalls are fetched).
+ * Asking for some of each type starts from every stamp on the card, so it never starts by
+ * asking for none, which would finish a card at its first stamp (and is refused on save).
  */
-const linkedToMap = computed(() => store.rallyForm?.festivalMapId != null)
-
-/** Link (or unlink) the rally to a festival map ('' -> not linked). */
-function setFestivalMap(value: string): void {
-  void store.setFestivalMap(value ? Number(value) : null)
-}
-
-/** Point a stamp at one of the linked map's stalls ('' -> no stall). */
-function setStall(stampIndex: number, value: string): void {
-  store.setStampStall(stampIndex, value ? Number(value) : null)
-}
-
-/**
- * Settles both requirements into whole counts no larger than the stamps of that
- * type on the card - the same ceiling the server applies on save, applied here so
- * the field always shows the number that will actually be stored.
- *
- * Deliberately NOT done on every keystroke: clamping in an `@input` handler leaves
- * the typed text on screen whenever the clamped result equals the value already
- * held (the model doesn't change, so nothing re-renders), and the field ends up
- * displaying a requirement that was never saved.
- */
-function clampRequirements(): void {
-  const f = store.rallyForm
+function setCompletion(mode: RallyCompletionMode): void {
+  const f = form.value
   if (!f) {
     return
   }
-  f.requiredFood = Math.min(foodCount.value, toStampCount(f.requiredFood))
-  f.requiredGame = Math.min(gameCount.value, toStampCount(f.requiredGame))
-}
-
-// Removing stalls (or switching one between food and game) lowers a ceiling, so
-// re-settle the requirements against the new counts instead of showing a number
-// the save would silently reduce.
-watch([foodCount, gameCount], clampRequirements)
-
-/**
- * Switching to per-type completion seeds the requirements from the stalls on the
- * card, so the mode never starts out requiring nothing of either type - which
- * would finish every card at its first stamp (and is refused on save).
- */
-function setCompletionMode(mode: string): void {
-  const f = store.rallyForm
-  if (!f) {
-    return
-  }
-  f.completionMode = mode === 'counts' ? 'counts' : 'all'
-  if (f.completionMode === 'counts' && f.requiredFood === 0 && f.requiredGame === 0) {
+  f.completionMode = mode
+  if (mode === 'counts' && f.requiredFood + f.requiredGame === 0) {
     f.requiredFood = foodCount.value
     f.requiredGame = gameCount.value
   }
@@ -206,6 +258,7 @@ async function save(): Promise<void> {
     emit('saved')
   }
 }
+
 function cancel(): void {
   store.cancelRallyForm()
   emit('cancel')
@@ -213,327 +266,279 @@ function cancel(): void {
 </script>
 
 <template>
-  <AdminPanel>
-    <SubPageHeader
-      :icon="['fad', 'stamp']"
-      :title="`${store.rallyForm && store.rallyForm.id ? 'Edit' : 'New'} Stamp Rally`"
-      @back="cancel"
-    />
-    <template v-if="store.rallyForm">
-      <FormSection title="Rally">
-        <FormField label="Title" required>
-          <input
-            v-model="store.rallyForm.title"
-            placeholder="Event name"
-            aria-label="Stamp rally title"
-          />
-        </FormField>
-        <FormField label="Details">
-          <MarkdownEditor
-            v-model="store.rallyForm.details"
-            min-height="100px"
-            placeholder="Describe the stamp rally (supports markdown)"
-          />
-        </FormField>
-        <FormField
-          label="Festival Map"
-          help="Link this rally to a festival map and each stamp names one of its stalls instead of an affiliate. The map then badges those stalls for visitors."
-        >
-          <select
-            :value="store.rallyForm.festivalMapId ?? ''"
-            aria-label="Linked festival map"
-            @change="setFestivalMap(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">Not linked to a map</option>
-            <option v-for="m in store.festivalMaps" :key="m.id" :value="m.id">{{ m.title }}</option>
-          </select>
-        </FormField>
-      </FormSection>
-
-      <FormSection title="Dates and Sign-up">
-        <FormRow>
-          <FormField label="Available From" help="When the card opens (optional).">
-            <input
-              v-model="store.rallyForm.availableFrom"
-              type="datetime-local"
-              aria-label="Available from"
+  <RecordForm
+    v-if="form"
+    v-slot="{ problems: shown }"
+    :title="form.id ? 'Edit Stamp Rally' : 'New Stamp Rally'"
+    :icon="['fad', 'stamp']"
+    :form="form"
+    save-label="Save Stamp Rally"
+    :saving="store.savingRally"
+    :problems="problems"
+    @save="save"
+    @cancel="cancel"
+  >
+    <FormSection title="Basics">
+      <div class="form-columns form-columns--lead">
+        <div class="form-stack">
+          <KitFormField v-slot="field" label="Title" required :error="shown.title">
+            <KitTextField v-bind="field" v-model="form.title" autocomplete="off" />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Description" group>
+            <MarkdownEditor
+              v-bind="field"
+              v-model="form.details"
+              placeholder="What the rally is for, and where to start"
             />
-          </FormField>
-          <FormField label="Available To" help="When the card closes (optional).">
-            <input
-              v-model="store.rallyForm.availableTo"
-              type="datetime-local"
-              aria-label="Available to"
-            />
-          </FormField>
-        </FormRow>
-        <FormField
-          label="Public sign-up"
-          help="Off by default. When on, this rally is listed publicly and anyone can issue themselves a card - one per character name. If a Garapon is linked to it, signing up also issues that drawing link. Leave off for a rally whose cards staff hand out."
-        >
-          <label class="checkbox-inline">
-            <input v-model="store.rallyForm.publicSignup" type="checkbox" />
-            Let participants sign themselves up
-          </label>
-        </FormField>
-      </FormSection>
-
-      <FormSection title="The Card">
-        <FormRow>
-          <FormField
-            label="Stamp Card Image"
-            help="The full designed card - its frame, slot placeholders, stall labels, and any prize panel are all part of this image. Earned stamp/prize art is overlaid on top."
-          >
-            <ImagePicker v-model="store.rallyForm.cardImage" />
-          </FormField>
-          <FormField
-            label="Not-Stamped Overlay (optional)"
-            help="Drawn over uncollected stamp + locked prize slots. Leave empty if your card already marks them (e.g. with “?”)."
-          >
-            <ImagePicker v-model="store.rallyForm.notStampedImage" />
-          </FormField>
-        </FormRow>
-        <FormField
-          v-if="store.rallyForm.notStampedImage"
-          label="Placeholder Size"
-          help="Every not-stamped overlay is drawn this size, as a percentage of the card's width, centered on its slot. Leave it empty to fit the smallest stamp or prize slot."
-        >
-          <input
-            v-model="placeholderSize"
-            type="number"
-            min="0"
-            max="100"
-            step="0.5"
-            placeholder="Automatic"
-            class="w-full max-w-160"
-          />
-        </FormField>
-        <FormField
-          label="Card Completion"
-          help="What finishes a card. Requiring a number of each type leaves the rest of the stalls optional - e.g. 3 of 5 food stalls and 3 of 5 games."
-        >
-          <select
-            :value="store.rallyForm.completionMode"
-            aria-label="Card completion rule"
-            @change="setCompletionMode(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="all">Every stamp on the card</option>
-            <option value="counts">A number of food stamps and game stamps</option>
-          </select>
-        </FormField>
-        <FormRow v-if="store.rallyForm.completionMode === 'counts'">
-          <FormField
-            label="Food Stamps Required"
-            :help="`${foodCount} food stamp(s) on this card.`"
-          >
-            <input
-              v-model.number="store.rallyForm.requiredFood"
-              type="number"
-              min="0"
-              :max="foodCount"
-              aria-label="Food stamps required"
-              @blur="clampRequirements"
-            />
-          </FormField>
-          <FormField
-            label="Game Stamps Required"
-            :help="`${gameCount} game stamp(s) on this card.`"
-          >
-            <input
-              v-model.number="store.rallyForm.requiredGame"
-              type="number"
-              min="0"
-              :max="gameCount"
-              aria-label="Game stamps required"
-              @blur="clampRequirements"
-            />
-          </FormField>
-        </FormRow>
-      </FormSection>
-
-      <FormSection title="Redeeming">
-        <FormField label="How to Redeem" help="Shown to participants once their card is complete.">
-          <MarkdownEditor
-            v-model="store.rallyForm.redeemInstructions"
-            min-height="100px"
-            placeholder="How to claim the prizes (supports markdown)"
-          />
-        </FormField>
-        <FormField
-          label="Where to Redeem"
-          help="Usually a screenshot of where in the area to go to redeem the completed card. Shown to participants alongside the redeem instructions once their card is complete."
-        >
-          <ImagePicker v-model="store.rallyForm.redeemImage" />
-        </FormField>
-      </FormSection>
-
-      <FormSection title="Stamps and Prizes">
-        <!-- Placement editor -->
-        <div class="flex-toolbar flex-end">
-          <button type="button" class="btn-neutral btn-sm" @click="addStamp('food')">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Food Stamp
-          </button>
-          <button type="button" class="btn-neutral btn-sm" @click="addStamp('game')">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Game Stamp
-          </button>
-          <button type="button" class="btn-neutral btn-sm" @click="addPrize">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Prize
-          </button>
+          </KitFormField>
         </div>
+        <FieldGroup
+          label="Image"
+          hint="The whole card as designed: its frame, its empty slots and its stalls' names."
+        >
+          <ImagePicker v-model="form.cardImage" />
+        </FieldGroup>
+      </div>
+    </FormSection>
 
+    <FormSection title="Dates" half>
+      <KitFormField v-slot="field" label="Opens" hint="Empty: open as soon as it is saved." group>
+        <KitDatePicker v-bind="field" v-model="form.availableFrom" time />
+      </KitFormField>
+      <KitFormField v-slot="field" label="Closes" hint="Empty: open until you close it." group>
+        <KitDatePicker v-bind="field" v-model="form.availableTo" time />
+      </KitFormField>
+    </FormSection>
+
+    <FormSection title="Festival" half>
+      <FestivalStallPicker
+        :maps="store.festivalMaps"
+        :festival-map-id="form.festivalMapId"
+        festival-help="Each stamp then names one of its stalls, and the festival's map marks them."
+        @update:festival-map-id="store.setFestivalMap($event)"
+      />
+      <OptionRow
+        v-model="form.publicSignup"
+        label="Public sign-up"
+        hint="Listed publicly, where anyone can take a card. Off: staff hand them out."
+      />
+    </FormSection>
+
+    <FormSection title="Stamps and Prizes">
+      <div class="flex-toolbar">
+        <KitButton variant="success" size="small" @click="addStamp('food')">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+          Add Food Stamp
+        </KitButton>
+        <KitButton variant="success" size="small" @click="addStamp('game')">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+          Add Game Stamp
+        </KitButton>
+        <KitButton variant="success" size="small" @click="addPrize">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+          Add Prize
+        </KitButton>
+      </div>
+
+      <div class="form-arranger">
         <PlacementEditor
-          :card-image="store.rallyForm.cardImage"
+          :card-image="form.cardImage"
           :items="items"
           :selected-key="selectedKey"
           @select="selectedKey = $event"
-          @update="applyUpdate"
+          @update="place"
         />
 
-        <!-- Selected item panel -->
-        <div v-if="selected" class="subpanel">
-          <div class="flex-toolbar flex-between mb-10">
-            <h5 class="section-heading no-margin">
+        <!-- The one picked on the card. -->
+        <div
+          v-if="selected"
+          class="form-arranger-what form-stack"
+          role="group"
+          :aria-label="selectedName"
+        >
+          <div class="flex-between">
+            <h4 class="section-heading m-0">
               <font-awesome-icon :icon="['fad', selected.kind === 'prize' ? 'gift' : 'stamp']" />
-              {{
-                selected.kind === 'prize'
-                  ? `Prize ${selected.index + 1}`
-                  : `${stampTypeLabel(selected.stamp.stampType)} ${selected.index + 1}`
-              }}
-            </h5>
-            <button type="button" class="btn-danger btn-sm" @click="removeSelected">
-              <font-awesome-icon :icon="['fas', 'trash']" /> Remove
-            </button>
+              {{ selectedName }}
+            </h4>
+            <KitButton variant="danger" size="small" @click="removeSelected">
+              <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+              Remove
+            </KitButton>
           </div>
 
-          <!-- Stamp settings -->
           <template v-if="selected.kind === 'stamp'">
-            <FormRow>
-              <FormField
-                label="Stall / Vendor"
-                :help="
-                  linkedToMap
-                    ? 'A stall on the linked festival map. A pitch that changes hands between days lists each day separately. Picking one takes its affiliate and seeds the stamp type.'
-                    : `Recorded in the View Logs (the card's stall labels are part of the card art).`
-                "
-              >
-                <select
-                  v-if="linkedToMap"
-                  :value="selected.stamp.occupantId ?? ''"
-                  aria-label="Map stall"
-                  @change="setStall(selected.index, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option value="">Pick a stall on the map</option>
-                  <option v-for="o in store.mapStalls" :key="o.id" :value="o.id">
-                    {{ occupantListLabel(o) }} ({{ stallCaption(o) || 'Other' }})
-                  </option>
-                </select>
-                <select
-                  v-else
-                  :value="selected.stamp.affiliateId ?? ''"
-                  aria-label="Stall affiliate"
-                  @change="setAffiliate(selected.index, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option value="">Senpan Tea House (default)</option>
-                  <option v-for="a in store.affiliates" :key="a.id" :value="a.id">
-                    {{ a.name }}
-                  </option>
-                </select>
-              </FormField>
-              <FormField
-                label="Password"
-                help="Participants enter this to collect the stamp, in upper or lower case."
-              >
-                <input
-                  v-model="selected.stamp.password"
-                  placeholder="Stamp password"
-                  aria-label="Stamp password"
-                />
-              </FormField>
-              <FormField label="Stamp Type" help="What a completion requirement counts it as.">
-                <select v-model="selected.stamp.stampType" aria-label="Stamp type">
-                  <option v-for="t in STAMP_TYPES" :key="t.value" :value="t.value">
-                    {{ t.label }}
-                  </option>
-                </select>
-              </FormField>
-            </FormRow>
-            <FormField label="Stamp Image" help="Pick from any image category.">
+            <KitFormField
+              v-slot="field"
+              label="Stall"
+              :hint="
+                inFestival
+                  ? 'Picking one takes its affiliate, and the type of stamp it offers.'
+                  : 'What the stamp log calls it.'
+              "
+            >
+              <KitSelect
+                v-bind="field"
+                :model-value="stallOf(selected.stamp)"
+                :options="stalls"
+                @update:model-value="setStall(selected.index, $event)"
+              />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Password"
+              hint="What collects the stamp, in upper or lower case."
+            >
+              <KitTextField v-bind="field" v-model="selected.stamp.password" autocomplete="off" />
+            </KitFormField>
+            <KitFormField v-slot="field" label="Stamp Type" group>
+              <KitSegmentedControl
+                v-bind="field"
+                v-model="selected.stamp.stampType"
+                :options="STAMP_TYPES"
+              />
+            </KitFormField>
+            <FieldGroup label="Stamp Image">
               <ImagePicker v-model="selected.stamp.image" />
-            </FormField>
-            <FormRow>
-              <FormField label="Active From" help="Optional - defaults to the whole event.">
-                <input
-                  v-model="selected.stamp.activeFrom"
-                  type="datetime-local"
-                  aria-label="Stamp active from"
-                />
-              </FormField>
-              <FormField label="Active To" help="Optional.">
-                <input
-                  v-model="selected.stamp.activeTo"
-                  type="datetime-local"
-                  aria-label="Stamp active to"
-                />
-              </FormField>
-            </FormRow>
-            <label class="checkbox-row">
-              <input v-model="selected.stamp.paused" type="checkbox" />
-              Paused (temporarily unavailable even within its window)
-            </label>
+            </FieldGroup>
           </template>
 
-          <!-- Prize settings -->
           <template v-else>
-            <FormField label="Prize Name">
-              <input
-                v-model="selected.prize.name"
-                placeholder="Prize name"
-                aria-label="Prize name"
-              />
-            </FormField>
-            <FormField label="Prize Image" help="Pick from any image category.">
+            <KitFormField v-slot="field" label="Prize Name">
+              <KitTextField v-bind="field" v-model="selected.prize.name" autocomplete="off" />
+            </KitFormField>
+            <FieldGroup label="Prize Image">
               <ImagePicker v-model="selected.prize.image" />
-            </FormField>
-            <label class="checkbox-row">
-              <input v-model="selected.prize.requiresAllStamps" type="checkbox" />
-              Requires all stamps (shown only on a card holding every stamp, even when the card is
-              complete on its food and game stamps)
-            </label>
+            </FieldGroup>
+            <OptionRow
+              v-model="selected.prize.requiresAllStamps"
+              label="Requires all stamps"
+              hint="Shown only on a card holding every stamp, even when a card is complete with fewer."
+            />
           </template>
         </div>
-        <p v-else class="text-muted text-sm">
-          Add a stamp or prize, then click it on the card to position it and edit its settings.
+        <p v-else class="form-arranger-what text-muted">
+          Add a stamp or a prize, or pick one on the card, to set it up here.
         </p>
-      </FormSection>
 
-      <FormActions align="start">
-        <button type="button" class="btn-neutral" :disabled="store.savingRally" @click="cancel">
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="!store.rallyForm.title.trim() || store.savingRally"
-          @click="save"
-        >
-          <LoadingSpinner v-if="store.savingRally" label="Saving..." />
-          <template v-else>Save Stamp Rally</template>
-        </button>
-      </FormActions>
-    </template>
-  </AdminPanel>
+        <!-- Where it sits, and when it can be collected. -->
+        <div v-if="selected" class="form-stack">
+          <div
+            class="form-line form-line--short"
+            role="group"
+            :aria-label="`Where ${selectedName} sits`"
+          >
+            <KitFormField
+              v-for="number in numbers"
+              :key="number.key"
+              v-slot="field"
+              :label="number.label"
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="number.value"
+                :min="number.min"
+                :max="number.max"
+                :format-options="{ maximumFractionDigits: 1 }"
+                @update:model-value="setNumber(number.key, $event)"
+              />
+            </KitFormField>
+          </div>
+          <template v-if="selected.kind === 'stamp'">
+            <div class="form-columns">
+              <KitFormField v-slot="field" label="Stamp Opens" hint="Empty: with the rally." group>
+                <KitDatePicker v-bind="field" v-model="selected.stamp.activeFrom" time />
+              </KitFormField>
+              <KitFormField v-slot="field" label="Stamp Closes" hint="Empty: with the rally." group>
+                <KitDatePicker v-bind="field" v-model="selected.stamp.activeTo" time />
+              </KitFormField>
+            </div>
+            <OptionRow
+              v-model="selected.stamp.paused"
+              label="Paused"
+              hint="It can't be collected for now, even within its dates."
+            />
+          </template>
+        </div>
+      </div>
+    </FormSection>
+
+    <FormSection title="Completing a Card">
+      <div class="form-columns">
+        <KitFormField v-slot="field" label="Complete With" :hint="completionHelp" group>
+          <KitSegmentedControl
+            v-bind="field"
+            :model-value="form.completionMode"
+            :options="COMPLETION"
+            @update:model-value="setCompletion"
+          />
+        </KitFormField>
+        <div v-if="form.completionMode === 'counts'" class="form-line">
+          <KitFormField
+            v-slot="field"
+            label="Food Stamps"
+            :hint="`Of ${foodCount} on the card.`"
+            :error="shown.required"
+          >
+            <KitNumberField
+              v-bind="field"
+              :model-value="form.requiredFood"
+              :min="0"
+              :max="foodCount"
+              @update:model-value="form.requiredFood = $event ?? 0"
+            />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Game Stamps" :hint="`Of ${gameCount} on the card.`">
+            <KitNumberField
+              v-bind="field"
+              :model-value="form.requiredGame"
+              :min="0"
+              :max="gameCount"
+              @update:model-value="form.requiredGame = $event ?? 0"
+            />
+          </KitFormField>
+        </div>
+      </div>
+    </FormSection>
+
+    <FormSection title="Empty Slots">
+      <FieldGroup
+        label="Not-stamped Image"
+        hint="Drawn over each stamp not collected yet. Leave it out where the card marks its own slots."
+      >
+        <ImagePicker v-model="form.notStampedImage" />
+      </FieldGroup>
+      <KitFormField
+        v-if="form.notStampedImage"
+        v-slot="field"
+        label="Not-stamped Size (%)"
+        hint="Of the card's width. Empty: as large as the smallest slot."
+      >
+        <KitNumberField
+          v-bind="field"
+          :model-value="form.placeholderSize || undefined"
+          :min="0"
+          :max="100"
+          :format-options="{ maximumFractionDigits: 1 }"
+          @update:model-value="form.placeholderSize = $event ?? 0"
+        />
+      </KitFormField>
+    </FormSection>
+
+    <FormSection
+      title="Redeeming"
+      description="Shown to a participant once their card is complete."
+    >
+      <KitFormField v-slot="field" label="Redeem Instructions" group>
+        <MarkdownEditor
+          v-bind="field"
+          v-model="form.redeemInstructions"
+          placeholder="How to claim the prizes"
+        />
+      </KitFormField>
+      <FieldGroup label="Where to Redeem" hint="A screenshot of the place to go.">
+        <ImagePicker v-model="form.redeemImage" />
+      </FieldGroup>
+    </FormSection>
+  </RecordForm>
 </template>
-
-<style scoped>
-.no-margin {
-  margin: 0;
-}
-
-.checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 0.9rem;
-}
-</style>

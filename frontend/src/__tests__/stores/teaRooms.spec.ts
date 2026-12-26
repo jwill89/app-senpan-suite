@@ -223,20 +223,13 @@ describe('locking', () => {
   it('sends the unlock time as a UTC instant', async () => {
     const s = useTeaRoomsStore()
     s.teaRooms = [room({ id: 1 })]
-    // A local wall-clock value from the datetime-local input, well in the future.
-    const future = new Date(Date.now() + 60 * 60 * 1000)
-    const pad = (n: number): string => String(n).padStart(2, '0')
-    const local =
-      `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}` +
-      `T${pad(future.getHours())}:${pad(future.getMinutes())}`
+    // The kit's date picker hands a moment back in UTC.
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
-    expect(await s.lockRoom(s.teaRooms[0]!, local)).toBe(true)
+    expect(await s.lockRoom(s.teaRooms[0]!, until)).toBe(true)
     const fields = patched(1) as { locked: boolean; lockedUntil: string }
     expect(fields.locked).toBe(true)
-    // The same instant, expressed in UTC - not the local string passed straight
-    // through, which would land the unlock at the wrong moment for anyone else.
-    expect(fields.lockedUntil).toMatch(/Z$/)
-    expect(new Date(fields.lockedUntil).getTime()).toBe(new Date(local).getTime())
+    expect(fields.lockedUntil).toBe(until)
   })
 
   it('refuses an unlock time that has already passed', async () => {

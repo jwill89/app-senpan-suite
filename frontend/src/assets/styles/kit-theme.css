@@ -1,0 +1,60 @@
+/*
+ * The component kit's tokens, drawn from the theme.
+ *
+ * The kit sets no color of its own: every `--kit-*` color below is one the theme already
+ * sets, so a theme restyles the kit's parts with the rest of the app and none of these is
+ * a theme field. It sits on `:root` because the theme does: a custom property is worked
+ * out on the element that declares it, so anywhere lower would read another element's
+ * colors.
+ *
+ * The six colors in the second block can't be pointed at as they are: the kit reads them
+ * as words or as a control's edge on every surface, where a theme's own are fills. Each
+ * is moved toward the text color only as far as its contrast needs, for the theme in use,
+ * by `lib/kitTheme.ts`. The values here are the built-in theme's, which hold until it has
+ * run; `kitTheme.spec.ts` fails when they are not what it works out.
+ */
+:root {
+  /* The theme's colors, as they are. */
+  --kit-surface: var(--page-bg);
+  --kit-surface-raised: var(--panel-bg);
+  --kit-surface-sunken: var(--panel-raised-bg);
+  --kit-field-fill: var(--input-bg);
+  --kit-text: var(--text);
+  --kit-text-muted: var(--text-muted);
+  --kit-on-accent: var(--text-on-accent);
+  --kit-hairline: var(--control-border);
+
+  /* A button filled by what it does. The fill darkens on hover, but a warning's lightens:
+     its dark words fall below AAA on the darkened amber. */
+  --kit-danger-fill: var(--danger);
+  --kit-danger-fill-hover: color-mix(in srgb, var(--danger) 85%, #000);
+  --kit-on-danger: var(--text-on-fill);
+  --kit-success-fill: var(--success);
+  --kit-success-fill-hover: color-mix(in srgb, var(--success) 85%, #000);
+  --kit-on-success: var(--text-on-fill);
+  --kit-warning-fill: var(--warning);
+  --kit-warning-fill-hover: color-mix(in srgb, var(--warning) 85%, #fff);
+  --kit-on-warning: #1f1a06;
+
+  /* Worked out for each theme (lib/kitTheme.ts); the built-in theme's here. */
+  --kit-accent: #decbbe;
+  --kit-danger: #dab6ae;
+  --kit-success: #b8c3b0;
+  --kit-warning: #e4b859;
+  --kit-control-border: #7d7e72;
+  --kit-highlight: #d7bfb0;
+  --kit-focus-ring: var(--kit-accent);
+  --kit-info: var(--kit-accent);
+
+  /* Shapes and type: chrome is square, circles stay round, and headings take the display
+     face the settings pick. */
+  --kit-radius-sm: var(--radius);
+  --kit-radius-md: var(--radius);
+  --kit-radius-pill: var(--radius);
+  --kit-focus-ring-width: 2px;
+  --kit-font-body: var(--body-font);
+  --kit-font-heading: var(--header-font);
+  --kit-font-code: ui-monospace, monospace;
+  --kit-scrim: var(--modal-overlay);
+  --kit-shadow-overlay: 0 0.5rem 1.5rem var(--shadow);
+}

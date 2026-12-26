@@ -8,7 +8,7 @@
  * changelog rather than mixed into it.
  */
 import { computed, ref } from 'vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
+import { KitButton, KitDialog } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import {
   changelog,
@@ -61,19 +61,14 @@ async function copyRepoUrl(): Promise<void> {
 </script>
 
 <template>
-  <ModalOverlay
-    :aria-label="title"
-    :box-style="{ maxWidth: '880px', width: '95vw' }"
-    @close="$emit('close')"
+  <KitDialog
+    open
+    width="widest"
+    :title="title"
+    :description="section.latest ? `Latest: v${section.latest}` : undefined"
+    @update:open="$emit('close')"
   >
     <div class="changelog">
-      <header class="changelog-head">
-        <h3 class="changelog-title">
-          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> {{ title }}
-        </h3>
-        <span v-if="section.latest" class="changelog-latest">Latest v{{ section.latest }}</span>
-      </header>
-
       <div class="changelog-body">
         <!-- Navigation rail: install (plugin) + version list -->
         <nav class="changelog-rail" aria-label="Versions">
@@ -108,7 +103,7 @@ async function copyRepoUrl(): Promise<void> {
         <div class="changelog-detail">
           <!-- Plugin install steps -->
           <section v-if="showInstall">
-            <h4 class="changelog-detail-title">Installing the plugin (Dalamud)</h4>
+            <h3 class="changelog-detail-title">Installing the plugin (Dalamud)</h3>
             <p class="changelog-lead">
               <strong>Senpan Admin Companion</strong> is a Dalamud plugin for <strong>FFXIV</strong>
               that lets staff drive app services from in-game. Install it from the custom repository
@@ -119,14 +114,12 @@ async function copyRepoUrl(): Promise<void> {
               <span class="changelog-repo-label">Repository URL</span>
               <div class="changelog-repo-row">
                 <code class="changelog-repo-url">{{ PLUGIN_REPO_URL }}</code>
-                <button
-                  type="button"
-                  class="btn-neutral btn-sm changelog-copy"
-                  @click="copyRepoUrl"
-                >
-                  <font-awesome-icon :icon="['fas', copied ? 'circle-check' : 'copy']" />
+                <KitButton size="small" class="changelog-copy" @click="copyRepoUrl">
+                  <template #icon
+                    ><font-awesome-icon :icon="['fas', copied ? 'circle-check' : 'copy']"
+                  /></template>
                   {{ copied ? 'Copied' : 'Copy' }}
-                </button>
+                </KitButton>
               </div>
             </div>
 
@@ -146,12 +139,12 @@ async function copyRepoUrl(): Promise<void> {
 
           <!-- Version entry -->
           <article v-else-if="currentEntry">
-            <h4 class="changelog-detail-title">
+            <h3 class="changelog-detail-title">
               v{{ currentEntry.version }}
               <span v-if="currentEntry.date" class="changelog-entry-date">{{
                 currentEntry.date
               }}</span>
-            </h4>
+            </h3>
 
             <MarkdownText
               v-if="currentEntry.intro"
@@ -169,12 +162,9 @@ async function copyRepoUrl(): Promise<void> {
           <p v-else class="changelog-empty">No changelog available.</p>
         </div>
       </div>
-
-      <footer class="changelog-foot">
-        <button type="button" class="btn-neutral" @click="$emit('close')">Close</button>
-      </footer>
     </div>
-  </ModalOverlay>
+    <template #footer><KitButton @click="$emit('close')">Close</KitButton></template>
+  </KitDialog>
 </template>
 
 <style scoped>
@@ -183,31 +173,6 @@ async function copyRepoUrl(): Promise<void> {
   flex-direction: column;
   min-height: 0;
   max-height: 80vh;
-}
-
-/* Header */
-.changelog-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--control-border);
-}
-
-.changelog-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.changelog-latest {
-  font-family: Consolas, Monaco, monospace;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
 }
 
 /* Two-pane body */
@@ -318,7 +283,7 @@ async function copyRepoUrl(): Promise<void> {
   margin-bottom: 16px;
 }
 
-/* Change-type badge - pill chrome from the `.badge` object; the type modifiers
+/* Change-type badge - pill chrome from the badge object (utilities.css); the type modifiers
    below set `color`, which drives both the outline and the tinted fill. */
 .changelog-badge {
   margin-bottom: 6px;
@@ -419,14 +384,6 @@ async function copyRepoUrl(): Promise<void> {
 
 .changelog-empty {
   color: var(--text-muted);
-}
-
-/* Footer */
-.changelog-foot {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 10px;
-  border-top: 1px solid var(--control-border);
 }
 
 /* -- Rendered-markdown typography (v-html output) --------------------------- */

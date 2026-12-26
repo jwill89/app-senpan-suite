@@ -1,39 +1,25 @@
 <script setup lang="ts">
-/**
- * Stamp opacity slider.
- *
- * Uses a fully custom-styled range input (appearance:none) rather than the
- * native `accent-color` slider, whose thumb is inset from the track ends - that
- * inset makes 0% / 100% look reachable "past" the visible track. Here the thumb
- * travels flush to both edges, and `--fill` positions the highlight fill to end at
- * the thumb center (accounting for the 16px thumb width) so the two stay aligned.
- */
-import { computed } from 'vue'
+/** How see-through the player's stamps are, the emoji or picture on them included. */
+import { useId } from 'vue'
+import { KitSlider } from '@jwill89/shared-components-vue'
 import { usePlayerStore } from '@/stores/player'
 
 const player = usePlayerStore()
-
-/** Gold-fill length ending at the thumb center (thumb is 16px on the track). */
-const fillPct = computed(() => `calc((100% - 16px) * ${player.stampOpacity} + 8px)`)
-
-function onInput(e: Event): void {
-  player.setStampOpacity((e.target as HTMLInputElement).value)
-}
+const id = useId()
 </script>
 
 <template>
-  <div class="opacity-slider">
-    <span class="label">Opacity:</span>
-    <input
-      type="range"
-      min="0"
-      max="1"
-      step="0.05"
-      aria-label="Stamp opacity"
-      :value="player.stampOpacity"
-      :style="{ '--fill': fillPct }"
-      @input="onInput"
+  <div class="setting-row">
+    <span :id="id" class="setting-row-label">Stamp opacity</span>
+    <KitSlider
+      :model-value="player.stampOpacity"
+      :labelled-by="id"
+      :min="0"
+      :max="1"
+      :step="0.05"
+      :value-text="(share) => `${Math.round(share * 100)}%`"
+      show-value
+      @update:model-value="player.setStampOpacity($event)"
     />
-    <span class="opacity-val">{{ Math.round(player.stampOpacity * 100) }}%</span>
   </div>
 </template>

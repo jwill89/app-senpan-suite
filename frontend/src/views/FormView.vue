@@ -10,10 +10,15 @@
  * shown are sent, and nothing is kept on the device.
  */
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitEmptyState,
+  KitLoadingState,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
 import FormRenderer from '@/components/player/FormRenderer.vue'
 import { api, unwrap } from '@/api/client'
 import { allQuestions, checkResponse, problemsByKey, type Answers } from '@/lib/formLogic'
@@ -31,7 +36,7 @@ const problems = ref<Record<string, string>>({})
 const confirmation = ref<string | null>(null)
 const turnstileSiteKey = ref('')
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 const renderer = useTemplateRef<InstanceType<typeof FormRenderer>>('renderer')
 const sentHeading = useTemplateRef<HTMLHeadingElement>('sent-heading')
 
@@ -109,44 +114,37 @@ async function sendAnother(): Promise<void> {
 
 <template>
   <div>
-    <div class="topbar">
-      <span></span>
-      <h2>
-        <font-awesome-icon :icon="['fad', 'list-check']" />
-        {{ form?.title ?? 'Form' }}
-      </h2>
-      <span></span>
-    </div>
+    <PageBar :title="form?.title ?? 'Form'" />
 
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="forms.publicLoading && !form" block label="Loading the form..." />
-      <EmptyState
+      <KitLoadingState v-if="forms.publicLoading && !form" label="Loading the form..." />
+      <KitEmptyState
         v-else-if="forms.publicNotFound || !form"
-        :icon="['fad', 'link']"
-        text="This form opens from its link."
-        hint="Open the link you were sent. If it no longer works, ask whoever sent it for a new one."
-      />
+        title="This form opens from its link."
+        message="Open the link you were sent. If it no longer works, ask whoever sent it for a new one."
+        ><template #icon><font-awesome-icon :icon="['fad', 'link']" /></template
+      ></KitEmptyState>
 
       <div v-else-if="confirmation !== null" class="form-page">
-        <h3 ref="sent-heading" class="section-heading" tabindex="-1">
+        <h2 ref="sent-heading" class="section-heading" tabindex="-1">
           <font-awesome-icon :icon="['fas', 'circle-check']" /> Response Sent
-        </h3>
+        </h2>
         <MarkdownText v-if="confirmation" :source="confirmation" />
         <p v-else>Thank you, your response was sent.</p>
         <div class="form-actions">
-          <button type="button" class="btn-action" @click="sendAnother">
-            <font-awesome-icon :icon="['fas', 'rotate']" /> Send another response
-          </button>
+          <KitButton variant="primary" @click="sendAnother">
+            <template #icon><font-awesome-icon :icon="['fas', 'rotate']" /></template> Send another
+            response
+          </KitButton>
         </div>
       </div>
 
       <div v-else class="form-page">
         <MarkdownText v-if="form.description" :source="form.description" class="mb-16" />
 
-        <p v-if="form.refusal || !form.definition" class="form-alert form-alert-warning">
-          <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-          <span>{{ form.refusalMessage || 'This form isn’t taking responses right now.' }}</span>
-        </p>
+        <KitAlert v-if="form.refusal || !form.definition" tone="warning">
+          {{ form.refusalMessage || 'This form isn’t taking responses right now.' }}
+        </KitAlert>
 
         <form v-else novalidate @submit.prevent="send">
           <FormRenderer
@@ -154,34 +152,31 @@ async function sendAnother(): Promise<void> {
             v-model:answers="answers"
             :definition="form.definition"
             :problems="problems"
-            :heading-level="3"
+            :heading-level="2"
           />
-          <p v-if="problemCount" class="form-alert form-alert-danger">
-            <font-awesome-icon :icon="['fas', 'circle-exclamation']" class="form-alert-icon" />
-            <span>
-              {{
-                problemCount === 1
-                  ? 'One answer needs another look.'
-                  : `${problemCount} answers need another look.`
-              }}
-            </span>
-          </p>
+          <KitAlert v-if="problemCount" tone="error">
+            {{
+              problemCount === 1
+                ? 'One answer needs another look.'
+                : `${problemCount} answers need another look.`
+            }}
+          </KitAlert>
           <div v-if="turnstileSiteKey" class="turnstile-row">
-            <TurnstileWidget
+            <KitTurnstileWidget
               ref="turnstile"
+              v-model="turnstileToken"
               :site-key="turnstileSiteKey"
-              @verified="turnstileToken = $event"
-              @expired="turnstileToken = ''"
-              @error="turnstileToken = ''"
             />
           </div>
           <div class="form-actions">
-            <button type="submit" class="btn-confirm" :disabled="!ready || forms.sending">
-              <LoadingSpinner v-if="forms.sending" label="Sending..." />
-              <template v-else>
-                <font-awesome-icon :icon="['fas', 'paper-plane']" /> Send
-              </template>
-            </button>
+            <KitButton
+              type="submit"
+              variant="success"
+              :loading="forms.sending"
+              :disabled="!ready || forms.sending"
+            >
+              <template #icon><font-awesome-icon :icon="['fas', 'paper-plane']" /></template> Send
+            </KitButton>
           </div>
         </form>
       </div>

@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { KitConfirmHost } from '@jwill89/shared-components-vue'
 import { useUiStore } from '@/stores/ui'
+import { byRole, hasRole } from '@/__tests__/queries'
+import { lastToast, toastsRaised } from '@/__tests__/toasts'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -25,79 +29,58 @@ describe('alerts', () => {
     ui.alert({ title: 'Room unlocked', message: 'go check' })
     ui.notify('Saved', 'success', 1000)
     vi.advanceTimersByTime(1000)
-    expect(ui.toast.show).toBe(false)
     expect(ui.alerts).toHaveLength(1)
   })
 })
 
 describe('toasts', () => {
-  beforeEach(() => vi.useFakeTimers())
-  afterEach(() => vi.useRealTimers())
-
-  it('notify shows a typed toast', () => {
+  it('notify raises a toast of its kind, which the kit times', () => {
     const ui = useUiStore()
     ui.notify('saved', 'success')
-    expect(ui.toast).toMatchObject({ show: true, message: 'saved', type: 'success' })
-  })
-
-  it('auto-dismisses after the given duration', () => {
-    const ui = useUiStore()
-    ui.notify('bye', 'info', 1000)
-    expect(ui.toast.show).toBe(true)
-    vi.advanceTimersByTime(999)
-    expect(ui.toast.show).toBe(true)
-    vi.advanceTimersByTime(1)
-    expect(ui.toast.show).toBe(false)
-  })
-
-  it('dismissToast hides immediately', () => {
-    const ui = useUiStore()
-    ui.notify('hi', 'info', 5000)
-    ui.dismissToast()
-    expect(ui.toast.show).toBe(false)
-  })
-
-  it('a new toast resets the previous auto-dismiss timer', () => {
-    const ui = useUiStore()
-    ui.notify('first', 'info', 1000)
-    vi.advanceTimersByTime(800)
-    ui.notify('second', 'info', 1000)
-    // The first timer would have fired at 1000ms; ensure the new toast is still up.
-    vi.advanceTimersByTime(300)
-    expect(ui.toast).toMatchObject({ show: true, message: 'second' })
-    vi.advanceTimersByTime(700)
-    expect(ui.toast.show).toBe(false)
+    expect(lastToast()).toMatchObject({ title: 'saved', tone: 'success' })
+    ui.notify('no room', 'error')
+    expect(lastToast()).toMatchObject({ title: 'no room', tone: 'error' })
+    ui.notify('by the way')
+    expect(lastToast()).toMatchObject({ title: 'by the way', tone: 'info' })
+    expect(toastsRaised()).toHaveLength(3)
   })
 })
 
-describe('confirm dialog', () => {
-  it('opens with merged options and resolves true on confirm', async () => {
+describe('the question before an action', () => {
+  /** The whole page: the kit draws a dialog at its end. */
+  const page = () => new DOMWrapper(document.body)
+
+  /** Presses one of the open question's buttons, as the kit's host draws them. */
+  async function press(name: string): Promise<void> {
+    await flushPromises()
+    await byRole(page(), 'button', { name }).trigger('click')
+    await flushPromises()
+  }
+
+  let host: VueWrapper
+  beforeEach(() => {
+    host = mount(KitConfirmHost, { attachTo: document.body })
+  })
+  afterEach(() => host.unmount())
+
+  it('says what it is asked with the words given, and resolves true on going ahead', async () => {
     const ui = useUiStore()
-    const p = ui.confirm('Delete this?', { confirmText: 'Yes' })
-    expect(ui.confirmState).toMatchObject({
-      show: true,
-      message: 'Delete this?',
-      confirmText: 'Yes',
-    })
-    ui.resolveConfirm(true)
-    await expect(p).resolves.toBe(true)
-    expect(ui.confirmState.show).toBe(false)
+    const answer = ui.confirm('Delete this?', { title: 'Delete Card', confirmText: 'Yes' })
+    await flushPromises()
+    const question = byRole(page(), 'alertdialog', { name: 'Delete Card' })
+    expect(question.text()).toContain('Delete this?')
+    await press('Yes')
+    await expect(answer).resolves.toBe(true)
   })
 
-  it('resolves false on cancel', async () => {
+  it('has words of its own, and resolves false on backing out', async () => {
     const ui = useUiStore()
-    const p = ui.confirm('Sure?')
-    ui.resolveConfirm(false)
-    await expect(p).resolves.toBe(false)
-  })
-
-  it('auto-resolves a superseded confirm to false', async () => {
-    const ui = useUiStore()
-    const first = ui.confirm('first?')
-    const second = ui.confirm('second?')
-    await expect(first).resolves.toBe(false)
-    ui.resolveConfirm(true)
-    await expect(second).resolves.toBe(true)
+    const answer = ui.confirm('Sure?')
+    await flushPromises()
+    expect(hasRole(page(), 'alertdialog', { name: 'Are you sure?' })).toBe(true)
+    expect(hasRole(page(), 'button', { name: 'Confirm' })).toBe(true)
+    await press('Cancel')
+    await expect(answer).resolves.toBe(false)
   })
 })
 

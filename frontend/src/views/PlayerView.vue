@@ -11,13 +11,14 @@
  */
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { KitButton, KitDialog, KitDisclosure } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import BingoBoard from '@/components/common/BingoBoard.vue'
 import CalledNumbers from '@/components/common/CalledNumbers.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
 import KonamiEgg from '@/components/player/KonamiEgg.vue'
 import StampShapePicker from '@/components/player/StampShapePicker.vue'
-import StampColorPicker from '@/components/player/StampColorPicker.vue'
+import StampColorField from '@/components/player/StampColorField.vue'
 import StampOpacitySlider from '@/components/player/StampOpacitySlider.vue'
 import SecondaryStampControl from '@/components/player/SecondaryStampControl.vue'
 import SoundControls from '@/components/player/SoundControls.vue'
@@ -172,28 +173,24 @@ function onYoeverSoundToggle(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="leave">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Leave
-      </button>
-      <div class="topbar-id">
-        <h2>
-          Board <span class="code-highlight">{{ player.playerCard?.id }}</span>
-        </h2>
-        <span v-if="player.playerCard?.playerName" class="topbar-player">
-          {{ player.playerCard.playerName }}
+    <PageBar
+      :title="`Board ${player.playerCard?.id ?? ''}`"
+      :description="player.playerCard?.playerName || undefined"
+      back="Leave"
+      @back="leave"
+    >
+      <template #actions>
+        <span
+          class="conn-badge"
+          :class="connClass"
+          role="status"
+          :aria-label="`Connection status: ${connLabel}`"
+          :title="`Connection: ${connLabel}`"
+        >
+          <span class="conn-dot" aria-hidden="true"></span>{{ connLabel }}
         </span>
-      </div>
-      <span
-        class="conn-badge"
-        :class="connClass"
-        role="status"
-        :aria-label="`Connection status: ${connLabel}`"
-        :title="`Connection: ${connLabel}`"
-      >
-        <span class="conn-dot" aria-hidden="true"></span>{{ connLabel }}
-      </span>
-    </div>
+      </template>
+    </PageBar>
     <div class="player-body">
       <!-- Column 1: bingo board + stamp controls -->
       <div class="player-col player-col-board">
@@ -217,25 +214,21 @@ function onYoeverSoundToggle(): void {
         />
 
         <!-- Stamp Settings & Game Controls (collapsible - set once, then tuck away) -->
-        <div class="stamp-customization">
-          <button
-            type="button"
-            class="stamp-custom-toggle"
-            :aria-expanded="showStampCustomization"
-            @click="showStampCustomization = !showStampCustomization"
-          >
-            <font-awesome-icon :icon="['fas', 'sliders']" />
-            <span>Stamp Settings &amp; Game Controls</span>
-            <font-awesome-icon
-              class="stamp-custom-chevron"
-              :icon="['fas', showStampCustomization ? 'chevron-up' : 'chevron-down']"
-            />
-          </button>
-          <div v-show="showStampCustomization" class="stamp-custom-body">
-            <!-- Stamp shape + color pickers share the first row -->
-            <div class="stamp-shape-color-row">
-              <StampShapePicker />
-              <StampColorPicker />
+        <KitDisclosure v-model:open="showStampCustomization" class="stamp-customization">
+          <template #summary>
+            <font-awesome-icon :icon="['fas', 'sliders']" /> Stamp Settings &amp; Game Controls
+          </template>
+          <div class="stamp-custom-body">
+            <div class="setting-row">
+              <span class="setting-row-label">Stamp</span>
+              <div class="setting-row-controls">
+                <StampShapePicker />
+                <StampColorField
+                  :color="player.currentStampBg"
+                  label="Stamp color"
+                  @pick="player.setStampColor($event)"
+                />
+              </div>
             </div>
 
             <!-- Optional secondary stamp (auto-marks non-pattern cells) -->
@@ -251,14 +244,12 @@ function onYoeverSoundToggle(): void {
                  hide the reaction animation, and play/mute its sound. Both on by
                  default. Effects is the master - turning it off locks the sound
                  segment, since a muted animation has no sound to control. -->
-            <div v-if="player.playerGame" class="yoever-row">
-              <span class="label">It's Yoever:</span>
-              <div class="yoever-btns">
-                <button
-                  type="button"
-                  class="toggle-btn toggle-btn--sm"
-                  :class="{ 'is-active': !yoever.muted }"
-                  :aria-pressed="!yoever.muted"
+            <div v-if="player.playerGame" class="setting-row">
+              <span class="setting-row-label">It's Yoever</span>
+              <div class="flex-toolbar flex-toolbar--tight">
+                <KitButton
+                  size="small"
+                  :pressed="!yoever.muted"
                   :title="
                     yoever.muted
                       ? `Hidden for you - click to show the It's Yoever effect (and its sound)`
@@ -266,15 +257,13 @@ function onYoeverSoundToggle(): void {
                   "
                   @click="yoever.toggleShowEffects()"
                 >
-                  <font-awesome-icon :icon="['fas', 'eye']" /> Effects
-                </button>
-
-                <button
-                  type="button"
-                  class="toggle-btn toggle-btn--sm"
-                  :class="{ 'is-active': !yoever.muted && yoever.soundEnabled }"
+                  <template #icon><font-awesome-icon :icon="['fas', 'eye']" /></template>
+                  Effects
+                </KitButton>
+                <KitButton
+                  size="small"
+                  :pressed="!yoever.muted && yoever.soundEnabled"
                   :disabled="yoever.muted"
-                  :aria-pressed="!yoever.muted && yoever.soundEnabled"
                   :title="
                     yoever.muted
                       ? `Turn Effects on first to control the sound`
@@ -284,40 +273,40 @@ function onYoeverSoundToggle(): void {
                   "
                   @click="onYoeverSoundToggle"
                 >
-                  <font-awesome-icon :icon="['fas', 'volume-high']" /> Sounds
-                </button>
+                  <template #icon><font-awesome-icon :icon="['fas', 'volume-high']" /></template>
+                  Sounds
+                </KitButton>
               </div>
             </div>
 
             <!-- Clear / Save / It's Yoever action bar -->
             <div class="player-actions">
-              <button
-                type="button"
-                class="btn-caution btn-sm"
+              <KitButton
+                variant="warning"
+                size="small"
                 title="Clear all stamps on the board"
                 @click="player.clearAllStamps()"
               >
-                <font-awesome-icon :icon="['fas', 'eraser']" />
+                <template #icon><font-awesome-icon :icon="['fas', 'eraser']" /></template>
                 <span>Clear Board</span>
-              </button>
+              </KitButton>
 
-              <button
-                type="button"
-                class="btn-view btn-sm"
+              <KitButton
+                size="small"
                 :disabled="exporting"
                 :title="exporting ? 'Saving card image...' : 'Save card as image'"
                 @click="exportCard"
               >
-                <font-awesome-icon :icon="['fas', 'download']" />
+                <template #icon><font-awesome-icon :icon="['fas', 'download']" /></template>
                 <span>{{ exporting ? 'Saving...' : 'Save Board' }}</span>
-              </button>
+              </KitButton>
 
               <!-- Broadcasts the "It's Yoever" reaction to everyone (active game +
                    admin-enabled only; self-rate-limited). -->
               <YoeverButton />
             </div>
           </div>
-        </div>
+        </KitDisclosure>
       </div>
 
       <!-- Column 2: last called number + called numbers list, in one box -->
@@ -380,9 +369,10 @@ function onYoeverSoundToggle(): void {
             </p>
             <br />
             <p class="game-over-subtitle">The next game will begin soon - hang tight!</p>
-            <button type="button" class="btn-action game-over-discord-btn" @click="openDiscord">
-              <font-awesome-icon :icon="['fab', 'discord']" /> Join the Discord Server
-            </button>
+            <KitButton variant="primary" class="game-over-discord-btn" @click="openDiscord">
+              <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Join the
+              Discord Server
+            </KitButton>
           </div>
           <div v-else class="no-game-msg">No game is currently active. Waiting...</div>
         </template>
@@ -390,22 +380,15 @@ function onYoeverSoundToggle(): void {
     </div>
 
     <!-- Halftime minigame alert (player) -->
-    <ModalOverlay
-      v-if="player.showMinigameModal"
-      centered
-      @close="player.showMinigameModal = false"
-    >
-      <h3 class="mb-16">
-        <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> Half-Time Minigame!
-      </h3>
-      <p class="text-muted mb-20">
+    <KitDialog v-model:open="player.showMinigameModal" title="Half-Time Minigame!" width="narrow">
+      <p>
         It's time for a half-time minigame! Please check your in-game chat for details and
         instructions!
       </p>
-      <button type="button" class="btn-neutral" @click="player.showMinigameModal = false">
-        Got it!
-      </button>
-    </ModalOverlay>
+      <template #footer>
+        <KitButton variant="primary" @click="player.showMinigameModal = false">Got it!</KitButton>
+      </template>
+    </KitDialog>
 
     <!-- Konami-code easter egg (clears the board, on purpose) -->
     <KonamiEgg />

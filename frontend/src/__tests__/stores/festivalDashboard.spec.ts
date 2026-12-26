@@ -62,7 +62,6 @@ import { festivalConnectState, useFestivalDashboardStore } from '@/stores/festiv
 import { publicGilLottery, standing } from '@/__tests__/gilLotteryFixtures'
 import { useGaraponsStore } from '@/stores/garapons'
 import { useStampRalliesStore } from '@/stores/stampRallies'
-import { useUiStore } from '@/stores/ui'
 import {
   saveFestivalVisit,
   saveRallySignup,
@@ -70,6 +69,7 @@ import {
   savedRaffleSignup,
   savedRallySignup,
 } from '@/lib/signups'
+import { lastToast } from '../toasts'
 
 function map(over: Partial<PublicFestivalMap> = {}): PublicFestivalMap {
   return {
@@ -482,10 +482,9 @@ describe("the visitor's plaques", () => {
     const ema = store.dashboard!.ema!
     expect(ema.plaques[0]).toMatchObject({ status: 'rejected', image: '' })
     expect(ema.hasPlaqueThisWindow).toBe(false)
-    expect(useUiStore().toast).toMatchObject({
-      show: true,
-      type: 'info',
-      message: 'Your plaque for Day 2 was not approved by staff. Please design another one.',
+    expect(lastToast()).toMatchObject({
+      tone: 'info',
+      title: 'Your plaque for Day 2 was not approved by staff. Please design another one.',
     })
   })
 
@@ -495,10 +494,9 @@ describe("the visitor's plaques", () => {
     const ema = store.dashboard!.ema!
     expect(ema.plaques[0]).toMatchObject({ status: 'posted', image: '' })
     expect(ema.hasPlaqueThisWindow).toBe(true)
-    expect(useUiStore().toast).toMatchObject({
-      show: true,
-      type: 'success',
-      message: 'Your plaque for Day 2 was approved and posted to Discord!',
+    expect(lastToast()).toMatchObject({
+      tone: 'success',
+      title: 'Your plaque for Day 2 was approved and posted to Discord!',
     })
   })
 
@@ -508,7 +506,7 @@ describe("the visitor's plaques", () => {
     store.applyEmaPlaque({ id: 99, status: 'rejected' })
     store.applyEmaPlaque({ id: 5, status: 'pending' })
     expect(store.dashboard).toBe(before)
-    expect(useUiStore().toast.show).toBe(false)
+    expect(lastToast()).toBeUndefined()
   })
 
   it("takes the artist going away and coming back from the stream, on this festival's board", async () => {

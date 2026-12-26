@@ -2,32 +2,25 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import SearchInput from '@/components/common/ui/SearchInput.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { controlLabeled } from '@/__tests__/labels'
+
+const box = (modelValue = '') =>
+  mount(SearchInput, { props: { modelValue, label: 'Search patterns' } })
 
 describe('SearchInput', () => {
-  it('binds the model value to the input', () => {
-    const wrapper = mount(SearchInput, { props: { modelValue: 'hello' } })
-    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('hello')
+  it('is a search box named by the label over it', () => {
+    const input = controlLabeled(box('hello'), 'Search patterns')
+    expect(input.attributes('type')).toBe('search')
+    expect((input.element as HTMLInputElement).value).toBe('hello')
   })
 
-  it('emits update:modelValue on input', async () => {
-    const wrapper = mount(SearchInput, { props: { modelValue: '' } })
-    const input = wrapper.find('input')
-    ;(input.element as HTMLInputElement).value = 'abc'
-    await input.trigger('input')
-    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['abc'])
-  })
-
-  it('uses the placeholder and aria-label props', () => {
-    const wrapper = mount(SearchInput, {
-      props: { modelValue: '', placeholder: 'Find patterns...', ariaLabel: 'Search patterns' },
-    })
-    const input = wrapper.find('input')
-    expect(input.attributes('placeholder')).toBe('Find patterns...')
-    expect(input.attributes('aria-label')).toBe('Search patterns')
+  it('hands back what is typed', async () => {
+    const wrapper = box()
+    await wrapper.get('input').setValue('abc')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['abc']])
   })
 
   it('has nothing axe flags', async () => {
-    const wrapper = mount(SearchInput, { props: { modelValue: 'hello' } })
-    expect(await axeFindings(wrapper.element)).toEqual([])
+    expect(await axeFindings(box('hello').element)).toEqual([])
   })
 })

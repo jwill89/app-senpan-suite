@@ -1,11 +1,9 @@
 /**
  * Patterns store: win patterns + categories CRUD, the new-pattern editor,
- * collapse state, and reordering. Drag-and-drop reordering is handled by
- * vue-draggable-plus in the components, which call `applyGroupedOrder` after a
- * drag (one reorder per category, which also carries a pattern across).
+ * collapse state, and reordering a category's patterns.
  */
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { api, unwrap, type Pattern, type PatternCategory, type PatternList } from '@/api/client'
 import { emptyGrid } from '@/lib/constants'
 import { useUiStore } from './ui'
@@ -42,10 +40,6 @@ export const usePatternsStore = defineStore('patterns', () => {
     name: '',
     position: 'start',
   })
-
-  // Pattern inline edit
-  const editingPatternId = ref<number | null>(null)
-  const editingPatternName = ref('')
 
   // Game-start filtering
   const patternCategoryFilter = ref<number | null>(null)
@@ -108,7 +102,6 @@ export const usePatternsStore = defineStore('patterns', () => {
   function setList(list: PatternList): void {
     patterns.value = list.patterns
     categories.value = list.categories
-    rebuildEditableGroups()
   }
 
   async function loadPatterns(): Promise<void> {
@@ -124,9 +117,15 @@ export const usePatternsStore = defineStore('patterns', () => {
 
   // -- New pattern editor -----------------------------------------------------
 
+  function clearNewPatternGrid(): void {
+    newPatternGrid.value = emptyGrid()
+  }
+
+  /** Starts a new pattern, in the category the last one went to, or else the first. */
   function clearPatternEditor(): void {
     newPatternName.value = ''
-    newPatternGrid.value = emptyGrid()
+    newPatternCategoryId.value ??= categories.value[0]?.id ?? null
+    clearNewPatternGrid()
   }
 
   function toggleNewPatternCell(ri: number, ci: number): void {
@@ -230,28 +229,31 @@ export const usePatternsStore = defineStore('patterns', () => {
     void deletePattern(id)
   }
 
-  function startPatternRename(pat: Pattern): void {
-    editingPatternId.value = pat.id
-    editingPatternName.value = pat.name
-  }
-
-  async function finishPatternRename(id: number): Promise<void> {
-    const newName = (editingPatternName.value || '').trim()
-    editingPatternId.value = null
-    if (!newName) {
-      return
-    }
-    const pat = patterns.value.find((p) => p.id === id)
-    if (!pat || pat.name === newName) {
-      return
-    }
+  /** Renames a pattern, or moves it to the end of another category. True once saved. */
+  async function updatePattern(id: number, name: string, categoryId: number): Promise<boolean> {
     try {
       await unwrap(
-        api.PATCH('/patterns/{id}', { params: { path: { id } }, body: { name: newName } }),
+        api.PATCH('/patterns/{id}', { params: { path: { id } }, body: { name, categoryId } }),
       )
-      pat.name = newName
+      ui.notify('Pattern saved', 'success')
+      await loadPatterns()
+      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+      return false
+    }
+  }
+
+  /** Puts a category's patterns in the order given, and back if the server refuses it. */
+  async function reorderCategory(categoryId: number, ordered: Pattern[]): Promise<void> {
+    const rest = patterns.value.filter((p) => p.categoryId !== categoryId)
+    patterns.value = [...rest, ...ordered]
+    try {
+      const body = { categoryId, orderedIds: ordered.map((p) => p.id) }
+      setList(await unwrap(api.POST('/patterns/reorder', { body })))
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
+      await loadPatterns()
     }
   }
 
@@ -360,114 +362,6 @@ export const usePatternsStore = defineStore('patterns', () => {
     void deleteCategory(id)
   }
 
-  // -- Pattern reordering (called by vue-draggable-plus handlers) -------------------
-
-  /**
-   * Editable grouping used by the Edit Patterns drag-and-drop view. Unlike
-   * `patternsByCategory`, the inner `patterns` arrays here are mutable copies
-   * that vue-draggable-plus can reorder/move directly. Call `applyGroupedOrder` after
-   * a drag to push the new ordering + category assignments back into `patterns`
-   * and persist them. Rebuild it from server state with `rebuildEditableGroups`.
-   */
-  const editableGroups = ref<PatternGroup[]>([])
-
-  /**
-   * Set while applyGroupedOrder writes its own result back into `patterns`, so the
-   * watcher below does not rebuild the very list the user just dragged.
-   */
-  let applyingOrder = false
-
-  /** Rebuilds `editableGroups` from the current `patterns` + `categories`. */
-  function rebuildEditableGroups(): void {
-    const map = new Map<number, PatternGroup>()
-    for (const cat of categories.value) {
-      map.set(cat.id, { category: cat, patterns: [] })
-    }
-    for (const p of patterns.value) {
-      let group = map.get(p.categoryId)
-      if (!group) {
-        group = {
-          category: { id: p.categoryId, name: p.categoryName || 'Unknown', sortOrder: 0 },
-          patterns: [],
-        }
-        map.set(p.categoryId, group)
-      }
-      group.patterns.push({ ...p })
-    }
-    editableGroups.value = categories.value.flatMap((c) => map.get(c.id) ?? [])
-  }
-
-  /**
-   * Keep the drag view in step with server state. `editableGroups` holds shallow
-   * COPIES so vue-draggable-plus can reorder them freely, which means it silently
-   * goes stale the moment `patterns` changes underneath it: deleting a pattern,
-   * renaming one, or reading the list again after a live change would leave the
-   * admin looking at a list that no longer matches what would be saved. Watching
-   * the source instead of remembering to call rebuild at each write site also
-   * covers whatever write path gets added next.
-   *
-   * Deep, because a rename mutates a pattern object in place rather than replacing
-   * the array. The list is a few dozen rows, so the traversal is not a concern.
-   */
-  watch(
-    [patterns, categories],
-    () => {
-      if (applyingOrder) {
-        return
-      }
-      rebuildEditableGroups()
-    },
-    { deep: true },
-  )
-
-  /**
-   * After a vue-draggable-plus change in the Edit Patterns view, flattens
-   * `editableGroups` back into `patterns` (updating each pattern's category +
-   * order) and persists the order of every category. A single call covers both
-   * in-category reordering and cross-category moves.
-   */
-  async function applyGroupedOrder(): Promise<void> {
-    // Flatten the editable groups back into the canonical patterns list,
-    // updating category assignment + denormalized category name.
-    const flat: Pattern[] = []
-    for (const group of editableGroups.value) {
-      for (const p of group.patterns) {
-        flat.push({
-          ...p,
-          categoryId: group.category.id,
-          categoryName: group.category.name,
-        })
-      }
-    }
-    applyingOrder = true
-    patterns.value = flat
-
-    try {
-      for (const group of editableGroups.value) {
-        // Skip empty categories: the reorder endpoint requires a non-empty
-        // orderedIds (and there's nothing to persist for a category with no
-        // patterns). A pattern moved out of a category is reassigned via its
-        // destination group's call, which sets its new categoryId.
-        if (group.patterns.length === 0) {
-          continue
-        }
-        await unwrap(
-          api.POST('/patterns/reorder', {
-            body: { categoryId: group.category.id, orderedIds: group.patterns.map((p) => p.id) },
-          }),
-        )
-      }
-    } catch (e) {
-      ui.notify((e as Error).message, 'error')
-      // Drop the suppression before reloading so the watcher rebuilds the drag
-      // view from what the server actually has, discarding the failed arrangement.
-      applyingOrder = false
-      await loadPatterns()
-    } finally {
-      applyingOrder = false
-    }
-  }
-
   return {
     patterns,
     categories,
@@ -480,14 +374,13 @@ export const usePatternsStore = defineStore('patterns', () => {
     patternsCollapsed,
     collapsedCategories,
     categoryForm,
-    editingPatternId,
-    editingPatternName,
     patternCategoryFilter,
     patternSearchQuery,
     patternsByCategory,
     gameFilteredPatterns,
     displayedPatterns,
     loadPatterns,
+    clearNewPatternGrid,
     clearPatternEditor,
     toggleNewPatternCell,
     savePattern,
@@ -496,15 +389,12 @@ export const usePatternsStore = defineStore('patterns', () => {
     isCategoryCollapsed,
     deletePattern,
     confirmDeletePattern,
-    startPatternRename,
-    finishPatternRename,
+    updatePattern,
+    reorderCategory,
     startNewCategory,
     startEditCategory,
     saveCategoryForm,
     deleteCategory,
     confirmDeleteCategory,
-    editableGroups,
-    rebuildEditableGroups,
-    applyGroupedOrder,
   }
 })

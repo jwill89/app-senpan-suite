@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import FestivalVisitorBand from '@/components/player/FestivalVisitorBand.vue'
 import { axeFindings } from '@/__tests__/axe'
+import { choose } from '@/__tests__/kitControls'
+import { byRole } from '@/__tests__/queries'
 
 function mountBand(props: { name: string; world: string; locked?: boolean }, ok = true) {
   const save = vi.fn(async () => ok)
@@ -19,7 +21,7 @@ describe('FestivalVisitorBand', () => {
     expect(wrapper.text()).toContain('Who is visiting?')
     expect(await axeFindings(wrapper.element)).toEqual([])
     await wrapper.get('input').setValue('Aria')
-    await wrapper.get('select').setValue('Gilgamesh')
+    await choose(byRole(wrapper, 'combobox', { name: 'World' }), 'Gilgamesh')
     await wrapper.get('form').trigger('submit')
     expect(save).toHaveBeenCalledWith('Aria', 'Gilgamesh')
   })

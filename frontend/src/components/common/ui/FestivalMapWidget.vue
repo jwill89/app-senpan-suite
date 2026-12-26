@@ -16,9 +16,12 @@
  * rest into the background.
  */
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { KitButton, KitCheckbox, KitIconButton } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import FestivalMapCanvas from '@/components/common/ui/FestivalMapCanvas.vue'
+import StatusText from './StatusText.vue'
 import { assetUrl } from '@/lib/assets'
+import { STANDINGS } from '@/lib/records'
 import {
   formatEventRange,
   occupantListLabel,
@@ -289,51 +292,34 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
       @wheel.capture="dismissHint"
       @keydown.capture="dismissHint"
     >
-      <button
-        type="button"
-        class="btn-neutral btn-sm"
-        aria-label="Zoom in"
-        @click="canvasRef?.zoomBy(1.4)"
-      >
+      <KitIconButton size="small" label="Zoom in" @click="canvasRef?.zoomBy(1.4)">
         <font-awesome-icon :icon="['fas', 'magnifying-glass-plus']" />
-      </button>
-      <button
-        type="button"
-        class="btn-neutral btn-sm"
-        aria-label="Zoom out"
-        @click="canvasRef?.zoomBy(1 / 1.4)"
-      >
+      </KitIconButton>
+      <KitIconButton size="small" label="Zoom out" @click="canvasRef?.zoomBy(1 / 1.4)">
         <font-awesome-icon :icon="['fas', 'magnifying-glass-minus']" />
-      </button>
-      <button type="button" class="btn-neutral btn-sm" @click="canvasRef?.reset()">
-        <font-awesome-icon :icon="['fas', 'expand']" /> Fit
-      </button>
+      </KitIconButton>
+      <KitButton size="small" @click="canvasRef?.reset()">
+        <template #icon><font-awesome-icon :icon="['fas', 'expand']" /></template> Fit
+      </KitButton>
       <!-- Day switcher: only worth offering when the festival runs across more
            than one, since some stalls change hands from one day to the next. -->
       <span v-if="days.length > 1" class="festival-map-widget__day-picker">
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
-          :class="{ 'is-active': dayIndex === -1 }"
-          @click="dayIndex = -1"
-        >
+        <KitButton size="small" :class="{ 'is-active': dayIndex === -1 }" @click="dayIndex = -1">
           All days
-        </button>
-        <button
+        </KitButton>
+        <KitButton
           v-for="(t, i) in days"
           :key="i"
-          type="button"
-          class="btn-neutral btn-sm"
+          size="small"
           :class="{ 'is-active': dayIndex === i }"
           @click="dayIndex = i"
         >
           {{ t.label || `Day ${i + 1}` }}
-        </button>
+        </KitButton>
       </span>
-      <label v-if="rallyIds.size" class="checkbox-inline">
-        <input v-model="rallyOnly" type="checkbox" />
+      <KitCheckbox v-if="rallyIds.size" v-model="rallyOnly">
         Highlight {{ map.stampRallyTitle || 'stamp rally' }} stalls only
-      </label>
+      </KitCheckbox>
     </div>
 
     <!-- The stage: the plan and everything positioned against it. The toolbar is
@@ -421,18 +407,16 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                 <!-- The affiliate leads, because that is who the visitor is
                      looking for; a stall title is optional and only ADDS to it,
                      so a title that would repeat the name is left out. -->
-                <h3>{{ occupantListLabel(occupant) }}</h3>
+                <h2>{{ occupantListLabel(occupant) }}</h2>
                 <!-- On its own row rather than trailing the name: whether the
                      stall is open right now is the first thing a visitor wants,
                      and inline it is easy to miss at the end of a long name that
                      has already wrapped. -->
                 <p class="festival-map-widget__stall-status">
-                  <span
-                    class="status-badge"
-                    :class="occupant.isOpen ? 'status-badge-open' : 'status-badge-closed'"
-                  >
-                    {{ occupant.isOpen ? 'open now' : 'closed' }}
-                  </span>
+                  <StatusText v-if="occupant.isOpen" tone="success" :icon="STANDINGS.open.icon">
+                    Open now
+                  </StatusText>
+                  <StatusText v-else :icon="STANDINGS.closed.icon">Closed</StatusText>
                 </p>
                 <!-- The type alone: the affiliate already heads the name above. -->
                 <p v-if="stallCaption(occupant)" class="festival-map-widget__stall-type">
@@ -479,33 +463,33 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
               <!-- All three sit together at the left, under the text they belong
                    to. The booth page leads them: it is about THIS stall on THIS
                    day, where the two beside it belong to the business behind it. -->
-              <a
+              <KitButton
                 v-if="occupant.eventCarrd"
-                class="btn-view btn-sm"
+                size="small"
                 :href="occupant.eventCarrd"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <font-awesome-icon :icon="['fad', 'store']" /> Booth Page
-              </a>
-              <a
+                <template #icon><font-awesome-icon :icon="['fad', 'store']" /></template> Booth Page
+              </KitButton>
+              <KitButton
                 v-if="occupant.affiliate?.carrdLink"
-                class="btn-view btn-sm"
+                size="small"
                 :href="occupant.affiliate.carrdLink"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <font-awesome-icon :icon="['fas', 'link']" /> Website
-              </a>
-              <a
+                <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template> Website
+              </KitButton>
+              <KitButton
                 v-if="occupant.affiliate?.discordLink"
-                class="btn-neutral btn-sm"
+                size="small"
                 :href="occupant.affiliate.discordLink"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <font-awesome-icon :icon="['fab', 'discord']" /> Discord
-              </a>
+                <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Discord
+              </KitButton>
             </div>
 
             <!-- Raffle running at this stall right now (the server leaves off any
@@ -516,23 +500,19 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                 :src="assetUrl(occupant.raffle.prizeImage)"
                 alt=""
               />
+              <!-- Links, so each carries a real href: embedded, `target` opens it outside the
+                   frame, and on our own page it navigates in place. -->
               <div class="festival-map-widget__stall-rally-body">
                 <strong>{{ occupant.raffle.title }}</strong>
-                <p class="text-sm text-muted">
-                  A raffle is running at this stall.
-                  <!-- A RouterLink rather than a button, so it carries a real href:
-                       embedded, `target` makes it open outside the frame, and
-                       vue-router leaves a _blank link to the browser. On our own
-                       page it navigates in place. -->
-                  <RouterLink
-                    v-if="!$slots['raffle-action']"
-                    class="link-btn"
-                    :to="{ name: 'raffle-detail', params: { id: String(occupant.raffle.id) } }"
-                    :target="linkTarget"
-                  >
-                    View the raffle
-                  </RouterLink>
-                </p>
+                <p class="text-sm text-muted">A raffle is running at this stall.</p>
+                <KitButton
+                  v-if="!$slots['raffle-action']"
+                  size="small"
+                  :to="{ name: 'raffle-detail', params: { id: String(occupant.raffle.id) } }"
+                  :target="linkTarget"
+                >
+                  View the raffle
+                </KitButton>
                 <slot name="raffle-action" :occupant="occupant" />
               </div>
             </div>
@@ -544,17 +524,15 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                   <font-awesome-icon :icon="['fad', 'camera-retro']" />
                   {{ occupant.gposeBooth.title }}
                 </strong>
-                <p class="text-sm text-muted">
-                  A gpose booth is taking sign-ups here.
-                  <RouterLink
-                    v-if="!$slots['gpose-action']"
-                    class="link-btn"
-                    :to="{ name: 'gpose-booth', params: { id: String(occupant.gposeBooth.id) } }"
-                    :target="linkTarget"
-                  >
-                    Sign up
-                  </RouterLink>
-                </p>
+                <p class="text-sm text-muted">A gpose booth is taking sign-ups here.</p>
+                <KitButton
+                  v-if="!$slots['gpose-action']"
+                  size="small"
+                  :to="{ name: 'gpose-booth', params: { id: String(occupant.gposeBooth.id) } }"
+                  :target="linkTarget"
+                >
+                  Sign up
+                </KitButton>
                 <slot name="gpose-action" :occupant="occupant" />
               </div>
             </div>
@@ -566,17 +544,15 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                   <font-awesome-icon :icon="['fad', 'sack-dollar']" />
                   {{ occupant.gilLottery.title }}
                 </strong>
-                <p class="text-sm text-muted">
-                  A gil lottery is running at this stall.
-                  <RouterLink
-                    v-if="!$slots['gil-lottery-action']"
-                    class="link-btn"
-                    :to="{ name: 'gil-lottery', params: { id: String(occupant.gilLottery.id) } }"
-                    :target="linkTarget"
-                  >
-                    See the pot
-                  </RouterLink>
-                </p>
+                <p class="text-sm text-muted">A gil lottery is running at this stall.</p>
+                <KitButton
+                  v-if="!$slots['gil-lottery-action']"
+                  size="small"
+                  :to="{ name: 'gil-lottery', params: { id: String(occupant.gilLottery.id) } }"
+                  :target="linkTarget"
+                >
+                  See the pot
+                </KitButton>
                 <slot name="gil-lottery-action" :occupant="occupant" />
               </div>
             </div>
@@ -589,21 +565,19 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                   <font-awesome-icon :icon="['fad', 'torii-gate']" />
                   {{ occupant.emaBoard.title || 'Ema Plaques' }}
                 </strong>
-                <p class="text-sm text-muted">
-                  Ema plaques are hung at this stall.
-                  <RouterLink
-                    v-if="!$slots['ema-action']"
-                    class="link-btn"
-                    :to="{
-                      name: 'festival-dashboard',
-                      params: { id: map.publicPath },
-                      hash: '#festival-ema',
-                    }"
-                    :target="linkTarget"
-                  >
-                    Hang a plaque
-                  </RouterLink>
-                </p>
+                <p class="text-sm text-muted">Ema plaques are hung at this stall.</p>
+                <KitButton
+                  v-if="!$slots['ema-action']"
+                  size="small"
+                  :to="{
+                    name: 'festival-dashboard',
+                    params: { id: map.publicPath },
+                    hash: '#festival-ema',
+                  }"
+                  :target="linkTarget"
+                >
+                  Hang a plaque
+                </KitButton>
                 <slot name="ema-action" :occupant="occupant" />
               </div>
             </div>
@@ -623,18 +597,18 @@ const linkTarget = computed(() => (props.embedded ? '_blank' : undefined))
                     You've collected this stall's stamp.
                   </template>
                   <template v-else>Visit this stall to collect its stamp.</template>
-                  <RouterLink
-                    v-if="!$slots['rally-action'] && map.stampRallySignup && map.stampRallyId"
-                    class="link-btn"
-                    :to="{
-                      name: 'stamp-rally-signup',
-                      params: { id: String(map.stampRallyId) },
-                    }"
-                    :target="linkTarget"
-                  >
-                    Get a stamp card
-                  </RouterLink>
                 </p>
+                <KitButton
+                  v-if="!$slots['rally-action'] && map.stampRallySignup && map.stampRallyId"
+                  size="small"
+                  :to="{
+                    name: 'stamp-rally-signup',
+                    params: { id: String(map.stampRallyId) },
+                  }"
+                  :target="linkTarget"
+                >
+                  Get a stamp card
+                </KitButton>
                 <slot name="rally-action" :occupant="occupant" :collected="isCollected(occupant)" />
               </div>
             </div>

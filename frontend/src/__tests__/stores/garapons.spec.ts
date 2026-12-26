@@ -105,11 +105,10 @@ describe('loading', () => {
 })
 
 describe('computed', () => {
-  it('splits open and closed garapons', () => {
+  it('counts the open garapons, for the sidebar', () => {
     const s = useGaraponsStore()
     s.garapons = [garapon(), garapon({ id: 2, status: 'closed' })]
-    expect(s.openGarapons).toHaveLength(1)
-    expect(s.closedGarapons).toHaveLength(1)
+    expect(s.openGarapons.map((g) => g.id)).toEqual([1])
   })
 
   it('derives grand/other prizes and draw availability from the public garapon', () => {
@@ -136,6 +135,13 @@ describe('computed', () => {
   })
 })
 
+/** Opens the form on a garapon, or on a copy of it, the server answering with `g` whole. */
+async function opened(s: ReturnType<typeof useGaraponsStore>, g: Garapon, copy = false) {
+  api.GET.mockResolvedValueOnce(ok({ garapon: g, players: [], draws: [] }))
+  expect(await s.openGaraponForm({ ...g, prizes: [] }, copy)).toBe(true)
+  return s.garaponForm!
+}
+
 describe('form editing', () => {
   it('newGaraponForm seeds a single grand prize row', () => {
     const s = useGaraponsStore()
@@ -144,9 +150,10 @@ describe('form editing', () => {
     expect(s.garaponForm?.prizes[0]!.isGrand).toBe(true)
   })
 
-  it('editGaraponForm guarantees exactly one grand prize', () => {
+  it('an opened form has exactly one grand prize', async () => {
     const s = useGaraponsStore()
-    s.editGaraponForm(
+    await opened(
+      s,
       garapon({
         prizes: [
           { id: 1, name: 'A', ballColor: '#111', rate: 1, isGrand: false, sortOrder: 0 },
@@ -179,6 +186,45 @@ describe('form editing', () => {
     s.newGaraponForm()
     s.removePrizeRow(0)
     expect(s.garaponForm?.prizes).toHaveLength(1)
+  })
+})
+
+describe('openGaraponForm', () => {
+  const prize = { id: 1, name: 'Tea', ballColor: '#111', rate: 1, isGrand: true, sortOrder: 0 }
+
+  it('reads the garapon again first: a row of the list has no prizes', async () => {
+    api.GET.mockResolvedValue(
+      ok({ garapon: garapon({ id: 4, title: 'Obon', prizes: [prize] }), players: [], draws: [] }),
+    )
+    const s = useGaraponsStore()
+    expect(await s.openGaraponForm(garapon({ id: 4, title: 'Obon' }))).toBe(true)
+    expect(s.garaponForm).toMatchObject({ id: 4, title: 'Obon' })
+    expect(s.garaponForm?.prizes.map((p) => p.name)).toEqual(['Tea'])
+
+    expect(await s.openGaraponForm(garapon({ id: 4 }), true)).toBe(true)
+    expect(s.garaponForm).toMatchObject({ id: 0, title: 'Obon (Copy)', stampRallyId: null })
+    expect(s.garaponForm?.prizes.map((p) => p.name)).toEqual(['Tea'])
+  })
+
+  it('opens nothing when the garapon cannot be read', async () => {
+    api.GET.mockResolvedValueOnce({
+      error: { title: 'Not Found' },
+      response: new Response(null, { status: 404 }),
+    })
+    const s = useGaraponsStore()
+    expect(await s.openGaraponForm(garapon())).toBe(false)
+    expect(s.garaponForm).toBeNull()
+  })
+
+  it('takes a second press while the first is being read as the same one', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    api.GET.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const s = useGaraponsStore()
+    const first = s.openGaraponForm(garapon())
+    expect(await s.openGaraponForm(garapon())).toBe(false)
+    answer(ok({ garapon: garapon({ prizes: [prize] }), players: [], draws: [] }))
+    expect(await first).toBe(true)
+    expect(api.GET).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -222,18 +268,35 @@ describe('saveGarapon', () => {
 
   it('updates when the form has an id', async () => {
     api.PUT.mockResolvedValueOnce(ok(garapon({ id: 7 })))
-    api.GET.mockResolvedValueOnce(ok({ garapons: [] }))
     const s = useGaraponsStore()
-    s.editGaraponForm(
+    await opened(
+      s,
       garapon({
         id: 7,
         prizes: [{ id: 1, name: 'Grand', ballColor: '#fff', rate: 1, isGrand: true, sortOrder: 0 }],
       }),
     )
     s.garaponForm!.title = 'Updated'
+    api.GET.mockResolvedValueOnce(ok({ garapons: [] }))
     expect(await s.saveGarapon()).toBe(true)
     expect(callTo('PUT', '/garapons/{id}')?.[1].params.path).toEqual({ id: 7 })
     expect(api.POST).not.toHaveBeenCalled()
+  })
+
+  it('reads the open garapon again once it is edited from its page', async () => {
+    const saved = garapon({ id: 7, title: 'Updated' })
+    api.PUT.mockResolvedValueOnce(ok(saved))
+    api.GET.mockImplementation((path: string) =>
+      Promise.resolve(
+        ok(path === '/garapons' ? { garapons: [] } : { garapon: saved, players: [], draws: [] }),
+      ),
+    )
+    const s = useGaraponsStore()
+    s.selectedGarapon = garapon({ id: 7 })
+    await opened(s, s.selectedGarapon)
+    s.garaponForm!.prizes[0]!.name = 'Tea'
+    expect(await s.saveGarapon()).toBe(true)
+    expect(s.selectedGarapon.title).toBe('Updated')
   })
 })
 
@@ -243,7 +306,7 @@ describe('deleteGarapon', () => {
     ui.confirm = vi.fn(async () => false)
     const s = useGaraponsStore()
     s.garapons = [garapon()]
-    await s.deleteGarapon(1)
+    await s.deleteGarapon(garapon())
     expect(api.DELETE).not.toHaveBeenCalled()
     expect(s.garapons).toHaveLength(1)
   })
@@ -255,20 +318,28 @@ describe('deleteGarapon', () => {
     const s = useGaraponsStore()
     s.garapons = [garapon(), garapon({ id: 2 })]
     s.selectedGarapon = garapon()
-    await s.deleteGarapon(1)
+    await s.deleteGarapon(garapon())
     expect(callTo('DELETE', '/garapons/{id}')?.[1].params.path).toEqual({ id: 1 })
     expect(s.garapons.map((g) => g.id)).toEqual([2])
     expect(s.selectedGarapon).toBeNull()
   })
 })
 
-describe('setGaraponStatus', () => {
+describe('setGaraponClosed', () => {
+  it('asks by name before closing, and leaves it open when the answer is no', async () => {
+    const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false)
+    await useGaraponsStore().setGaraponClosed(garapon({ title: 'Obon' }), true)
+    expect(confirm.mock.calls[0]?.[0]).toContain('Close "Obon"?')
+    expect(api.POST).not.toHaveBeenCalled()
+  })
+
   it('updates the selected garapon and the list row', async () => {
+    vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
     api.POST.mockResolvedValueOnce(ok(garapon({ status: 'closed' })))
     const s = useGaraponsStore()
     s.garapons = [garapon()]
     s.selectedGarapon = garapon()
-    await s.setGaraponStatus(1, 'closed')
+    await s.setGaraponClosed(s.garapons[0]!, true)
     expect(callTo('POST', '/garapons/{id}/close')?.[1].params.path).toEqual({ id: 1 })
     expect(s.selectedGarapon.status).toBe('closed')
     expect(s.garapons[0]!.status).toBe('closed')
@@ -278,7 +349,7 @@ describe('setGaraponStatus', () => {
     api.POST.mockResolvedValueOnce(ok(garapon({ status: 'open' })))
     const s = useGaraponsStore()
     s.garapons = [garapon({ status: 'closed' })]
-    await s.setGaraponStatus(1, 'open')
+    await s.setGaraponClosed(s.garapons[0]!, false)
     expect(callTo('POST', '/garapons/{id}/reopen')).toBeDefined()
     expect(s.garapons[0]!.status).toBe('open')
   })
@@ -290,11 +361,11 @@ describe('createPlayer', () => {
     api.GET.mockResolvedValueOnce(ok({ garapon: garapon({ id: 3 }), players: [], draws: [] }))
     const s = useGaraponsStore()
     s.selectedGarapon = garapon({ id: 3 })
-    s.playerAdd = { playerName: '  Hero  ', maxDraws: 0 }
+    s.playerAdd = { playerName: '  Hero  ', world: 'Balmung', maxDraws: 0 }
     await s.createPlayer()
     const call = callTo('POST', '/garapons/{id}/players')
     expect(call?.[1].params.path).toEqual({ id: 3 })
-    expect(call?.[1].body).toEqual({ playerName: 'Hero', maxDraws: 1 })
+    expect(call?.[1].body).toEqual({ playerName: 'Hero', world: 'Balmung', maxDraws: 1 })
     expect(navigator.clipboard.writeText).toHaveBeenCalled()
     expect(callTo('GET', '/garapons/{id}')?.[1].params.path).toEqual({ id: 3 }) // reloaded
     expect(s.playerAdd.playerName).toBe('') // form reset
@@ -311,7 +382,7 @@ describe('createPlayer', () => {
   it('does not submit a blank name', async () => {
     const s = useGaraponsStore()
     s.selectedGarapon = garapon({ id: 3 })
-    s.playerAdd = { playerName: '   ', maxDraws: 2 }
+    s.playerAdd = { playerName: '   ', world: '', maxDraws: 2 }
     await s.createPlayer()
     expect(api.POST).not.toHaveBeenCalled()
   })
@@ -381,8 +452,8 @@ describe('public draw flow', () => {
 })
 
 describe('linked stamp rally', () => {
-  it('loadStampRallyOptions keeps only open rallies', async () => {
-    api.GET.mockResolvedValueOnce(
+  it('offers the open rallies, and the one already linked though it has closed', async () => {
+    api.GET.mockResolvedValue(
       ok({
         stampRallies: [
           { id: 1, title: 'Open', status: 'open' },
@@ -393,6 +464,10 @@ describe('linked stamp rally', () => {
     const s = useGaraponsStore()
     await s.loadStampRallyOptions()
     expect(s.stampRallyOptions.map((r) => r.id)).toEqual([1])
+
+    await opened(s, garapon({ stampRallyId: 2 }))
+    await s.loadStampRallyOptions()
+    expect(s.stampRallyOptions.map((r) => r.id)).toEqual([1, 2])
   })
 
   it('stampCardLinkUrl uses the card token, empty when unlinked', () => {
@@ -424,7 +499,7 @@ describe('linked stamp rally', () => {
   })
 })
 
-describe('copyGaraponForm', () => {
+describe('a copy', () => {
   /** A garapon with a prize table and a rally link - the link must not carry over. */
   function sourceGarapon(): Garapon {
     return garapon({
@@ -442,10 +517,9 @@ describe('copyGaraponForm', () => {
     })
   }
 
-  it('carries the prize table and marks the title as a copy', () => {
+  it('carries the prize table and marks the title as a copy', async () => {
     const store = useGaraponsStore()
-    store.copyGaraponForm(sourceGarapon())
-    const f = store.garaponForm!
+    const f = await opened(store, sourceGarapon(), true)
 
     expect(f.title).toBe('Obon Garapon (Copy)')
     expect(f.details).toBe('Spin the drum')
@@ -457,10 +531,9 @@ describe('copyGaraponForm', () => {
     ])
   })
 
-  it('creates rather than overwrites, and drops the old rally link', () => {
+  it('creates rather than overwrites, and drops the old rally link', async () => {
     const store = useGaraponsStore()
-    store.copyGaraponForm(sourceGarapon())
-    const f = store.garaponForm!
+    const f = await opened(store, sourceGarapon(), true)
 
     expect(f.id).toBe(0)
     // Carrying the link over would leave two garapons issuing draws off one
@@ -468,10 +541,10 @@ describe('copyGaraponForm', () => {
     expect(f.stampRallyId).toBeNull()
   })
 
-  it('leaves the original untouched', () => {
+  it('leaves the original untouched', async () => {
     const store = useGaraponsStore()
     const source = sourceGarapon()
-    store.copyGaraponForm(source)
+    await opened(store, source, true)
     store.garaponForm!.title = 'Something else'
     store.garaponForm!.prizes[0]!.name = 'Changed'
 

@@ -4,8 +4,10 @@ import {
   expect,
   type APIRequestContext,
   type APIResponse,
+  type Locator,
   type Page,
 } from '@playwright/test'
+import { axeViolations, WCAG_22_AA } from '@jwill89/test-a11y'
 import { watchSecurity, type SecurityOptions } from '../../shared/test/e2e/security.js'
 import { ADMIN_FILE, SITE_URL, STAFF } from './env.ts'
 
@@ -65,6 +67,37 @@ export function title(text: string): RegExp {
   return new RegExp(`^${text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}\\.?$`)
 }
 
+/**
+ * Scrolls a form to its end, where its save bar rests under the fields. Anywhere else the bar
+ * floats over whatever the page stopped at, and axe reads a control half under it as too small
+ * to press, though a scroll clears it.
+ */
+async function restSaveBar(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    let box = document.querySelector('.kit-save-bar')?.parentElement
+    while (box) {
+      box.scrollTop = box.scrollHeight
+      box = box.parentElement
+    }
+  })
+}
+
+/**
+ * WCAG 2.2 A, AA and AAA, with axe's best practices: what an admin screen is held to. The
+ * pointer is moved off the page's controls first, and their color transitions let finish, so axe
+ * reads each color at rest, not halfway into a hover; a hover gets a check of its own.
+ */
+export async function axeAAA(page: Page): Promise<string[]> {
+  await page.mouse.move(0, 0)
+  await restSaveBar(page)
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'),
+  )
+  return axeViolations(page, { tags: [...WCAG_22_AA, 'wcag2aaa'] })
+}
+
 /** The response, once it has succeeded; a failure says which call and why. */
 async function ok(response: Promise<APIResponse>): Promise<APIResponse> {
   const answer = await response
@@ -74,6 +107,17 @@ async function ok(response: Promise<APIResponse>): Promise<APIResponse> {
 
 async function body<T>(response: Promise<APIResponse>): Promise<T> {
   return (await (await ok(response)).json()) as T
+}
+
+/** The toast that says `text`. A screen reader is given its words a second time, elsewhere. */
+export function toast(page: Page, text: string): Locator {
+  return page.getByRole('region', { name: /^Notifications/ }).getByText(text)
+}
+
+/** Picks `option` from one of the kit's selects: a button that opens a list. */
+export async function pick(select: Locator, option: string): Promise<void> {
+  await select.click()
+  await select.page().getByRole('option', { name: option, exact: true }).click()
 }
 
 /**

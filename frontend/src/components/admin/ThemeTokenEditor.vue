@@ -7,8 +7,17 @@
  * is the whole editor. The bound value is a `{ tokenName: cssValue }` map.
  */
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import ColorPicker from '@/components/common/ui/ColorPicker.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitColorField,
+  KitDisclosure,
+  KitFormField,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
+import WcagFinding from '@/components/admin/WcagFinding.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
+import { kitPalette, kitPaletteStyle } from '@/lib/kitPalette'
 import {
   THEME_TOKEN_GROUPS,
   THEME_TOKENS,
@@ -67,37 +76,49 @@ function parseColor(input: string): Rgba {
   return result
 }
 
-/** Opaque #rrggbb of a solid token's value, for its native color input. */
-function swatchHex(t: ThemeTokenMeta): string {
-  return toHex(parseColor(valueOf(t)))
+/** A token's color as the field takes it: `#rrggbb`, or `#rrggbbaa` where it may be see-through. */
+function fieldValue(t: ThemeTokenMeta): string {
+  const color = parseColor(valueOf(t))
+  return t.alpha ? toHex8(color) : toHex(color)
 }
 
-// Alpha tokens (modal backdrop, shadow, glow) need a color picker with an alpha
-// channel. The native <input type="color" alpha> is too new to rely on (Firefox
-// / older mobile lack it), so they open the cross-browser Chrome picker instead.
-const pickerToken = ref<ThemeTokenMeta | null>(null)
-
-/** Seed value for the Chrome picker: 8-digit #rrggbbaa carries color + alpha. */
-function pickerSeed(t: ThemeTokenMeta): string {
-  return toHex8(parseColor(valueOf(t)))
+/** Keeps a chosen color, a see-through one as `rgb(r g b / a%)`; clearing it takes the default. */
+function chooseColor(t: ThemeTokenMeta, value: string): void {
+  setToken(t.name, value === '' ? t.default : t.alpha ? toRgb(parseColor(value)) : value)
 }
 
-/** Apply a Chrome-picker change, storing modern rgb(r g b / a%) (the picker
- *  emits a legacy rgba() string, which we normalize). */
-function onPickerChange(t: ThemeTokenMeta | null, payload: { rgba: string }): void {
-  if (t) {
-    setToken(t.name, toRgb(parseColor(payload.rgba)))
-  }
-}
+/** The edited theme, every token set. */
+const theme = computed(() => withTokenDefaults(props.modelValue))
 
-/** Inline custom-property style so the preview reflects the edited tokens. */
+/**
+ * Inline custom properties, so the preview shows the edited tokens, and the component kit's
+ * colors as they are worked out from them.
+ */
 const previewStyle = computed(() => {
   const s: Record<string, string> = {}
   for (const t of THEME_TOKENS) {
     s[`--${t.name}`] = valueOf(t)
   }
-  return s
+  const palette = kitPalette(theme.value)
+  return palette ? { ...s, ...kitPaletteStyle(palette) } : s
 })
+
+/** The kit's surfaces, each shown with what is written on it. */
+const SURFACES = [
+  { token: 'surface', fill: 'var(--kit-surface)', name: 'On the page' },
+  { token: 'surface-raised', fill: 'var(--kit-surface-raised)', name: 'On a panel' },
+  { token: 'surface-sunken', fill: 'var(--kit-surface-sunken)', name: 'On a raised surface' },
+] as const
+
+/** Each kind of message, in words. */
+const MESSAGES = [
+  { tone: 'info', words: 'Something to know.' },
+  { tone: 'success', words: 'It worked.' },
+  { tone: 'warning', words: 'Take care.' },
+  { tone: 'error', words: 'It went wrong.' },
+] as const
+
+const sampleField = ref('Input field')
 
 // -- WCAG compliance report ---------------------------------------------------
 const showReport = ref(false)
@@ -105,13 +126,10 @@ const showReport = ref(false)
 const showAllChecks = ref(false)
 /** Live audit of the edited theme (tokens merged over the defaults). Recomputes
  *  on every token edit, so the verdict + findings update as colors change. */
-const report = computed(() => auditTheme(withTokenDefaults(props.modelValue)))
+const report = computed(() => auditTheme(theme.value))
 const verdictLabel = computed(() =>
   report.value.level === 'AAA' ? 'WCAG AAA' : report.value.level === 'AA' ? 'WCAG AA' : 'Below AA',
 )
-const fmtRatio = (r: number) => `${r.toFixed(2)}:1`
-/** "text-on-accent -> board-cell-bg" style token trail for a finding. */
-const tokenTrail = (fg: string, bg: string) => `${fg.startsWith('#') ? fg : `--${fg}`} -> --${bg}`
 
 // "Find in preview": open the preview and flash the element a pairing renders as.
 const stageRef = useTemplateRef<HTMLElement>('stageRef')
@@ -134,33 +152,23 @@ async function revealInPreview(id: string): Promise<void> {
 
 <template>
   <div class="token-editor">
-    <!-- Collapsible live preview: representative chrome painted with the edited
-         tokens. Hidden by default; expand to "feel" a theme before saving. -->
-    <div class="token-preview">
-      <button
-        type="button"
-        class="collapse-toggle"
-        :aria-expanded="showPreview"
-        @click="showPreview = !showPreview"
-      >
-        <font-awesome-icon
-          :icon="['fas', showPreview ? 'chevron-up' : 'chevron-down']"
-          fixed-width
-        />
-        <span>Live preview</span>
+    <!-- Live preview: representative chrome painted with the edited tokens. Closed by
+         default; open it to "feel" a theme before saving. -->
+    <KitDisclosure v-model:open="showPreview" :heading-level="3">
+      <template #summary>
+        Live preview
         <span class="token-preview-hint"
           >- hover the buttons &amp; board cells to see hover colors</span
         >
-      </button>
-
-      <div v-show="showPreview" ref="stageRef" class="token-preview-stage" :style="previewStyle">
+      </template>
+      <div ref="stageRef" class="token-preview-stage" :style="previewStyle">
         <div class="theme-preview-grid">
           <!-- Surfaces & text: the real panel object, real body/muted/link
                inheritance, and a real nested .subpanel. -->
           <section class="admin-panel theme-preview-panel">
-            <h4 class="section-heading" data-pair="heading-panel heading-page">
+            <h3 class="section-heading" data-pair="heading-panel heading-page">
               Heading &amp; highlight
-            </h4>
+            </h3>
             <p data-pair="body-panel body-page">Primary body text on a panel surface.</p>
             <p class="text-muted text-sm" data-pair="muted-panel muted-page">
               Muted secondary text.
@@ -171,67 +179,28 @@ async function revealInPreview(id: string): Promise<void> {
               in a sentence.
             </p>
             <div class="subpanel" data-pair="body-raised muted-raised heading-raised">
-              <h5 class="section-heading">Raised surface</h5>
+              <h4 class="section-heading">Raised surface</h4>
               <p>Rows, chips and nested panels.</p>
               <p class="text-muted text-sm">Secondary text on the raised surface.</p>
             </div>
-            <input
-              type="text"
-              value="Input field"
+            <KitTextField
+              model-value="Input field"
               readonly
               aria-label="Sample input"
               data-pair="input-text placeholder"
             />
           </section>
 
-          <!-- Buttons & status: the six real button intents, real badges and the
-               real winner chip. Hover is live because the intents ship :hover. -->
+          <!-- Status words and the winner chip. -->
           <section class="admin-panel theme-preview-panel">
-            <h4 class="section-heading">Buttons</h4>
-            <div class="form-actions">
-              <button
-                type="button"
-                class="btn-action btn-sm"
-                data-pair="primary-btn primary-btn-hover"
-              >
-                Primary
-              </button>
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                data-pair="secondary-btn secondary-btn-hover"
-              >
-                Secondary
-              </button>
-              <button type="button" class="btn-neutral btn-sm" data-pair="neutral-btn">
-                Cancel
-              </button>
-            </div>
-            <div class="form-actions">
-              <button type="button" class="btn-confirm btn-sm" data-pair="success-btn">Save</button>
-              <button type="button" class="btn-danger btn-sm" data-pair="danger-btn">Delete</button>
-              <button type="button" class="btn-caution btn-sm" data-pair="caution-btn">Skip</button>
-            </div>
+            <h3 class="section-heading">Statuses</h3>
             <div class="flex-row">
-              <span class="badge badge--success">Paid</span>
-              <span class="badge badge--danger">Error</span>
-              <span class="badge badge--warning">Skip</span>
+              <StatusText tone="success">Paid</StatusText>
+              <StatusText tone="error">Error</StatusText>
+              <StatusText tone="warning">Skip</StatusText>
             </div>
             <div class="winner-chips">
               <span class="winner-chip" data-pair="winner-chip">ABC123</span>
-            </div>
-          </section>
-
-          <!-- Modal & backdrop: the real dialog box over a contained stand-in for
-               the overlay, which is position:fixed and would cover the editor. -->
-          <section class="theme-preview-overlay">
-            <div class="modal-overlay__box">
-              <h3>Modal dialog</h3>
-              <p class="confirm-modal__msg">Floats above a dimmed backdrop.</p>
-              <div class="confirm-modal__btns">
-                <button type="button" class="btn-neutral">Cancel</button>
-                <button type="button" class="btn-action">Confirm</button>
-              </div>
             </div>
           </section>
 
@@ -239,7 +208,7 @@ async function revealInPreview(id: string): Promise<void> {
                (spans the grid so the cells fit) plus the real tracker. The
                pattern-hit cell is the one carrier of --highlight-glow. -->
           <section class="admin-panel theme-preview-panel theme-preview-panel--wide">
-            <h4 class="section-heading">Bingo board</h4>
+            <h3 class="section-heading">Bingo board</h3>
             <div class="bingo-board theme-preview-board">
               <div class="bingo-board__header" data-pair="bingo-top bingo-bottom">
                 <span>B</span><span>I</span><span>N</span><span>G</span><span>O</span>
@@ -281,43 +250,86 @@ async function revealInPreview(id: string): Promise<void> {
               </div>
             </div>
           </section>
+
+          <!-- The component kit's parts, in the colors worked out from this theme. -->
+          <section class="admin-panel theme-preview-panel theme-preview-panel--wide">
+            <h3 class="section-heading">Buttons, fields and messages</h3>
+            <div class="form-actions">
+              <KitButton variant="primary" data-pair="kit-button-primary">Primary</KitButton>
+              <KitButton data-pair="kit-button-secondary">Secondary</KitButton>
+              <KitButton variant="success" data-pair="kit-button-success">Confirm</KitButton>
+              <KitButton variant="warning" data-pair="kit-button-warning">Caution</KitButton>
+              <KitButton variant="danger" data-pair="kit-button-danger">Delete</KitButton>
+            </div>
+            <div class="theme-preview-kit">
+              <div
+                v-for="surface in SURFACES"
+                :key="surface.token"
+                class="theme-preview-surface"
+                :style="{ background: surface.fill }"
+                :data-pair="`kit-${surface.token}`"
+              >
+                <strong class="theme-preview-title">{{ surface.name }}</strong>
+                <span>Text, and <span class="text-muted">muted text</span></span>
+                <span class="theme-preview-tones">
+                  <span class="theme-preview-tone--error">Error</span>
+                  <span class="theme-preview-tone--success">Success</span>
+                  <span class="theme-preview-tone--warning">Warning</span>
+                </span>
+                <span class="theme-preview-tones">
+                  <KitButton variant="quiet" size="small">Quiet</KitButton>
+                  <KitButton variant="plain" size="small">Plain</KitButton>
+                </span>
+              </div>
+              <div class="theme-preview-surface">
+                <KitFormField v-slot="field" label="A field" hint="What it is for.">
+                  <KitTextField v-model="sampleField" v-bind="field" data-pair="kit-field-fill" />
+                </KitFormField>
+                <span class="theme-preview-option" data-pair="kit-list">A highlighted option</span>
+                <span class="theme-preview-note" data-pair="kit-tooltip">A tooltip</span>
+              </div>
+            </div>
+            <div class="theme-preview-messages">
+              <KitAlert
+                v-for="message in MESSAGES"
+                :key="message.tone"
+                :tone="message.tone"
+                :data-pair="`kit-${message.tone}`"
+              >
+                {{ message.words }} <span class="text-muted">More about it.</span>
+              </KitAlert>
+            </div>
+          </section>
         </div>
       </div>
-    </div>
+    </KitDisclosure>
 
     <!-- WCAG compliance report: live audit of the edited theme's contrast. -->
-    <div class="wcag" :class="`wcag--${report.level.toLowerCase()}`">
-      <button
-        type="button"
-        class="collapse-toggle"
-        :aria-expanded="showReport"
-        @click="showReport = !showReport"
-      >
-        <font-awesome-icon
-          :icon="['fas', showReport ? 'chevron-up' : 'chevron-down']"
-          fixed-width
-        />
-        <span>Check WCAG compliance</span>
-        <span class="wcag-verdict">{{ verdictLabel }}</span>
-      </button>
-      <div v-show="showReport" class="wcag-body">
+    <KitDisclosure v-model:open="showReport" :heading-level="3">
+      <template #summary>
+        Check WCAG compliance
+        <span class="wcag-verdict" :class="`wcag-verdict--${report.level.toLowerCase()}`">{{
+          verdictLabel
+        }}</span>
+      </template>
+      <div class="wcag-body">
         <p class="wcag-summary">
           <template v-if="report.level === 'AAA'"
-            >Every one of the {{ report.results.length }} text pairings meets WCAG 2.1
+            >Every one of the {{ report.results.length }} pairings meets WCAG 2.2
             <strong>AAA</strong> (the strictest level).</template
           >
           <template v-else-if="report.level === 'AA'"
-            >Meets WCAG 2.1 <strong>AA</strong>.
+            >Meets WCAG 2.2 <strong>AA</strong>.
             <strong>{{ report.warnings.length }}</strong> pairing(s) are readable but fall short of
             AAA (7:1 for normal text).</template
           >
           <template v-else
-            ><strong>{{ report.errors.length }}</strong> pairing(s) fail WCAG 2.1 AA - these are
+            ><strong>{{ report.errors.length }}</strong> pairing(s) fail WCAG 2.2 AA - these are
             hard to read and should be fixed.</template
           >
         </p>
 
-        <!-- Findings: errors first, then AA-only warnings, then (optionally) passes. -->
+        <!-- Findings: errors first, then AA-only warnings, then (optionally) every one. -->
         <div v-if="report.errors.length" class="wcag-group">
           <h4 class="wcag-heading wcag-heading--error">
             <font-awesome-icon :icon="['fas', 'circle-xmark']" /> Fails AA - fix these ({{
@@ -325,35 +337,12 @@ async function revealInPreview(id: string): Promise<void> {
             }})
           </h4>
           <ul class="list-stack">
-            <li
+            <WcagFinding
               v-for="r in report.errors"
               :key="r.id"
-              class="wcag-finding"
-              :class="`wcag-finding--${r.status}`"
-            >
-              <span
-                class="wcag-chip"
-                :style="{ background: r.bgColor, color: r.fgColor }"
-                :title="`${r.fgColor} on ${r.bgColor}`"
-                >{{ r.sample }}</span
-              >
-              <span class="wcag-info">
-                <span class="wcag-pair">{{ r.label }}</span>
-                <span class="wcag-where">{{ r.where }}</span>
-                <span class="wcag-tokens">{{ tokenTrail(r.fg, r.bg) }}</span>
-              </span>
-              <span class="wcag-metrics">
-                <span class="wcag-ratio wcag-ratio--error">{{ fmtRatio(r.ratio) }}</span>
-                <span class="wcag-levels">
-                  <span class="wcag-level wcag-level--off">AA {{ r.aaTarget }}:1</span>
-                  <span class="wcag-level wcag-level--off">AAA {{ r.aaaTarget }}:1</span>
-                </span>
-                <span v-if="r.large" class="wcag-large">large text</span>
-              </span>
-              <button type="button" class="wcag-find" @click="revealInPreview(r.id)">
-                <font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Find
-              </button>
-            </li>
+              :finding="r"
+              @find="revealInPreview(r.preview)"
+            />
           </ul>
         </div>
 
@@ -363,152 +352,57 @@ async function revealInPreview(id: string): Promise<void> {
             ({{ report.warnings.length }})
           </h4>
           <ul class="list-stack">
-            <li
+            <WcagFinding
               v-for="r in report.warnings"
               :key="r.id"
-              class="wcag-finding"
-              :class="`wcag-finding--${r.status}`"
-            >
-              <span
-                class="wcag-chip"
-                :style="{ background: r.bgColor, color: r.fgColor }"
-                :title="`${r.fgColor} on ${r.bgColor}`"
-                >{{ r.sample }}</span
-              >
-              <span class="wcag-info">
-                <span class="wcag-pair">{{ r.label }}</span>
-                <span class="wcag-where">{{ r.where }}</span>
-                <span class="wcag-tokens">{{ tokenTrail(r.fg, r.bg) }}</span>
-              </span>
-              <span class="wcag-metrics">
-                <span class="wcag-ratio wcag-ratio--warn">{{ fmtRatio(r.ratio) }}</span>
-                <span class="wcag-levels">
-                  <span class="wcag-level wcag-level--on">AA</span>
-                  <span class="wcag-level wcag-level--off">AAA {{ r.aaaTarget }}:1</span>
-                </span>
-                <span v-if="r.large" class="wcag-large">large text</span>
-              </span>
-              <button type="button" class="wcag-find" @click="revealInPreview(r.id)">
-                <font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Find
-              </button>
-            </li>
+              :finding="r"
+              @find="revealInPreview(r.preview)"
+            />
           </ul>
         </div>
 
         <!-- Full list of every check (passes included), opt-in to avoid clutter. -->
-        <button type="button" class="wcag-show-all" @click="showAllChecks = !showAllChecks">
-          <font-awesome-icon
-            :icon="['fas', showAllChecks ? 'chevron-up' : 'chevron-down']"
-            fixed-width
-          />
-          {{ showAllChecks ? 'Hide' : 'Show' }} all {{ report.results.length }} checks
-        </button>
-        <ul v-if="showAllChecks" class="list-stack">
-          <li
-            v-for="r in report.results"
-            :key="r.id"
-            class="wcag-finding"
-            :class="`wcag-finding--${r.status}`"
-          >
-            <span
-              class="wcag-chip"
-              :style="{ background: r.bgColor, color: r.fgColor }"
-              :title="`${r.fgColor} on ${r.bgColor}`"
-              >{{ r.sample }}</span
-            >
-            <span class="wcag-info">
-              <span class="wcag-pair">{{ r.label }}</span>
-              <span class="wcag-where">{{ r.where }}</span>
-              <span class="wcag-tokens">{{ tokenTrail(r.fg, r.bg) }}</span>
-            </span>
-            <span class="wcag-metrics">
-              <span
-                class="wcag-ratio"
-                :class="{
-                  'wcag-ratio--error': r.status === 'fail',
-                  'wcag-ratio--warn': r.status === 'aa',
-                  'wcag__ratio--ok': r.status === 'aaa',
-                }"
-                >{{ fmtRatio(r.ratio) }}</span
-              >
-              <span class="wcag-levels">
-                <span class="wcag-level" :class="r.aaPass ? 'wcag-level--on' : 'wcag-level--off'"
-                  >AA</span
-                >
-                <span class="wcag-level" :class="r.aaaPass ? 'wcag-level--on' : 'wcag-level--off'"
-                  >AAA</span
-                >
-              </span>
-              <span v-if="r.large" class="wcag-large">large text</span>
-            </span>
-            <button type="button" class="wcag-find" @click="revealInPreview(r.id)">
-              <font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Find
-            </button>
-          </li>
-        </ul>
+        <KitDisclosure v-model:open="showAllChecks" :heading-level="4">
+          <template #summary>All {{ report.results.length }} checks</template>
+          <ul v-if="showAllChecks" class="list-stack">
+            <WcagFinding
+              v-for="r in report.results"
+              :key="r.id"
+              :finding="r"
+              @find="revealInPreview(r.preview)"
+            />
+          </ul>
+        </KitDisclosure>
 
         <p class="wcag-count">
           {{ report.passes.length }} of {{ report.results.length }} pairings meet AAA - updates live
           as you edit colors.
         </p>
       </div>
-    </div>
+    </KitDisclosure>
 
     <div v-for="group in THEME_TOKEN_GROUPS" :key="group.title">
-      <h4 class="token-group-title">{{ group.title }}</h4>
+      <h3 class="token-group-title">{{ group.title }}</h3>
       <div class="token-rows">
-        <div v-for="t in group.tokens" :key="t.name" class="token-row">
-          <div class="token-row-head">
-            <span class="token-row-swatch" :style="{ background: valueOf(t) }" aria-hidden="true" />
-            <label :for="`tok-${t.name}`" class="token-row-label">{{ t.label }}</label>
-            <!-- Solid tokens: lightweight native picker. Alpha tokens: a swatch
-                 button that opens the cross-browser Chrome picker (with alpha). -->
-            <input
-              v-if="!t.alpha"
-              type="color"
-              class="token-row-color"
-              :value="swatchHex(t)"
-              :aria-label="`${t.label} color`"
-              @input="setToken(t.name, ($event.target as HTMLInputElement).value)"
-            />
-            <button
-              v-else
-              type="button"
-              class="token-row-color token-row-color--btn"
-              :style="{ background: valueOf(t) }"
-              :aria-label="`Choose ${t.label} color and opacity`"
-              @click="pickerToken = t"
-            />
-            <input
-              :id="`tok-${t.name}`"
-              class="token-row-value"
-              :value="valueOf(t)"
-              spellcheck="false"
-              :placeholder="t.default"
-              :aria-describedby="`tok-${t.name}-desc`"
-              @input="setToken(t.name, ($event.target as HTMLInputElement).value)"
-            />
-          </div>
-          <p :id="`tok-${t.name}-desc`" class="token-row-desc">{{ t.desc }}</p>
-        </div>
+        <KitFormField
+          v-for="t in group.tokens"
+          :key="t.name"
+          v-slot="field"
+          :label="t.label"
+          :hint="t.desc"
+        >
+          <KitColorField
+            v-bind="field"
+            :model-value="fieldValue(t)"
+            :alpha="t.alpha"
+            :clear-label="`Back to the default: ${t.label}`"
+            @update:model-value="chooseColor(t, $event)"
+          >
+            <template #clear><font-awesome-icon :icon="['fas', 'rotate-left']" /></template>
+          </KitColorField>
+        </KitFormField>
       </div>
     </div>
-
-    <!-- Alpha-token color picker (cross-browser alpha via the Chrome picker). -->
-    <ModalOverlay
-      v-if="pickerToken"
-      centered
-      aria-label="Theme color picker"
-      :box-style="{ maxWidth: '340px' }"
-      @close="pickerToken = null"
-    >
-      <h3 class="mb-8"><font-awesome-icon :icon="['fad', 'palette']" /> {{ pickerToken.label }}</h3>
-      <p class="text-muted text-sm mb-16">{{ pickerToken.desc }}</p>
-      <ColorPicker :value="pickerSeed(pickerToken)" @change="onPickerChange(pickerToken, $event)" />
-      <button type="button" class="btn-neutral mt-20 w-full" @click="pickerToken = null">
-        Done
-      </button>
-    </ModalOverlay>
   </div>
 </template>
 
@@ -519,13 +413,7 @@ async function revealInPreview(id: string): Promise<void> {
   gap: 16px;
 }
 
-/* -- Collapsible preview ---------------------------------------------------- */
-.token-preview {
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
+/* -- The live preview ------------------------------------------------------- */
 .token-preview-hint {
   color: var(--text-muted);
   font-weight: 400;
@@ -552,14 +440,14 @@ async function revealInPreview(id: string): Promise<void> {
 }
 
 /* Containment only. Everything below sets GEOMETRY - never color. The preview
-   is built from the app's own objects (.admin-panel, .btn-*, .badge, .bingo-board,
-   .called-numbers, .modal-overlay__box) so what an editor sees IS what the app renders;
+   is built from the app's own objects and the kit's components (.admin-panel, KitButton,
+   StatusText, .bingo-board, .called-numbers) so what an editor sees IS what the app renders;
    re-declaring a color here would build a replica that drifts from the app.
    The stage's `color` is the one exception and is load-bearing: an inherited
    color is an already-resolved value, so a bare <p> inheriting from the real
    <body> would paint the SAVED theme's --text. Declared here it resolves against
    the stage's own inline custom properties (previewStyle) and every descendant -
-   including .subpanel and .modal-overlay__box, which declare no color - inherits the
+   including .subpanel, which declares no color - inherits the
    EDITED token. */
 .theme-preview-panel {
   padding: 14px;
@@ -598,24 +486,6 @@ async function revealInPreview(id: string): Promise<void> {
   margin-top: 12px;
 }
 
-/* Contained stand-in for .modal-overlay, which is position:fixed / inset:0 /
-   z-index:500 and would cover the whole editor. Only the --modal-overlay token
-   is borrowed; the dialog itself is the real .modal-overlay__box. */
-.theme-preview-overlay {
-  background: var(--modal-overlay);
-  border-radius: var(--radius);
-  padding: 18px;
-  display: grid;
-  place-items: center;
-  min-height: 160px;
-}
-
-/* Real dialogs are >=440px wide; in a grid track this narrow the two full-size
-   dialog buttons must be allowed to wrap. */
-.theme-preview-overlay .confirm-modal__btns {
-  flex-wrap: wrap;
-}
-
 /* -- Token rows ------------------------------------------------------------- */
 .token-group-title {
   margin: 0 0 8px;
@@ -629,63 +499,61 @@ async function revealInPreview(id: string): Promise<void> {
   gap: 14px 18px;
 }
 
-.token-row {
+/* The kit's parts on each surface, side by side. */
+.theme-preview-kit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.theme-preview-surface {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.token-row-head {
-  display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--kit-hairline);
 }
 
-.token-row-desc {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.35;
+.theme-preview-title {
+  color: var(--kit-highlight);
 }
 
-.token-row-swatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 0;
-  border: 1px solid var(--control-border);
-  flex: 0 0 auto;
+.theme-preview-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
-.token-row-label {
-  flex: 1 1 auto;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.theme-preview-tone--error {
+  color: var(--kit-danger);
 }
 
-.token-row-color {
-  width: 34px;
-  height: 28px;
-  padding: 2px;
-  border: 1px solid var(--control-border);
-  border-radius: 0;
-  background: var(--panel-bg);
-  cursor: pointer;
-  flex: 0 0 auto;
+.theme-preview-tone--success {
+  color: var(--kit-success);
 }
 
-/* Alpha-token swatch button: the chosen color (incl. transparency) fills it. */
-.token-row-color--btn {
-  padding: 0;
+.theme-preview-tone--warning {
+  color: var(--kit-warning);
 }
 
-.token-row-value {
-  width: 120px;
-  flex: 0 0 auto;
-  font-family: Consolas, Monaco, monospace;
-  font-size: 0.8rem;
-  padding: 5px 7px;
+/* Stand-ins for what floats over a page, which would open outside the preview. */
+.theme-preview-option {
+  align-self: stretch;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--kit-surface-raised) 88%, var(--kit-accent));
+}
+
+.theme-preview-note {
+  padding: 4px 10px;
+  background: var(--kit-text);
+  color: var(--kit-surface);
+}
+
+.theme-preview-messages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
 }
 
 /* "Find in preview" flash - a pulsing outline drawing the eye to the element. */
@@ -710,50 +578,28 @@ async function revealInPreview(id: string): Promise<void> {
 }
 
 /* -- WCAG compliance report ------------------------------------------------ */
-.wcag {
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.collapse-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  background: var(--panel-raised-bg);
-  color: var(--text);
-  border: none;
-  padding: 10px 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .wcag-verdict {
-  margin-left: auto;
-  font-size: 0.78rem;
+  margin-left: 0.5em;
+  font-size: 0.8rem;
   font-weight: 700;
   padding: 2px 10px;
-  border-radius: 0;
   color: var(--text-on-fill);
 }
 
-.wcag--aaa .wcag-verdict {
+.wcag-verdict--aaa {
   background: var(--success);
 }
 
-.wcag--aa .wcag-verdict {
+.wcag-verdict--aa {
   background: var(--warning);
   color: #1f1a06;
 }
 
-.wcag--fail .wcag-verdict {
+.wcag-verdict--fail {
   background: var(--danger);
 }
 
 .wcag-body {
-  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -777,180 +623,16 @@ async function revealInPreview(id: string): Promise<void> {
 }
 
 .wcag-heading--error {
-  color: var(--danger);
+  color: var(--kit-danger);
 }
 
 .wcag-heading--warn {
-  color: var(--warning);
-}
-
-/* A single finding row: live chip - description - metrics - find button. */
-.wcag-finding {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 0;
-  background: var(--panel-raised-bg);
-  border-left: 3px solid var(--control-border);
-}
-
-.wcag-finding--fail {
-  border-left-color: var(--danger);
-}
-
-.wcag-finding--aa {
-  border-left-color: var(--warning);
-}
-
-.wcag-finding--aaa {
-  border-left-color: var(--success);
-}
-
-/* Live contrast chip: shows the actual foreground on the actual background, so
-   the reviewer sees exactly how legible (or not) the pairing is. */
-.wcag-chip {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 0;
-  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
-  font-weight: 800;
-  font-size: 0.95rem;
-  line-height: 1;
-}
-
-.wcag-info {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.wcag-pair {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.wcag-where {
-  font-size: 0.74rem;
-  color: var(--text-muted);
-}
-
-.wcag-tokens {
-  font-family: Consolas, Monaco, monospace;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  opacity: 0.85;
-}
-
-.wcag-metrics {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.wcag-ratio {
-  font-family: Consolas, Monaco, monospace;
-  font-weight: 700;
-  font-size: 0.82rem;
-
-  /* Default to body text so the number is always legible on the active admin
-     theme; status is conveyed by the row border, the AA/AAA pills, and (for
-     problems) the brighter danger/warning tints below. */
-  color: var(--text);
-}
-
-.wcag-ratio--error {
-  color: var(--danger);
-}
-
-.wcag-ratio--warn {
-  color: var(--warning);
-}
-
-.wcag-levels {
-  display: flex;
-  gap: 4px;
-}
-
-.wcag-level {
-  font-size: 0.62rem;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 0;
-  white-space: nowrap;
-}
-
-.wcag-level--on {
-  background: color-mix(in srgb, var(--success) 24%, transparent);
-  color: var(--text);
-}
-
-.wcag-level--off {
-  background: color-mix(in srgb, var(--danger) 18%, transparent);
-  color: var(--text-muted);
-}
-
-.wcag-large {
-  font-size: 0.62rem;
-  color: var(--text-muted);
-}
-
-.wcag-find {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--control-border);
-  color: var(--text);
-  border: none;
-  border-radius: 0;
-  padding: 5px 9px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.wcag-find:hover {
-  background: color-mix(in srgb, var(--control-border) 82%, var(--text));
-}
-
-.wcag-show-all {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 2px 0;
+  color: var(--kit-warning);
 }
 
 .wcag-count {
   margin: 0;
   font-size: 0.8rem;
   color: var(--text-muted);
-}
-
-/* On narrow widths, let the finding row wrap so the chip + text + metrics stack
-   instead of crushing. */
-@media (width <= 560px) {
-  .wcag-finding {
-    flex-wrap: wrap;
-  }
-
-  .wcag-metrics {
-    align-items: flex-start;
-  }
 }
 </style>

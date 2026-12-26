@@ -27,7 +27,7 @@ function isDimmed(li: number): boolean {
 
 <template>
   <div class="called-numbers">
-    <h3>Called Numbers ({{ count }} / 75)</h3>
+    <h2>Called Numbers ({{ count }} / 75)</h2>
     <div class="called-numbers__cols">
       <template v-for="(letter, li) in BINGO_LETTERS" :key="letter">
         <div :class="['called-numbers__col', isDimmed(li) ? 'called-numbers__col--unused' : '']">

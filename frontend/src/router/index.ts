@@ -16,11 +16,11 @@
  *   /admin/bingo/patterns     -> Admin: Patterns (list + New Pattern / Manage Categories sub-pages)
  *   /admin/bingo/presets      -> Admin: Game Presets
  *   /admin/teahouse/announcements    -> Admin: Announcements
- *   /admin/teahouse/raffles          -> Admin: Raffles (current cards + closed table; detail/form sub-pages)
+ *   /admin/teahouse/raffles          -> Admin: Raffles (current + closed tables; detail/form sub-pages)
  *   /admin/teahouse/bookclub/:slug   -> Admin: a book club (Yaoi, Yuri, ...)
  *   /admin/festival/map              -> Admin: Festival Map (plan + stalls)
  *   /admin/festival/gpose            -> Admin: Gpose Booth (booths, their sign-ups, the site's types)
- *   /admin/festival/gil-lottery      -> Admin: Gil Lottery (current cards + closed table; detail/form sub-pages)
+ *   /admin/festival/gil-lottery      -> Admin: Gil Lottery (current + closed tables; detail/form sub-pages)
  *   /gpose-booths             -> Public list of the open gpose booths
  *   /gpose-booths/:id         -> One gpose booth: sign up, see where you stand
  *   /gil-lotteries            -> Public list of the gil lotteries running now
@@ -30,7 +30,7 @@
  *   /embed/festival-maps/:id  -> One festival map, bare, for embedding in an iframe
  *   /admin/atelier/fonts      -> Admin: Font Upload
  *   /admin/atelier/carrd      -> Admin: Carrd Upload
- *   /admin/atelier/forms      -> Admin: Forms (cards + closed table; a form's questions, responses, settings)
+ *   /admin/atelier/forms      -> Admin: Forms (each one's questions, responses and settings)
  *   /admin/atelier/mcdf       -> Admin: MCDF Library (the OneDrive connection; a fold per folder with its MCDFs and links)
  *   /forms/:id                -> One form, for answering (opened from its secret link, /f/<token>)
  *   /mcdf-upload/:id          -> An upload link's page: send an MCDF into its folder (opened from /u/<token>)
@@ -50,7 +50,7 @@ import { useUiStore } from '@/stores/ui'
 import { BOOK_CLUBS, ADMIN_PERMISSIONS } from '@/lib/constants'
 
 // Views and admin tabs are lazy-loaded (dynamic import) so each route's code -
-// and its heavy deps (vue-draggable-plus, markdown-it) - is split into a separate
+// and its heavy deps (TipTap, vue-draggable-plus, markdown-it) - is split into a separate
 // chunk fetched on demand. A player viewing a board never downloads the
 // admin/themes editor code. Vite + the vendor-chunk config keep shared
 // vendor code (vue, fontawesome) cached across these route chunks.
@@ -112,7 +112,7 @@ const adminChildren: RouteRecordRaw[] = [
     component: () => import('@/components/admin/TeaRoomsTab.vue'),
     meta: { tab: 'teahouse-tea-rooms' },
   },
-  // Senpan Tea House -> Raffles. One manager (current cards + closed table) with
+  // Senpan Tea House -> Raffles. One manager (current + closed tables) with
   // detail/form Back sub-pages.
   {
     path: 'teahouse/raffles',

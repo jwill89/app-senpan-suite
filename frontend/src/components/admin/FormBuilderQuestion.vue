@@ -10,10 +10,19 @@
  */
 import { computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
+import {
+  KitButton,
+  KitFormField,
+  KitIconButton,
+  KitNumberField,
+  KitSelect,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import type { FormDefinition, FormQuestion, FormQuestionSettings } from '@/api/client'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
 import FormBuilderCondition from './FormBuilderCondition.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import {
   MAX_OPTIONS,
   QUESTION_TYPES,
@@ -107,6 +116,9 @@ async function removeOption(i: number): Promise<void> {
   opts.splice(i, 1)
 }
 
+/** The points a scale may end at. */
+const SCALE_ENDS = Array.from({ length: 9 }, (_, i) => ({ value: i + 2, label: String(i + 2) }))
+
 /** The question's settings as they stand, for showing; setSetting changes them. */
 const settings = computed<FormQuestionSettings>(() => q.value.settings ?? {})
 
@@ -115,22 +127,6 @@ function setSetting<K extends keyof FormQuestionSettings>(
   value: FormQuestionSettings[K],
 ): void {
   ;(question.value.settings ??= {})[key] = value
-}
-
-function valueOf(e: Event): string {
-  return (e.target as HTMLInputElement | HTMLSelectElement).value
-}
-
-/** A number setting from its box: null when empty. */
-function nullableNumber(raw: string): number | null {
-  const n = Number(raw)
-  return raw.trim() === '' || !Number.isFinite(n) ? null : n
-}
-
-/** A count setting from its box: 0 when empty. */
-function count(raw: string): number {
-  const n = Math.floor(Number(raw))
-  return Number.isFinite(n) && n > 0 ? n : 0
 }
 </script>
 
@@ -154,52 +150,49 @@ function count(raw: string): number {
         <span :id="`${id}-name`" class="form-builder-question-name">
           <span class="text-muted">{{ number }}.</span> {{ name }}
         </span>
-        <span class="badge badge--muted">{{ typeLabel(q.type) }}</span>
-        <span v-if="q.required" class="badge badge--accent">Required</span>
-        <span v-if="q.showIf" class="badge badge--warning">Conditional</span>
-        <span v-if="problem" class="badge badge--danger">
-          <font-awesome-icon :icon="['fas', 'circle-exclamation']" /> Needs a look
-        </span>
+        <StatusText>{{ typeLabel(q.type) }}</StatusText>
+        <StatusText v-if="q.required" tone="info">Required</StatusText>
+        <StatusText v-if="q.showIf" tone="warning">Conditional</StatusText>
+        <StatusText v-if="problem" tone="error" :icon="['fas', 'circle-exclamation']">
+          Needs a look
+        </StatusText>
       </button>
       <div class="row-actions">
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
+        <KitIconButton
+          size="small"
           :disabled="!canMoveUp"
-          :aria-label="`Move question ${number} up`"
+          :label="`Move question ${number} up`"
           title="Move up"
           @click="emit('move-up')"
         >
           <font-awesome-icon :icon="['fas', 'arrow-up']" />
-        </button>
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
+        </KitIconButton>
+        <KitIconButton
+          size="small"
           :disabled="!canMoveDown"
-          :aria-label="`Move question ${number} down`"
+          :label="`Move question ${number} down`"
           title="Move down"
           @click="emit('move-down')"
         >
           <font-awesome-icon :icon="['fas', 'arrow-down']" />
-        </button>
-        <button
-          type="button"
-          class="btn-view btn-sm"
-          :aria-label="`Duplicate question ${number}`"
+        </KitIconButton>
+        <KitIconButton
+          size="small"
+          :label="`Duplicate question ${number}`"
           title="Duplicate"
           @click="emit('duplicate')"
         >
           <font-awesome-icon :icon="['fas', 'copy']" />
-        </button>
-        <button
-          type="button"
-          class="btn-danger btn-sm"
-          :aria-label="`Delete question ${number}`"
+        </KitIconButton>
+        <KitIconButton
+          variant="danger"
+          size="small"
+          :label="`Delete question ${number}`"
           title="Delete"
           @click="emit('remove')"
         >
           <font-awesome-icon :icon="['fas', 'trash']" />
-        </button>
+        </KitIconButton>
       </div>
     </div>
 
@@ -208,33 +201,36 @@ function count(raw: string): number {
     </p>
 
     <div v-if="expanded" :id="`${id}-editor`" class="form-builder-question-editor">
-      <FormField
+      <KitFormField
+        v-slot="field"
         label="Type"
-        help="Once it has answers, its type can't change: add a new question instead."
+        hint="Once it has answers, its type can't change: add a new question instead."
       >
-        <select
-          :value="q.type"
-          @change="setType(($event.target as HTMLSelectElement).value as QuestionType)"
-        >
-          <option v-for="t in QUESTION_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-        </select>
-      </FormField>
+        <KitSelect
+          v-bind="field"
+          :model-value="q.type"
+          :options="QUESTION_TYPES.map((t) => ({ value: t.value, label: t.label }))"
+          @update:model-value="setType($event)"
+        />
+      </KitFormField>
 
-      <FormField v-if="statement" label="Text" help="Markdown, to 5,000 characters.">
-        <MarkdownEditor v-model="question.label" min-height="100px" />
-      </FormField>
-      <FormField v-else label="Question">
-        <input v-model="question.label" type="text" maxlength="500" />
-      </FormField>
+      <KitFormField v-if="statement" v-slot="field" label="Text" group>
+        <MarkdownEditor v-bind="field" v-model="question.label" :limit="5000" />
+      </KitFormField>
+      <KitFormField v-else v-slot="field" label="Question">
+        <KitTextField v-bind="field" v-model="question.label" maxlength="500" />
+      </KitFormField>
 
-      <FormField label="Help" help="Shown under it. Markdown; leave empty for none.">
-        <MarkdownEditor v-model="question.help" min-height="60px" />
-      </FormField>
+      <KitFormField v-slot="field" label="Help" hint="Shown under it; empty for none." group>
+        <MarkdownEditor v-bind="field" v-model="question.help" :limit="2000" short />
+      </KitFormField>
 
-      <label v-if="!statement" class="checkbox-inline">
-        <input v-model="question.required" type="checkbox" />
-        Required
-      </label>
+      <OptionRow
+        v-if="!statement"
+        v-model="question.required"
+        label="Required"
+        hint="The form can't be sent without an answer."
+      />
 
       <!-- Options, for the choice types -->
       <fieldset v-if="hasOptions(q.type)" class="form-builder-options">
@@ -252,176 +248,198 @@ function count(raw: string): number {
               <font-awesome-icon :icon="['fad', 'bars']" />
             </span>
             <label class="sr-only" :for="`${id}-option-${o.key}`">Option {{ i + 1 }}</label>
-            <input :id="`${id}-option-${o.key}`" v-model="o.label" type="text" maxlength="200" />
+            <KitTextField :id="`${id}-option-${o.key}`" v-model="o.label" maxlength="200" />
             <div class="row-actions">
-              <button
-                type="button"
-                class="btn-neutral btn-sm"
+              <KitIconButton
+                size="small"
                 :disabled="i === 0"
-                :aria-label="`Move option ${i + 1} up`"
+                :label="`Move option ${i + 1} up`"
                 title="Move up"
                 @click="moveOption(i, -1)"
               >
                 <font-awesome-icon :icon="['fas', 'arrow-up']" />
-              </button>
-              <button
-                type="button"
-                class="btn-neutral btn-sm"
+              </KitIconButton>
+              <KitIconButton
+                size="small"
                 :disabled="i === options.length - 1"
-                :aria-label="`Move option ${i + 1} down`"
+                :label="`Move option ${i + 1} down`"
                 title="Move down"
                 @click="moveOption(i, 1)"
               >
                 <font-awesome-icon :icon="['fas', 'arrow-down']" />
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
+              </KitIconButton>
+              <KitIconButton
+                variant="danger"
+                size="small"
                 :disabled="options.length <= 1"
-                :aria-label="`Remove option ${i + 1}`"
+                :label="`Remove option ${i + 1}`"
                 title="Remove"
                 @click="removeOption(i)"
               >
                 <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
+              </KitIconButton>
             </div>
           </li>
         </VueDraggable>
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
-          :disabled="options.length >= MAX_OPTIONS"
-          @click="addOption"
-        >
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Option
-        </button>
+        <KitButton size="small" :disabled="options.length >= MAX_OPTIONS" @click="addOption">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Add Option
+        </KitButton>
       </fieldset>
 
       <!-- The type's own settings -->
       <div v-if="q.type === 'short_text' || q.type === 'long_text'" class="flex-row">
-        <FormField
+        <KitFormField
+          v-slot="field"
           label="Most characters"
-          :help="`0 for ${q.type === 'long_text' ? '5,000' : '500'}`"
+          :hint="`0 for ${q.type === 'long_text' ? '5,000' : '500'}`"
           class="flex-1 min-w-160"
         >
-          <input
-            type="number"
-            min="0"
+          <KitNumberField
+            v-bind="field"
+            :min="0"
             :max="q.type === 'long_text' ? 5000 : 500"
-            :value="settings.maxLength ?? 0"
-            @input="setSetting('maxLength', count(valueOf($event)))"
+            :model-value="settings.maxLength ?? 0"
+            @update:model-value="setSetting('maxLength', $event ?? 0)"
           />
-        </FormField>
-        <FormField v-if="q.type === 'short_text'" label="Placeholder" class="flex-2 min-w-160">
-          <input
-            type="text"
+        </KitFormField>
+        <KitFormField
+          v-if="q.type === 'short_text'"
+          v-slot="field"
+          label="Placeholder"
+          class="flex-2 min-w-160"
+        >
+          <KitTextField
+            v-bind="field"
             maxlength="200"
-            :value="settings.placeholder ?? ''"
-            @input="setSetting('placeholder', valueOf($event))"
+            :model-value="settings.placeholder ?? ''"
+            @update:model-value="setSetting('placeholder', $event)"
           />
-        </FormField>
+        </KitFormField>
       </div>
 
       <div v-else-if="q.type === 'number'" class="flex-row">
-        <FormField label="Least" help="Empty for none" class="flex-1 min-w-160">
-          <input
-            type="number"
-            step="any"
-            :value="settings.min ?? ''"
-            @input="setSetting('min', nullableNumber(valueOf($event)))"
+        <KitFormField v-slot="field" label="Least" hint="Empty for none" class="flex-1 min-w-160">
+          <KitNumberField
+            v-bind="field"
+            :model-value="settings.min ?? undefined"
+            @update:model-value="setSetting('min', $event ?? null)"
           />
-        </FormField>
-        <FormField label="Most" help="Empty for none" class="flex-1 min-w-160">
-          <input
-            type="number"
-            step="any"
-            :value="settings.max ?? ''"
-            @input="setSetting('max', nullableNumber(valueOf($event)))"
+        </KitFormField>
+        <KitFormField v-slot="field" label="Most" hint="Empty for none" class="flex-1 min-w-160">
+          <KitNumberField
+            v-bind="field"
+            :model-value="settings.max ?? undefined"
+            @update:model-value="setSetting('max', $event ?? null)"
           />
-        </FormField>
-        <label class="checkbox-inline">
-          <input
-            type="checkbox"
-            :checked="!!settings.whole"
-            @change="setSetting('whole', ($event.target as HTMLInputElement).checked)"
-          />
-          Whole numbers only
-        </label>
+        </KitFormField>
+        <OptionRow
+          class="flex-1 min-w-160"
+          label="Whole numbers only"
+          :model-value="!!settings.whole"
+          @update:model-value="setSetting('whole', $event)"
+        />
       </div>
 
       <div v-else-if="q.type === 'multi_choice'" class="flex-row">
-        <FormField label="Fewest picks" help="0 for none" class="flex-1 min-w-160">
-          <input
-            type="number"
-            min="0"
+        <KitFormField
+          v-slot="field"
+          label="Fewest picks"
+          hint="0 for none"
+          class="flex-1 min-w-160"
+        >
+          <KitNumberField
+            v-bind="field"
+            :min="0"
             :max="q.options?.length ?? 0"
-            :value="settings.minPicks ?? 0"
-            @input="setSetting('minPicks', count(valueOf($event)))"
+            :model-value="settings.minPicks ?? 0"
+            @update:model-value="setSetting('minPicks', $event ?? 0)"
           />
-        </FormField>
-        <FormField label="Most picks" help="0 for no limit" class="flex-1 min-w-160">
-          <input
-            type="number"
-            min="0"
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
+          label="Most picks"
+          hint="0 for no limit"
+          class="flex-1 min-w-160"
+        >
+          <KitNumberField
+            v-bind="field"
+            :min="0"
             :max="q.options?.length ?? 0"
-            :value="settings.maxPicks ?? 0"
-            @input="setSetting('maxPicks', count(valueOf($event)))"
+            :model-value="settings.maxPicks ?? 0"
+            @update:model-value="setSetting('maxPicks', $event ?? 0)"
           />
-        </FormField>
+        </KitFormField>
       </div>
 
       <template v-else-if="q.type === 'scale'">
         <div class="flex-row">
-          <FormField label="Starts at" class="flex-1 min-w-160">
-            <select
-              :value="settings.from ?? 1"
-              @change="setSetting('from', Number(valueOf($event)))"
-            >
-              <option :value="0">0</option>
-              <option :value="1">1</option>
-            </select>
-          </FormField>
-          <FormField label="Ends at" class="flex-1 min-w-160">
-            <select :value="settings.to ?? 5" @change="setSetting('to', Number(valueOf($event)))">
-              <option v-for="n in 9" :key="n" :value="n + 1">{{ n + 1 }}</option>
-            </select>
-          </FormField>
+          <KitFormField v-slot="field" label="Starts at" class="flex-1 min-w-160">
+            <KitSelect
+              v-bind="field"
+              :model-value="settings.from ?? 1"
+              :options="[
+                { value: 0, label: '0' },
+                { value: 1, label: '1' },
+              ]"
+              @update:model-value="setSetting('from', $event)"
+            />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Ends at" class="flex-1 min-w-160">
+            <KitSelect
+              v-bind="field"
+              :model-value="settings.to ?? 5"
+              :options="SCALE_ENDS"
+              @update:model-value="setSetting('to', $event)"
+            />
+          </KitFormField>
         </div>
         <div class="flex-row">
-          <FormField label="Low end's words" class="flex-1 min-w-160">
-            <input
-              type="text"
+          <KitFormField v-slot="field" label="Low end's words" class="flex-1 min-w-160">
+            <KitTextField
+              v-bind="field"
               maxlength="100"
-              :value="settings.lowLabel ?? ''"
-              @input="setSetting('lowLabel', valueOf($event))"
+              :model-value="settings.lowLabel ?? ''"
+              @update:model-value="setSetting('lowLabel', $event)"
             />
-          </FormField>
-          <FormField label="High end's words" class="flex-1 min-w-160">
-            <input
-              type="text"
+          </KitFormField>
+          <KitFormField v-slot="field" label="High end's words" class="flex-1 min-w-160">
+            <KitTextField
+              v-bind="field"
               maxlength="100"
-              :value="settings.highLabel ?? ''"
-              @input="setSetting('highLabel', valueOf($event))"
+              :model-value="settings.highLabel ?? ''"
+              @update:model-value="setSetting('highLabel', $event)"
             />
-          </FormField>
+          </KitFormField>
         </div>
       </template>
 
       <div v-else-if="q.type === 'date'" class="flex-row">
-        <FormField label="Earliest date" help="Empty for none" class="flex-1 min-w-160">
-          <input
+        <KitFormField
+          v-slot="field"
+          label="Earliest date"
+          hint="Empty for none"
+          class="flex-1 min-w-160"
+        >
+          <KitTextField
+            v-bind="field"
             type="date"
-            :value="settings.earliest ?? ''"
-            @input="setSetting('earliest', valueOf($event))"
+            :model-value="settings.earliest ?? ''"
+            @update:model-value="setSetting('earliest', $event)"
           />
-        </FormField>
-        <FormField label="Latest date" help="Empty for none" class="flex-1 min-w-160">
-          <input
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
+          label="Latest date"
+          hint="Empty for none"
+          class="flex-1 min-w-160"
+        >
+          <KitTextField
+            v-bind="field"
             type="date"
-            :value="settings.latest ?? ''"
-            @input="setSetting('latest', valueOf($event))"
+            :model-value="settings.latest ?? ''"
+            @update:model-value="setSetting('latest', $event)"
           />
-        </FormField>
+        </KitFormField>
       </div>
 
       <FormBuilderCondition

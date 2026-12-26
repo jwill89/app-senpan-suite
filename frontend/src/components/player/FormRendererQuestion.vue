@@ -4,11 +4,20 @@
  * The answer is held as the server reads it: text, a number (null for none), an option's
  * key, a list of keys, true or false, a YYYY-MM-DD date, or a character's name and world.
  *
- * A question with one control is a labeled field; one with several (choices, a scale,
- * a character) is a group named by its question. Its help and its problem, when it has
- * one, describe it, and a problem marks it invalid.
+ * Every question is one of the kit's fields, named by its question, with its help and its
+ * problem tied to it; one with several controls (choices, a scale, a character) is a group.
  */
 import { computed } from 'vue'
+import {
+  KitCheckboxGroup,
+  KitDatePicker,
+  KitFormField,
+  KitNumberField,
+  KitRadioGroup,
+  KitSelect,
+  KitTextField,
+  KitTextarea,
+} from '@jwill89/shared-components-vue'
 import type { FormQuestion } from '@/api/client'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
@@ -27,71 +36,48 @@ const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>()
 
 const q = computed(() => props.question)
 const id = computed(() => `${props.idBase}-${q.value.key}`)
-const helpId = computed(() => `${id.value}-help`)
-const problemId = computed(() => `${id.value}-problem`)
-const endsId = computed(() => `${id.value}-ends`)
-const describedBy = computed(
-  () =>
-    [
-      q.value.help ? helpId.value : '',
-      q.value.type === 'scale' && hasEnds.value ? endsId.value : '',
-      props.problem ? problemId.value : '',
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined,
-)
-const invalid = computed(() => (props.problem ? 'true' : undefined))
+const answer = (value: unknown): void => emit('update:modelValue', value)
 
-/** Types answered with several controls, named as a group by the question. */
+/** Types answered with several controls, or a date's parts, named as a group by the question. */
 const grouped = computed(() =>
-  ['single_choice', 'multi_choice', 'yes_no', 'scale', 'character'].includes(q.value.type),
+  ['single_choice', 'multi_choice', 'yes_no', 'scale', 'character', 'date'].includes(q.value.type),
 )
 
 const text = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
-const numberText = computed(() =>
-  typeof props.modelValue === 'number' ? String(props.modelValue) : text.value,
-)
+const number = computed(() => (typeof props.modelValue === 'number' ? props.modelValue : undefined))
 const picked = computed(() =>
-  Array.isArray(props.modelValue) ? (props.modelValue as unknown[]) : [],
+  Array.isArray(props.modelValue)
+    ? props.modelValue.filter((k): k is string => typeof k === 'string')
+    : [],
 )
 const character = computed<CharacterAnswer>(() => {
   const v = props.modelValue as Partial<CharacterAnswer> | null | undefined
   return { name: v?.name ?? '', world: v?.world ?? '' }
 })
 
+const options = computed(() =>
+  (q.value.options ?? []).map((o) => ({ value: o.key, label: o.label })),
+)
+const YES_NO = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+]
 const scale = computed(() => {
   const [from, to] = scaleRange(q.value)
-  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
+    value: from + i,
+    label: String(from + i),
+  }))
 })
 const hasEnds = computed(() => !!(q.value.settings?.lowLabel || q.value.settings?.highLabel))
 
-function inputValue(e: Event): string {
-  return (e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value
-}
-
-/** A number box: null when empty, the number when it reads as one, else the text as typed. */
-function setNumber(e: Event): void {
-  const raw = inputValue(e).trim()
-  const n = Number(raw)
-  emit('update:modelValue', raw === '' ? null : Number.isFinite(n) ? n : raw)
-}
-
-/** Picks or unpicks an option of a multiple-choice question, keeping the options' order. */
-function togglePick(key: string, on: boolean): void {
-  const set = new Set(picked.value.filter((k): k is string => typeof k === 'string'))
-  if (on) {
-    set.add(key)
-  } else {
-    set.delete(key)
-  }
-  emit(
-    'update:modelValue',
-    (q.value.options ?? []).map((o) => o.key).filter((k) => set.has(k)),
-  )
+/** Takes the options picked, keeping them in the question's order whatever order they came in. */
+function pick(keys: string[]): void {
+  answer((q.value.options ?? []).map((o) => o.key).filter((k) => keys.includes(k)))
 }
 
 function setCharacter(part: keyof CharacterAnswer, value: string): void {
-  emit('update:modelValue', { ...character.value, [part]: value })
+  answer({ ...character.value, [part]: value })
 }
 </script>
 
@@ -102,187 +88,122 @@ function setCharacter(part: keyof CharacterAnswer, value: string): void {
     <MarkdownText v-if="q.help" :source="q.help" class="form-question-help" />
   </div>
 
-  <!-- A question answered with several controls, named by its question. -->
-  <fieldset
-    v-else-if="grouped"
+  <KitFormField
+    v-else
+    :id="id"
     class="form-question"
-    :class="{ 'is-invalid': problem }"
+    :label="q.label"
+    :group="grouped"
+    :required="q.required"
+    :error="problem || undefined"
     :data-question="q.key"
-    :aria-describedby="describedBy"
   >
-    <legend class="field-label">
-      {{ q.label }}<span v-if="q.required" class="form-question-required" aria-hidden="true">*</span
-      ><span v-if="q.required" class="sr-only"> (required)</span>
-    </legend>
-
-    <div v-if="q.type === 'single_choice'" class="form-question-choices">
-      <label v-for="o in q.options ?? []" :key="o.key" class="checkbox-inline">
-        <input
-          type="radio"
-          :name="id"
-          :value="o.key"
-          :checked="modelValue === o.key"
-          :aria-invalid="invalid"
-          @change="emit('update:modelValue', o.key)"
-        />
-        {{ o.label }}
-      </label>
-    </div>
-
-    <div v-else-if="q.type === 'multi_choice'" class="form-question-choices">
-      <label v-for="o in q.options ?? []" :key="o.key" class="checkbox-inline">
-        <input
-          type="checkbox"
-          :value="o.key"
-          :checked="picked.includes(o.key)"
-          :aria-invalid="invalid"
-          @change="togglePick(o.key, ($event.target as HTMLInputElement).checked)"
-        />
-        {{ o.label }}
-      </label>
-    </div>
-
-    <div v-else-if="q.type === 'yes_no'" class="form-question-choices form-question-choices--row">
-      <label class="checkbox-inline">
-        <input
-          type="radio"
-          :name="id"
-          :checked="modelValue === true"
-          :aria-invalid="invalid"
-          @change="emit('update:modelValue', true)"
-        />
-        Yes
-      </label>
-      <label class="checkbox-inline">
-        <input
-          type="radio"
-          :name="id"
-          :checked="modelValue === false"
-          :aria-invalid="invalid"
-          @change="emit('update:modelValue', false)"
-        />
-        No
-      </label>
-    </div>
-
-    <template v-else-if="q.type === 'scale'">
-      <div class="form-question-choices form-question-choices--row">
-        <label v-for="n in scale" :key="n" class="form-question-scale-point">
-          <input
-            type="radio"
-            :name="id"
-            :value="n"
-            :checked="modelValue === n"
-            :aria-invalid="invalid"
-            @change="emit('update:modelValue', n)"
+    <template #default="field">
+      <KitTextField
+        v-if="q.type === 'short_text'"
+        v-bind="field"
+        :model-value="text"
+        :maxlength="textLimit(q)"
+        :placeholder="q.settings?.placeholder || undefined"
+        :aria-required="q.required || undefined"
+        @update:model-value="answer"
+      />
+      <KitTextarea
+        v-else-if="q.type === 'long_text'"
+        v-bind="field"
+        :model-value="text"
+        :rows="5"
+        :limit="textLimit(q)"
+        :aria-required="q.required || undefined"
+        @update:model-value="answer"
+      />
+      <KitNumberField
+        v-else-if="q.type === 'number'"
+        v-bind="field"
+        :model-value="number"
+        :min="q.settings?.min ?? undefined"
+        :max="q.settings?.max ?? undefined"
+        :step="q.settings?.whole ? 1 : undefined"
+        :aria-required="q.required || undefined"
+        @update:model-value="answer($event ?? null)"
+      />
+      <KitSelect
+        v-else-if="q.type === 'dropdown'"
+        v-bind="field"
+        :model-value="text"
+        :options="options"
+        placeholder="Pick one..."
+        @update:model-value="answer"
+      />
+      <KitDatePicker
+        v-else-if="q.type === 'date'"
+        v-bind="field"
+        :model-value="text"
+        :min="q.settings?.earliest || undefined"
+        :max="q.settings?.latest || undefined"
+        :required="q.required"
+        @update:model-value="answer"
+      />
+      <KitRadioGroup
+        v-else-if="q.type === 'single_choice'"
+        v-bind="field"
+        :model-value="text || null"
+        :options="options"
+        @update:model-value="answer"
+      />
+      <KitCheckboxGroup
+        v-else-if="q.type === 'multi_choice'"
+        v-bind="field"
+        :model-value="picked"
+        :options="options"
+        @update:model-value="pick"
+      />
+      <KitRadioGroup
+        v-else-if="q.type === 'yes_no'"
+        v-bind="field"
+        inline
+        :model-value="modelValue === true ? 'yes' : modelValue === false ? 'no' : null"
+        :options="YES_NO"
+        @update:model-value="answer($event === 'yes')"
+      />
+      <KitRadioGroup
+        v-else-if="q.type === 'scale'"
+        v-bind="field"
+        inline
+        :model-value="number ?? null"
+        :options="scale"
+        @update:model-value="answer"
+      />
+      <div
+        v-else-if="q.type === 'character'"
+        role="group"
+        class="flex-row"
+        :aria-labelledby="field.labelledBy"
+        :aria-describedby="field.describedBy"
+      >
+        <KitFormField v-slot="part" label="Character Name" class="flex-2 min-w-160">
+          <KitTextField
+            v-bind="part"
+            :model-value="character.name"
+            :invalid="field.invalid"
+            :maxlength="60"
+            autocomplete="off"
+            @update:model-value="setCharacter('name', $event)"
           />
-          {{ n }}
-        </label>
-      </div>
-      <p v-if="hasEnds" :id="endsId" class="form-question-scale-ends">
-        <span>{{ scale[0] }}: {{ q.settings?.lowLabel || '-' }}</span>
-        <span>{{ scale[scale.length - 1] }}: {{ q.settings?.highLabel || '-' }}</span>
-      </p>
-    </template>
-
-    <div v-else-if="q.type === 'character'" class="flex-row">
-      <div class="field flex-2 min-w-160">
-        <label class="field-label" :for="`${id}-name`">Character Name</label>
-        <input
-          :id="`${id}-name`"
-          :value="character.name"
-          :maxlength="60"
-          autocomplete="off"
-          :aria-invalid="invalid"
-          @input="setCharacter('name', inputValue($event))"
-        />
-      </div>
-      <div class="field flex-1 min-w-160">
+        </KitFormField>
         <WorldPicker
+          class="flex-1 min-w-160"
           :model-value="character.world"
           @update:model-value="setCharacter('world', $event)"
         />
       </div>
-    </div>
-
-    <MarkdownText v-if="q.help" :id="helpId" :source="q.help" class="form-question-help" />
-    <p v-if="problem" :id="problemId" class="form-question-problem">
-      <font-awesome-icon :icon="['fas', 'circle-exclamation']" /> {{ problem }}
-    </p>
-  </fieldset>
-
-  <!-- A question answered with one control: a labeled field. -->
-  <div v-else class="form-question field" :class="{ 'is-invalid': problem }" :data-question="q.key">
-    <label class="field-label" :for="id">
-      {{ q.label
-      }}<span v-if="q.required" class="form-question-required" aria-hidden="true">*</span>
-    </label>
-
-    <input
-      v-if="q.type === 'short_text'"
-      :id="id"
-      type="text"
-      :value="text"
-      :maxlength="textLimit(q)"
-      :placeholder="q.settings?.placeholder || undefined"
-      :aria-required="q.required || undefined"
-      :aria-invalid="invalid"
-      :aria-describedby="describedBy"
-      @input="emit('update:modelValue', inputValue($event))"
-    />
-    <textarea
-      v-else-if="q.type === 'long_text'"
-      :id="id"
-      :value="text"
-      rows="5"
-      :maxlength="textLimit(q)"
-      :aria-required="q.required || undefined"
-      :aria-invalid="invalid"
-      :aria-describedby="describedBy"
-      @input="emit('update:modelValue', inputValue($event))"
-    ></textarea>
-    <input
-      v-else-if="q.type === 'number'"
-      :id="id"
-      type="number"
-      inputmode="decimal"
-      :value="numberText"
-      :min="q.settings?.min ?? undefined"
-      :max="q.settings?.max ?? undefined"
-      :step="q.settings?.whole ? 1 : 'any'"
-      :aria-required="q.required || undefined"
-      :aria-invalid="invalid"
-      :aria-describedby="describedBy"
-      @input="setNumber"
-    />
-    <select
-      v-else-if="q.type === 'dropdown'"
-      :id="id"
-      :value="text"
-      :aria-required="q.required || undefined"
-      :aria-invalid="invalid"
-      :aria-describedby="describedBy"
-      @change="emit('update:modelValue', inputValue($event))"
-    >
-      <option value="">Pick one...</option>
-      <option v-for="o in q.options ?? []" :key="o.key" :value="o.key">{{ o.label }}</option>
-    </select>
-    <input
-      v-else-if="q.type === 'date'"
-      :id="id"
-      type="date"
-      :value="text"
-      :min="q.settings?.earliest || undefined"
-      :max="q.settings?.latest || undefined"
-      :aria-required="q.required || undefined"
-      :aria-invalid="invalid"
-      :aria-describedby="describedBy"
-      @input="emit('update:modelValue', inputValue($event))"
-    />
-
-    <MarkdownText v-if="q.help" :id="helpId" :source="q.help" class="form-question-help" />
-    <p v-if="problem" :id="problemId" class="form-question-problem">
-      <font-awesome-icon :icon="['fas', 'circle-exclamation']" /> {{ problem }}
-    </p>
-  </div>
+    </template>
+    <template v-if="q.help || (q.type === 'scale' && hasEnds)" #hint>
+      <span v-if="q.type === 'scale' && hasEnds" class="form-question-scale-ends">
+        <span>{{ scale[0]?.label }}: {{ q.settings?.lowLabel || '-' }}</span>
+        <span>{{ scale[scale.length - 1]?.label }}: {{ q.settings?.highLabel || '-' }}</span>
+      </span>
+      <MarkdownText v-if="q.help" :source="q.help" />
+    </template>
+  </KitFormField>
 </template>

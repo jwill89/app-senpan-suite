@@ -1,0 +1,482 @@
+{
+  "cases": [
+    {
+      "input": {
+        "color": "#7a4b6b",
+        "costPerHalfHour": 1500001,
+        "description": "A __quiet__ room.",
+        "discounted": true,
+        "hashtags": "#cozy #private",
+        "image": "images/tea rooms/jasmine.png",
+        "name": "  The Jasmine Room ",
+        "open": true,
+        "roomNumber": "12"
+      },
+      "kind": "teaRoom",
+      "name": "a discounted room, its picture in the library",
+      "post": {
+        "embeds": [
+          {
+            "color": 8014699,
+            "description": "A __quiet__ room.",
+            "fields": [
+              {
+                "inline": true,
+                "name": "💰 Cost",
+                "value": "~~1,500,001 gil~~ **750,000 gil**/half hour\n**Currently Discounted!**"
+              },
+              {
+                "inline": true,
+                "name": "🔢 Room Number",
+                "value": "12"
+              },
+              {
+                "inline": true,
+                "name": "🚪 Status",
+                "value": "Open"
+              }
+            ],
+            "footer": {
+              "text": "#Cozy #Private"
+            },
+            "image": {
+              "url": "https://apps.example.com/images/tea%20rooms/jasmine.png"
+            },
+            "title": "The Jasmine Room"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "color": "",
+        "costPerHalfHour": 500,
+        "description": "",
+        "discounted": false,
+        "hashtags": "",
+        "image": "",
+        "name": "The Loft",
+        "open": false,
+        "roomNumber": "3"
+      },
+      "kind": "teaRoom",
+      "name": "a closed room with neither tags nor picture, its color no color",
+      "post": {
+        "embeds": [
+          {
+            "color": 15020400,
+            "fields": [
+              {
+                "inline": true,
+                "name": "💰 Cost",
+                "value": "500 gil/half hour"
+              },
+              {
+                "inline": true,
+                "name": "🔢 Room Number",
+                "value": "3"
+              },
+              {
+                "inline": true,
+                "name": "🚪 Status",
+                "value": "Closed"
+              }
+            ],
+            "title": "The Loft"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "carrdLink": "https://fox.carrd.co",
+        "details": "**Tea** and foxes.",
+        "discordLink": "discord.gg/abcdef",
+        "embedColor": "#4b7a6b",
+        "hours": [
+          {
+            "end": "23:30",
+            "label": "Monday to Friday",
+            "start": "19:00"
+          },
+          {
+            "end": "",
+            "label": "",
+            "start": "10:00"
+          },
+          {
+            "end": "12:00",
+            "label": "Sundays",
+            "start": ""
+          }
+        ],
+        "location": "Balmung, Shirogane",
+        "logo": "/images/fox.png",
+        "name": "The Porcelain Fox",
+        "screenshot": "https://example.com/fox.png",
+        "timezone": "America/New_York"
+      },
+      "kind": "affiliate",
+      "name": "an affiliate with hours, one of them with no end",
+      "post": {
+        "embeds": [
+          {
+            "color": 4946539,
+            "description": "**Tea** and foxes.",
+            "fields": [
+              {
+                "name": "📍 Location",
+                "value": "Balmung, Shirogane"
+              },
+              {
+                "name": "🕒 Open Times",
+                "value": "**Monday to Friday** - <t:1798243200:t> - <t:1798259400:t>\n<t:1798210800:t>"
+              },
+              {
+                "inline": true,
+                "name": "💬 Discord",
+                "value": "[Open Link](https://discord.gg/abcdef)"
+              },
+              {
+                "inline": true,
+                "name": "🔗 Carrd",
+                "value": "[Open Link](https://fox.carrd.co)"
+              }
+            ],
+            "footer": {
+              "text": "Times are displayed in your local time zone."
+            },
+            "image": {
+              "url": "https://example.com/fox.png"
+            },
+            "thumbnail": {
+              "url": "https://apps.example.com/images/fox.png"
+            },
+            "title": "The Porcelain Fox"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "carrdLink": "",
+        "details": "",
+        "discordLink": "",
+        "embedColor": "#ff3131",
+        "hours": [],
+        "location": "",
+        "logo": "",
+        "name": "Plain",
+        "screenshot": "",
+        "timezone": ""
+      },
+      "kind": "affiliate",
+      "name": "an affiliate with nothing but its name",
+      "post": {
+        "embeds": [
+          {
+            "color": 16724273,
+            "title": "Plain"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "buttons": [
+          {
+            "emoji": "🍵",
+            "label": "Sign up",
+            "url": "https://example.com/go"
+          },
+          {
+            "emoji": "<a:wave:123456>",
+            "label": "Ours",
+            "url": "http://example.com"
+          },
+          {
+            "emoji": "",
+            "label": "No link",
+            "url": "example.com"
+          }
+        ],
+        "color": "#4b7a6b",
+        "details": "Come along.",
+        "dynamicDates": true,
+        "endFormat": "t",
+        "endLocal": "2026-11-01T01:30",
+        "image": "https://example.com/wide.png",
+        "location": "Voice Channel 1",
+        "mention": "everyone",
+        "startFormat": "F",
+        "startLocal": "2026-10-31T21:00",
+        "thumbnail": "https://example.com/square.png",
+        "timezone": "America/New_York",
+        "title": "Saturday Tea Social"
+      },
+      "kind": "announcement",
+      "name": "an event moved to the day it is posted, ending after midnight",
+      "post": {
+        "components": [
+          {
+            "components": [
+              {
+                "emoji": {
+                  "name": "🍵"
+                },
+                "label": "Sign up",
+                "style": 5,
+                "type": 2,
+                "url": "https://example.com/go"
+              },
+              {
+                "emoji": {
+                  "animated": true,
+                  "id": "123456",
+                  "name": "wave"
+                },
+                "label": "Ours",
+                "style": 5,
+                "type": 2,
+                "url": "http://example.com"
+              }
+            ],
+            "type": 1
+          }
+        ],
+        "content": "@everyone",
+        "embeds": [
+          {
+            "color": 4946539,
+            "fields": [
+              {
+                "name": "🗓️ When",
+                "value": "<t:1798250400:F> to <t:1798266600:t>"
+              },
+              {
+                "name": "📍 Where",
+                "value": "Voice Channel 1"
+              },
+              {
+                "name": "​",
+                "value": "Come along."
+              }
+            ],
+            "footer": {
+              "text": "Times shown in your local time zone."
+            },
+            "image": {
+              "url": "https://example.com/wide.png"
+            },
+            "thumbnail": {
+              "url": "https://example.com/square.png"
+            },
+            "title": "Saturday Tea Social"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "buttons": [],
+        "color": "",
+        "details": "Once.",
+        "dynamicDates": false,
+        "endFormat": "t",
+        "endLocal": "",
+        "image": "images/not-whole.png",
+        "location": "",
+        "mention": "role:7",
+        "startFormat": "f",
+        "startLocal": "2027-03-20T19:00",
+        "thumbnail": "",
+        "timezone": "Asia/Tokyo",
+        "title": "One Night"
+      },
+      "kind": "announcement",
+      "name": "an event on its own day, tagging a role",
+      "post": {
+        "content": "<@&123456789012345678>",
+        "embeds": [
+          {
+            "color": 15020400,
+            "fields": [
+              {
+                "name": "🗓️ When",
+                "value": "<t:1805536800:f>"
+              },
+              {
+                "name": "​",
+                "value": "Once."
+              }
+            ],
+            "footer": {
+              "text": "Times shown in your local time zone."
+            },
+            "title": "One Night"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "buttons": [],
+        "color": "#000001",
+        "details": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\n",
+        "dynamicDates": false,
+        "endFormat": "t",
+        "endLocal": "",
+        "image": "",
+        "location": "",
+        "mention": "",
+        "startFormat": "F",
+        "startLocal": "",
+        "thumbnail": "",
+        "timezone": "UTC",
+        "title": "Rules"
+      },
+      "kind": "announcement",
+      "name": "an announcement longer than one field, with no event",
+      "post": {
+        "embeds": [
+          {
+            "color": 1,
+            "fields": [
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              }
+            ],
+            "title": "Rules"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "buttons": [],
+        "color": "#ff3131",
+        "details": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\n",
+        "dynamicDates": false,
+        "endFormat": "t",
+        "endLocal": "",
+        "image": "",
+        "location": "",
+        "mention": "role:99",
+        "startFormat": "F",
+        "startLocal": "",
+        "thumbnail": "",
+        "timezone": "UTC",
+        "title": "Everything"
+      },
+      "kind": "announcement",
+      "name": "an announcement longer than a whole post",
+      "post": {
+        "embeds": [
+          {
+            "color": 16724273,
+            "fields": [
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "A line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea.\nA line about the evening, with tea."
+              },
+              {
+                "name": "​",
+                "value": "Too long to post in full - see the site for the rest."
+              }
+            ],
+            "title": "Everything"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "chapters": "156",
+        "comments": "Read it by candlelight.",
+        "coverImage": "https://example.com/cover.png",
+        "format": "Manhwa",
+        "genres": "Romance, Drama",
+        "sources": [
+          {
+            "title": "AniList",
+            "url": "https://anilist.co/manga/1"
+          },
+          {
+            "title": "",
+            "url": "https://example.com/read"
+          }
+        ],
+        "summary": "A ||secret|| romance.",
+        "title": "The Lantern Keeper",
+        "tropes": ""
+      },
+      "kind": "bookItem",
+      "name": "a reading list item with its sources",
+      "post": {
+        "embeds": [
+          {
+            "color": 15020400,
+            "description": "A ||secret|| romance.",
+            "fields": [
+              {
+                "inline": true,
+                "name": "Format",
+                "value": "Manhwa"
+              },
+              {
+                "inline": true,
+                "name": "Chapters",
+                "value": "156"
+              },
+              {
+                "name": "Genres",
+                "value": "Romance, Drama"
+              },
+              {
+                "name": "Yao's Comments",
+                "value": "Read it by candlelight."
+              },
+              {
+                "name": "Sources",
+                "value": "[AniList](https://anilist.co/manga/1)\n[https://example.com/read](https://example.com/read)"
+              }
+            ],
+            "image": {
+              "url": "https://example.com/cover.png"
+            },
+            "title": "The Lantern Keeper"
+          }
+        ]
+      }
+    }
+  ],
+  "now": "2026-12-25T15:00:00Z",
+  "roles": [
+    {
+      "id": 7,
+      "roleId": "123456789012345678"
+    }
+  ],
+  "site": "https://apps.example.com"
+}

@@ -3,22 +3,20 @@
  * Admin History tab (admin only): who changed accounts, permissions and settings, and
  * what changed, newest first. Read only; the admin store loads it.
  */
+import { KitDataTable, type KitColumn } from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
 import type { HistoryEntry } from '@/api/client'
-import { formatServerTimestamp } from '@/lib/datetime'
-import { useHistoryStore } from '@/stores/history'
+import { momentLabel } from '@/lib/datetime'
+import { HISTORY_PAGE, useHistoryStore } from '@/stores/history'
 
 const history = useHistoryStore()
 
-const columns: DataColumn[] = [
-  { key: 'at', label: 'When', sortable: false },
-  { key: 'by', label: 'Who', sortable: false },
-  { key: 'action', label: 'What', sortable: false },
-  { key: 'changes', label: 'Changes', sortable: false },
+const columns: KitColumn<HistoryEntry>[] = [
+  { key: 'at', label: 'When', rowHeader: true, text: (entry) => momentLabel(entry.at) },
+  { key: 'by', label: 'Who' },
+  { key: 'action', label: 'What' },
+  { key: 'changes', label: 'Changes' },
 ]
 
 const ACTIONS: Record<HistoryEntry['action'], string> = {
@@ -68,43 +66,40 @@ function subject(entry: HistoryEntry): string {
         Who changed accounts, permissions and settings. Only admins see this, and nobody can edit
         it. A password, key or webhook shows only that it changed.
       </p>
-      <LoadingSpinner
-        v-if="history.loading && history.entries.length === 0"
-        block
-        label="Loading the history..."
-      />
-      <template v-else>
-        <DataTable :columns="columns" :rows="history.entries" row-key="id">
-          <template #cell-at="{ row }">{{ formatServerTimestamp(row.at) }}</template>
-          <template #cell-by="{ row }">
-            <span v-if="row.by" class="code-highlight">{{ row.by }}</span>
-            <span v-else class="text-muted">Server command line</span>
-            <span v-if="row.byToken" class="text-muted text-xs"> with an access token</span>
-          </template>
-          <template #cell-action="{ row }">
-            {{ ACTIONS[row.action] }}<template v-if="subject(row)">: {{ subject(row) }}</template>
-          </template>
-          <template #cell-changes="{ row }">
-            <ul v-if="row.changes.length" class="list-stack">
-              <li v-for="change in row.changes" :key="change.field">
-                {{ fieldLabel(change.field) }}:
-                <span class="text-muted">{{ change.before || 'nothing' }}</span> to
-                {{ change.after || 'nothing' }}
-              </li>
-            </ul>
-            <template v-else>-</template>
-          </template>
-          <template #empty>
-            <EmptyState v-if="!history.loading" text="No changes recorded yet." />
-          </template>
-        </DataTable>
-        <PaginationBar
-          class="mt-12"
-          :page="history.page"
-          :total-pages="history.totalPages"
-          @go="(p: number) => history.load(p)"
-        />
-      </template>
+      <KitDataTable
+        :rows="history.entries"
+        :columns="columns"
+        row-key="id"
+        label="History"
+        :total="history.total"
+        :page="history.page"
+        :page-size="HISTORY_PAGE"
+        stack-below="44rem"
+        :loading="history.loading"
+        loading-label="Loading the history..."
+        empty-title="No changes recorded yet"
+        @update:page="history.load"
+      >
+        <template #cell-at="{ row }"><MomentText :text="momentLabel(row.at)" /></template>
+        <template #cell-by="{ row }">
+          <span v-if="row.by" class="code-highlight">{{ row.by }}</span>
+          <span v-else class="text-muted">Server command line</span>
+          <span v-if="row.byToken" class="text-muted text-xs"> with an access token</span>
+        </template>
+        <template #cell-action="{ row }">
+          {{ ACTIONS[row.action] }}<template v-if="subject(row)">: {{ subject(row) }}</template>
+        </template>
+        <template #cell-changes="{ row }">
+          <ul v-if="row.changes.length" class="list-stack">
+            <li v-for="change in row.changes" :key="change.field">
+              {{ fieldLabel(change.field) }}:
+              <span class="text-muted">{{ change.before || 'nothing' }}</span> to
+              {{ change.after || 'nothing' }}
+            </li>
+          </ul>
+          <template v-else>-</template>
+        </template>
+      </KitDataTable>
     </AdminPanel>
   </div>
 </template>

@@ -171,7 +171,7 @@ export type StallType = 'game' | 'food' | 'both' | 'other'
 
 /**
  * One datetime range on the festival-map form. The wire format is UTC RFC-3339
- * (the API's EventTime); the form holds the admin's local `datetime-local` strings
+ * (the API's EventTime); the form holds the admin's local `YYYY-MM-DDTHH:mm` strings
  * and converts on save, exactly like the rally availability window.
  */
 export interface EventTimeForm {
@@ -236,9 +236,8 @@ export interface FestivalMapForm {
 }
 
 /**
- * One plaque window in the Ema board form. `startAt`/`endAt` hold the LOCAL
- * wall-clock value an `<input type="datetime-local">` expects; the store converts
- * them to and from UTC. `artistLimit` 0 means no limit; `artistCount` is the
+ * One plaque window in the Ema board form, its times UTC text ('' for none yet).
+ * `artistLimit` 0 means no limit; `artistCount` is the
  * requests the saved window already holds, shown beside it and never sent. `_uid`
  * is a client-only stable key for the repeater.
  */

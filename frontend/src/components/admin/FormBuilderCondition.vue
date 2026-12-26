@@ -7,6 +7,14 @@
  * names it too).
  */
 import { computed } from 'vue'
+import {
+  KitButton,
+  KitDatePicker,
+  KitIconButton,
+  KitNumberField,
+  KitSelect,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import type { FormCondition, FormDefinition, FormQuestion, FormRule } from '@/api/client'
 import {
   MAX_RULES,
@@ -113,133 +121,130 @@ function setOp(r: FormRule, op: RuleOp): void {
   }
 }
 
-function setNumber(r: FormRule, raw: string): void {
-  const n = Number(raw)
-  r.value = raw.trim() === '' || !Number.isFinite(n) ? '' : n
-}
+const MATCHES: { value: FormCondition['match']; label: string }[] = [
+  { value: 'all', label: 'every rule below holds' },
+  { value: 'any', label: 'any rule below holds' },
+]
+const YES_NO = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+]
 
-const valueText = (r: FormRule): string => (typeof r.value === 'number' ? String(r.value) : '')
+/** The questions a rule may test, and the one it names, marked, where that is no longer above. */
+function questionOptions(r: FormRule, q: FormQuestion | undefined) {
+  return [
+    ...(q
+      ? []
+      : [{ value: r.question, label: '(a question that is no longer above it)', disabled: true }]),
+    ...above.value.map((a) => ({ value: a.key, label: a.label || '(untitled question)' })),
+  ]
+}
 
 /** Each rule with the question above it that it tests, if that question is still above. */
 const rows = computed(() => (condition.value?.rules ?? []).map((r) => ({ r, q: questionOf(r) })))
 
 /** The points of a scale question, from its low end to its high end. */
-function scalePoints(q: FormQuestion): number[] {
+function scalePoints(q: FormQuestion): { value: number; label: string }[] {
   const [from, to] = scaleRange(q)
-  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
+    value: from + i,
+    label: String(from + i),
+  }))
 }
 </script>
 
 <template>
   <div class="form-builder-condition">
-    <button
+    <KitButton
       v-if="!condition"
-      type="button"
-      class="btn-neutral btn-sm"
+      size="small"
       :disabled="!above.length"
       :title="above.length ? '' : `Add a question above this ${noun} first`"
       @click="addCondition"
     >
-      <font-awesome-icon :icon="['fas', 'eye']" /> Show this {{ noun }} only when...
-    </button>
+      <template #icon><font-awesome-icon :icon="['fas', 'eye']" /></template> Show this
+      {{ noun }} only when...
+    </KitButton>
 
     <fieldset v-else class="form-builder-condition-rules">
       <legend class="field-label">Show this {{ noun }} only when</legend>
-      <label class="sr-only" :for="`${holderKey}-match`">Which rules must hold</label>
-      <select :id="`${holderKey}-match`" v-model="condition.match">
-        <option value="all">every rule below holds</option>
-        <option value="any">any rule below holds</option>
-      </select>
+      <KitSelect v-model="condition.match" aria-label="Which rules must hold" :options="MATCHES" />
 
       <ol class="list-stack">
         <li v-for="({ r, q }, i) in rows" :key="i" class="form-builder-rule">
-          <label class="sr-only" :for="`${holderKey}-rule-${i}-question`">
-            Rule {{ i + 1 }}: question
-          </label>
-          <select
-            :id="`${holderKey}-rule-${i}-question`"
-            :value="q ? r.question : ''"
-            @change="setQuestion(r, ($event.target as HTMLSelectElement).value)"
-          >
-            <option v-if="!q" value="" disabled>(a question that is no longer above it)</option>
-            <option v-for="a in above" :key="a.key" :value="a.key">
-              {{ a.label || '(untitled question)' }}
-            </option>
-          </select>
+          <KitSelect
+            :model-value="r.question"
+            :aria-label="`Rule ${i + 1}: question`"
+            :options="questionOptions(r, q)"
+            @update:model-value="setQuestion(r, $event)"
+          />
 
           <template v-if="q">
-            <label class="sr-only" :for="`${holderKey}-rule-${i}-op`">Rule {{ i + 1 }}: test</label>
-            <select
-              :id="`${holderKey}-rule-${i}-op`"
-              :value="r.op"
-              @change="setOp(r, ($event.target as HTMLSelectElement).value as RuleOp)"
-            >
-              <option v-for="op in opsFor(q.type)" :key="op" :value="op">
-                {{ opLabel(op, q.type) }}
-              </option>
-            </select>
+            <KitSelect
+              :model-value="r.op"
+              :aria-label="`Rule ${i + 1}: test`"
+              :options="opsFor(q.type).map((op) => ({ value: op, label: opLabel(op, q.type) }))"
+              @update:model-value="setOp(r, $event)"
+            />
 
             <template v-if="takesValue(r.op)">
-              <label class="sr-only" :for="`${holderKey}-rule-${i}-value`">
-                Rule {{ i + 1 }}: value
-              </label>
-              <select
+              <KitSelect
                 v-if="hasOptions(q.type)"
-                :id="`${holderKey}-rule-${i}-value`"
-                v-model="r.value"
-              >
-                <option v-for="o in q.options ?? []" :key="o.key" :value="o.key">
-                  {{ o.label || '(untitled option)' }}
-                </option>
-              </select>
-              <select
+                :model-value="String(r.value ?? '')"
+                :aria-label="`Rule ${i + 1}: value`"
+                :options="
+                  (q.options ?? []).map((o) => ({
+                    value: o.key,
+                    label: o.label || '(untitled option)',
+                  }))
+                "
+                @update:model-value="r.value = $event"
+              />
+              <KitSelect
                 v-else-if="q.type === 'yes_no'"
-                :id="`${holderKey}-rule-${i}-value`"
-                v-model="r.value"
-              >
-                <option :value="true">Yes</option>
-                <option :value="false">No</option>
-              </select>
-              <select
+                :model-value="r.value === false ? 'no' : 'yes'"
+                :aria-label="`Rule ${i + 1}: value`"
+                :options="YES_NO"
+                @update:model-value="r.value = $event === 'yes'"
+              />
+              <KitSelect
                 v-else-if="q.type === 'scale'"
-                :id="`${holderKey}-rule-${i}-value`"
-                v-model="r.value"
-              >
-                <option v-for="n in scalePoints(q)" :key="n" :value="n">{{ n }}</option>
-              </select>
-              <input
+                :model-value="Number(r.value)"
+                :aria-label="`Rule ${i + 1}: value`"
+                :options="scalePoints(q)"
+                @update:model-value="r.value = $event"
+              />
+              <KitNumberField
                 v-else-if="q.type === 'number'"
-                :id="`${holderKey}-rule-${i}-value`"
-                type="number"
-                step="any"
-                :value="valueText(r)"
-                @input="setNumber(r, ($event.target as HTMLInputElement).value)"
+                :model-value="typeof r.value === 'number' ? r.value : undefined"
+                :aria-label="`Rule ${i + 1}: value`"
+                @update:model-value="r.value = $event ?? ''"
               />
-              <input
+              <KitDatePicker
                 v-else-if="q.type === 'date'"
-                :id="`${holderKey}-rule-${i}-value`"
-                v-model="r.value"
-                type="date"
+                :model-value="String(r.value ?? '')"
+                :aria-label="`Rule ${i + 1}: value`"
+                @update:model-value="r.value = $event"
               />
-              <input
+              <KitTextField
                 v-else
-                :id="`${holderKey}-rule-${i}-value`"
-                v-model="r.value"
-                type="text"
+                :model-value="String(r.value ?? '')"
+                :aria-label="`Rule ${i + 1}: value`"
                 maxlength="500"
+                @update:model-value="r.value = $event"
               />
             </template>
           </template>
 
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :aria-label="`Remove rule ${i + 1}`"
+          <KitIconButton
+            variant="danger"
+            size="small"
+            :label="`Remove rule ${i + 1}`"
             title="Remove this rule"
             @click="removeRule(i)"
           >
             <font-awesome-icon :icon="['fas', 'trash']" />
-          </button>
+          </KitIconButton>
         </li>
       </ol>
 
@@ -248,17 +253,17 @@ function scalePoints(q: FormQuestion): number[] {
       </p>
 
       <div class="flex-toolbar flex-toolbar--tight">
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
+        <KitButton
+          size="small"
           :disabled="condition.rules.length >= MAX_RULES || !above.length"
           @click="addRule"
         >
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Rule
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="condition = undefined">
-          <font-awesome-icon :icon="['fas', 'circle-xmark']" /> Always Show
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Add Rule
+        </KitButton>
+        <KitButton size="small" @click="condition = undefined">
+          <template #icon><font-awesome-icon :icon="['fas', 'circle-xmark']" /></template> Always
+          Show
+        </KitButton>
       </div>
     </fieldset>
   </div>

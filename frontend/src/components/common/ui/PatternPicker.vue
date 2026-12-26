@@ -14,9 +14,15 @@
  * Patterns manager), so the picker is purely presentational over it.
  */
 import { computed } from 'vue'
+import {
+  KitButton,
+  KitDisclosure,
+  KitEmptyState,
+  KitFormField,
+  KitSelect,
+} from '@jwill89/shared-components-vue'
 import PatternMini from '@/components/common/PatternMini.vue'
 import SearchInput from './SearchInput.vue'
-import EmptyState from './EmptyState.vue'
 import { usePatternsStore } from '@/stores/patterns'
 
 const model = defineModel<number[]>({ required: true })
@@ -53,24 +59,21 @@ function toggleSelectAll(): void {
 </script>
 
 <template>
-  <div>
+  <div class="pattern-picker">
     <div class="flex-toolbar mb-12">
-      <SearchInput
-        v-model="patterns.patternSearchQuery"
-        placeholder="Search patterns..."
-        aria-label="Search patterns"
-      />
-      <select
-        v-model="patterns.patternCategoryFilter"
-        aria-label="Filter by category"
-        class="manager-filter"
-      >
-        <option :value="null">All Categories</option>
-        <option v-for="c in patterns.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-      </select>
-      <button
-        type="button"
-        class="btn-neutral btn-sm"
+      <SearchInput v-model="patterns.patternSearchQuery" label="Search patterns" />
+      <KitFormField v-slot="field" label="Category" class="manager-filter"
+        ><KitSelect
+          :model-value="patterns.patternCategoryFilter ?? 0"
+          v-bind="field"
+          :options="[
+            { value: 0, label: 'All Categories' },
+            ...patterns.categories.map((c) => ({ value: c.id, label: c.name })),
+          ]"
+          @update:model-value="patterns.patternCategoryFilter = $event || null"
+      /></KitFormField>
+      <KitButton
+        size="small"
         :disabled="patterns.displayedPatterns.length === 0"
         :title="
           allDisplayedSelected
@@ -79,20 +82,16 @@ function toggleSelectAll(): void {
         "
         @click="toggleSelectAll"
       >
-        <font-awesome-icon :icon="['fas', 'circle-check']" />
+        <template #icon><font-awesome-icon :icon="['fas', 'circle-check']" /></template>
         {{ allDisplayedSelected ? 'Deselect All' : 'Select All' }}
-      </button>
-      <button
-        v-if="!searching"
-        type="button"
-        class="btn-neutral btn-sm"
-        @click="patterns.togglePatternsCollapsed()"
-      >
-        <font-awesome-icon
-          :icon="['fas', patterns.patternsCollapsed ? 'chevron-right' : 'chevron-down']"
-        />
+      </KitButton>
+      <KitButton v-if="!searching" size="small" @click="patterns.togglePatternsCollapsed()">
+        <template #icon
+          ><font-awesome-icon
+            :icon="['fas', patterns.patternsCollapsed ? 'chevron-right' : 'chevron-down']"
+        /></template>
         {{ patterns.patternsCollapsed ? 'Show all' : 'Hide all' }}
-      </button>
+      </KitButton>
     </div>
 
     <!-- Flat search results -->
@@ -102,7 +101,7 @@ function toggleSelectAll(): void {
         :key="p.id"
         :class="['pattern-picker__check', model.includes(p.id) ? 'is-selected' : '']"
       >
-        <input v-model="model" type="checkbox" :value="p.id" />
+        <input v-model="model" type="checkbox" :value="p.id" class="sr-only" />
         <span class="pattern-picker__dot"></span>
         <PatternMini :pattern-data="p.patternData" size="pattern-mini--sm" />
         <span class="pattern-picker__check-name">{{ p.name }}</span>
@@ -112,46 +111,32 @@ function toggleSelectAll(): void {
 
     <!-- Grouped, collapsible -->
     <template v-else>
-      <EmptyState v-if="visibleGroups.length === 0" text="No patterns match the current filter." />
-      <template v-for="group in visibleGroups" :key="group.category.id">
-        <div
-          class="pattern-group-head"
-          role="button"
-          tabindex="0"
-          :aria-expanded="!patterns.isCategoryCollapsed(group.category.id)"
-          @click="patterns.toggleCategoryCollapsed(group.category.id)"
-          @keydown.enter="patterns.toggleCategoryCollapsed(group.category.id)"
-          @keydown.space.prevent="patterns.toggleCategoryCollapsed(group.category.id)"
-        >
-          <span class="text-muted">
-            <font-awesome-icon
-              :icon="[
-                'fas',
-                patterns.isCategoryCollapsed(group.category.id) ? 'chevron-right' : 'chevron-down',
-              ]"
-            />
-          </span>
-          <h4>
-            {{ group.category.name }}
-            <span class="text-muted fw-normal">({{ group.patterns.length }})</span>
-          </h4>
-        </div>
-        <div
-          v-show="!patterns.isCategoryCollapsed(group.category.id)"
-          class="pattern-picker__checks"
-        >
+      <KitEmptyState
+        v-if="visibleGroups.length === 0"
+        title="No patterns match the current filter."
+      />
+      <KitDisclosure
+        v-for="group in visibleGroups"
+        :key="group.category.id"
+        class="pattern-group"
+        :summary="`${group.category.name} (${group.patterns.length})`"
+        :heading-level="3"
+        :open="!patterns.isCategoryCollapsed(group.category.id)"
+        @update:open="patterns.toggleCategoryCollapsed(group.category.id)"
+      >
+        <div class="pattern-picker__checks">
           <label
             v-for="p in group.patterns"
             :key="p.id"
             :class="['pattern-picker__check', model.includes(p.id) ? 'is-selected' : '']"
           >
-            <input v-model="model" type="checkbox" :value="p.id" />
+            <input v-model="model" type="checkbox" :value="p.id" class="sr-only" />
             <span class="pattern-picker__dot"></span>
             <PatternMini :pattern-data="p.patternData" size="pattern-mini--sm" />
             <span class="pattern-picker__check-name">{{ p.name }}</span>
           </label>
         </div>
-      </template>
+      </KitDisclosure>
     </template>
   </div>
 </template>

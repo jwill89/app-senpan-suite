@@ -3,7 +3,7 @@ import {
   enableAutoUnmount,
   flushPromises,
   mount,
-  type DOMWrapper,
+  DOMWrapper,
   type VueWrapper,
 } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -24,148 +24,27 @@ vi.mock('@/api/client', async (importOriginal) => ({
 }))
 
 import EmaPlaquesTab from '@/components/admin/EmaPlaquesTab.vue'
-import EmaRequestPostModal from '@/components/admin/EmaRequestPostModal.vue'
-import EmaBoardFormTab from '@/components/admin/EmaBoardFormTab.vue'
 import { useEmaStore } from '@/stores/ema'
+import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
-import { allByRole, byRole, hasRole, nameOf, type Role } from '@/__tests__/queries'
+import { choose } from '@/__tests__/kitControls'
+import { staffBoard, staffDay, staffPlaque } from '@/__tests__/emaFixtures'
+import { memoryRouter } from '@/__tests__/memoryRouter'
+import { allByRole, byRole, hasRole, nameOf } from '@/__tests__/queries'
 
-type Scope = VueWrapper | DOMWrapper<Element>
-
-/**
- * What sits under one heading and before the next named one, with `role`: a part of the
- * page as a screen reader reads on from a heading.
- */
-function between(scope: Scope, from: string, to: string, role: Role): DOMWrapper<Element>[] {
-  const start = byRole(scope, 'heading', { name: from }).element
-  const end = byRole(scope, 'heading', { name: to }).element
-  return allByRole(scope, role).filter(
-    ({ element }) =>
-      (start.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
-      (end.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
-  )
-}
-
-/**
- * The current boards' cards: a button each today, a link once the list is drawn with the
- * component kit's link cards.
- */
-function boardCards(wrapper: VueWrapper): DOMWrapper<Element>[] {
-  return between(wrapper, 'Current Boards', 'Closed Boards', ['button', 'link'])
-}
-
-/** A table's rows of data, its heading row left out. */
-function bodyRows(table: Scope): DOMWrapper<Element>[] {
-  return allByRole(table, 'row').filter((row) => hasRole(row, 'cell'))
-}
-
-/** The table whose columns include one headed `column`, or none. */
-function tableWithColumn(scope: Scope, column: string): DOMWrapper<Element> | undefined {
-  return allByRole(scope, 'table').find((table) => hasRole(table, 'columnheader', { name: column }))
-}
-
-/** The artist-requests table's rows: the table that says what each visitor asked for. */
-function requestTableRows(wrapper: VueWrapper): DOMWrapper<Element>[] {
-  const table = tableWithColumn(wrapper, 'What they asked for')
-  return table ? bodyRows(table) : []
-}
-
-function window(id: number, label: string, artistLimit: number, artistCount: number) {
-  return {
-    id,
-    label,
-    startAt: '2026-08-01T18:00:00Z',
-    endAt: '2026-08-02T04:00:00Z',
-    webhookUrl: 'https://discord.com/api/webhooks/1/x',
-    artistLimit,
-    artistCount,
-    sortOrder: id,
-  }
-}
-
-const board: EmaBoard = {
-  id: 4,
-  festivalMapId: 7,
-  festivalMapName: 'Obon',
-  title: 'Wishes',
-  templateImage: '',
-  instructions: '',
-  discordLink: '',
-  allowSelf: true,
-  allowSite: true,
-  allowArtist: true,
-  artistAway: false,
-  artistName: 'Tara',
-  status: 'open',
-  occupantId: null,
-  stallName: '',
-  createdAt: '2026-07-01T00:00:00Z',
-  pendingCount: 0,
+const WHOLE = staffBoard({
   requestedCount: 2,
-  windows: [window(9, 'Day 1', 5, 2), window(10, 'Day 2', 0, 1)],
-}
+  windows: [
+    staffDay(),
+    staffDay({ id: 10, label: 'Day 2', artistLimit: 0, artistCount: 1, sortOrder: 1 }),
+  ],
+})
+const asked = (over: Partial<EmaPlaque>) =>
+  staffPlaque({ kind: 'artist', status: 'requested', image: '', ...over })
 
-function plaque(over: Partial<EmaPlaque>): EmaPlaque {
-  return {
-    id: 1,
-    boardId: 4,
-    windowId: 9,
-    windowLabel: 'Day 1',
-    kind: 'artist',
-    characterName: 'Aria',
-    world: 'Gilgamesh',
-    description: 'A koi under the moon',
-    image: '',
-    status: 'requested',
-    reviewedBy: '',
-    reviewedAt: null,
-    createdAt: '2026-08-01T18:30:00Z',
-    festivalMapName: 'Obon',
-    ...over,
-  }
-}
+let boards: EmaBoard[] = []
+let plaques: EmaPlaque[] = []
 
-const plaques: EmaPlaque[] = [
-  plaque({ id: 1, characterName: 'Aria', description: 'A koi under the moon' }),
-  plaque({
-    id: 2,
-    characterName: 'Bea',
-    description: 'Two cranes',
-    status: 'complete',
-    reviewedBy: 'admin',
-  }),
-  plaque({
-    id: 3,
-    characterName: 'Cleo',
-    description: 'A lantern',
-    windowId: 10,
-    windowLabel: 'Day 2',
-  }),
-  plaque({ id: 4, kind: 'site', characterName: 'Dara', description: '', status: 'posted' }),
-  plaque({
-    id: 5,
-    kind: 'site',
-    characterName: 'Eve',
-    world: 'Balmung',
-    description: '',
-    image: 'images/ema_plaques/eve.png',
-    status: 'pending',
-  }),
-]
-
-/** A board that is over, for the closed table. */
-const closedBoard: EmaBoard = {
-  ...board,
-  id: 5,
-  festivalMapId: 8,
-  festivalMapName: 'Tanabata',
-  title: 'Last Year',
-  status: 'closed',
-  requestedCount: 0,
-}
-
-// Each test's tab leaves the page: the switch's label has a fixed id, which a tab left
-// behind would answer for.
 enableAutoUnmount(afterEach)
 
 /** The tab with the boards loaded, as the admin shell leaves it. */
@@ -174,11 +53,11 @@ async function mountTab(): Promise<VueWrapper> {
   await useEmaStore().loadBoards()
   const wrapper = mount(EmaPlaquesTab, {
     attachTo: document.body,
-    // The board form's editor loads Tiptap on demand, which can still be loading when the
-    // file ends; no test here types into it.
     global: {
+      plugins: [memoryRouter('ema-plaques', 'ema-board')],
       stubs: {
         MarkdownEditor: { props: ['modelValue'], template: '<textarea :value="modelValue" />' },
+        ImagePicker: { template: '<div />' },
       },
     },
   })
@@ -186,248 +65,283 @@ async function mountTab(): Promise<VueWrapper> {
   return wrapper
 }
 
+async function press(scope: VueWrapper | DOMWrapper<Element>, name: string): Promise<void> {
+  await byRole(scope, 'button', { name }).trigger('click')
+  await flushPromises()
+}
+
 /** Opens the board from the list, the way staff do. */
 async function openBoard(): Promise<VueWrapper> {
   const wrapper = await mountTab()
-  await byRole(wrapper, ['button', 'link'], { name: /Wishes/ }).trigger('click')
-  await flushPromises()
+  await press(wrapper, 'Wishes')
   return wrapper
 }
 
-/** The detail toolbar's button reading `text`. */
-function toolbarButton(wrapper: VueWrapper, text: string) {
-  return byRole(wrapper, 'button', { name: text })
+/** A table by its name. */
+function table(wrapper: VueWrapper, name: string): DOMWrapper<Element> {
+  return byRole(wrapper, 'table', { name })
 }
 
-/** What the artist-requests table lists, as one string per row. */
-function requestRows(wrapper: VueWrapper): string[] {
-  return requestTableRows(wrapper).map((row) => row.text())
+/** A table's rows of data, its heading row left out, as text. */
+function rows(wrapper: VueWrapper, name: string): string[] {
+  return allByRole(table(wrapper, name), 'row')
+    .filter((row) => hasRole(row, 'cell'))
+    .map((row) => row.text())
+}
+
+/** The dialog that is open, which is drawn at the end of the page. */
+function dialog(): DOMWrapper<Element> {
+  return byRole(new DOMWrapper(document.body), 'dialog')
 }
 
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.values(api).forEach((fn) => fn.mockReset())
-  api.GET.mockImplementation(async (path: string, init?: { params?: { path?: { id?: number } } }) =>
-    ok(
-      path === '/ema-boards'
-        ? { boards: [board, closedBoard] }
-        : path === '/ema-boards/{id}'
-          ? init?.params?.path?.id === closedBoard.id
-            ? closedBoard
-            : board
-          : path === '/ema-boards/{id}/plaques'
-            ? { plaques }
-            : // The form's image picker reads the library's categories.
-              { maps: [], categories: [] },
-    ),
-  )
+  vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
+  boards = [
+    WHOLE,
+    staffBoard({
+      id: 5,
+      festivalMapId: 8,
+      festivalMapName: 'Tanabata',
+      title: 'Last Year',
+      status: 'closed',
+      windows: WHOLE.windows,
+    }),
+  ]
+  plaques = [
+    asked({ id: 1, characterName: 'Aria', description: 'A koi under the moon' }),
+    asked({ id: 2, characterName: 'Bea', description: 'Two cranes', status: 'complete' }),
+    asked({
+      id: 3,
+      characterName: 'Cleo',
+      description: 'A lantern',
+      windowId: 10,
+      windowLabel: 'Day 2',
+    }),
+    staffPlaque({ id: 4, characterName: 'Dara', image: '', status: 'posted' }),
+    staffPlaque({
+      id: 5,
+      characterName: 'Eve',
+      world: 'Balmung',
+      image: 'images/ema_plaques/eve.png',
+    }),
+  ]
+  api.GET.mockImplementation(async (path: string, init?: { params: { path: { id: number } } }) => {
+    switch (path) {
+      case '/ema-boards':
+        // A list row carries no days: the whole board does.
+        return ok({ boards: boards.map((b) => ({ ...b, windows: [] })) })
+      case '/ema-boards/{id}':
+        return ok(boards.find((b) => b.id === init?.params.path.id))
+      case '/ema-boards/{id}/plaques':
+        return ok({ plaques })
+      default:
+        return ok({ maps: [], categories: [] })
+    }
+  })
 })
 
 describe('the list of boards', () => {
-  it('shows the open boards as cards and the closed ones in a table', async () => {
+  it('shows what waits on each current board, and the closed ones apart', async () => {
     const wrapper = await mountTab()
-    const cards = boardCards(wrapper)
-    expect(cards).toHaveLength(1)
-    expect(cards[0]!.text()).toContain('Wishes')
-    expect(cards[0]!.text()).toContain('2 with the artist')
-    const rows = bodyRows(byRole(wrapper, 'table'))
-    expect(rows).toHaveLength(1)
-    expect(rows[0]!.text()).toContain('Last Year')
-    expect(rows[0]!.text()).toContain('Tanabata')
+    const [current] = rows(wrapper, 'Current boards')
+    expect(current).toContain('Wishes')
+    expect(current).toContain('2 with the artist')
+    expect(current).toContain('Obon')
+    expect(rows(wrapper, 'Closed boards')[0]).toContain('Last Year')
   })
 
-  it('marks a board whose artist is away', async () => {
-    api.GET.mockImplementation(async (path: string) =>
-      ok(path === '/ema-boards' ? { boards: [{ ...board, artistAway: true }] } : { maps: [] }),
-    )
+  it("does everything everyday from a board's row", async () => {
     const wrapper = await mountTab()
-    expect(byRole(wrapper, ['button', 'link'], { name: /Wishes/ }).text()).toContain('Tara away')
+    const actions = (name: string) =>
+      allByRole(table(wrapper, name), 'button')
+        .map((b) => nameOf(b))
+        .filter((name) => / (Wishes|Last Year)$/.test(name))
+    expect(actions('Current boards')).toEqual([
+      'Artist Away Wishes',
+      'Edit Wishes',
+      'Duplicate Wishes',
+      'Copy Link Wishes',
+      'Close Wishes',
+      'Delete Wishes',
+    ])
+    expect(actions('Closed boards')).toEqual([
+      'Duplicate Last Year',
+      'Copy Link Last Year',
+      'Reopen Last Year',
+      'Delete Last Year',
+    ])
+
+    api.POST.mockResolvedValueOnce(ok({ ...WHOLE, status: 'closed' }))
+    await press(wrapper, 'Close Wishes')
+    expect(api.POST).toHaveBeenCalledWith('/ema-boards/{id}/close', {
+      params: { path: { id: 4 } },
+    })
+    expect(rows(wrapper, 'Closed boards')).toHaveLength(2)
+  })
+
+  it('marks the artist away and back from the row, and says so on it', async () => {
+    const wrapper = await mountTab()
+    api.PATCH.mockResolvedValueOnce(ok({ ...WHOLE, artistAway: true }))
+    await press(wrapper, 'Artist Away Wishes')
+    expect(api.PATCH).toHaveBeenCalledWith('/ema-boards/{id}', {
+      params: { path: { id: 4 } },
+      body: { artistAway: true },
+    })
+    expect(rows(wrapper, 'Current boards')[0]).toContain('Tara away')
+    expect(hasRole(wrapper, 'button', { name: 'Artist Back Wishes' })).toBe(true)
   })
 
   it('copies a closed board into a new one, read whole first', async () => {
     const wrapper = await mountTab()
-    await byRole(wrapper, 'button', { name: 'Copy Last Year to a new board' }).trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Duplicate Last Year')
     expect(api.GET).toHaveBeenCalledWith('/ema-boards/{id}', { params: { path: { id: 5 } } })
-    expect(wrapper.findComponent(EmaBoardFormTab).exists()).toBe(true)
+    expect(hasRole(wrapper, 'heading', { name: 'New Plaque Board' })).toBe(true)
     const form = useEmaStore().boardForm!
-    expect(form.id).toBe(0)
     expect(form.title).toBe('Last Year (Copy)')
-    expect(form.festivalMapId).toBeNull()
     expect(form.windows.map((w) => [w.id, w.label, w.startAt])).toEqual([
       [0, 'Day 1', ''],
       [0, 'Day 2', ''],
     ])
 
     // A copy is a new board, so cancelling it goes back to the list.
-    useEmaStore().cancelBoardForm()
-    wrapper.findComponent(EmaBoardFormTab).vm.$emit('cancel')
-    await flushPromises()
-    expect(boardCards(wrapper)).toHaveLength(1)
+    await press(wrapper, 'Cancel')
+    expect(rows(wrapper, 'Current boards')).toHaveLength(1)
   })
 })
 
-describe("a board's toolbar", () => {
+describe("a board's page", () => {
+  it('says what the board is, with its days', async () => {
+    const wrapper = await openBoard()
+    expect(wrapper.text()).toContain('Design it yourself, design it on the site, ask Tara')
+    expect(wrapper.text()).toContain('2 of 5 requests')
+    expect(wrapper.text()).toContain('1 request')
+  })
+
   it('edits the board, and comes back to it', async () => {
     const wrapper = await openBoard()
-    await toolbarButton(wrapper, 'Edit').trigger('click')
+    await press(wrapper, 'Edit')
     expect(useEmaStore().boardForm?.id).toBe(4)
-    wrapper.findComponent(EmaBoardFormTab).vm.$emit('cancel')
-    await flushPromises()
-    expect(wrapper.text()).toContain('Waiting for Review')
+    await press(wrapper, 'Cancel')
+    expect(hasRole(wrapper, 'heading', { name: 'Waiting for Review (1)' })).toBe(true)
   })
 
-  it('duplicates the board into a new one', async () => {
+  it('goes back to the list once its board is deleted', async () => {
     const wrapper = await openBoard()
-    await toolbarButton(wrapper, 'Duplicate').trigger('click')
-    await flushPromises()
-    const form = useEmaStore().boardForm!
-    expect(form.id).toBe(0)
-    expect(form.title).toBe('Wishes (Copy)')
-    expect(wrapper.findComponent(EmaBoardFormTab).exists()).toBe(true)
+    api.DELETE.mockResolvedValueOnce(ok(undefined))
+    boards = boards.slice(1)
+    await press(wrapper, 'Delete')
+    expect(hasRole(wrapper, 'heading', { name: 'Current boards' })).toBe(true)
   })
 
-  it('switches the artist away and back, from a switch that says where it stands', async () => {
+  it('switches the artist away, from a switch that says where it stands', async () => {
     const wrapper = await openBoard()
-    const toggle = byRole(wrapper, 'switch')
+    const toggle = byRole(wrapper, 'switch', { name: 'Tara is away' })
     expect(toggle.attributes('aria-checked')).toBe('false')
-    expect(nameOf(toggle)).toBe('Tara is away')
-
-    api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: true }))
+    api.PATCH.mockResolvedValueOnce(ok({ ...WHOLE, artistAway: true }))
     await toggle.trigger('click')
     await flushPromises()
-    expect(api.PATCH).toHaveBeenCalledWith('/ema-boards/{id}', {
-      params: { path: { id: 4 } },
-      body: { artistAway: true },
-    })
     expect(byRole(wrapper, 'switch', { name: 'Tara is away' }).attributes('aria-checked')).toBe(
       'true',
     )
-    expect(wrapper.text()).toContain('Requests are paused')
-    expect(await axeFindings(wrapper.element)).toEqual([])
-
-    api.PATCH.mockResolvedValueOnce(ok({ ...board, artistAway: false }))
-    await byRole(wrapper, 'switch', { name: 'Tara is away' }).trigger('click')
-    await flushPromises()
-    expect(api.PATCH).toHaveBeenLastCalledWith('/ema-boards/{id}', {
-      params: { path: { id: 4 } },
-      body: { artistAway: false },
-    })
-    expect(byRole(wrapper, 'switch', { name: 'Tara is away' }).attributes('aria-checked')).toBe(
-      'false',
-    )
   })
 
-  it('has no away switch on a board that takes no requests', async () => {
-    api.GET.mockImplementation(async (path: string) =>
-      ok(
-        path === '/ema-boards'
-          ? { boards: [{ ...board, allowArtist: false }] }
-          : path === '/ema-boards/{id}'
-            ? { ...board, allowArtist: false }
-            : path === '/ema-boards/{id}/plaques'
-              ? { plaques: [] }
-              : { maps: [] },
-      ),
-    )
+  it('has no away switch on a board that takes no requests, or that is closed', async () => {
+    boards = [{ ...WHOLE, allowArtist: false }]
+    plaques = []
     const wrapper = await openBoard()
     expect(hasRole(wrapper, 'switch', { hidden: true })).toBe(false)
+    expect(hasRole(wrapper, 'table', { name: 'Artist requests' })).toBe(false)
+    wrapper.unmount()
+
+    boards = [{ ...WHOLE, status: 'closed' }]
+    expect(hasRole(await openBoard(), 'switch', { hidden: true })).toBe(false)
   })
 })
 
 describe("a board's artist requests", () => {
   it("list what is left to make, across the board's days, and none of the site plaques", async () => {
     const wrapper = await openBoard()
-    const rows = requestRows(wrapper)
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toContain('Day 1')
-    expect(rows[0]).toContain('Aria')
-    expect(rows[1]).toContain('Day 2')
-    expect(rows[1]).toContain('Cleo')
-    expect(rows.join(' ')).not.toContain('Bea')
-    expect(rows.join(' ')).not.toContain('Dara')
-    expect(wrapper.text()).toContain('2 to make')
+    const listed = rows(wrapper, 'Artist requests').join(' ')
+    expect(listed).toContain('Aria')
+    expect(listed).toContain('A koi under the moon')
+    expect(listed).toContain('Cleo')
+    expect(listed).not.toContain('Bea')
+    expect(listed).not.toContain('Dara')
+    expect(hasRole(wrapper, 'heading', { name: 'Artist Requests (2 to make)' })).toBe(true)
   })
 
   it('bring the finished ones back on request', async () => {
     const wrapper = await openBoard()
-    await byRole(wrapper, 'checkbox', { name: 'Show finished' }).setValue(true)
-    expect(requestRows(wrapper).join(' ')).toContain('Bea')
-    expect(wrapper.text()).toContain('3 requests')
+    await byRole(wrapper, 'checkbox', { name: 'Show finished' }).trigger('click')
+    expect(rows(wrapper, 'Artist requests').join(' ')).toContain('Bea')
   })
 
   it("narrow to one of the board's days", async () => {
     const wrapper = await openBoard()
-    const day = byRole(wrapper, 'combobox', { name: 'Show the requests for a day' })
-    // Each day says how many requests it has taken, and its limit when it has one.
-    expect(allByRole(day, 'option').map((o) => o.text())).toEqual([
-      'All days',
-      'Day 1 (2 of 5)',
-      'Day 2 (1)',
-    ])
-    await day.setValue(10)
-    const rows = requestRows(wrapper)
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toContain('Cleo')
-    expect(wrapper.text()).toContain('1 of 2 request')
+    const [day] = allByRole(wrapper, 'combobox', { name: 'Day' })
+    await choose(day!, 'Day 2 (1)')
+    expect(rows(wrapper, 'Artist requests')).toHaveLength(1)
+    expect(rows(wrapper, 'Artist requests')[0]).toContain('Cleo')
   })
 
-  it('open the dialog that posts the finished plaque', async () => {
+  it('are marked complete, or put back', async () => {
     const wrapper = await openBoard()
-    expect(wrapper.findComponent(EmaRequestPostModal).exists()).toBe(false)
-    await byRole(requestTableRows(wrapper)[0]!, 'button', { name: 'Post Plaque' }).trigger('click')
+    api.POST.mockResolvedValueOnce(ok({ ...plaques[0]!, status: 'complete' }))
+    await press(allByRole(table(wrapper, 'Artist requests'), 'row')[1]!, 'Complete')
+    expect(api.POST).toHaveBeenCalledWith('/ema-requests/{id}/complete', {
+      params: { path: { id: 1 } },
+    })
+    expect(rows(wrapper, 'Artist requests').join(' ')).not.toContain('Aria')
+  })
+
+  it('open the dialog that posts the finished plaque, which asks for one first', async () => {
+    const wrapper = await openBoard()
+    await press(allByRole(table(wrapper, 'Artist requests'), 'row')[1]!, 'Post Plaque')
+    expect(nameOf(dialog())).toBe("Post Aria @ Gilgamesh's Plaque")
+    expect(dialog().text()).toContain('A koi under the moon')
+    await byRole(dialog(), 'button', { name: 'Post to Discord' }).trigger('click')
     await flushPromises()
-    const modal = wrapper.findComponent(EmaRequestPostModal)
-    expect(modal.exists()).toBe(true)
-    expect(modal.props('request').id).toBe(1)
+    expect(dialog().text()).toContain('Pick the finished plaque.')
+    expect(await axeFindings(dialog().element)).toEqual([])
   })
 
   it('say so when nobody has asked yet', async () => {
-    api.GET.mockImplementation(async (path: string) =>
-      ok(
-        path === '/ema-boards'
-          ? { boards: [board] }
-          : path === '/ema-boards/{id}'
-            ? board
-            : { plaques: [plaques[3]] },
-      ),
-    )
+    plaques = [plaques[3]!]
     const wrapper = await openBoard()
-    expect(wrapper.text()).toContain('No plaque requests yet.')
-    expect(tableWithColumn(wrapper, 'What they asked for')).toBeUndefined()
+    expect(wrapper.text()).toContain('No requests yet')
   })
 })
 
 describe('the review queue', () => {
   it('opens a plaque larger and approves it from there', async () => {
     const wrapper = await openBoard()
-    await byRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" }).trigger('click')
-    const lightbox = byRole(wrapper, 'dialog')
+    await press(wrapper, "Open Eve @ Balmung's plaque larger")
+    const lightbox = dialog()
     expect(nameOf(lightbox)).toBe("Eve @ Balmung's plaque")
     expect(byRole(lightbox, 'img', { name: "Eve @ Balmung's plaque" }).attributes('src')).toContain(
       'images/ema_plaques/eve.png',
     )
-    expect(lightbox.text()).toContain('Day 1 - sent')
-    expect(await axeFindings(wrapper.element)).toEqual([])
+    expect(lightbox.text()).toContain('Day 1, sent')
+    expect(await axeFindings(lightbox.element)).toEqual([])
 
     api.POST.mockResolvedValueOnce(ok({ ...plaques[4]!, status: 'posted' }))
-    await byRole(lightbox, 'button', { name: 'Approve' }).trigger('click')
-    await flushPromises()
+    await press(lightbox, 'Approve')
     expect(api.POST).toHaveBeenCalledWith('/ema-boards/{id}/plaques/{plaqueId}/approve', {
       params: { path: { id: 4, plaqueId: 5 } },
     })
     // Decided, it leaves the queue, and its larger view goes with it.
-    expect(hasRole(wrapper, 'dialog', { hidden: true })).toBe(false)
+    expect(hasRole(new DOMWrapper(document.body), 'dialog', { hidden: true })).toBe(false)
     expect(hasRole(wrapper, 'button', { name: /plaque larger$/, hidden: true })).toBe(false)
   })
 
   it('closes the larger view without deciding', async () => {
     const wrapper = await openBoard()
-    await byRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" }).trigger('click')
-    await byRole(byRole(wrapper, 'dialog'), 'button', { name: 'Close' }).trigger('click')
-    expect(hasRole(wrapper, 'dialog', { hidden: true })).toBe(false)
+    await press(wrapper, "Open Eve @ Balmung's plaque larger")
+    await press(dialog(), 'Close')
+    expect(hasRole(new DOMWrapper(document.body), 'dialog', { hidden: true })).toBe(false)
     expect(api.POST).not.toHaveBeenCalled()
-    expect(hasRole(wrapper, 'button', { name: "Open Eve @ Balmung's plaque larger" })).toBe(true)
   })
 })
 
@@ -439,14 +353,6 @@ describe('the Ema Plaques tab', () => {
 
   it("has nothing axe flags on a board's page", async () => {
     const wrapper = await openBoard()
-    expect(await axeFindings(wrapper.element)).toEqual([])
-  })
-
-  it('has nothing axe flags with the post dialog open', async () => {
-    const wrapper = await openBoard()
-    await byRole(requestTableRows(wrapper)[0]!, 'button', { name: 'Post Plaque' }).trigger('click')
-    await flushPromises()
-    expect(wrapper.findComponent(EmaRequestPostModal).exists()).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
 })

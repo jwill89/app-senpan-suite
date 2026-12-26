@@ -9,12 +9,26 @@
  * with its progress shown, and the screenshot finishes it (stores/mcdfUpload). Leaving
  * the page while it sends asks first.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
+import {
+  KitAlert,
+  KitButton,
+  KitEmptyState,
+  KitFileField,
+  KitFormField,
+  KitLoadingState,
+  KitTextarea,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import UploadProgress from '@/components/common/ui/UploadProgress.vue'
 import { api, unwrap } from '@/api/client'
 import { formatSize } from '@/lib/format'
@@ -23,22 +37,29 @@ import { useMcdfUploadStore } from '@/stores/mcdfUpload'
 const props = defineProps<{ id: string }>()
 const store = useMcdfUploadStore()
 
-/** The screenshot types the server takes, as a file input's accept list. */
-const SCREENSHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+/** The kinds of screenshot the server takes. */
+const SCREENSHOT_KINDS = [
+  { type: 'image/png', name: 'PNG' },
+  { type: 'image/jpeg', name: 'JPEG' },
+  { type: 'image/webp', name: 'WebP' },
+]
 
 const linkId = computed(() => Number(props.id))
 const link = computed(() => (store.link?.id === linkId.value ? store.link : null))
 
-const file = ref<File | null>(null)
-const screenshot = ref<File | null>(null)
+/** What each file field holds: the one file chosen, or none. */
+const files = ref<File[]>([])
+const screenshots = ref<File[]>([])
+const file = computed(() => files.value[0] ?? null)
+const screenshot = computed(() => screenshots.value[0] ?? null)
 const comment = ref('')
 const problems = ref<{ file?: string; screenshot?: string; comment?: string }>({})
 const turnstileSiteKey = ref('')
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
-const fileInput = useTemplateRef<HTMLInputElement>('file-input')
-const screenshotInput = useTemplateRef<HTMLInputElement>('screenshot-input')
-const commentInput = useTemplateRef<HTMLTextAreaElement>('comment-input')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
+const fileField = useTemplateRef<ComponentPublicInstance>('file-field')
+const screenshotField = useTemplateRef<ComponentPublicInstance>('screenshot-field')
+const commentField = useTemplateRef<ComponentPublicInstance>('comment-field')
 const doneHeading = useTemplateRef<HTMLHeadingElement>('done-heading')
 
 /** Whether sending needs the bot check: anything but finishing an MCDF that has arrived. */
@@ -94,16 +115,13 @@ function holdWhileSending(e: BeforeUnloadEvent): void {
   }
 }
 
-function pickFile(e: Event): void {
-  file.value = (e.target as HTMLInputElement).files?.[0] ?? null
+// A problem goes once what it was about has changed.
+watch(files, () => {
   problems.value = { ...problems.value, file: undefined }
-}
-
-function pickScreenshot(e: Event): void {
-  screenshot.value = (e.target as HTMLInputElement).files?.[0] ?? null
+})
+watch(screenshots, () => {
   problems.value = { ...problems.value, screenshot: undefined }
-}
-
+})
 watch(comment, () => {
   problems.value = { ...problems.value, comment: undefined }
 })
@@ -128,7 +146,7 @@ function check(): typeof problems.value {
   const s = screenshot.value
   if (!s) {
     found.screenshot = 'Choose a screenshot of the character.'
-  } else if (!SCREENSHOT_TYPES.includes(s.type)) {
+  } else if (!SCREENSHOT_KINDS.some((kind) => kind.type === s.type)) {
     found.screenshot = 'The screenshot must be a PNG, JPEG or WebP image.'
   } else if (s.size > l.maxScreenshotBytes) {
     found.screenshot = `That screenshot is over ${formatSize(l.maxScreenshotBytes)}.`
@@ -140,13 +158,15 @@ function check(): typeof problems.value {
 }
 
 function focusFirstProblem(): void {
-  if (problems.value.file) {
-    fileInput.value?.focus()
-  } else if (problems.value.screenshot) {
-    screenshotInput.value?.focus()
-  } else if (problems.value.comment) {
-    commentInput.value?.focus()
-  }
+  const field = problems.value.file
+    ? fileField
+    : problems.value.screenshot
+      ? screenshotField
+      : problems.value.comment
+        ? commentField
+        : null
+  const el = field?.value?.$el as HTMLElement | undefined
+  el?.querySelector<HTMLElement>('button, textarea')?.focus()
 }
 
 async function send(): Promise<void> {
@@ -174,8 +194,8 @@ async function send(): Promise<void> {
 
 /** Clears the choices for the next MCDF. */
 function another(): void {
-  file.value = null
-  screenshot.value = null
+  files.value = []
+  screenshots.value = []
   comment.value = ''
   problems.value = {}
   store.another()
@@ -184,34 +204,30 @@ function another(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <span></span>
-      <h2><font-awesome-icon :icon="['fad', 'clothes-hanger']" /> Send an MCDF</h2>
-      <span></span>
-    </div>
+    <PageBar title="Send an MCDF" :icon="['fad', 'clothes-hanger']" />
 
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="store.loading && !link" block label="Loading the upload link..." />
-      <EmptyState
+      <KitLoadingState v-if="store.loading && !link" label="Loading the upload link..." />
+      <KitEmptyState
         v-else-if="store.notFound || !link"
-        :icon="['fad', 'link']"
-        text="This upload page opens from its link."
-        hint="Open the link you were given. If it no longer works, ask whoever gave it to you for a new one."
-      />
+        title="This upload page opens from its link."
+        message="Open the link you were given. If it no longer works, ask whoever gave it to you for a new one."
+        ><template #icon><font-awesome-icon :icon="['fad', 'link']" /></template
+      ></KitEmptyState>
 
       <div v-else-if="store.step === 'done'" class="form-page">
-        <h3 ref="done-heading" class="section-heading" tabindex="-1">
+        <h2 ref="done-heading" class="section-heading" tabindex="-1">
           <font-awesome-icon :icon="['fas', 'circle-check']" /> MCDF Sent
-        </h3>
+        </h2>
         <p>
           It is in <strong>{{ link.folderName }}</strong> as
           <strong>{{ store.finishedName }}</strong>. Thank you!
         </p>
-        <FormActions align="start">
-          <button type="button" class="btn-action" @click="another">
-            <font-awesome-icon :icon="['fas', 'rotate']" /> Send Another
-          </button>
-        </FormActions>
+        <div class="form-actions form-actions--start">
+          <KitButton variant="primary" @click="another">
+            <template #icon><font-awesome-icon :icon="['fas', 'rotate']" /></template> Send Another
+          </KitButton>
+        </div>
       </div>
 
       <div v-else class="form-page">
@@ -220,70 +236,67 @@ function another(): void {
           character and a comment if you like.
         </p>
 
-        <p v-if="!link.uploadsOpen" class="form-alert form-alert-warning">
-          <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-          <span>This link isn’t taking uploads right now. Ask whoever gave it to you.</span>
-        </p>
-        <p v-else-if="!link.available" class="form-alert form-alert-warning">
-          <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-          <span>The library can’t be reached right now. Try again later.</span>
-        </p>
+        <KitAlert v-if="!link.uploadsOpen" tone="warning">
+          This link isn’t taking uploads right now. Ask whoever gave it to you.
+        </KitAlert>
+        <KitAlert v-else-if="!link.available" tone="warning">
+          The library can’t be reached right now. Try again later.
+        </KitAlert>
 
         <form novalidate @submit.prevent="send">
-          <FormField
+          <KitFormField
+            ref="file-field"
+            v-slot="field"
+            group
             label="MCDF"
             required
-            :help="`The .mcdf file Mare Synchronos saved, up to ${formatSize(link.maxMcdfBytes)}.`"
+            :error="problems.file"
+            hint="The .mcdf file Mare Synchronos saved."
           >
-            <input
-              ref="file-input"
-              type="file"
-              accept=".mcdf"
-              :disabled="store.busy"
-              :aria-invalid="problems.file ? 'true' : undefined"
-              :aria-describedby="problems.file ? 'mcdf-file-problem' : undefined"
-              @change="pickFile"
+            <KitFileField
+              v-bind="field"
+              v-model="files"
+              drop
+              :accept="[{ type: '.mcdf', name: 'MCDF' }]"
+              :max-size="link.maxMcdfBytes"
+              :busy="store.busy"
             />
-          </FormField>
-          <p v-if="problems.file" id="mcdf-file-problem" class="form-question-problem">
-            {{ problems.file }}
-          </p>
+          </KitFormField>
 
-          <FormField
+          <KitFormField
+            ref="screenshot-field"
+            v-slot="field"
+            group
             label="Screenshot"
             required
-            :help="`A PNG, JPEG or WebP of the character, up to ${formatSize(link.maxScreenshotBytes)}.`"
+            :error="problems.screenshot"
+            hint="A picture of the character."
           >
-            <input
-              ref="screenshot-input"
-              type="file"
-              :accept="SCREENSHOT_TYPES.join(',')"
-              :disabled="store.busy"
-              :aria-invalid="problems.screenshot ? 'true' : undefined"
-              :aria-describedby="problems.screenshot ? 'mcdf-screenshot-problem' : undefined"
-              @change="pickScreenshot"
+            <KitFileField
+              v-bind="field"
+              v-model="screenshots"
+              previews
+              drop
+              :accept="SCREENSHOT_KINDS"
+              :max-size="link.maxScreenshotBytes"
+              :busy="store.busy"
             />
-          </FormField>
-          <p v-if="problems.screenshot" id="mcdf-screenshot-problem" class="form-question-problem">
-            {{ problems.screenshot }}
-          </p>
+          </KitFormField>
 
-          <FormField
-            label="Comment"
-            :help="`Optional. ${commentLength.toLocaleString()} of ${link.maxComment.toLocaleString()} characters.`"
+          <KitFormField
+            ref="comment-field"
+            v-slot="field"
+            label="Comment (optional)"
+            :error="problems.comment"
           >
-            <textarea
-              ref="comment-input"
+            <KitTextarea
+              v-bind="field"
               v-model="comment"
-              rows="4"
+              :rows="4"
+              :limit="link.maxComment"
               :disabled="store.busy"
-              :aria-invalid="problems.comment ? 'true' : undefined"
-              :aria-describedby="problems.comment ? 'mcdf-comment-problem' : undefined"
-            ></textarea>
-          </FormField>
-          <p v-if="problems.comment" id="mcdf-comment-problem" class="form-question-problem">
-            {{ problems.comment }}
-          </p>
+            />
+          </KitFormField>
 
           <UploadProgress
             v-if="store.busy || store.sent > 0"
@@ -294,42 +307,35 @@ function another(): void {
             aria-label="MCDF upload progress"
           />
 
-          <p v-if="store.problem" class="form-alert form-alert-danger" role="alert">
-            <font-awesome-icon :icon="['fas', 'circle-exclamation']" class="form-alert-icon" />
-            <span>
-              {{ store.problem }}
-              <template v-if="store.canCarryOn">
-                What arrived is kept for a day: choose the same file again and press Upload to carry
-                on from there.
-              </template>
-            </span>
-          </p>
+          <KitAlert v-if="store.problem" tone="error" live>
+            {{ store.problem }}
+            <template v-if="store.canCarryOn">
+              What arrived is kept for a day: choose the same file again and press Upload to carry
+              on from there.
+            </template>
+          </KitAlert>
 
           <div v-if="turnstileSiteKey && needsCheck" class="turnstile-row">
-            <TurnstileWidget
+            <KitTurnstileWidget
               ref="turnstile"
+              v-model="turnstileToken"
               :site-key="turnstileSiteKey"
-              @verified="turnstileToken = $event"
-              @expired="turnstileToken = ''"
-              @error="turnstileToken = ''"
             />
           </div>
-          <FormActions align="start">
-            <button type="submit" class="btn-confirm" :disabled="!open || !ready || store.busy">
-              <LoadingSpinner v-if="store.busy" label="Sending..." />
-              <template v-else>
-                <font-awesome-icon :icon="['fad', 'cloud-arrow-up']" /> Upload
-              </template>
-            </button>
-            <button
-              v-if="store.busy || store.kept"
-              type="button"
-              class="btn-neutral"
-              @click="store.cancel()"
+          <div class="form-actions form-actions--start">
+            <KitButton
+              type="submit"
+              variant="success"
+              :loading="store.busy"
+              :disabled="!open || !ready || store.busy"
             >
-              <font-awesome-icon :icon="['fas', 'ban']" /> Cancel
-            </button>
-          </FormActions>
+              <template #icon><font-awesome-icon :icon="['fad', 'cloud-arrow-up']" /></template>
+              Upload
+            </KitButton>
+            <KitButton v-if="store.busy || store.kept" @click="store.cancel()">
+              <template #icon><font-awesome-icon :icon="['fas', 'ban']" /></template> Cancel
+            </KitButton>
+          </div>
         </form>
       </div>
     </div>

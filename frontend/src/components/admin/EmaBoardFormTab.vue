@@ -1,45 +1,79 @@
 <script setup lang="ts">
 /**
- * Admin Ema plaque board create/edit form: which festival it belongs to, the
- * blank plaque template, the do-it-yourself instructions and where those plaques
- * are posted, which of the three ways to write a plaque are offered, and the days
- * plaques are taken on - each with the Discord webhook its approved site plaques
- * post to.
+ * Admin Ema plaque board create/edit form, in the groups every system's form keeps
+ * (docs/admin-ui.md): what it is and the festival it belongs to, the ways it offers to make
+ * a plaque, each followed by what it needs once it is on, and the days plaques are taken on,
+ * each with the Discord webhook its plaques post to.
  *
- * Hosted as a Back sub-page of the Ema manager (EmaPlaquesTab): it emits `saved`
- * with the board's id on a successful save, and `cancel` to go back.
+ * Hosted by the Ema manager (EmaPlaquesTab): it emits `saved` on a successful save and
+ * `cancel` to go back.
  */
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, useId } from 'vue'
+import {
+  KitButton,
+  KitDatePicker,
+  KitFormField,
+  KitIconButton,
+  KitNumberField,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormRow from '@/components/common/ui/FormRow.vue'
-import FormSection from '@/components/common/ui/FormSection.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import ImagePicker from '@/components/common/ui/ImagePicker.vue'
 import FestivalStallPicker from '@/components/common/ui/FestivalStallPicker.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
+import ImagePicker from '@/components/common/ui/ImagePicker.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
 import { useEmaStore } from '@/stores/ema'
 import type { EmaWindowForm } from '@/types/api'
 
-const emit = defineEmits<{ saved: [id: number]; cancel: [] }>()
+const emit = defineEmits<{ saved: []; cancel: [] }>()
 const ema = useEmaStore()
 
+const form = computed(() => ema.boardForm)
+
+/** Whether a day ends no later than it starts. Both are UTC text of one shape. */
+function backwards(w: EmaWindowForm): boolean {
+  return !!w.startAt && !!w.endAt && Date.parse(w.endAt) <= Date.parse(w.startAt)
+}
+
+const problems = computed(() => {
+  const board = form.value
+  const days = board?.windows ?? []
+  return {
+    title: board?.title.trim() ? '' : 'Give the board a title.',
+    festival: board?.festivalMapId ? '' : 'Pick the festival it belongs to.',
+    template:
+      !board?.templateImage && (board?.allowSelf || board?.allowSite)
+        ? 'Pick the blank plaque people design on.'
+        : '',
+    ways:
+      board?.allowSelf || board?.allowSite || board?.allowArtist
+        ? ''
+        : 'Turn on at least one way to make a plaque.',
+    windows: days.some((w) => !w.startAt || !w.endAt)
+      ? 'Give each day a start and an end.'
+      : days.some(backwards)
+        ? 'Each day has to end after it starts.'
+        : '',
+  }
+})
+const windowsProblem = useId()
+
 function setOccupant(id: number | null): void {
-  if (ema.boardForm) {
-    ema.boardForm.occupantId = id
+  if (form.value) {
+    form.value.occupantId = id
   }
 }
 
-/** An empty box is no limit (0); anything else is a whole number of requests. */
-function setArtistLimit(w: EmaWindowForm, value: string): void {
-  w.artistLimit = Math.max(0, Math.trunc(Number(value) || 0))
+/** What the day is called where it has no label of its own, as the server names it. */
+function dayName(w: EmaWindowForm, i: number): string {
+  return w.label.trim() || `Day ${i + 1}`
 }
 
 async function save(): Promise<void> {
-  const id = await ema.saveBoard()
-  if (id) {
-    emit('saved', id)
+  if (await ema.saveBoard()) {
+    emit('saved')
   }
 }
 
@@ -50,165 +84,192 @@ function cancel(): void {
 </script>
 
 <template>
-  <AdminPanel>
-    <SubPageHeader
-      :icon="['fad', 'torii-gate']"
-      :title="`${ema.boardForm?.id ? 'Edit' : 'New'} Plaque Board`"
-      @back="cancel"
-    />
-    <template v-if="ema.boardForm">
-      <FormSection title="Board">
-        <FestivalStallPicker
-          :maps="ema.festivals"
-          :stalls="ema.mapStalls"
-          :festival-map-id="ema.boardForm.festivalMapId"
-          :occupant-id="ema.boardForm.occupantId"
-          festival-required
-          festival-help="The festival this board belongs to. Its plaques show on that festival's dashboard, and each festival has one board."
-          stall-help="Optional. The stall where plaques are hung - its panel on the festival's map shows the board while it is open."
-          @update:festival-map-id="ema.setFestival($event)"
-          @update:occupant-id="setOccupant"
-        />
-        <FormField label="Title" help="Shown above the plaque options on the dashboard.">
-          <input v-model="ema.boardForm.title" placeholder="Ema Plaques" aria-label="Board title" />
-        </FormField>
-        <FormField
-          label="Plaque Template"
-          help="The blank plaque everyone starts from: downloaded for the do-it-yourself option, and drawn on in the site's designer. A transparent PNG works best."
-        >
-          <ImagePicker v-model="ema.boardForm.templateImage" />
-        </FormField>
-      </FormSection>
-
-      <!-- The ways offered, each followed by what it needs once it is ticked. -->
-      <FormSection
-        title="Ways to Write a Plaque"
-        description="Each person gets one plaque per day, whichever way they make it."
+  <RecordForm
+    v-if="form"
+    v-slot="{ problems: shown }"
+    :title="form.id ? 'Edit Plaque Board' : 'New Plaque Board'"
+    :icon="['fad', 'torii-gate']"
+    :form="form"
+    save-label="Save Board"
+    :saving="ema.saving"
+    :problems="problems"
+    @save="save"
+    @cancel="cancel"
+  >
+    <FormSection title="Basics">
+      <KitFormField v-slot="field" label="Title" required :error="shown.title">
+        <KitTextField v-bind="field" v-model="form.title" :maxlength="200" autocomplete="off" />
+      </KitFormField>
+      <FestivalStallPicker
+        :maps="ema.festivals"
+        :stalls="ema.mapStalls"
+        :festival-map-id="form.festivalMapId"
+        :occupant-id="form.occupantId"
+        festival-required
+        :festival-error="shown.festival"
+        festival-help="Shows the board on that festival's page. A festival has one board."
+        stall-help="The stall's panel on the map shows the board while it is open."
+        @update:festival-map-id="ema.setFestival($event)"
+        @update:occupant-id="setOccupant"
+      />
+      <FieldGroup
+        label="Plaque Template"
+        hint="The blank plaque everyone starts from. A transparent PNG works best."
+        :error="shown.template"
       >
-        <div class="ema-options">
-          <label class="checkbox-inline">
-            <input v-model="ema.boardForm.allowSelf" type="checkbox" />
-            Design it yourself (download the template, post it in Discord)
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="ema.boardForm.allowSite" type="checkbox" />
-            Design it on the site (staff approve it, then it posts for them)
-          </label>
-          <label class="checkbox-inline">
-            <input v-model="ema.boardForm.allowArtist" type="checkbox" />
-            Ask the artist to make it
-          </label>
-        </div>
-        <FormField
-          v-if="ema.boardForm.allowArtist"
-          label="Artist"
-          help="Who takes plaque requests. Shown on the request option."
+        <ImagePicker v-model="form.templateImage" />
+      </FieldGroup>
+    </FormSection>
+
+    <!-- The ways offered, each followed by what it needs once it is on. -->
+    <FormSection
+      title="Ways to Make a Plaque"
+      description="Each person gets one plaque a day, whichever way they make it."
+    >
+      <p v-if="shown.ways" class="record-rows-problem" tabindex="-1" data-missing>
+        {{ shown.ways }}
+      </p>
+      <OptionRow
+        v-model="form.allowSelf"
+        label="Design it yourself"
+        hint="People download the template and post their plaque in Discord."
+      />
+      <div v-if="form.allowSelf" class="option-fields">
+        <KitFormField
+          v-slot="field"
+          label="Discord Link"
+          hint="The channel or invite their plaques are posted to."
         >
-          <input v-model="ema.boardForm.artistName" placeholder="Tara" aria-label="Artist name" />
-        </FormField>
-        <template v-if="ema.boardForm.allowSelf">
-          <FormField
-            label="Do-It-Yourself Instructions"
-            help="How to decorate the template and where to post it."
-          >
-            <MarkdownEditor
-              v-model="ema.boardForm.instructions"
-              min-height="100px"
-              placeholder="Save the template, decorate it in Paint or Photoshop, and post it in the festival channel..."
+          <KitTextField
+            v-bind="field"
+            v-model="form.discordLink"
+            type="url"
+            placeholder="https://discord.com/channels/..."
+            autocomplete="off"
+          />
+        </KitFormField>
+        <KitFormField v-slot="field" label="Instructions" group>
+          <MarkdownEditor
+            v-bind="field"
+            v-model="form.instructions"
+            placeholder="How to decorate the template, and where to post it"
+          />
+        </KitFormField>
+      </div>
+      <OptionRow
+        v-model="form.allowSite"
+        label="Design it on the site"
+        hint="Staff approve each plaque, then it posts for them."
+      />
+      <OptionRow
+        v-model="form.allowArtist"
+        label="Ask the artist to make it"
+        hint="People send a request, which the artist draws from."
+      />
+      <div v-if="form.allowArtist" class="option-fields">
+        <KitFormField v-slot="field" label="Artist" hint="Named to visitors. Empty: Tara.">
+          <KitTextField
+            v-bind="field"
+            v-model="form.artistName"
+            placeholder="Tara"
+            autocomplete="off"
+          />
+        </KitFormField>
+      </div>
+    </FormSection>
+
+    <FormSection
+      title="Days"
+      description="When plaques are taken, usually one for each day of the festival. Days can't overlap."
+    >
+      <div class="record-rows">
+        <div
+          v-for="(w, i) in form.windows"
+          :key="w._uid"
+          class="form-box record-row record-row--day"
+          role="group"
+          :aria-label="dayName(w, i)"
+        >
+          <KitFormField v-slot="field" label="Label">
+            <KitTextField
+              v-bind="field"
+              v-model="w.label"
+              :maxlength="100"
+              :placeholder="`Day ${i + 1}`"
+              autocomplete="off"
             />
-          </FormField>
-          <FormField
-            label="Discord Link"
-            help="The channel or invite self-made plaques are posted to."
+          </KitFormField>
+          <KitFormField v-slot="field" label="Starts" group>
+            <KitDatePicker
+              v-bind="field"
+              v-model="w.startAt"
+              time
+              :invalid="!!shown.windows && (!w.startAt || backwards(w))"
+              :described-by="shown.windows ? windowsProblem : undefined"
+            />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Ends" group>
+            <KitDatePicker
+              v-bind="field"
+              v-model="w.endAt"
+              time
+              :invalid="!!shown.windows && (!w.endAt || backwards(w))"
+              :described-by="shown.windows ? windowsProblem : undefined"
+            />
+          </KitFormField>
+          <KitFormField
+            v-slot="field"
+            class="record-row-wide"
+            label="Discord Webhook"
+            hint="The channel the day's plaques are posted to."
           >
-            <input
-              v-model="ema.boardForm.discordLink"
+            <KitTextField
+              v-bind="field"
+              v-model="w.webhookUrl"
               type="url"
-              placeholder="https://discord.com/channels/..."
-              aria-label="Discord link"
+              :maxlength="500"
+              placeholder="https://discord.com/api/webhooks/..."
+              autocomplete="off"
             />
-          </FormField>
-        </template>
-      </FormSection>
-
-      <FormSection
-        title="Days"
-        description="When plaques are taken, usually one for each day of the festival. Days can't overlap. A plaque designed on the site posts to its day's webhook once approved. Artist Requests is the most requests the artist takes that day: leave it empty for no limit; once it's reached, nobody can pick that option for the day."
-      >
-        <ol class="stack stack--loose">
-          <li v-for="(w, i) in ema.boardForm.windows" :key="w._uid">
-            <FormSection :title="w.label.trim() || `Day ${i + 1}`" :level="5" class="subpanel">
-              <FormRow>
-                <FormField label="Label">
-                  <input v-model="w.label" :placeholder="`Day ${i + 1}`" />
-                </FormField>
-                <FormField label="Starts">
-                  <input v-model="w.startAt" type="datetime-local" />
-                </FormField>
-                <FormField label="Ends">
-                  <input v-model="w.endAt" type="datetime-local" />
-                </FormField>
-              </FormRow>
-              <div class="flex-row">
-                <FormField label="Discord Webhook" class="flex-2 min-w-160">
-                  <input
-                    v-model="w.webhookUrl"
-                    type="url"
-                    placeholder="https://discord.com/api/webhooks/..."
-                    autocomplete="off"
-                  />
-                </FormField>
-                <FormField label="Artist Requests" class="flex-1 min-w-160">
-                  <span class="ema-window-limit">
-                    <input
-                      :value="w.artistLimit || ''"
-                      type="number"
-                      min="0"
-                      max="1000"
-                      step="1"
-                      placeholder="No limit"
-                      :disabled="!ema.boardForm.allowArtist"
-                      @input="setArtistLimit(w, ($event.target as HTMLInputElement).value)"
-                    />
-                    <span v-if="w.artistCount" class="text-xs text-muted nowrap">
-                      {{ w.artistCount }} asked
-                    </span>
-                  </span>
-                </FormField>
-              </div>
-              <FormActions align="end">
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  :disabled="ema.boardForm.windows.length <= 1"
-                  :aria-label="`Remove Day ${i + 1}`"
-                  @click="ema.removeWindow(i)"
-                >
-                  <font-awesome-icon :icon="['fas', 'trash']" /> Remove Day
-                </button>
-              </FormActions>
-            </FormSection>
-          </li>
-        </ol>
-        <button type="button" class="btn-neutral btn-sm" @click="ema.addWindow()">
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add Day
-        </button>
-      </FormSection>
-
-      <FormActions align="start">
-        <button type="button" class="btn-neutral" :disabled="ema.saving" @click="cancel">
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="!ema.boardForm.festivalMapId || ema.saving"
-          @click="save"
-        >
-          <LoadingSpinner v-if="ema.saving" label="Saving..." />
-          <template v-else>Save Board</template>
-        </button>
-      </FormActions>
-    </template>
-  </AdminPanel>
+          </KitFormField>
+          <div class="record-row-end">
+            <KitFormField
+              v-if="form.allowArtist"
+              v-slot="field"
+              label="Most Artist Requests"
+              :hint="
+                w.artistCount ? `${w.artistCount} asked so far. 0: no limit.` : '0 for no limit.'
+              "
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="w.artistLimit"
+                :min="0"
+                :max="1000"
+                @update:model-value="w.artistLimit = $event ?? 0"
+              />
+            </KitFormField>
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Remove ${dayName(w, i)}`"
+              :disabled="form.windows.length <= 1"
+              @click="ema.removeWindow(i)"
+            >
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </div>
+        </div>
+      </div>
+      <p v-if="shown.windows" :id="windowsProblem" class="record-rows-problem">
+        {{ shown.windows }}
+      </p>
+      <div>
+        <KitButton variant="success" size="small" @click="ema.addWindow()">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+          Add Day
+        </KitButton>
+      </div>
+    </FormSection>
+  </RecordForm>
 </template>

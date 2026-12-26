@@ -1,25 +1,24 @@
 <script setup lang="ts">
 /**
- * Admin Winners Log tab - paginated, sortable table of past game winners with
- * per-page controls.
+ * Admin Winners Log tab - the past games' winners in a table, which saves as CSV.
  */
-import { ref, useTemplateRef } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ref } from 'vue'
+import {
+  KitButton,
+  KitDataTable,
+  KitIconButton,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import type { WinnersLogEntry } from '@/api/client'
+import { momentLabel } from '@/lib/datetime'
+import { ACTIONS, momentColumn } from '@/lib/tables'
 import { useGameStore } from '@/stores/game'
-import { formatServerTimestamp } from '@/lib/datetime'
 
 const game = useGameStore()
-const view = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
 const selectedEntries = ref<(string | number)[]>([])
-const tableRef = useTemplateRef<{ exportCsv: (name?: string) => void }>('tableRef')
 
 /** Bulk-delete the checked entries, then drop the now-stale selection. */
 async function deleteSelectedEntries(): Promise<void> {
@@ -28,15 +27,6 @@ async function deleteSelectedEntries(): Promise<void> {
     selectedEntries.value = []
   }
 }
-
-const columns: DataColumn[] = [
-  { key: 'loggedAt', label: 'Date', sortable: true },
-  { key: 'cardId', label: 'Card ID', sortable: true },
-  { key: 'playerName', label: 'Player', sortable: true },
-  { key: 'gameDetails', label: 'Details' },
-  { key: 'winningPatterns', label: 'Patterns' },
-  { key: 'actions', label: '', align: 'right' },
-]
 
 /** Parses the JSON winningPatterns array into a comma-joined string. */
 function patternsLabel(json: string): string {
@@ -47,101 +37,87 @@ function patternsLabel(json: string): string {
     return '-'
   }
 }
+
+const sort = ref<KitSort | null>({ key: 'loggedAt', direction: 'descending' })
+
+const columns: KitColumn<WinnersLogEntry>[] = [
+  {
+    ...momentColumn<WinnersLogEntry>('loggedAt', 'Date', (entry) => entry.loggedAt),
+    rowHeader: true,
+  },
+  { key: 'cardId', label: 'Card ID', sortable: true },
+  { key: 'playerName', label: 'Player', sortable: true, text: (entry) => entry.playerName || '-' },
+  { key: 'gameDetails', label: 'Details', text: (entry) => entry.gameDetails || '-' },
+  {
+    key: 'winningPatterns',
+    label: 'Patterns',
+    text: (entry) => patternsLabel(entry.winningPatterns),
+  },
+  ACTIONS,
+]
 </script>
 
 <template>
   <div class="tab-body">
     <AdminPanel title="Winners Log" :icon="['fad', 'trophy']">
-      <DataTableToolbar
-        v-model:per-page="game.winnersLogPerPage"
-        :count="view.total"
-        :total="game.winnersLogTotal"
-        noun="entry"
-        plural="entries"
-        :per-page-options="[10, 25, 50, 100]"
+      <KitDataTable
+        v-model:page="game.winnersLogPage"
+        v-model:page-size="game.winnersLogPerPage"
+        v-model:sort="sort"
+        v-model:selected="selectedEntries"
+        :rows="game.winnersLog"
+        :columns="columns"
+        row-key="id"
+        label="Winners"
+        searchable
+        search-label="Search winners"
+        :page-sizes="[10, 25, 50, 100]"
+        :row-label="(entry) => `${entry.playerName || entry.cardId}'s win`"
+        selectable
+        resizable
+        csv="winners-log"
+        csv-label="Export CSV"
+        stack-below="52rem"
+        :loading="game.winnersLogLoading"
+        loading-label="Loading winners..."
+        empty-title="No winners logged yet"
+        no-match-title="No winners match the search"
       >
-        <template #actions>
-          <button
-            type="button"
-            class="btn-view btn-sm"
-            :disabled="!view.total"
-            title="Download the entries currently shown, as CSV"
-            @click="tableRef?.exportCsv('winners-log')"
-          >
-            <font-awesome-icon :icon="['fas', 'file-arrow-down']" /> Export CSV
-          </button>
-          <button
-            v-if="selectedEntries.length"
-            type="button"
-            class="btn-danger btn-sm"
-            @click="deleteSelectedEntries"
-          >
-            <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-            {{ selectedEntries.length }} selected
-          </button>
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :disabled="!game.winnersLogTotal"
+        <template v-if="game.winnersLogTotal" #toolbar>
+          <KitButton v-if="selectedEntries.length" variant="danger" @click="deleteSelectedEntries">
+            <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+            Delete {{ selectedEntries.length }} Selected
+          </KitButton>
+          <KitButton
+            variant="danger"
             title="Delete all winners-log entries"
             @click="game.deleteAllWinnersLog()"
           >
-            <font-awesome-icon :icon="['fas', 'trash']" /> Delete All
-          </button>
+            <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+            Delete All
+          </KitButton>
         </template>
-      </DataTableToolbar>
-      <LoadingSpinner
-        v-if="game.winnersLogLoading && game.winnersLog.length === 0"
-        block
-        label="Loading winners..."
-      />
-      <template v-else>
-        <DataTable
-          ref="tableRef"
-          v-model:page="game.winnersLogPage"
-          v-model:selected="selectedEntries"
-          :columns="columns"
-          :rows="game.winnersLog"
-          row-key="id"
-          selectable
-          resizable
-          :page-size="game.winnersLogPerPage"
-          :default-sort="{ key: 'loggedAt', dir: 'desc' }"
-          @update:view="view = $event"
-        >
-          <template #cell-loggedAt="{ row }">{{ formatServerTimestamp(row.loggedAt) }}</template>
-          <template #cell-cardId="{ row }">
-            <span class="code-highlight">{{ row.cardId }}</span>
-          </template>
-          <template #cell-playerName="{ row }">{{ row.playerName || '-' }}</template>
-          <template #cell-gameDetails="{ row }">{{ row.gameDetails || '-' }}</template>
-          <template #cell-winningPatterns="{ row }">
-            {{ patternsLabel(row.winningPatterns) }}
-          </template>
-          <template #cell-actions="{ row }">
-            <div class="row-actions">
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                aria-label="Delete entry"
-                title="Delete entry"
-                @click="game.deleteWinnerLogEntry(row.id)"
-              >
-                <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
-            </div>
-          </template>
-          <template #empty>
-            <EmptyState v-if="!game.winnersLogLoading" text="No winners logged yet." />
-          </template>
-        </DataTable>
-        <PaginationBar
-          class="mt-12"
-          :page="game.winnersLogPage"
-          :total-pages="view.totalPages"
-          @go="(p: number) => (game.winnersLogPage = p)"
-        />
-      </template>
+        <template #csv-icon><font-awesome-icon :icon="['fas', 'file-arrow-down']" /></template>
+        <template #cell-loggedAt="{ row }">
+          <MomentText :text="momentLabel(row.loggedAt)" />
+        </template>
+        <template #cell-cardId="{ row }">
+          <span class="code-highlight">{{ row.cardId }}</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="record-buttons">
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Delete ${row.playerName || row.cardId}'s win`"
+              title="Delete entry"
+              @click="game.deleteWinnerLogEntry(row.id)"
+            >
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </div>
+        </template>
+      </KitDataTable>
     </AdminPanel>
   </div>
 </template>

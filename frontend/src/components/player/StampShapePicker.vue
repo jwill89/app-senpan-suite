@@ -8,13 +8,15 @@
  * The emoji picker (and its CSS) is lazy-loaded so it only lands when a player
  * actually opens it - the initial player payload stays small.
  */
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
+import { KitIconButton } from '@jwill89/shared-components-vue'
 import EmojiPickerModal from '@/components/common/EmojiPickerModal.vue'
 import { usePlayerStore } from '@/stores/player'
 
 const player = usePlayerStore()
 
 const pickerOpen = ref(false)
+const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 function onSelectEmoji(emoji: string): void {
   player.setStampEmoji(emoji)
@@ -24,52 +26,50 @@ function onSelectEmoji(emoji: string): void {
 
 <template>
   <div class="stamp-picker" role="group" aria-label="Stamp shape">
-    <span class="label">Stamp:</span>
-
-    <!-- None: color circle only, no emoji -->
-    <button
-      type="button"
-      :class="['stamp-option', player.stampShape === 'blank' ? 'is-active' : '']"
-      title="No emoji (color only)"
-      aria-label="No stamp emoji"
-      :aria-pressed="player.stampShape === 'blank'"
+    <!-- None: the color's circle alone. -->
+    <KitIconButton
+      variant="plain"
+      label="No emoji, the color only"
+      :pressed="player.stampShape === 'blank'"
       @click="player.setStampShape('blank')"
     >
       <font-awesome-icon :icon="['fas', 'ban']" />
-    </button>
+    </KitIconButton>
 
-    <!-- Emoji selector: shows the chosen emoji, opens the picker -->
-    <button
-      type="button"
-      :class="['stamp-option', player.stampShape === 'emoji' ? 'is-active' : '']"
-      title="Pick an emoji"
-      aria-label="Pick a stamp emoji"
-      :aria-pressed="player.stampShape === 'emoji'"
+    <!-- The emoji chosen, which opens the picker. -->
+    <KitIconButton
+      variant="plain"
+      label="Pick a stamp emoji"
+      :pressed="player.stampShape === 'emoji'"
       @click="pickerOpen = true"
     >
-      <span v-if="player.stampShape === 'emoji' && player.stampEmoji">{{ player.stampEmoji }}</span>
+      <span v-if="player.stampShape === 'emoji' && player.stampEmoji" class="stamp-emoji">{{
+        player.stampEmoji
+      }}</span>
       <font-awesome-icon v-else :icon="['fad', 'face-smile']" />
-    </button>
+    </KitIconButton>
 
-    <!-- Custom uploaded image -->
-    <button
+    <KitIconButton
       v-if="player.customStampImage"
-      type="button"
-      :class="['stamp-option', player.stampShape === 'custom' ? 'is-active' : '']"
-      title="Custom Image"
-      aria-label="Stamp shape: custom image"
-      :aria-pressed="player.stampShape === 'custom'"
+      variant="plain"
+      label="Your own picture"
+      :pressed="player.stampShape === 'custom'"
       @click="player.setStampShape('custom')"
     >
-      <img :src="player.customStampImage" class="stamp-custom-preview" alt="custom" />
-    </button>
+      <img :src="player.customStampImage" class="stamp-custom-preview" alt="" />
+    </KitIconButton>
 
-    <!-- Upload a custom image -->
-    <label class="stamp-option stamp-upload-btn" title="Upload custom stamp image">
+    <KitIconButton variant="plain" label="Upload a stamp picture" @click="fileInput?.click()">
       <font-awesome-icon :icon="['fad', 'folder-open']" />
-      <span class="sr-only">Upload custom stamp image</span>
-      <input type="file" accept="image/*" hidden @change="player.uploadCustomStamp($event)" />
-    </label>
+    </KitIconButton>
+    <input
+      ref="fileInput"
+      type="file"
+      accept="image/*"
+      hidden
+      aria-label="Custom stamp image"
+      @change="player.uploadCustomStamp($event)"
+    />
 
     <!-- Emoji picker modal -->
     <EmojiPickerModal v-if="pickerOpen" @select="onSelectEmoji" @close="pickerOpen = false" />

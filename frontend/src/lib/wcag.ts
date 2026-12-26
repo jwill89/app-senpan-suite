@@ -1,18 +1,28 @@
 /**
- * WCAG 2.1 contrast auditing for themes.
+ * WCAG 2.2 contrast auditing for themes.
  *
- * Scores the real text/background pairings a theme produces (body text, muted
- * text, links, headings, board numbers, every button intent, ...) against the
- * WCAG 2.1 contrast minimums and returns a report the theme editor surfaces via
- * the "Check WCAG compliance" button. Mirrors the Go checker in
- * `backend/cmd/themetool` - keep the pair list in sync.
+ * Scores the real text/background pairings a theme produces against WCAG's contrast
+ * minimums and returns the report the theme editor shows under "Check WCAG compliance".
+ * Two lists make it: Senpan's own pairings below (body text, links, headings, board
+ * numbers, ...), which the Go checker in `backend/cmd/themetool` mirrors (keep the two in
+ * step), and every pair the component kit draws, read from its `contrast` entry and
+ * measured in the colors `kitPalette.ts` works out for the theme. The kit's pairs and their
+ * weights are never copied here, so a wash the kit changes is followed; themetool can't
+ * read them, and checks Senpan's own alone.
  *
- * Thresholds: normal text AA 4.5:1 / AAA 7:1; large text AA 3:1 / AAA 4.5:1.
+ * Thresholds: normal text AA 4.5:1 / AAA 7:1; large text AA 3:1 / AAA 4.5:1; a control's
+ * edge or an icon 3:1, which has no stricter level.
  */
-
-/** Fixed dark ink the caution button paints on the (always light) warning fill
- *  - decoupled from --text-on-accent. Keep in sync with .btn-caution (base.css). */
-export const CAUTION_INK = '#1f1a06'
+import {
+  TOKEN_PAIRS,
+  backgroundRgb,
+  contrastRatio as rgbRatio,
+  describePair,
+  type Rgb,
+  type TokenPair,
+} from '@jwill89/shared-components-vue/contrast'
+import { parseCssColor } from '@/lib/color'
+import { KIT_GIVEN, kitPalette, layersOf, themeTokensOf, type KitPalette } from '@/lib/kitPalette'
 
 /** A checked pairing. `fg` is a token name or a literal "#hex"; `bg` is a token name. */
 interface Pair {
@@ -58,13 +68,6 @@ const PAIRS: Pair[] = [
     bg: 'input-bg',
     label: 'Text typed into a field',
     where: 'What you type into inputs/textareas',
-  },
-  {
-    id: 'neutral-btn',
-    fg: 'text',
-    bg: 'control-border',
-    label: 'Neutral button label',
-    where: 'Cancel / Close / secondary actions',
   },
   {
     id: 'muted-page',
@@ -150,20 +153,6 @@ const PAIRS: Pair[] = [
     sample: 'O',
   },
   {
-    id: 'primary-btn',
-    fg: 'text-on-accent',
-    bg: 'accent',
-    label: 'Primary button label',
-    where: 'Main call-to-action buttons',
-  },
-  {
-    id: 'primary-btn-hover',
-    fg: 'text-on-accent',
-    bg: 'accent-hover',
-    label: 'Primary button label (hover)',
-    where: 'A primary button while hovered',
-  },
-  {
     id: 'called-num',
     fg: 'text-on-accent',
     bg: 'highlight',
@@ -206,92 +195,88 @@ const PAIRS: Pair[] = [
     large: true,
     sample: 'FREE',
   },
-  {
-    id: 'secondary-btn',
-    fg: 'text-on-fill',
-    bg: 'accent-2',
-    label: 'Secondary button label',
-    where: 'View / secondary-fill buttons',
-  },
-  {
-    id: 'secondary-btn-hover',
-    fg: 'text-on-fill',
-    bg: 'accent-2-hover',
-    label: 'Secondary button label (hover)',
-    where: 'A secondary button while hovered',
-  },
-  {
-    id: 'success-btn',
-    fg: 'text-on-fill',
-    bg: 'success',
-    label: 'Confirm/success button label',
-    where: 'Confirm/save and success badges',
-  },
-  {
-    id: 'danger-btn',
-    fg: 'text-on-fill',
-    bg: 'danger',
-    label: 'Danger button label',
-    where: 'Delete/destructive buttons & badges',
-  },
-  {
-    id: 'caution-btn',
-    fg: CAUTION_INK,
-    bg: 'warning',
-    label: 'Caution button label',
-    where: 'Skip / reset / halftime buttons',
-  },
 ]
-
-/** Parsed RGB (0-255). Alpha is ignored - no checked pair uses an alpha token. */
-function parseRgb(input: string): [number, number, number] | null {
-  const s = (input || '').trim()
-  const hex = /^#([0-9a-f]{3,8})$/i.exec(s)?.[1]
-  if (hex !== undefined) {
-    let h = hex
-    if (h.length === 3 || h.length === 4) {
-      h = h
-        .split('')
-        .map((c) => c + c)
-        .join('')
-    }
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
-  }
-  const fn = /^rgba?\(([^)]+)\)$/i.exec(s)?.[1]
-  if (fn !== undefined) {
-    const [r, g, b] = fn
-      .replace(/\//g, ' ')
-      .split(/[\s,]+/)
-      .filter(Boolean)
-    if (r !== undefined && g !== undefined && b !== undefined) {
-      const ch = (x: string) => (x.endsWith('%') ? (parseFloat(x) / 100) * 255 : parseFloat(x))
-      return [ch(r), ch(g), ch(b)]
-    }
-  }
-  return null
-}
-
-function relLuminance([r, g, b]: [number, number, number]): number {
-  const lin = (c: number) => {
-    const v = c / 255
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
-  }
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-}
 
 /** WCAG contrast ratio between two CSS colors, or null if either won't parse. */
 export function contrastRatio(fg: string, bg: string): number | null {
-  const a = parseRgb(fg)
-  const b = parseRgb(bg)
-  if (!a || !b) {
-    return null
-  }
-  let [l1, l2] = [relLuminance(a), relLuminance(b)]
-  if (l1 < l2) {
-    ;[l1, l2] = [l2, l1]
-  }
-  return (l1 + 0.05) / (l2 + 0.05)
+  const a = parseCssColor(fg)
+  const b = parseCssColor(bg)
+  return a && b && rgbRatio(a, b)
 }
+
+/** What a kit pair's front color draws, as the report says it. */
+const DRAWS: Readonly<Record<string, string>> = {
+  text: 'Text',
+  'text-muted': 'Muted text',
+  accent: 'A link or a quiet button',
+  'focus-ring': 'The focus ring',
+  danger: 'An error',
+  success: 'A success message',
+  warning: 'A warning',
+  info: 'A note',
+  highlight: 'A heading',
+  'control-border': 'A control’s edge',
+  'on-accent': 'A primary button’s label',
+  'on-danger': 'A danger button’s label',
+  'on-success': 'A confirm button’s label',
+  'on-warning': 'A caution button’s label',
+  surface: 'A tooltip’s words',
+}
+
+/** What a kit pair sits on, by the token at the bottom of its background. */
+const SITS_ON: Readonly<Record<string, string>> = {
+  surface: 'on the page',
+  'surface-raised': 'on a panel',
+  'surface-sunken': 'on a raised surface',
+  'field-fill': 'in a field',
+  text: 'on its box',
+}
+
+/** The part of the live preview that shows a kit pair (`data-pair` in ThemeTokenEditor). */
+function previewOf({ fg, bg, state = '' }: TokenPair): string {
+  const { base } = layersOf(bg)
+  const tone = /\b(success|error|warning|info) (?:alert|toast)/.exec(state)?.[1]
+  if (tone) {
+    return `kit-${tone}`
+  }
+  if (fg.startsWith('on-') || /(primary|secondary) button/.test(state)) {
+    const variant = /(primary|secondary) button/.exec(state)?.[1] ?? fg.slice('on-'.length)
+    return `kit-button-${variant === 'accent' ? 'primary' : variant}`
+  }
+  if (base === 'text') {
+    return 'kit-tooltip'
+  }
+  if (/open (list|menu)/.test(state)) {
+    return 'kit-list'
+  }
+  return `kit-${base}`
+}
+
+/** A kit pair's id: what it is in words, as a slug, which stays put as the kit adds more. */
+function idOf(pair: TokenPair): string {
+  return describePair(pair)
+    .replace(/--kit-/g, '')
+    .replace(/[^\w%]+/g, '-')
+    .replace(/-$/, '')
+}
+
+/** The theme token a kit token is, where the theme lends it as it is. */
+function lentBy(token: string): string | undefined {
+  return /^var\(--(?!kit-)([\w-]+)\)$/.exec(KIT_GIVEN.get(token) ?? '')?.[1]
+}
+
+/** Whether Senpan's own list already measures the same two colors of the theme. */
+function isMeasured({ fg, bg }: TokenPair): boolean {
+  const [front, behind] = [lentBy(fg), typeof bg === 'string' ? lentBy(bg) : undefined]
+  return (
+    front !== undefined &&
+    behind !== undefined &&
+    PAIRS.some((pair) => pair.fg === front && pair.bg === behind)
+  )
+}
+
+/** The kit's pairs the report adds to Senpan's own. */
+const KIT_PAIRS = TOKEN_PAIRS.filter((pair) => !isMeasured(pair))
 
 export type PairStatus = 'aaa' | 'aa' | 'fail'
 
@@ -303,6 +288,10 @@ export interface PairResult {
   fg: string
   /** Background token name. */
   bg: string
+  /** The theme tokens washed over the background, bottom up; most pairings have none. */
+  washes: string[]
+  /** The `data-pair` in the live preview that shows it. */
+  preview: string
   /** Resolved CSS color the foreground actually renders as. */
   fgColor: string
   /** Resolved CSS color the background actually renders as. */
@@ -311,6 +300,8 @@ export interface PairResult {
   sample: string
   ratio: number
   large: boolean
+  /** Whether it is an edge or an icon rather than words: WCAG asks 3:1 and no more. */
+  mark: boolean
   aaTarget: number
   aaaTarget: number
   aaPass: boolean
@@ -327,41 +318,86 @@ export interface WcagReport {
   passes: PairResult[] // AAA
 }
 
+/** A measured pairing, with each level it reaches. */
+function graded(
+  pair: Omit<PairResult, 'aaPass' | 'aaaPass' | 'status' | 'aaTarget' | 'aaaTarget'>,
+): PairResult {
+  const aaTarget = pair.large || pair.mark ? 3 : 4.5
+  const aaaTarget = pair.mark ? 3 : pair.large ? 4.5 : 7
+  const aaPass = pair.ratio >= aaTarget
+  const aaaPass = pair.ratio >= aaaTarget
+  return {
+    ...pair,
+    aaTarget,
+    aaaTarget,
+    aaPass,
+    aaaPass,
+    status: aaaPass ? 'aaa' : aaPass ? 'aa' : 'fail',
+  }
+}
+
+/** One of Senpan's own pairings, in a theme's colors. */
+function measureOwn(pair: Pair, tokens: Readonly<Record<string, string>>): PairResult {
+  const fgColor = pair.fg.startsWith('#') ? pair.fg : (tokens[pair.fg] ?? '')
+  const bgColor = tokens[pair.bg] ?? ''
+  return graded({
+    id: pair.id,
+    label: pair.label,
+    where: pair.where,
+    fg: pair.fg,
+    bg: pair.bg,
+    washes: [],
+    preview: pair.id,
+    fgColor,
+    bgColor,
+    sample: pair.sample ?? 'Aa',
+    ratio: contrastRatio(fgColor, bgColor) ?? 0,
+    large: !!pair.large,
+    mark: false,
+  })
+}
+
+const css = (rgb: Rgb): string => `rgb(${rgb.join(', ')})`
+
+/** One of the kit's pairs, in the colors worked out for a theme. */
+function measureKit(pair: TokenPair, palette: KitPalette): PairResult {
+  const { base, washes } = layersOf(pair.bg)
+  const colorOf = (token: string): Rgb => palette.get(token) ?? [0, 0, 0]
+  const [front, behind] = [colorOf(pair.fg), backgroundRgb(pair.bg, colorOf)]
+  const drawn = DRAWS[pair.fg] ?? pair.fg
+  const on = SITS_ON[base] ?? 'on its fill'
+  return graded({
+    id: idOf(pair),
+    label: `${pair.kind === 'icon' ? `${drawn}’s icon` : drawn} ${on}`,
+    where: pair.state
+      ? pair.state.charAt(0).toUpperCase() + pair.state.slice(1)
+      : 'Buttons, fields, messages and lists across the site',
+    fg: themeTokensOf(pair.fg)[0] ?? KIT_GIVEN.get(pair.fg) ?? '',
+    bg: themeTokensOf(base)[0] ?? '',
+    washes: washes.flatMap((token) => themeTokensOf(token).slice(0, 1)),
+    preview: previewOf(pair),
+    fgColor: css(front),
+    bgColor: css(behind),
+    sample: pair.kind === 'text' ? 'Aa' : '●',
+    ratio: rgbRatio(front, behind),
+    large: false,
+    mark: pair.floor === 3,
+  })
+}
+
 /**
  * Audits a fully-populated token map (token name -> CSS value) and returns a
  * per-pairing report plus the overall level. Unparseable pairs are reported as
- * failures so they're never silently passed.
+ * failures so they're never silently passed. While a color can't be read, as one half
+ * typed can't, the kit's colors can't be worked out and its pairs are left out: Senpan's
+ * own pairing of that color already fails.
  */
 export function auditTheme(tokens: Record<string, string>): WcagReport {
-  const results: PairResult[] = []
-  for (const p of PAIRS) {
-    const fgColor = p.fg.startsWith('#') ? p.fg : (tokens[p.fg] ?? '')
-    const bgColor = tokens[p.bg] ?? ''
-    const r = contrastRatio(fgColor, bgColor) ?? 0
-    const large = !!p.large
-    const aaTarget = large ? 3 : 4.5
-    const aaaTarget = large ? 4.5 : 7
-    const aaPass = r >= aaTarget
-    const aaaPass = r >= aaaTarget
-    const status: PairStatus = aaaPass ? 'aaa' : aaPass ? 'aa' : 'fail'
-    results.push({
-      id: p.id,
-      label: p.label,
-      where: p.where,
-      fg: p.fg,
-      bg: p.bg,
-      fgColor,
-      bgColor,
-      sample: p.sample ?? 'Aa',
-      ratio: r,
-      large,
-      aaTarget,
-      aaaTarget,
-      aaPass,
-      aaaPass,
-      status,
-    })
-  }
+  const palette = kitPalette(tokens)
+  const results = [
+    ...PAIRS.map((pair) => measureOwn(pair, tokens)),
+    ...(palette ? KIT_PAIRS.map((pair) => measureKit(pair, palette)) : []),
+  ]
   const errors = results.filter((r) => r.status === 'fail')
   const warnings = results.filter((r) => r.status === 'aa')
   const passes = results.filter((r) => r.status === 'aaa')

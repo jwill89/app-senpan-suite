@@ -14,8 +14,8 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { KitEmptyState, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
 import GposeTurnNotice from '@/components/player/GposeTurnNotice.vue'
 import { useGposeAlerts } from '@/composables/useGposeAlerts'
@@ -105,34 +105,25 @@ async function onSignedUp(_s: PublicGposeSignup, n: string, w: string): Promise<
 
 <template>
   <div>
-    <div class="topbar">
-      <button
-        type="button"
-        class="btn-neutral btn-sm"
-        @click="router.push({ name: 'gpose-booths' })"
-      >
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Gpose Booths
-      </button>
-      <h2>
-        <font-awesome-icon :icon="['fad', 'camera-retro']" />
-        {{ booth?.title ?? 'Gpose Booth' }}
-      </h2>
-      <span></span>
-    </div>
+    <PageBar
+      :title="booth?.title ?? 'Gpose Booth'"
+      back="Gpose Booths"
+      @back="router.push({ name: 'gpose-booths' })"
+    />
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="gpose.publicLoading && !booth" block label="Loading the booth..." />
-      <EmptyState
+      <KitLoadingState v-if="gpose.publicLoading && !booth" label="Loading the booth..." />
+      <KitEmptyState
         v-else-if="gpose.publicNotFound || !booth"
-        :icon="['fad', 'camera-retro']"
-        text="That gpose booth isn't open."
-        hint="It may have closed for now."
-      />
+        title="That gpose booth isn't open."
+        message="It may have closed for now."
+        ><template #icon><font-awesome-icon :icon="['fad', 'camera-retro']" /></template
+      ></KitEmptyState>
       <template v-else>
-        <p v-if="booth.festivalPath" class="text-sm">
+        <p v-if="booth.festivalPath" class="text-sm mb-16">
           Part of {{ booth.festivalName }} -
-          <RouterLink :to="{ name: 'festival-dashboard', params: { id: booth.festivalPath } }">
-            open the festival dashboard
-          </RouterLink>
+          <RouterLink :to="{ name: 'festival-dashboard', params: { id: booth.festivalPath } }"
+            >open the festival dashboard</RouterLink
+          >
           to follow your booking with the rest of the festival.
         </p>
         <GposeTurnNotice class="mb-16" :turns="turns" />
@@ -142,7 +133,7 @@ async function onSignedUp(_s: PublicGposeSignup, n: string, w: string): Promise<
           :visitor-name="name"
           :visitor-world="world"
           :turnstile-site-key="turnstileSiteKey"
-          :heading-level="3"
+          :heading-level="2"
           @signed-up="onSignedUp"
         />
       </template>

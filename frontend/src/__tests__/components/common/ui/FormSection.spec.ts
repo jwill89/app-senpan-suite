@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { KitFormField, KitTextField } from '@jwill89/shared-components-vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import { axeFindings } from '@/__tests__/axe'
 import { allByRole, byRole, hasRole } from '@/__tests__/queries'
 
@@ -24,7 +24,7 @@ describe('FormSection', () => {
       slots: { default: '<input aria-label="Probe" />' },
     })
     const group = byRole(wrapper, 'group', { name: 'Signing Up' })
-    const heading = byRole(wrapper, 'heading', { name: 'Signing Up', level: 4 })
+    const heading = byRole(wrapper, 'heading', { name: 'Signing Up', level: 3 })
     expect(heading.text()).toBe('Signing Up')
     expect(heading.attributes('id')).toBeTruthy()
     expect(group.attributes('aria-labelledby')).toBe(heading.attributes('id'))
@@ -32,9 +32,9 @@ describe('FormSection', () => {
   })
 
   it('renders the heading at the level it is given', () => {
-    const wrapper = mount(FormSection, { props: { title: 'Days', level: 5 } })
-    expect(byRole(wrapper, 'heading', { level: 5 }).text()).toBe('Days')
-    expect(hasRole(wrapper, 'heading', { level: 4 })).toBe(false)
+    const wrapper = mount(FormSection, { props: { title: 'Days', level: 4 } })
+    expect(byRole(wrapper, 'heading', { level: 4 }).text()).toBe('Days')
+    expect(hasRole(wrapper, 'heading', { level: 3 })).toBe(false)
   })
 
   it('has no description, and points at none, unless given one', () => {
@@ -78,12 +78,17 @@ describe('FormSection', () => {
   it('passes axe with fields and a description inside', async () => {
     const wrapper = mount(
       {
-        components: { FormSection, FormField },
+        components: { FormSection, KitFormField, KitTextField },
+        data: () => ({ title: 'Portraits', gposer: '' }),
         template: `
           <form>
             <FormSection title="Booth" description="Where it stands at the festival.">
-              <FormField label="Title"><input /></FormField>
-              <FormField label="Gposer Name" help="Who takes the gposes."><input /></FormField>
+              <KitFormField label="Title" v-slot="field">
+                <KitTextField v-bind="field" v-model="title" />
+              </KitFormField>
+              <KitFormField label="Gposer Name" hint="Who takes the gposes." v-slot="field">
+                <KitTextField v-bind="field" v-model="gposer" />
+              </KitFormField>
             </FormSection>
           </form>`,
       },

@@ -83,7 +83,7 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
       {
         name: 'accent-2',
         label: 'Secondary accent',
-        desc: 'Secondary actions - secondary buttons.',
+        desc: 'The selected admin tab, and the edge of whatever is picked or pointed at.',
         default: '#474b3c',
       },
       {

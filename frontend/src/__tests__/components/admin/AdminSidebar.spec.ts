@@ -1,17 +1,26 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
-// Mock the router so we can assert navigation happens only for item clicks.
-const push = vi.fn()
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 vi.mock('@/router', () => ({ adminTabRouteName: (tab: string) => 'admin-' + tab }))
 
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCardsStore } from '@/stores/cards'
+import { useGameStore } from '@/stores/game'
 import type { Account } from '@/api/client'
 import { axeFindings } from '@/__tests__/axe'
 import { allByRole, byRole, controlledBy, nameOf } from '@/__tests__/queries'
+
+const TABS = [
+  ...['game', 'cards', 'patterns', 'presets', 'winners-log'].map((tab) => `bingo-${tab}`),
+  ...['affiliates', 'announcements', 'tea-rooms', 'raffles'].map((tab) => `teahouse-${tab}`),
+  ...['yaoi', 'yuri'].map((tab) => `bookclub-${tab}`),
+  ...['map', 'garapon', 'stamp-rally', 'ema', 'gpose', 'gil-lottery'].map((t) => `festival-${t}`),
+  ...['carrd', 'fonts', 'forms', 'mcdf'].map((tab) => `atelier-${tab}`),
+  ...['images', 'themes', 'users', 'settings', 'history', 'logs'].map((tab) => `system-${tab}`),
+]
 
 function makeUser(partial: Partial<Account>): Account {
   return {
@@ -31,14 +40,25 @@ function makeUser(partial: Partial<Account>): Account {
  * document: jsdom (31 on), like a browser, computes no style for a detached
  * element, so `isVisible()` could not see a collapsed section's `display: none`. */
 let mounted: VueWrapper | undefined
-function mountAs(user: Account): VueWrapper {
+let router: Router
+async function mountAs(user: Account): Promise<VueWrapper> {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: TABS.map((tab) => ({
+      path: `/admin/${tab.replace('-', '/')}`,
+      name: `admin-${tab}`,
+      component: { template: '<p />' },
+    })),
+  })
+  await router.push('/admin/bingo/game')
   const auth = useAuthStore()
   auth.user = user
   auth.isAdmin = user.isAdmin
   mounted = mount(AdminSidebar, {
     attachTo: document.body,
-    global: { stubs: { AppVersions: true } },
+    global: { plugins: [router], stubs: { AppVersions: true } },
   })
+  await flushPromises()
   return mounted
 }
 
@@ -50,17 +70,17 @@ function header(wrapper: VueWrapper, label: string) {
   return byRole(wrapper, 'button', { name: label })
 }
 
-/** The section headings, in order: every control that folds a section of the navigation. */
+/**
+ * The section headings, in order: every control that folds a section of the sidebar, less the
+ * navigation's own button for a phone, which the kit's stylesheet hides here.
+ */
 function headers(wrapper: VueWrapper) {
-  return allByRole(byRole(wrapper, 'navigation'), 'button').filter(
-    (b) => b.attributes('aria-expanded') !== undefined,
+  return allByRole(wrapper, 'button').filter(
+    (b) => b.attributes('aria-expanded') !== undefined && !nameOf(b).startsWith('Admin pages'),
   )
 }
 
-/**
- * A section's items, as their names read: what its heading controls. Each is a button today
- * and a link in the component kit's navigation list, so either counts.
- */
+/** A section's items: the links, or the account's buttons, its heading controls. */
 function items(wrapper: VueWrapper, label: string) {
   return allByRole(controlledBy(wrapper, header(wrapper, label)), ['button', 'link'])
 }
@@ -78,7 +98,7 @@ async function clickHeader(wrapper: VueWrapper, label: string): Promise<void> {
 describe('AdminSidebar', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    push.mockClear()
+    localStorage.clear()
   })
 
   afterEach(() => {
@@ -87,10 +107,10 @@ describe('AdminSidebar', () => {
   })
 
   it('shows every section for an admin, with the active section expanded', async () => {
-    const wrapper = mountAs(makeUser({ isAdmin: true }))
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
     // Bingo, Senpan Tea House, Festival, Atelier Yao, System, User Options.
     expect(headers(wrapper)).toHaveLength(6)
-    // admin.adminSection defaults to 'bingo', so Bingo starts expanded.
+    // The page on screen is Bingo's game, so Bingo starts expanded.
     expect(isExpanded(wrapper, 'Bingo')).toBe(true)
     expect(controlledBy(wrapper, header(wrapper, 'Bingo')).isVisible()).toBe(true)
     expect(isExpanded(wrapper, 'System')).toBe(false)
@@ -119,7 +139,7 @@ describe('AdminSidebar', () => {
   })
 
   it('header click expands a section independently (others stay open) WITHOUT navigating', async () => {
-    const wrapper = mountAs(makeUser({ isAdmin: true }))
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
     expect(isExpanded(wrapper, 'Bingo')).toBe(true) // active section starts open
 
     await clickHeader(wrapper, 'System')
@@ -128,60 +148,85 @@ describe('AdminSidebar', () => {
     // open, and no navigation happened - headers are pure toggles.
     expect(isExpanded(wrapper, 'System')).toBe(true)
     expect(isExpanded(wrapper, 'Bingo')).toBe(true)
-    expect(push).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/admin/bingo/game')
   })
 
   it('clicking an open section header again collapses it (no navigation)', async () => {
-    const wrapper = mountAs(makeUser({ isAdmin: true }))
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
     expect(isExpanded(wrapper, 'Bingo')).toBe(true)
 
     await clickHeader(wrapper, 'Bingo')
 
     expect(isExpanded(wrapper, 'Bingo')).toBe(false)
-    expect(push).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/admin/bingo/game')
   })
 
-  it('item click navigates via the router', async () => {
-    const wrapper = mountAs(makeUser({ isAdmin: true }))
-    await clickHeader(wrapper, 'System') // expand System to reveal its items
-    const settingsBtn = items(wrapper, 'System').find((b) => nameOf(b) === 'Settings')!
+  it('leads to each page by a link, and marks the one on screen', async () => {
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
+    expect(
+      items(wrapper, 'Bingo')
+        .filter((link) => link.attributes('aria-current') === 'page')
+        .map(nameOf),
+    ).toEqual(['New Game'])
 
-    await settingsBtn.trigger('click')
-
-    expect(push).toHaveBeenCalledWith({ name: 'admin-system-settings' })
+    await clickHeader(wrapper, 'System')
+    const settings = items(wrapper, 'System').find((link) => nameOf(link) === 'Settings')!
+    expect(settings.attributes('href')).toBe('/admin/system/settings')
+    await settings.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('admin-system-settings')
+    expect(settings.attributes('aria-current')).toBe('page')
   })
 
-  it('accordion headers carry button semantics and toggle via the keyboard', async () => {
-    const wrapper = mountAs(makeUser({ isAdmin: true }))
-    const system = header(wrapper, 'System')
-    expect(system.attributes('tabindex') ?? '0').toBe('0')
-    expect(system.attributes('aria-expanded')).toBe('false')
-    expect(controlledBy(wrapper, system).exists()).toBe(true)
-
-    await system.trigger('keydown', { key: 'Enter' })
-    expect(isExpanded(wrapper, 'System')).toBe(true)
-
-    // Space collapses it again (no navigation from a header).
-    await header(wrapper, 'System').trigger('keydown', { key: ' ' })
-    expect(isExpanded(wrapper, 'System')).toBe(false)
-    expect(push).not.toHaveBeenCalled()
+  it('opens the heading of a page reached some other way', async () => {
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
+    expect(isExpanded(wrapper, 'Festival')).toBe(false)
+    await router.push('/admin/teahouse/raffles')
+    await flushPromises()
+    expect(isExpanded(wrapper, 'Festival')).toBe(true)
   })
 
-  it('hides sections the account cannot access any item in', () => {
+  it('says when a game is running, and how many cards there are', async () => {
+    const wrapper = await mountAs(makeUser({ isAdmin: true }))
+    useGameStore().currentGame = { id: 1 } as never
+    useCardsStore().cards = [{}, {}] as never
+    await flushPromises()
+    const names = items(wrapper, 'Bingo').map(nameOf)
+    expect(names.slice(0, 2)).toEqual(['Current Game', 'Manage Cards (2)'])
+  })
+
+  it('asks the shell for the account’s dialogs, and to sign out', async () => {
+    const wrapper = await mountAs(makeUser({}))
+    await clickHeader(wrapper, 'User Options')
+    for (const button of items(wrapper, 'User Options')) {
+      await button.trigger('click')
+    }
+    expect(Object.keys(wrapper.emitted()).filter((name) => name !== 'click')).toEqual([
+      'access-token',
+      'change-password',
+      'manage-passkeys',
+      'logout',
+    ])
+  })
+
+  it('hides sections the account cannot access any item in', async () => {
     // A non-admin with only the Manage Cards permission sees just the Bingo
     // section (and only its Cards item) - no empty Tea House / Atelier / System -
     // plus the always-present User Options section.
-    const wrapper = mountAs(makeUser({ permissions: ['bingo-cards'] }))
+    const wrapper = await mountAs(makeUser({ permissions: ['bingo-cards'] }))
     expect(headers(wrapper).map(nameOf)).toEqual(['Bingo', 'User Options'])
+    if (!isExpanded(wrapper, 'Bingo')) {
+      await clickHeader(wrapper, 'Bingo')
+    }
     expect(items(wrapper, 'Bingo').map(nameOf)).toEqual([expect.stringContaining('Manage Cards')])
   })
 
   it('has nothing axe flags for an admin, or for an account with one page', async () => {
-    const admin = mountAs(makeUser({ isAdmin: true }))
+    const admin = await mountAs(makeUser({ isAdmin: true }))
     expect(await axeFindings(admin.element)).toEqual([])
     admin.unmount()
 
-    const staff = mountAs(makeUser({ permissions: ['bingo-cards'] }))
+    const staff = await mountAs(makeUser({ permissions: ['bingo-cards'] }))
     expect(await axeFindings(staff.element)).toEqual([])
   })
 })

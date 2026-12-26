@@ -14,8 +14,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { KitButton, KitEmptyState, KitLoadingState } from '@jwill89/shared-components-vue'
 import FoldSection from '@/components/common/ui/FoldSection.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import SearchInput from '@/components/common/ui/SearchInput.vue'
@@ -114,29 +113,25 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="tab-body">
     <ManagerView title="MCDF Library" :icon="['fad', 'clothes-hanger']">
       <template #actions>
-        <button
-          type="button"
-          class="btn-confirm btn-sm"
+        <KitButton
+          variant="success"
+          size="small"
           :disabled="!mcdf.available"
           @click="naming = 'new'"
         >
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Folder
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Folder
+        </KitButton>
       </template>
 
-      <LoadingSpinner v-if="mcdf.loading && !mcdf.library" block label="Loading the library..." />
+      <KitLoadingState v-if="mcdf.loading && !mcdf.library" label="Loading the library..." />
       <template v-else-if="mcdf.library">
         <McdfOneDrivePanel />
 
         <div class="manager-toolbar">
-          <SearchInput
-            v-model="search"
-            placeholder="Search folders, MCDFs, links and comments..."
-            aria-label="Search the library"
-          />
+          <SearchInput v-model="search" label="Search the library" />
         </div>
 
         <div v-if="shown.length" class="stack">
@@ -149,76 +144,78 @@ onMounted(() => {
             :icon="['fad', 'folder']"
             :summary="summaryOf(f)"
             :collapsed="!open.has(f.id)"
-            :level="4"
+            :level="3"
             @toggle="toggle(f.id)"
           >
             <template #actions>
               <template v-if="f.shareLink">
-                <a
+                <KitButton
                   :href="f.shareLink"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="btn-view btn-sm"
+                  size="small"
                   :aria-label="`Open Folder ${f.name} in OneDrive`"
                 >
-                  <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']" /> Open Folder
-                </a>
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
+                  <template #icon
+                    ><font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']"
+                  /></template>
+                  Open Folder
+                </KitButton>
+                <KitButton
+                  size="small"
                   :aria-label="`Copy Folder Link of ${f.name}`"
                   @click="mcdf.copyShareLink(f)"
                 >
-                  <font-awesome-icon :icon="['fas', 'copy']" /> Copy Folder Link
-                </button>
+                  <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+                  Folder Link
+                </KitButton>
               </template>
-              <button
+              <KitButton
                 v-else
-                type="button"
-                class="btn-action btn-sm"
+                variant="primary"
+                size="small"
                 :aria-label="`Make Folder Link for ${f.name}`"
                 :disabled="!mcdf.available"
                 @click="mcdf.makeShareLink(f)"
               >
-                <font-awesome-icon :icon="['fas', 'link']" /> Make Folder Link
-              </button>
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                :aria-label="`Links of ${f.name}`"
-                @click="linksFor = f.id"
-              >
-                <font-awesome-icon :icon="['fas', 'link']" /> Links
-              </button>
-              <button
-                type="button"
-                class="btn-neutral btn-sm"
+                <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template> Make Folder
+                Link
+              </KitButton>
+              <KitButton size="small" :aria-label="`Links of ${f.name}`" @click="linksFor = f.id">
+                <template #icon><font-awesome-icon :icon="['fas', 'link']" /></template> Links
+              </KitButton>
+              <KitButton
+                size="small"
                 :aria-label="`Rename ${f.name}`"
                 :disabled="!mcdf.available"
                 @click="naming = f"
               >
-                <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Rename
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
+                <template #icon><font-awesome-icon :icon="['fas', 'pen-to-square']" /></template>
+                Rename
+              </KitButton>
+              <KitButton
+                variant="danger"
+                size="small"
                 :aria-label="`Delete ${f.name}`"
                 :disabled="!mcdf.available"
                 @click="mcdf.deleteFolder(f)"
               >
-                <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-              </button>
+                <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Delete
+              </KitButton>
             </template>
             <McdfFolderFiles :folder="f" :search="search" />
           </FoldSection>
         </div>
-        <EmptyState v-else-if="mcdf.folders.length" text="No folders or MCDFs match the search." />
-        <EmptyState
-          v-else
-          :icon="['fad', 'folder-open']"
-          text="No folders yet."
-          hint="Make a folder for a character or a project, then an upload link for whoever has its MCDF."
+        <KitEmptyState
+          v-else-if="mcdf.folders.length"
+          title="No folders or MCDFs match the search."
         />
+        <KitEmptyState
+          v-else
+          title="No folders yet."
+          message="Make a folder for a character or a project, then an upload link for whoever has its MCDF."
+          ><template #icon><font-awesome-icon :icon="['fad', 'folder-open']" /></template
+        ></KitEmptyState>
       </template>
     </ManagerView>
 

@@ -12,11 +12,12 @@
  */
 import { onBeforeUnmount, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import ToastNotification from '@/components/common/ToastNotification.vue'
-import ConfirmModal from '@/components/common/ConfirmModal.vue'
+import { KitConfirmHost, KitLightboxHost, KitToastHost } from '@jwill89/shared-components-vue'
+import StickyAlerts from '@/components/common/StickyAlerts.vue'
 import RouteProgressBar from '@/components/common/RouteProgressBar.vue'
 import AppFooter from '@/components/common/AppFooter.vue'
 import YoeverOverlay from '@/components/common/YoeverOverlay.vue'
+import { useKitTheme } from '@/composables/useKitTheme'
 import { useLiveEvents, type LiveTarget } from '@/composables/useLiveEvents'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -30,6 +31,7 @@ const player = usePlayerStore()
 const raffles = useRafflesStore()
 
 const live = useLiveEvents()
+useKitTheme()
 
 /**
  * Footer shows only on the public (non-admin) pages, not the admin
@@ -102,16 +104,14 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <RouteProgressBar />
-    <ToastNotification />
-    <ConfirmModal />
-    <!-- The page's own content is the main landmark; the footer stays outside it.
-         The site's name heads every page for screen readers, above each page's
-         visible title (its h2); on home the logo, which carries the wordmark, is
-         that heading instead. -->
+    <StickyAlerts />
+    <!-- The component kit's: its toasts, the question before an action, and the picture
+         viewer, each drawn once for whatever page asks. -->
+    <KitToastHost />
+    <KitConfirmHost />
+    <KitLightboxHost />
+    <!-- The page's own content is the main landmark; the footer stays outside it. -->
     <main>
-      <h1 v-if="route.name !== 'home'" class="sr-only">
-        {{ app.settings.appTitle || 'Senpan App Suite' }}
-      </h1>
       <router-view />
     </main>
     <AppFooter v-if="showFooter" />

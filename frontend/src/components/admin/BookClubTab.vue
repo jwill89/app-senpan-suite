@@ -2,29 +2,33 @@
 /**
  * Admin Book Club tab - manage reading lists and their items, then publish a
  * list to Discord. Master/detail in one tab: the list of reading lists, and the
- * selected list's items + add/edit form.
+ * selected list's items, each made and edited on a screen of its own
+ * (BookClubItemForm).
  *
  * Generic across all book clubs: the active club (set by the router via
  * `bookclub.openClub`) supplies the club name, icon, and the curator-comments
  * field label (e.g. "Yao's Comments" for Yaoi, "Drani's Comments" for Yuri).
  *
- * Items can be filled manually or pulled from AniList (search -> pick a result ->
- * the form is populated, cover image URL included). "Publish" posts every item
- * in the list as its own Discord embed via the club's configured webhook.
+ * "Publish" posts every item in the list as its own Discord embed via the club's
+ * configured webhook.
  */
-import { ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
+import { ref, watch } from 'vue'
+import {
+  KitButton,
+  KitEmptyState,
+  KitIconButton,
+  KitLoadingState,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
 import ListRow from '@/components/common/ui/ListRow.vue'
 import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import BookClubItemForm from './BookClubItemForm.vue'
+import WebhookForm from './WebhookForm.vue'
 import { useBookclubStore } from '@/stores/bookclub'
 import { assetUrl } from '@/lib/assets'
-import type { ReadingListSummary } from '@/api/client'
+import type { ReadingListItem, ReadingListSummary } from '@/api/client'
 
 const bookclub = useBookclubStore()
 
@@ -32,9 +36,8 @@ const bookclub = useBookclubStore()
 const editingListId = ref<number | null>(null)
 const editingTitle = ref('')
 
-// The list overview, or the club's Discord webhook form.
-const screen = ref<'list' | 'webhook'>('list')
-const webhookDraft = ref('')
+// The reading lists (or the open one's items), the club's webhook, or an item's form.
+const screen = ref<'list' | 'webhook' | 'item'>('list')
 
 // Another club's tab starts on its overview.
 watch(
@@ -45,23 +48,26 @@ watch(
 )
 
 function openWebhook(): void {
-  webhookDraft.value = bookclub.webhookUrl
   screen.value = 'webhook'
 }
-async function submitWebhook(): Promise<void> {
-  if (await bookclub.saveWebhook(webhookDraft.value)) {
+async function submitWebhook(url: string): Promise<void> {
+  if (await bookclub.saveWebhook(url)) {
     screen.value = 'list'
   }
 }
 
-/** Hidden <input type="file"> behind the cover Upload button. A bare file input
- *  renders the browser's own gray "Choose File" control, which cannot be themed
- *  (only ::file-selector-button can, and not consistently) - so every upload in
- *  the app hides the input and triggers it from a real button instead. */
-const coverInput = useTemplateRef<HTMLInputElement>('coverInput')
+function openNewItem(): void {
+  bookclub.newItem()
+  screen.value = 'item'
+}
+function openEditItem(item: ReadingListItem): void {
+  bookclub.editItem(item)
+  screen.value = 'item'
+}
 
-function pickCover(): void {
-  coverInput.value?.click()
+/** What an item is, and how long: "Manhwa, 156 chapters". */
+function itemKind(item: ReadingListItem): string {
+  return [item.format, item.chapters && `${item.chapters} chapters`].filter(Boolean).join(', ')
 }
 
 function startRename(list: ReadingListSummary): void {
@@ -79,49 +85,23 @@ function cancelRename(): void {
 
 <template>
   <div class="tab-body">
-    <!-- The club's Discord webhook -->
-    <AdminPanel v-if="screen === 'webhook'">
-      <SubPageHeader
-        :icon="['fab', 'discord']"
-        :title="`${bookclub.clubName} Discord Webhook`"
-        @back="screen = 'list'"
-      />
-      <p class="text-muted text-sm mb-16">
-        Publishing a reading list posts each item as its own embed to this channel webhook. In
-        Discord: Channel Settings -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.
-      </p>
-      <FormField
-        label="Discord webhook URL"
-        help="Leave blank to disable publishing. Only Discord webhook URLs are accepted."
-      >
-        <input
-          v-model="webhookDraft"
-          placeholder="https://discord.com/api/webhooks/..."
-          aria-label="Discord webhook URL"
-        />
-      </FormField>
-      <FormActions align="start">
-        <button
-          type="button"
-          class="btn-neutral"
-          :disabled="bookclub.savingWebhook"
-          @click="screen = 'list'"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="bookclub.savingWebhook"
-          @click="submitWebhook"
-        >
-          <LoadingSpinner v-if="bookclub.savingWebhook" label="Saving..." />
-          <template v-else>Save Webhook</template>
-        </button>
-      </FormActions>
-    </AdminPanel>
+    <WebhookForm
+      v-if="screen === 'webhook'"
+      :system="bookclub.clubName"
+      note="Publishing a reading list posts each of its items to this channel."
+      :url="bookclub.webhookUrl"
+      :saving="bookclub.savingWebhook"
+      @save="submitWebhook"
+      @cancel="screen = 'list'"
+    />
 
-    <!-- Reading list detail (items + add/edit form) -->
+    <BookClubItemForm
+      v-else-if="bookclub.selectedList && screen === 'item'"
+      @saved="screen = 'list'"
+      @cancel="screen = 'list'"
+    />
+
+    <!-- One reading list's items -->
     <AdminPanel v-else-if="bookclub.selectedList">
       <SubPageHeader
         :icon="['fad', bookclub.clubIcon]"
@@ -129,20 +109,22 @@ function cancelRename(): void {
         @back="bookclub.closeList()"
       />
       <div class="flex-toolbar flex-end mb-16">
-        <button
-          type="button"
-          class="btn-action btn-sm"
+        <KitButton
+          variant="primary"
+          size="small"
+          :loading="bookclub.publishing"
           :disabled="bookclub.publishing || !bookclub.selectedList.items?.length"
           @click="bookclub.publishList(bookclub.selectedList)"
         >
-          <LoadingSpinner v-if="bookclub.publishing" label="Publishing..." />
-          <template v-else
-            ><font-awesome-icon :icon="['fas', 'paper-plane']" /> Publish to Discord</template
-          >
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'paper-plane']" /></template> Publish to
+          Discord
+        </KitButton>
+        <KitButton variant="success" size="small" @click="openNewItem">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Item
+        </KitButton>
       </div>
 
-      <LoadingSpinner v-if="bookclub.detailLoading" block label="Loading items..." />
+      <KitLoadingState v-if="bookclub.detailLoading" label="Loading items..." />
 
       <!-- Items -->
       <template v-else>
@@ -159,10 +141,9 @@ function cancelRename(): void {
                 <font-awesome-icon :icon="['fad', 'image']" />
               </div>
             </template>
-            <h4 class="list-row__title">{{ item.title }}</h4>
-            <p class="text-muted text-sm list-row__meta">
-              <span v-if="item.format">{{ item.format }}</span>
-              <span v-if="item.chapters">- {{ item.chapters }} ch</span>
+            <h3 class="list-row__title">{{ item.title }}</h3>
+            <p v-if="itemKind(item)" class="text-muted text-sm list-row__meta">
+              {{ itemKind(item) }}
             </p>
             <p v-if="item.genres" class="text-muted text-sm">{{ item.genres }}</p>
             <p v-if="item.tropes" class="text-muted text-sm">Tropes: {{ item.tropes }}</p>
@@ -183,256 +164,56 @@ function cancelRename(): void {
                    glyph aria-hidden, so without a label these announce as just
                    "button". Naming them per ITEM also distinguishes one row's
                    Edit from the next when tabbing or listing controls. -->
-              <button
-                type="button"
-                class="btn-confirm btn-sm"
-                :aria-label="`Edit ${item.title}`"
+              <KitIconButton
+                variant="success"
+                size="small"
+                :label="`Edit ${item.title}`"
                 :title="`Edit ${item.title}`"
-                @click="bookclub.editItem(item)"
+                @click="openEditItem(item)"
               >
                 <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                :aria-label="`Delete ${item.title}`"
+              </KitIconButton>
+              <KitIconButton
+                variant="danger"
+                size="small"
+                :label="`Delete ${item.title}`"
                 :title="`Delete ${item.title}`"
                 @click="bookclub.deleteItem(item)"
               >
                 <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
+              </KitIconButton>
             </template>
           </ListRow>
         </div>
-        <EmptyState v-else text="No items yet - add one below." />
-
-        <!-- Add / edit item form -->
-        <div class="subpanel mt-16">
-          <h3 class="section-heading">
-            <font-awesome-icon :icon="['fad', 'plus']" />
-            {{ bookclub.itemForm.id ? 'Edit Item' : 'Add Item' }}
-          </h3>
-
-          <!-- AniList lookup -->
-          <FormField label="Pull from AniList">
-            <div class="flex-toolbar">
-              <input
-                v-model="bookclub.lookupQuery"
-                class="field-input-full"
-                placeholder="Search title..."
-                aria-label="AniList search"
-                @keyup.enter="bookclub.runLookup()"
-              />
-              <button
-                type="button"
-                class="btn-action btn-sm"
-                :disabled="bookclub.looking || !bookclub.lookupQuery.trim()"
-                @click="bookclub.runLookup()"
-              >
-                <LoadingSpinner v-if="bookclub.looking" label="Searching..." />
-                <template v-else
-                  ><font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Search</template
-                >
-              </button>
-            </div>
-            <div v-if="bookclub.lookupResults.length" class="book-club-results mt-8">
-              <button
-                v-for="(res, i) in bookclub.lookupResults"
-                :key="i"
-                type="button"
-                class="book-club-result"
-                @click="bookclub.applyLookupResult(res)"
-              >
-                <img
-                  v-if="res.coverImage"
-                  :src="res.coverImage"
-                  class="media-cover media-cover--book-sm"
-                  alt=""
-                />
-                <span class="book-club-result-info">
-                  <strong>{{ res.title }}</strong>
-                  <small class="text-muted">{{ res.format }} - {{ res.chapters }} ch</small>
-                </span>
-              </button>
-            </div>
-          </FormField>
-
-          <div class="flex-row items-start">
-            <FormField label="Cover" class="flex-fixed-120">
-              <img
-                v-if="bookclub.itemForm.coverImage"
-                :src="assetUrl(bookclub.itemForm.coverImage)"
-                class="media-cover media-cover--book-lg"
-                alt="Cover preview"
-              />
-              <button
-                type="button"
-                class="btn-action btn-sm mt-8"
-                :disabled="bookclub.coverUploading"
-                @click="pickCover"
-              >
-                <LoadingSpinner v-if="bookclub.coverUploading" label="Uploading..." />
-                <template v-else><font-awesome-icon :icon="['fas', 'upload']" /> Upload</template>
-              </button>
-              <input
-                ref="coverInput"
-                type="file"
-                accept="image/*"
-                aria-label="Cover image"
-                hidden
-                @change="bookclub.uploadCover($event)"
-              />
-              <button
-                v-if="bookclub.itemForm.coverImage"
-                type="button"
-                class="btn-neutral btn-sm mt-8"
-                @click="bookclub.itemForm.coverImage = ''"
-              >
-                Remove
-              </button>
-            </FormField>
-            <div class="flex-1 min-w-200">
-              <FormField label="Title" required>
-                <input
-                  v-model="bookclub.itemForm.title"
-                  placeholder="Title"
-                  aria-label="Item title"
-                />
-              </FormField>
-              <FormField label="Cover Image URL">
-                <input
-                  v-model="bookclub.itemForm.coverImage"
-                  placeholder="https://..."
-                  aria-label="Cover image URL"
-                />
-              </FormField>
-            </div>
-          </div>
-
-          <FormField label="Summary">
-            <MarkdownEditor
-              v-model="bookclub.itemForm.summary"
-              placeholder="Summary (supports markdown - bold, italics, lists, links...)"
-            />
-          </FormField>
-
-          <div class="flex-row">
-            <FormField label="Format" class="flex-1 min-w-140">
-              <input
-                v-model="bookclub.itemForm.format"
-                placeholder="Manga, Manhwa, Danmei..."
-                aria-label="Format"
-              />
-            </FormField>
-            <FormField label="Chapters" class="flex-fixed-120 min-w-100">
-              <input
-                v-model="bookclub.itemForm.chapters"
-                placeholder="e.g. 156"
-                aria-label="Chapters"
-              />
-            </FormField>
-          </div>
-
-          <FormField label="Genres">
-            <input
-              v-model="bookclub.itemForm.genres"
-              placeholder="Comma-separated, e.g. Romance, Fantasy"
-              aria-label="Genres"
-            />
-          </FormField>
-
-          <FormField label="Tropes">
-            <input
-              v-model="bookclub.itemForm.tropes"
-              placeholder="Comma-separated, e.g. Enemies to Lovers, Slow Burn"
-              aria-label="Tropes"
-            />
-          </FormField>
-
-          <FormField :label="bookclub.commentsLabel">
-            <MarkdownEditor
-              v-model="bookclub.itemForm.comments"
-              min-height="120px"
-              :placeholder="bookclub.commentsLabel + ' (supports markdown)'"
-            />
-          </FormField>
-
-          <!-- Sources repeater -->
-          <FormField label="Sources">
-            <div
-              v-for="(src, i) in bookclub.itemForm.sources"
-              :key="src._uid"
-              class="flex-toolbar mb-8"
-            >
-              <input
-                v-model="src.title"
-                class="field-input-full flex-1"
-                placeholder="Source title"
-                aria-label="Source title"
-              />
-              <input
-                v-model="src.url"
-                class="field-input-full flex-2"
-                placeholder="https://..."
-                aria-label="Source URL"
-              />
-              <button type="button" class="btn-danger btn-sm" @click="bookclub.removeSourceRow(i)">
-                &times;
-              </button>
-            </div>
-            <button type="button" class="btn-confirm btn-sm" @click="bookclub.addSourceRow()">
-              <font-awesome-icon :icon="['fas', 'plus']" /> Add Source
-            </button>
-          </FormField>
-
-          <FormActions align="start">
-            <button
-              v-if="bookclub.itemForm.id"
-              type="button"
-              class="btn-neutral"
-              @click="bookclub.resetItemForm()"
-            >
-              Cancel Edit
-            </button>
-            <button
-              type="button"
-              class="btn-confirm"
-              :disabled="bookclub.savingItem || !bookclub.itemForm.title.trim()"
-              @click="bookclub.saveItem()"
-            >
-              <LoadingSpinner v-if="bookclub.savingItem" label="Saving..." />
-              <template v-else>{{ bookclub.itemForm.id ? 'Save Changes' : 'Add Item' }}</template>
-            </button>
-          </FormActions>
-        </div>
+        <KitEmptyState v-else title="No items yet. Add one with “New Item”." />
       </template>
     </AdminPanel>
 
     <!-- Reading lists overview -->
     <ManagerView v-else :title="`${bookclub.clubName} - Reading Lists`" :icon="['fad', 'book']">
       <template #actions>
-        <button type="button" class="btn-view btn-sm" @click="openWebhook">
-          <font-awesome-icon :icon="['fab', 'discord']" /> Webhook
-        </button>
+        <KitButton size="small" @click="openWebhook">
+          <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Webhook
+        </KitButton>
       </template>
 
       <template #toolbar>
-        <input
+        <KitTextField
           v-model="bookclub.newListTitle"
           placeholder="New reading list title..."
           aria-label="New reading list title"
-          class="flex-1 min-w-160 max-w-360"
+          class="flex-1 min-w-240 max-w-360"
           @keyup.enter="bookclub.createList()"
         />
-        <button
-          type="button"
-          class="btn-confirm btn-sm"
+        <KitButton
+          variant="success"
+          size="small"
+          :loading="bookclub.creatingList"
           :disabled="bookclub.creatingList || !bookclub.newListTitle.trim()"
           @click="bookclub.createList()"
         >
-          <LoadingSpinner v-if="bookclub.creatingList" label="Creating..." />
-          <template v-else><font-awesome-icon :icon="['fas', 'plus']" /> Create List</template>
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Create List
+        </KitButton>
       </template>
 
       <div v-if="!bookclub.webhookUrl && bookclub.lists.length" class="text-muted text-xs mb-12">
@@ -442,15 +223,14 @@ function cancelRename(): void {
         publish reading lists.
       </div>
 
-      <LoadingSpinner
+      <KitLoadingState
         v-if="bookclub.listsLoading && bookclub.lists.length === 0"
-        block
         label="Loading reading lists..."
       />
       <template v-else>
         <div v-if="bookclub.lists.length" class="list-rows">
           <ListRow v-for="list in bookclub.lists" :key="list.id">
-            <input
+            <KitTextField
               v-if="editingListId === list.id"
               v-model="editingTitle"
               aria-label="Rename reading list"
@@ -468,47 +248,52 @@ function cancelRename(): void {
             </button>
             <template #actions>
               <template v-if="editingListId === list.id">
-                <button type="button" class="btn-confirm btn-sm" @click="commitRename(list)">
+                <KitButton variant="success" size="small" @click="commitRename(list)">
                   Save
-                </button>
-                <button type="button" class="btn-neutral btn-sm" @click="cancelRename()">
-                  Cancel
-                </button>
+                </KitButton>
+                <KitButton size="small" @click="cancelRename()"> Cancel </KitButton>
               </template>
               <template v-else>
-                <button type="button" class="btn-view btn-sm" @click="bookclub.selectList(list)">
+                <KitButton
+                  size="small"
+                  :aria-label="`Open ${list.title}`"
+                  @click="bookclub.selectList(list)"
+                >
                   Open
-                </button>
-                <button
-                  type="button"
-                  class="btn-action btn-sm"
-                  aria-label="Publish"
+                </KitButton>
+                <KitIconButton
+                  variant="primary"
+                  size="small"
+                  :label="`Publish ${list.title}`"
+                  title="Publish"
                   :disabled="bookclub.publishing"
                   @click="bookclub.publishList(list)"
                 >
                   <font-awesome-icon :icon="['fas', 'paper-plane']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-confirm btn-sm"
-                  aria-label="Rename"
+                </KitIconButton>
+                <KitIconButton
+                  variant="success"
+                  size="small"
+                  :label="`Rename ${list.title}`"
+                  title="Rename"
                   @click="startRename(list)"
                 >
                   <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  aria-label="Delete"
+                </KitIconButton>
+                <KitIconButton
+                  variant="danger"
+                  size="small"
+                  :label="`Delete ${list.title}`"
+                  title="Delete"
                   @click="bookclub.deleteList(list)"
                 >
                   <font-awesome-icon :icon="['fas', 'trash']" />
-                </button>
+                </KitIconButton>
               </template>
             </template>
           </ListRow>
         </div>
-        <EmptyState v-else text="No reading lists yet. Create one above." />
+        <KitEmptyState v-else title="No reading lists yet. Create one above." />
       </template>
     </ManagerView>
   </div>
@@ -516,6 +301,7 @@ function cancelRename(): void {
 
 <style scoped>
 .book-club-list-title {
+  padding-inline: 0;
   background: none;
   border: none;
   color: inherit;
@@ -540,35 +326,5 @@ function cancelRename(): void {
 
 .book-club-source-link {
   white-space: nowrap;
-}
-
-.book-club-results {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 280px;
-  overflow-y: auto;
-}
-
-.book-club-result {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--panel-bg);
-  color: var(--text);
-  border: 1px solid var(--panel-raised-bg);
-  border-radius: 0;
-  padding: 6px 8px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.book-club-result:hover {
-  border-color: var(--accent);
-}
-
-.book-club-result-info {
-  display: flex;
-  flex-direction: column;
 }
 </style>

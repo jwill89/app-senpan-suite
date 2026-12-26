@@ -30,7 +30,6 @@ import type {
   StallShape,
   StallType,
 } from '@/types/api'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { isCircle, stallTypeMeta } from '@/lib/festivalmap'
 import { nextUid } from '@/lib/uid'
 import { withLoading } from '@/lib/withLoading'
@@ -95,29 +94,101 @@ export function blankEventTime(): EventTimeForm {
   return { label: '', start: '', end: '', _uid: nextUid() }
 }
 
-/** Stored UTC ranges -> the local wall-clock strings the datetime inputs bind to. */
+/** Stored ranges -> the form's rows, an end left out as ''. */
 function timesToForm(times: EventTime[]): EventTimeForm[] {
   return times.map((t) => ({
     label: t.label,
-    start: utcToDatetimeLocal(t.start),
-    end: utcToDatetimeLocal(t.end),
+    start: t.start,
+    end: t.end ?? '',
     _uid: nextUid(),
   }))
 }
 
 /**
- * Form ranges -> the stored UTC shape, dropping any row with no start (an
- * unstarted range says nothing) and stripping the client-only `_uid`. The server
- * applies the same rule; doing it here keeps the payload honest either way.
+ * Form rows -> the ranges the API takes, dropping a row with no start (it says nothing)
+ * and the client-only `_uid`. The form asks for a start where anything else is filled in.
  */
 function timesToPayload(times: EventTimeForm[]): EventTimeInput[] {
   return times
     .filter((t) => t.start.trim())
     .map((t) => ({
       label: t.label.trim(),
-      start: datetimeLocalToUtc(t.start),
-      end: datetimeLocalToUtc(t.end) || null,
+      start: t.start,
+      end: t.end || null,
     }))
+}
+
+/**
+ * What an occupant still needs before the map can be saved; '' for nothing. Every one names
+ * who runs it, since the map labels a stall by its affiliate and the venue is one in its own
+ * right; with its affiliate hidden, a stall is named by its title alone.
+ */
+export function occupantNeeds(o: FestivalStallOccupantForm): '' | 'affiliate' | 'title' {
+  if (o.affiliateId === null) {
+    return 'affiliate'
+  }
+  return o.hideAffiliate && !o.title.trim() ? 'title' : ''
+}
+
+/**
+ * The form for editing a map. It needs the whole map: a list row carries no pitches, and a
+ * save replaces them all, so a form filled from a row would delete every pitch, with the
+ * rally stamps and raffles pinned to them.
+ */
+function mapFormFrom(m: FestivalMap): FestivalMapForm {
+  return {
+    id: m.id,
+    title: m.title,
+    slug: m.slug,
+    description: m.description,
+    mapImage: m.mapImage,
+    times: timesToForm(m.times),
+    stalls: m.stalls.map((s) => ({
+      id: s.id,
+      shape: s.shape === 'circle' ? 'circle' : 'rect',
+      color: s.color,
+      selectionColor: s.selectionColor,
+      textColor: s.textColor,
+      placement: { ...s.placement },
+      occupants: s.occupants.map((o) => ({
+        id: o.id,
+        affiliateId: o.affiliateId ?? null,
+        title: o.title,
+        description: o.description,
+        eventCarrd: o.eventCarrd,
+        stallType: o.stallType,
+        typeLabel: o.typeLabel,
+        times: timesToForm(o.times),
+        hideAffiliate: o.hideAffiliate,
+        _uid: nextUid(),
+      })),
+      _uid: nextUid(),
+    })),
+  }
+}
+
+/**
+ * The create form seeded from a map: the same venue laid out again for next year's festival,
+ * with every stall already in place.
+ *
+ * It drops what belonged to the run that already happened: every id (so saving makes a new
+ * map), every date and hour, which would mark the new festival as long over, and the
+ * shortcode, which names one map and still links the original.
+ */
+function copyMapFormFrom(m: FestivalMap): FestivalMapForm {
+  const form = mapFormFrom(m)
+  return {
+    ...form,
+    id: 0,
+    title: `${m.title} (Copy)`,
+    slug: '',
+    times: [blankEventTime()],
+    stalls: form.stalls.map((stall) => ({
+      ...stall,
+      id: 0,
+      occupants: stall.occupants.map((occupant) => ({ ...occupant, id: 0, times: [] })),
+    })),
+  }
 }
 
 export const useFestivalMapsStore = defineStore('festivalMaps', () => {
@@ -133,6 +204,8 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
   const mapsLoading = ref(false)
   const detailLoading = ref(false)
   const savingMap = ref(false)
+  /** A Publish, Close or Reopen in flight. */
+  const changing = ref(false)
   // Monotonic token guarding loadMapDetail against a last-write-wins race
   // (a slow earlier open overwriting a newer one). Only the latest applies.
   let detailSeq = 0
@@ -144,8 +217,6 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
 
   // -- Computed -------------------------------------------------------------
   const publishedMaps = computed(() => maps.value.filter((m) => m.status === 'published'))
-  const draftMaps = computed(() => maps.value.filter((m) => m.status === 'in_progress'))
-  const closedMaps = computed(() => maps.value.filter((m) => m.status === 'closed'))
 
   // -- Admin: load ----------------------------------------------------------
   async function loadMaps(): Promise<void> {
@@ -191,9 +262,6 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
 
   // -- Admin: form ----------------------------------------------------------
   function newMapForm(): void {
-    // A brand-new map has nothing behind it, so nothing stays selected: canceling
-    // it must fall back to the list rather than to whichever map was last open.
-    selectedMap.value = null
     mapForm.value = {
       id: 0,
       title: '',
@@ -203,89 +271,22 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
       times: [blankEventTime()],
       stalls: [],
     }
+    void loadFormSources()
   }
 
   /**
-   * True when `m` carries its pitches, i.e. it came from a detail fetch rather
-   * than the list.
-   *
-   * The list carries no pitches, only their count, and a save is a FULL REPLACE, so
-   * seeding the form from a list row and saving it would delete every pitch on the
-   * map along with the rally stamps and raffles pinned to them. The form must not
-   * offer an edit it cannot honor.
+   * Fills the form from a map, or with `copy` a new one seeded from it; true once it is ready
+   * to show. The whole map is read first (see mapFormFrom).
    */
-  function hasMapDetail(m: FestivalMap | null | undefined): boolean {
-    return !!m && m.stalls.length === m.stallCount
-  }
-
-  function editMapForm(m: FestivalMap): boolean {
-    if (!hasMapDetail(m)) {
-      ui.notify('This map is still loading. Try again in a moment.', 'error')
+  async function openMapForm(m: FestivalMap, copy = false): Promise<boolean> {
+    try {
+      const whole = await unwrap(api.GET('/festival-maps/{id}', { params: { path: { id: m.id } } }))
+      mapForm.value = copy ? copyMapFormFrom(whole) : mapFormFrom(whole)
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
       return false
     }
-    mapForm.value = {
-      id: m.id,
-      title: m.title,
-      slug: m.slug,
-      description: m.description,
-      mapImage: m.mapImage,
-      times: timesToForm(m.times),
-      stalls: m.stalls.map((s) => ({
-        id: s.id,
-        shape: s.shape === 'circle' ? 'circle' : 'rect',
-        color: s.color,
-        selectionColor: s.selectionColor,
-        textColor: s.textColor,
-        placement: { ...s.placement },
-        occupants: s.occupants.map((o) => ({
-          id: o.id,
-          affiliateId: o.affiliateId ?? null,
-          title: o.title,
-          description: o.description,
-          eventCarrd: o.eventCarrd,
-          stallType: o.stallType,
-          typeLabel: o.typeLabel,
-          times: timesToForm(o.times),
-          hideAffiliate: o.hideAffiliate,
-          _uid: nextUid(),
-        })),
-        _uid: nextUid(),
-      })),
-    }
-    return true
-  }
-
-  /**
-   * Seeds a brand-new map form from an existing one - the same venue laid out
-   * again for next year's festival, with every stall already positioned.
-   *
-   * What it deliberately drops is what belonged to the run that already
-   * happened: every id (so saving creates rather than overwrites) and every
-   * datetime, on the map and on each stall alike. A stale window would quietly
-   * mark the new festival as long over.
-   */
-  function copyMapForm(m: FestivalMap): boolean {
-    if (!editMapForm(m)) {
-      return false
-    }
-    const f = mapForm.value
-    if (!f) {
-      return false
-    }
-    f.id = 0
-    f.title = `${m.title} (Copy)`
-    // A shortcode names exactly one map, so a copy can't keep the original's -
-    // saving would be refused, and silently inventing one would take over a URL
-    // the original is already linked by.
-    f.slug = ''
-    f.times = [blankEventTime()]
-    for (const stall of f.stalls) {
-      stall.id = 0
-      for (const occupant of stall.occupants) {
-        occupant.id = 0
-        occupant.times = []
-      }
-    }
+    void loadFormSources()
     return true
   }
 
@@ -335,7 +336,7 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     stall.occupants.splice(occupantIndex, 1)
   }
 
-  /** Saves the map form. Returns true on success (caller navigates back). */
+  /** Saves the form; true once the map is saved. */
   async function saveMap(): Promise<boolean> {
     const f = mapForm.value
     if (!f) {
@@ -345,22 +346,15 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
       ui.notify('Title is required', 'error')
       return false
     }
-    // Every stall names who runs it. The map LABELS a stall by its affiliate, so
-    // one saved without leaves a blank shape on the plan - and the venue is an
-    // affiliate in its own right, so there is no default to fall back on.
-    const missing = f.stalls.findIndex((stall) =>
-      stall.occupants.some((o) => o.affiliateId === null),
-    )
-    if (missing >= 0) {
-      ui.notify(`Stall ${missing + 1} needs an affiliate`, 'error')
-      return false
-    }
-    // With its affiliate hidden, a stall is named by its title alone.
-    const untitled = f.stalls.findIndex((stall) =>
-      stall.occupants.some((o) => o.hideAffiliate && !o.title.trim()),
-    )
-    if (untitled >= 0) {
-      ui.notify(`Stall ${untitled + 1} hides its affiliate, so it needs a title`, 'error')
+    const bad = f.stalls.find((stall) => stall.occupants.some(occupantNeeds))
+    if (bad) {
+      const place = f.stalls.indexOf(bad) + 1
+      ui.notify(
+        bad.occupants.some((o) => occupantNeeds(o) === 'affiliate')
+          ? `Stall ${place} needs an affiliate`
+          : `Stall ${place} hides its affiliate, so it needs a title`,
+        'error',
+      )
       return false
     }
     savingMap.value = true
@@ -382,20 +376,15 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
           })),
         })),
       }
-      let savedId = f.id
-      if (f.id) {
-        await unwrap(api.PUT('/festival-maps/{id}', { params: { path: { id: f.id } }, body }))
-        ui.notify('Festival map updated', 'success')
-      } else {
-        savedId = (await unwrap(api.POST('/festival-maps', { body }))).id
-        ui.notify('Festival map created', 'success')
-      }
+      const saved = f.id
+        ? await unwrap(api.PUT('/festival-maps/{id}', { params: { path: { id: f.id } }, body }))
+        : await unwrap(api.POST('/festival-maps', { body }))
+      ui.notify(f.id ? 'Festival map updated' : 'Festival map created', 'success')
       mapForm.value = null
+      if (selectedMap.value?.id === saved.id) {
+        selectedMap.value = saved
+      }
       await loadMaps()
-      // Leave the saved map SELECTED, so the caller can show it rather than
-      // dropping the admin back to the list. Saving is not "done with this map" -
-      // publishing it, or checking how it reads, is the usual next step.
-      await loadMapDetail(savedId)
       return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
@@ -405,19 +394,20 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     }
   }
 
-  async function deleteMap(id: number): Promise<void> {
+  /** Deletes a map after asking. */
+  async function deleteMap(m: FestivalMap): Promise<void> {
     if (
       !(await ui.confirm(
-        'Delete this festival map and all its stalls? A stamp rally linked to it is kept, but its stamps lose their stall.',
-        { title: 'Delete festival map', confirmText: 'Delete' },
+        `Delete "${m.title}" and all its stalls? A stamp rally linked to it is kept, but its stamps lose their stall.`,
+        { title: 'Delete festival map', confirmText: 'Delete', danger: true },
       ))
     ) {
       return
     }
     try {
-      await unwrap(api.DELETE('/festival-maps/{id}', { params: { path: { id } } }))
-      maps.value = maps.value.filter((m) => m.id !== id)
-      if (selectedMap.value?.id === id) {
+      await unwrap(api.DELETE('/festival-maps/{id}', { params: { path: { id: m.id } } }))
+      maps.value = maps.value.filter((x) => x.id !== m.id)
+      if (selectedMap.value?.id === m.id) {
         selectedMap.value = null
       }
       ui.notify('Festival map deleted', 'info')
@@ -426,26 +416,47 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     }
   }
 
-  /** Sets a map's publish status (in progress / published / closed). */
-  async function setStatus(id: number, status: FestivalMapStatus): Promise<void> {
+  /** Publishes a map, or takes it back to in progress; Close and Reopen are below. */
+  async function setStatus(m: FestivalMap, status: FestivalMapStatus): Promise<void> {
+    if (changing.value) {
+      return
+    }
+    changing.value = true
+    const reopening = m.status === 'closed'
     try {
-      await unwrap(api.PATCH('/festival-maps/{id}', { params: { path: { id } }, body: { status } }))
-      if (selectedMap.value?.id === id) {
-        selectedMap.value.status = status
-      }
-      const inList = maps.value.find((m) => m.id === id)
-      if (inList) {
-        inList.status = status
+      await unwrap(
+        api.PATCH('/festival-maps/{id}', { params: { path: { id: m.id } }, body: { status } }),
+      )
+      for (const shown of [selectedMap.value, maps.value.find((x) => x.id === m.id)]) {
+        if (shown?.id === m.id) {
+          shown.status = status
+        }
       }
       const said: Record<FestivalMapStatus, string> = {
-        in_progress: 'Festival map moved back to in progress',
+        in_progress: reopening ? 'Festival map reopened' : 'Festival map moved back to in progress',
         published: 'Festival map published',
         closed: 'Festival map closed',
       }
       ui.notify(said[status], 'success')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+    } finally {
+      changing.value = false
     }
+  }
+
+  /** Closes a map after asking, or reopens it: in progress, to be published again. */
+  async function setMapClosed(m: FestivalMap, closed: boolean): Promise<void> {
+    if (
+      closed &&
+      !(await ui.confirm(
+        `Close "${m.title}"? It leaves the public pages until it is reopened and published again.`,
+        { title: 'Close festival map', confirmText: 'Close' },
+      ))
+    ) {
+      return
+    }
+    await setStatus(m, closed ? 'closed' : 'in_progress')
   }
 
   // -- Public ---------------------------------------------------------------
@@ -498,23 +509,20 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     mapsLoading,
     detailLoading,
     savingMap,
+    changing,
     // public state
     publicMaps,
     publicMap,
     publicLoading,
     // computed
     publishedMaps,
-    draftMaps,
-    closedMaps,
     // admin actions
     loadMaps,
     loadMapDetail,
     viewMap,
     loadFormSources,
     newMapForm,
-    hasMapDetail,
-    editMapForm,
-    copyMapForm,
+    openMapForm,
     cancelMapForm,
     addStall,
     removeStall,
@@ -523,6 +531,7 @@ export const useFestivalMapsStore = defineStore('festivalMaps', () => {
     saveMap,
     deleteMap,
     setStatus,
+    setMapClosed,
     // public actions
     loadPublicMaps,
     loadPublicMap,

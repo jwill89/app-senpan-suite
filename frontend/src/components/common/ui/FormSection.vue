@@ -17,11 +17,13 @@ const props = withDefaults(
   defineProps<{
     title: string
     /** The heading's level: one below the heading the form sits under. */
-    level?: 2 | 3 | 4 | 5 | 6
+    level?: 2 | 3 | 4 | 5
     /** A short line under the heading, for what the whole group is for. Use the #description slot for markup. */
     description?: string
+    /** Shares its row with the next half in a RecordForm, where there is room for two. */
+    half?: boolean
   }>(),
-  { level: 4, description: undefined },
+  { level: 3, description: undefined, half: false },
 )
 
 const slots = defineSlots<{ default(): unknown; description?(): unknown }>()
@@ -35,6 +37,7 @@ const described = (): boolean => !!props.description || !!slots.description
 <template>
   <fieldset
     class="form-section"
+    :class="{ 'form-section--half': half }"
     :aria-labelledby="titleId"
     :aria-describedby="described() ? descriptionId : undefined"
   >

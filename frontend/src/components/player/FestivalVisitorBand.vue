@@ -9,7 +9,7 @@
  * what the name is used for; the `actions` slot adds buttons beside Change.
  */
 import { computed, ref } from 'vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import { KitButton, KitFormField, KitTextField } from '@jwill89/shared-components-vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
 import { participantLabel } from '@/lib/participant'
@@ -51,25 +51,21 @@ async function submit(): Promise<void> {
         <strong>{{ label }}</strong>
       </span>
       <span class="festival-dash-visitor-actions">
-        <button v-if="!locked" type="button" class="btn-neutral btn-sm" @click="edit">
-          Change
-        </button>
+        <KitButton v-if="!locked" size="small" @click="edit"> Change </KitButton>
         <slot name="actions" />
       </span>
     </template>
     <form v-else class="festival-dash-form" @submit.prevent="submit">
       <!-- Level 3: the band sits in the page's header, under its h2 title. -->
-      <FormSection title="Who's Visiting?" :level="3">
+      <FormSection title="Who's Visiting?" :level="2">
         <template #description><slot /></template>
-        <FormField label="Character Name">
-          <input v-model="draftName" autocomplete="off" />
-        </FormField>
+        <KitFormField v-slot="field" label="Character Name">
+          <KitTextField v-bind="field" v-model="draftName" autocomplete="off" />
+        </KitFormField>
         <WorldPicker v-model="draftWorld" />
         <div class="form-actions">
-          <button type="submit" class="btn-confirm">Continue</button>
-          <button v-if="editing" type="button" class="btn-neutral" @click="editing = false">
-            Cancel
-          </button>
+          <KitButton type="submit" variant="success">Continue</KitButton>
+          <KitButton v-if="editing" @click="editing = false"> Cancel </KitButton>
         </div>
       </FormSection>
     </form>

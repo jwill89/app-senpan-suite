@@ -18,6 +18,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import { useBookclubStore } from '@/stores/bookclub'
 import { useUiStore } from '@/stores/ui'
 import { soon } from '../../../../shared/test/web/wait.js'
+import { lastToast } from '../toasts'
 
 const HOOK = 'https://discord.com/api/webhooks/1/x'
 
@@ -203,7 +204,7 @@ describe('publishList', () => {
     expect(calls('POST', `${listsPath}/{id}/publish`)[0]![1]).toEqual({
       params: { path: { club: 'yaoi', id: 4 } },
     })
-    expect(ui.toast.message).toBe('Published 3 item(s) to Discord')
+    expect(lastToast()?.title).toBe('Published 3 item(s) to Discord')
     expect(s.publishing).toBe(false)
   })
 
@@ -222,7 +223,7 @@ describe('publishList', () => {
     const s = useBookclubStore()
     s.webhookUrl = HOOK
     await s.publishList(list)
-    expect(ui.toast.message).toBe('Posted 2 of 5, then: Discord is limiting posts right now.')
+    expect(lastToast()?.title).toBe('Posted 2 of 5, then: Discord is limiting posts right now.')
   })
 })
 
@@ -314,11 +315,10 @@ describe('runLookup', () => {
     api.GET.mockResolvedValue(
       failed("AniList can't be reached right now: it did not respond.", 503),
     )
-    const ui = useUiStore()
     const s = useBookclubStore()
     s.lookupQuery = 'x'
     await s.runLookup()
-    expect(ui.toast.message).toBe("AniList can't be reached right now: it did not respond.")
+    expect(lastToast()?.title).toBe("AniList can't be reached right now: it did not respond.")
     expect(s.lookupResults).toEqual([])
   })
 })

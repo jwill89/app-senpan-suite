@@ -406,6 +406,10 @@ What only the live site can show, checked after every deploy in a fresh browser 
 
 It is a logging hint, never a security decision: like any header, a client that reaches the origin without going through Cloudflare can send it.
 
+## Upgrading to 5.24.0
+
+Every button, field, table and message now draws in colors worked out from the theme. The themes in `scripts/themes/themes.json` are held to their contrast by the tests, but a theme made on the site is not, so once the app is up, press **Check All Themes** on the Themes page and fix any it names.
+
 ## Upgrading to 5.21.0
 
 The plugin repository leaves the data folder, which the service writes, for a folder of root's beside the binary. On the host, as root, before the deploy (which refuses, changing nothing, until it is done):

@@ -16,6 +16,9 @@ import { vitestDefaults } from '../shared/test/web/vitest.js'
 // front end builds before any Go build, test or lint.
 const outDir = '../backend/internal/web/dist'
 
+// The Markdown editor's libraries, which only the admin's pages may load.
+const EDITOR_CHUNK = 'editor'
+
 // Static images (logo/favicon/share_banner) live in `public/images/`, and the game's
 // sound effects in `public/sounds/` (git-ignored), so they are available during
 // `vite dev`. In production, the server serves both from the PERSISTENT `images/` and
@@ -65,48 +68,46 @@ function ogImageCacheBust(): Plugin {
   }
 }
 
-// Heavy, rarely-changing vendor libs each get their own chunk so they cache
-// independently of app code (FontAwesome is only needed in the admin views; the
-// Markdown editor + the emoji picker are lazy-loaded). The grouping is a
-// function that maps a module's node_modules package to its chunk. Purely a
-// caching/loading win - no behavioral change.
-const vendorChunkGroups: readonly (readonly [string, readonly string[]])[] = [
-  ['vue', ['vue', '@vue', 'pinia', 'vue-router']],
-  ['fontawesome', ['@fortawesome']],
-  ['markdown', ['markdown-it']],
-  ['draggable', ['vue-draggable-plus', 'sortablejs']],
-  // The Markdown editor: Tiptap, the ProseMirror engine under it (and that engine's
-  // own small dependencies), the Markdown parser it reads with, and the link finder.
-  [
-    'editor',
-    [
-      '@tiptap',
-      'prosemirror-',
-      'orderedmap',
-      'rope-sequence',
-      'w3c-keyname',
-      'marked',
-      'linkifyjs',
-    ],
-  ],
-  ['emojipicker', ['vue3-emoji-picker']],
-]
-
-function vendorChunk(id: string): string | undefined {
-  for (const [chunk, packages] of vendorChunkGroups) {
-    // A token ending in `-` is a package-name prefix (e.g. `prosemirror-*`);
-    // otherwise it's a whole package/scope name (trailing slash anchors it).
-    const hit = packages.some((pkg) =>
-      pkg.endsWith('-')
-        ? id.includes(`/node_modules/${pkg}`)
-        : id.includes(`/node_modules/${pkg}/`),
-    )
-    if (hit) {
-      return chunk
-    }
-  }
-  return undefined
+/** Matches the modules of the packages whose path starts with one of these. */
+function packages(...names: string[]): RegExp {
+  return new RegExp(`[\\\\/]node_modules[\\\\/](?:${names.join('|')})`)
 }
+
+// Rarely-changing libraries each get their own chunk, so they cache independently of app code
+// and a page downloads only what it uses. A chunk takes in what its modules depend on too, so
+// the order matters: whatever the first page starts with is claimed before the lazy chunks. In
+// one flat list the editor's chunk took the positioning library it shares with the kit's menus,
+// and every visitor's first page then downloaded the whole editor with it.
+const vendorChunks = [
+  { name: 'vue', test: packages('@?vue/', 'pinia/', 'vue-router/'), priority: 3 },
+  { name: 'fontawesome', test: packages('@fortawesome/'), priority: 3 },
+  // Not the stylesheets: the kit's has to follow the line in layers.css that puts Senpan's
+  // element rules under it, and a file of its own would load first.
+  {
+    name: 'startup',
+    tags: ['$initial' as const],
+    test: /[\\/]node_modules[\\/](?!.*\.css)/,
+    priority: 2,
+  },
+  { name: 'markdown', test: packages('markdown-it/'), priority: 1 },
+  { name: 'draggable', test: packages('vue-draggable-plus/', 'sortablejs/'), priority: 1 },
+  // The Markdown editor: Tiptap, the ProseMirror engine under it (and that engine's own small
+  // dependencies), the Markdown parser it reads with, and the link finder.
+  {
+    name: EDITOR_CHUNK,
+    test: packages(
+      '@tiptap/',
+      'prosemirror-',
+      'orderedmap/',
+      'rope-sequence/',
+      'w3c-keyname/',
+      'marked/',
+      'linkifyjs/',
+    ),
+    priority: 1,
+  },
+  { name: 'emojipicker', test: packages('vue3-emoji-picker/'), priority: 1 },
+]
 
 // Output files a public visitor can never reach. Filled during the build and read
 // by the service worker's `manifestTransforms` below.
@@ -118,9 +119,8 @@ function vendorChunk(id: string): string | undefined {
 // editor's engine, for visitors who cannot open the admin at all.
 //
 // This is computed from the real module graph rather than from file-name
-// patterns, because the names do not carry the answer: `DataTable` is admin-only
-// while `emojipicker` and `fontawesome` - which look like admin tooling - are
-// both reachable from public views.
+// patterns, because the names do not carry the answer: `emojipicker` and
+// `fontawesome` look like admin tooling, and both are reachable from public views.
 const adminOnlyOutput = new Set<string>()
 
 function markAdminOnlyOutput(): Plugin {
@@ -227,6 +227,14 @@ function verifyAdminNotPrecached(): Plugin {
           `${leaked.length} admin-only file(s) reached the service-worker precache, ` +
             `so every visitor would download them: ${leaked.slice(0, 3).join(', ')}` +
             (leaked.length > 3 ? ', ...' : ''),
+        )
+      }
+      // What a public page can reach is precached, so an editor swept in by a chunk they share
+      // would pass the check above while every visitor downloaded it.
+      if ([...precached].some((file) => file?.startsWith(`assets/${EDITOR_CHUNK}-`))) {
+        this.error(
+          "the Markdown editor's chunk can be reached from a public page, so every visitor " +
+            'would download it: see `vendorChunks`',
         )
       }
       if (!adminOnlyOutput.size) {
@@ -376,8 +384,9 @@ export default defineConfig({
     // Test helpers (describe/it/expect/vi) are imported explicitly per file so
     // type-checking works without extra global type config.
     globals: false,
-    // Component styles aren't needed for behavior tests; skipping keeps runs fast.
-    css: false,
+    // Component styles aren't needed for behavior tests; skipping keeps runs fast. The kit's
+    // token mapping is read by its spec, so it alone isn't skipped.
+    css: { include: [/kit-theme\.css/] },
     // restoreMocks puts spies back but keeps a vi.fn()'s recorded calls; the
     // assertions on call counts expect each test to start from none.
     clearMocks: true,
@@ -424,17 +433,15 @@ export default defineConfig({
     outDir,
     emptyOutDir: true,
     sourcemap: false,
-    // The largest intentional vendor chunk is the Markdown editor's (Tiptap and
-    // ProseMirror, ~440 kB minified), split into its own lazy-loaded chunk that an
-    // admin fetches only when a view with an editor opens - it never touches the
-    // initial player/home load. The advisory warning sits at 650 kB: above the
-    // vendor chunks, but still low enough to flag genuinely new bloat.
-    chunkSizeWarningLimit: 650,
+    // The largest intentional chunk is `startup` (~690 kB minified, 157 KiB over the wire): the
+    // component kit, which is one module today, with Reka UI under it. The next is the Markdown
+    // editor's, which an admin fetches only when a view with an editor opens. The advisory
+    // warning sits just above them, low enough to flag genuinely new bloat.
+    chunkSizeWarningLimit: 750,
     rolldownOptions: {
-      // Vendor-chunk grouping lives in `vendorChunk` above (the editor and the
-      // emoji picker are additionally lazy-loaded by MarkdownEditor.vue /
-      // StampShapePicker.vue, so they're fetched only when those views open).
-      output: { codeSplitting: { groups: [{ name: vendorChunk }] } },
+      // The editor and the emoji picker are loaded lazily too, by MarkdownEditor.vue and
+      // EmojiPickerModal.vue, so they're fetched only when one opens.
+      output: { codeSplitting: { groups: vendorChunks } },
     },
   },
 })

@@ -27,6 +27,7 @@ function listedDirs(): string[] {
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
 import { useAuthStore } from '@/stores/auth'
 import { axeFindings } from '@/__tests__/axe'
+import { choose, optionsShown } from '@/__tests__/kitControls'
 import { allByRole, byRole, hasRole, nameOf } from '@/__tests__/queries'
 import type { Account } from '@/api/client'
 
@@ -82,22 +83,27 @@ beforeEach(() => {
 })
 
 function mountPicker(modelValue = '', props: Record<string, unknown> = {}) {
-  return mount(ImagePicker, { props: { modelValue, ...props } })
+  return mount(ImagePicker, { props: { modelValue, ...props }, attachTo: document.body })
 }
 
 describe('ImagePicker', () => {
   it('loads categories on mount and offers them sorted by name', async () => {
     const wrapper = mountPicker()
     await flushPromises()
-    const options = allByRole(category(wrapper), 'option')
-    expect(options.map(nameOf)).toEqual(['Flourishes', 'Raffle'])
+    await category(wrapper).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(optionsShown().map((option) => option.textContent.trim())).toEqual([
+      'Flourishes',
+      'Raffle',
+    ])
+    wrapper.unmount()
     expect(api.GET.mock.calls.filter(([p]) => p === '/image-categories')).toHaveLength(1)
   })
 
   it("starts in the current value's category and highlights it", async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    expect((category(wrapper).element as HTMLSelectElement).value).toBe('raffles')
+    expect(category(wrapper).text()).toBe('Raffle')
     expect(nameOf(thumb(wrapper))).toBe('Use prize.png')
     expect(thumb(wrapper).attributes('aria-pressed')).toBe('true')
   })
@@ -122,7 +128,7 @@ describe('ImagePicker', () => {
   it('switches categories and loads their images on select change', async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    await category(wrapper).setValue('flourishes')
+    await choose(category(wrapper), 'Flourishes')
     await flushPromises()
     expect(listedDirs()).toContain('flourishes')
     expect(thumbs(wrapper)).toHaveLength(2)
@@ -139,7 +145,7 @@ describe('ImagePicker', () => {
   it('clears the value via the Remove button', async () => {
     const wrapper = mountPicker('images/raffles/prize.png')
     await flushPromises()
-    await byRole(wrapper, 'button', { name: 'Remove' }).trigger('click')
+    await byRole(wrapper, 'button', { name: 'Remove image' }).trigger('click')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
   })
 
@@ -177,7 +183,10 @@ describe('ImagePicker', () => {
 
   describe('list mode', () => {
     function mountList(list: string[], props: Record<string, unknown> = {}) {
-      return mount(ImagePicker, { props: { list, itemLabel: 'Example gpose', ...props } })
+      return mount(ImagePicker, {
+        props: { list, itemLabel: 'Example gpose', ...props },
+        attachTo: document.body,
+      })
     }
 
     it('shows the pictures picked, in order, each with a remove button', async () => {
@@ -193,7 +202,7 @@ describe('ImagePicker', () => {
         'Example gpose 2',
       ])
       // It opens on the first picture's category, with that one pressed.
-      expect((category(wrapper).element as HTMLSelectElement).value).toBe('raffles')
+      expect(category(wrapper).text()).toBe('Raffle')
       expect(thumb(wrapper).attributes('aria-pressed')).toBe('true')
       expect(await axeFindings(wrapper.element)).toEqual([])
 
@@ -205,7 +214,7 @@ describe('ImagePicker', () => {
       const wrapper = mountList([])
       await flushPromises()
       expect(wrapper.text()).toContain('None picked yet.')
-      await category(wrapper).setValue('raffles')
+      await choose(category(wrapper), 'Raffle')
       await flushPromises()
       await thumb(wrapper).trigger('click')
       expect(wrapper.emitted('update:list')?.at(-1)).toEqual([['images/raffles/prize.png']])
@@ -220,7 +229,7 @@ describe('ImagePicker', () => {
       const wrapper = mountList(['images/flourishes/photo.png'], { max: 1 })
       await flushPromises()
       expect(wrapper.text()).toContain('(1 of 1)')
-      await category(wrapper).setValue('raffles')
+      await choose(category(wrapper), 'Raffle')
       await flushPromises()
       const full = thumb(wrapper)
       expect(full.attributes('disabled')).toBeDefined()

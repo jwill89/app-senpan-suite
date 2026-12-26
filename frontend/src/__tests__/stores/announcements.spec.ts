@@ -17,6 +17,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import { useAnnouncementsStore } from '@/stores/announcements'
 import { useUiStore } from '@/stores/ui'
+import { lastToast } from '../toasts'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -113,7 +114,7 @@ describe('loading', () => {
     api.GET.mockResolvedValue(failed('The server is down'))
     const s = useAnnouncementsStore()
     await s.load()
-    expect(useUiStore().toast.message).toBe('The server is down')
+    expect(lastToast()?.title).toBe('The server is down')
   })
 })
 
@@ -158,7 +159,7 @@ describe('types and roles', () => {
     vi.spyOn(ui, 'confirm').mockResolvedValue(true)
     const s = useAnnouncementsStore()
     await s.deleteType({ id: 4, name: 'News', webhookUrl: '', createdAt: null })
-    expect(ui.toast.message).toBe('This type is used by 2 announcement(s).')
+    expect(lastToast()?.title).toBe('This type is used by 2 announcement(s).')
   })
 })
 
@@ -369,7 +370,7 @@ describe('sendNow', () => {
     vi.spyOn(ui, 'confirm').mockResolvedValue(true)
     const s = useAnnouncementsStore()
     await s.sendNow({ id: 4, title: 'Bingo Night' } as Announcement)
-    expect(ui.toast.message).toBe('Discord is limiting posts right now.')
+    expect(lastToast()?.title).toBe('Discord is limiting posts right now.')
     expect(s.sendingId).toBeNull()
   })
 })

@@ -11,7 +11,7 @@ import StampCardPanel from '@/components/player/StampCardPanel.vue'
 import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { axeFindings } from '@/__tests__/axe'
-import { byRole, byText } from '@/__tests__/queries'
+import { byRole, byText, closestRole } from '@/__tests__/queries'
 import type { PublicPrize, PublicStamp, PublicStampCard } from '@/api/client'
 
 const box = { x: 0, y: 0, width: 10, height: 10, rotation: 0 }
@@ -93,7 +93,7 @@ function mountPanel(card: PublicStampCard) {
  * doesn't announce it), so it is found by what it says.
  */
 function completionBanner(wrapper: VueWrapper) {
-  return byText(wrapper, /Your card is complete!/)
+  return closestRole(wrapper, byText(wrapper, /Your card is complete!/), 'status')
 }
 
 /**

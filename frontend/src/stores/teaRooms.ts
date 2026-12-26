@@ -12,7 +12,6 @@ import { computed, ref } from 'vue'
 import { api, unwrap, type TeaRoom, type TeaRoomChanges, type TeaRoomInput } from '@/api/client'
 import { useUiStore } from './ui'
 import { withLoading } from '@/lib/withLoading'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 
 /**
  * The alert shown when a room's timed lock runs out on its own. The plugin builds
@@ -26,8 +25,8 @@ export function teaRoomUnlockedMessage(name: string, roomNumber: string): string
 }
 
 /**
- * The editable form model for a tea room (id 0 = new). The unlock time is held as the
- * local wall-clock value of a datetime-local input, and sent as a UTC instant.
+ * The editable form model for a tea room (id 0 = new). Its unlock time is a UTC instant,
+ * '' for a lock that waits on a person.
  */
 export interface TeaRoomForm extends Omit<TeaRoomInput, 'lockedUntil'> {
   id: number
@@ -113,8 +112,7 @@ export const useTeaRoomsStore = defineStore('teaRooms', () => {
       lockable: t.lockable,
       discounted: t.discounted,
       locked: t.locked,
-      // Stored as a UTC instant; the form edits it as local wall-clock time.
-      lockedUntil: utcToDatetimeLocal(t.lockedUntil),
+      lockedUntil: t.lockedUntil ?? '',
       image: t.image,
       color: t.color || '#ff3131',
     }
@@ -144,10 +142,8 @@ export const useTeaRoomsStore = defineStore('teaRooms', () => {
     }
     saving.value = true
     try {
-      // The form holds a local datetime-local value; the stored unlock time is a
-      // UTC instant, so the two clients (and the sweeper) agree on the moment.
       const { id, ...rest } = f
-      const body: TeaRoomInput = { ...rest, lockedUntil: datetimeLocalToUtc(f.lockedUntil) || null }
+      const body: TeaRoomInput = { ...rest, lockedUntil: f.lockedUntil || null }
       if (id) {
         await unwrap(api.PUT('/tea-rooms/{id}', { params: { path: { id } }, body }))
         ui.notify('Tea room updated', 'success')
@@ -236,20 +232,14 @@ export const useTeaRoomsStore = defineStore('teaRooms', () => {
   }
 
   /**
-   * Lock a room. `untilLocal` is a datetime-local value (local wall clock) for a
-   * lock that lifts by itself, or '' for one that stands until someone unlocks
-   * the room.
+   * Lock a room. `until` is the instant (UTC) the lock lifts by itself, or '' for a lock
+   * that stands until someone unlocks the room.
    *
    * A time already gone is refused here rather than sent: the server would take
    * it, expire the lock on its next sweep and alert the staff about a room that
    * was never really locked, which reads as a bug rather than as the typo it is.
    */
-  async function lockRoom(t: TeaRoom, untilLocal: string): Promise<boolean> {
-    const until = datetimeLocalToUtc(untilLocal)
-    if (untilLocal && !until) {
-      ui.notify('That unlock time is not a valid date and time', 'error')
-      return false
-    }
+  async function lockRoom(t: TeaRoom, until: string): Promise<boolean> {
     if (until && new Date(until).getTime() <= Date.now()) {
       ui.notify('The unlock time must be in the future', 'error')
       return false

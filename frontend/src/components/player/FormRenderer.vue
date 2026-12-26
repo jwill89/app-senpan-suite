@@ -21,9 +21,9 @@ const props = withDefaults(
     /** What is wrong with each answer, by question key. */
     problems?: Record<string, string>
     /** The sections' heading level: one below the heading the form sits under. */
-    headingLevel?: 2 | 3 | 4 | 5 | 6
+    headingLevel?: 2 | 3 | 4 | 5
   }>(),
-  { problems: () => ({}), headingLevel: 3 },
+  { problems: () => ({}), headingLevel: 2 },
 )
 
 const answers = defineModel<Answers>('answers', { required: true })
@@ -46,7 +46,9 @@ async function focusFirstProblem(): Promise<void> {
   await nextTick()
   const questions = root.value?.querySelectorAll<HTMLElement>('[data-question]') ?? []
   const first = [...questions].find((el) => props.problems[el.dataset.question ?? ''])
-  const control = first?.querySelector<HTMLElement>('input, select, textarea')
+  const control = first?.querySelector<HTMLElement>(
+    'input:not([aria-hidden="true"], [type="hidden"]), textarea, button, [role="spinbutton"]',
+  )
   first?.scrollIntoView({ block: 'center' })
   control?.focus()
 }

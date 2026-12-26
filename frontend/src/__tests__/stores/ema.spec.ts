@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { EmaBoard, EmaPlaque } from '@/api/client'
 
 // The store calls the API client; only its calls are faked (unwrap is the real one).
 // Each fake answers a call's `{ data, error, response }`. The finished plaque is a
@@ -30,7 +29,8 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 import { copyEmaBoardForm, useEmaStore } from '@/stores/ema'
 import { soon } from '../../../../shared/test/web/wait.js'
 import { useUiStore } from '@/stores/ui'
-import { utcToDatetimeLocal } from '@/lib/datetime'
+import { staffBoard as board, staffPlaque as plaque } from '@/__tests__/emaFixtures'
+import { lastToast } from '../toasts'
 
 /** The call to `path` among a method's calls, as `[path, init]`. */
 function callTo(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string) {
@@ -39,102 +39,65 @@ function callTo(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: strin
     | undefined
 }
 
-function board(over: Partial<EmaBoard> = {}): EmaBoard {
-  return {
-    id: 4,
-    festivalMapId: 7,
-    festivalMapName: 'Obon',
-    title: 'Wishes',
-    templateImage: 'images/ema/t.png',
-    instructions: '',
-    discordLink: '',
-    allowSelf: true,
-    allowSite: true,
-    allowArtist: true,
-    artistAway: false,
-    artistName: 'Tara',
-    status: 'open',
-    occupantId: null,
-    stallName: '',
-    createdAt: '2026-07-01T00:00:00Z',
-    pendingCount: 0,
-    requestedCount: 0,
-    windows: [
-      {
-        id: 9,
-        label: 'Day 1',
-        startAt: '2026-08-01T18:00:00Z',
-        endAt: '2026-08-02T04:00:00Z',
-        webhookUrl: 'https://discord.com/api/webhooks/1/x',
-        artistLimit: 5,
-        artistCount: 2,
-        sortOrder: 0,
-      },
-    ],
-    ...over,
-  }
-}
-
-function plaque(over: Partial<EmaPlaque> = {}): EmaPlaque {
-  return {
-    id: 11,
-    boardId: 4,
-    windowId: 9,
-    windowLabel: 'Day 1',
-    kind: 'site',
-    characterName: 'Aria',
-    world: 'Gilgamesh',
-    description: '',
-    image: 'images/ema_plaques/4-x.png',
-    status: 'pending',
-    reviewedBy: '',
-    reviewedAt: null,
-    createdAt: '2026-08-01T18:30:00Z',
-    festivalMapName: 'Obon',
-    ...over,
-  }
-}
-
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.values(api).forEach((fn) => fn.mockReset())
   apiUpload.mockReset()
+  // The whole board is read before a form is filled from it.
   api.GET.mockImplementation(async (path: string) =>
-    ok(path === '/ema-boards' ? { boards: [] } : { maps: [] }),
+    ok(
+      path === '/ema-boards'
+        ? { boards: [] }
+        : path === '/ema-boards/{id}'
+          ? board()
+          : path === '/ema-boards/{id}/plaques'
+            ? { plaques: [] }
+            : { maps: [] },
+    ),
   )
 })
 
 describe('the board form', () => {
-  it("round-trips a window's times through the local wall clock the inputs show", async () => {
+  it("sends a day's times back as they came, keeping its id", async () => {
     const ema = useEmaStore()
-    ema.editBoardForm(board())
-    const w = ema.boardForm!.windows[0]!
-    expect(w.startAt).toBe(utcToDatetimeLocal('2026-08-01T18:00:00Z'))
+    // A list row carries no days: the form is filled from the whole board.
+    expect(await ema.openBoardForm(board({ windows: [] }))).toBe(true)
+    expect(ema.boardForm!.windows[0]!.startAt).toBe('2026-08-01T18:00:00Z')
 
     api.PUT.mockResolvedValue(ok(board()))
-    expect(await ema.saveBoard()).toBe(4)
+    expect(await ema.saveBoard()).toBe(true)
     const [, init] = callTo('PUT', '/ema-boards/{id}')!
     expect(init.params.path.id).toBe(4)
-    const sent = init.body as {
-      windows: { id: number; startAt: string; artistLimit: number }[]
-    }
-    // Back to the same UTC instant (the server normalizes the format), keeping the
-    // window's id so its plaques stay attached.
-    expect(sent.windows[0]!.id).toBe(9)
-    expect(Date.parse(sent.windows[0]!.startAt)).toBe(Date.parse('2026-08-01T18:00:00Z'))
-    // The limit goes back; the count of requests already made is the server's.
-    expect(sent.windows[0]).toMatchObject({ artistLimit: 5 })
-    expect(sent.windows[0]).not.toHaveProperty('artistCount')
+    const sent = init.body as { windows: Record<string, unknown>[] }
+    // The day keeps its id, so its plaques stay attached; the count of requests is the server's.
+    expect(sent.windows[0]).toEqual({
+      id: 9,
+      label: 'Day 1',
+      startAt: '2026-08-01T18:00:00Z',
+      endAt: '2026-08-02T04:00:00Z',
+      webhookUrl: 'https://discord.com/api/webhooks/1/x',
+      artistLimit: 5,
+    })
     expect(ema.boardForm).toBeNull()
+  })
+
+  it("shows the saved board on its own page, its plaques under the days' new names", async () => {
+    const ema = useEmaStore()
+    ema.selectedBoard = board()
+    await ema.openBoardForm(board())
+    api.PUT.mockResolvedValue(ok(board({ title: 'New Wishes' })))
+    await ema.saveBoard()
+    expect(ema.selectedBoard).toMatchObject({ title: 'New Wishes' })
+    expect(callTo('GET', '/ema-boards/{id}/plaques')).toBeDefined()
   })
 
   it('starts a new day where the last one ended, taking as many requests', () => {
     const ema = useEmaStore()
     ema.newBoardForm()
-    ema.boardForm!.windows[0]!.endAt = '2026-08-02T04:00'
+    ema.boardForm!.windows[0]!.endAt = '2026-08-02T04:00:00Z'
     ema.boardForm!.windows[0]!.artistLimit = 8
     ema.addWindow()
-    expect(ema.boardForm!.windows[1]!.startAt).toBe('2026-08-02T04:00')
+    expect(ema.boardForm!.windows[1]!.startAt).toBe('2026-08-02T04:00:00Z')
     expect(ema.boardForm!.windows[1]!.artistLimit).toBe(8)
   })
 
@@ -148,6 +111,8 @@ describe('the board form', () => {
         path === '/festival-maps/{id}'
           ? { stalls: [{ occupants: stalls }] }
           : {
+              ...board({ occupantId: 31, stallName: 'Wish Tree' }),
+              boards: [],
               maps: [
                 { id: 7, title: 'Obon' },
                 { id: 8, title: 'Tanabata' },
@@ -156,7 +121,7 @@ describe('the board form', () => {
       ),
     )
     const ema = useEmaStore()
-    ema.editBoardForm(board({ occupantId: 31, stallName: 'Wish Tree' }))
+    await ema.openBoardForm(board({ windows: [] }))
     expect(ema.boardForm!.occupantId).toBe(31)
     await soon(() => expect(ema.mapStalls).toHaveLength(2))
 
@@ -168,7 +133,7 @@ describe('the board form', () => {
 
     ema.boardForm!.occupantId = 32
     api.PUT.mockResolvedValue(ok(board()))
-    expect(await ema.saveBoard()).toBe(4)
+    expect(await ema.saveBoard()).toBe(true)
     expect(callTo('PUT', '/ema-boards/{id}')![1].body).toMatchObject({
       festivalMapId: 8,
       occupantId: 32,
@@ -179,7 +144,7 @@ describe('the board form', () => {
     const ema = useEmaStore()
     ema.newBoardForm()
     api.POST.mockResolvedValue(problem('Day 1 and Day 2 overlap', 422))
-    expect(await ema.saveBoard()).toBeNull()
+    expect(await ema.saveBoard()).toBe(false)
     expect(ema.boardForm).not.toBeNull()
   })
 })
@@ -213,11 +178,8 @@ describe('copying a board', () => {
   })
 
   it('reads the whole board before seeding the form', async () => {
-    api.GET.mockImplementation(async (path: string) =>
-      ok(path === '/ema-boards/{id}' ? board() : { maps: [] }),
-    )
     const ema = useEmaStore()
-    expect(await ema.copyBoardForm(4)).toBe(true)
+    expect(await ema.openBoardForm(board({ windows: [] }), true)).toBe(true)
     expect(callTo('GET', '/ema-boards/{id}')![1].params.path.id).toBe(4)
     expect(ema.boardForm?.title).toBe('Wishes (Copy)')
   })
@@ -227,34 +189,55 @@ describe('copying a board', () => {
       path === '/ema-boards/{id}' ? problem('Not found', 404) : ok({ maps: [] }),
     )
     const ema = useEmaStore()
-    expect(await ema.copyBoardForm(4)).toBe(false)
+    expect(await ema.openBoardForm(board(), true)).toBe(false)
     expect(ema.boardForm).toBeNull()
   })
 })
 
 describe("a board's state", () => {
-  it('splits the boards into the open ones and the closed ones', async () => {
-    api.GET.mockImplementation(async () =>
-      ok({ boards: [board(), board({ id: 5, status: 'closed' })] }),
-    )
+  it('names a board saved without a title', async () => {
+    api.GET.mockImplementation(async () => ok({ boards: [board({ title: '' })] }))
     const ema = useEmaStore()
     await ema.loadBoards()
-    expect(ema.openBoards.map((b) => b.id)).toEqual([4])
-    expect(ema.closedBoards.map((b) => b.id)).toEqual([5])
+    expect(ema.boards[0]!.title).toBe('Ema Plaques')
   })
 
-  it('closes a board and takes the answer, list and page alike', async () => {
+  it("opens a board's page on what its row says, then reads its days", async () => {
+    const ema = useEmaStore()
+    const opening = ema.viewBoard(board({ windows: [] }))
+    expect(ema.selectedBoard).toMatchObject({ title: 'Wishes', windows: [] })
+    await opening
+    expect(ema.selectedBoard?.windows).toHaveLength(1)
+    expect(callTo('GET', '/ema-boards/{id}/plaques')).toBeDefined()
+  })
+
+  it('closes a board once agreed to, and takes the answer, list and page alike', async () => {
     api.GET.mockImplementation(async () => ok({ boards: [board({ windows: [] })] }))
     const ema = useEmaStore()
+    const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValueOnce(false)
     await ema.loadBoards()
     ema.selectedBoard = board()
     api.POST.mockResolvedValue(ok(board({ status: 'closed' })))
-    await ema.setBoardStatus(board(), 'closed')
+    await ema.setBoardClosed(board(), true)
+    expect(api.POST).not.toHaveBeenCalled()
+
+    confirm.mockResolvedValueOnce(true)
+    await ema.setBoardClosed(board(), true)
+    expect(confirm.mock.lastCall![0]).toContain('Close "Wishes"?')
     expect(callTo('POST', '/ema-boards/{id}/close')![1].params.path.id).toBe(4)
     expect(ema.selectedBoard).toMatchObject({ status: 'closed' })
-    expect(ema.closedBoards.map((b) => b.id)).toEqual([4])
+    expect(ema.boards.map((b) => b.status)).toEqual(['closed'])
     // The list's rows carry no days.
     expect(ema.boards[0]!.windows).toEqual([])
+  })
+
+  it('reopens a board without asking', async () => {
+    const ema = useEmaStore()
+    const confirm = vi.spyOn(useUiStore(), 'confirm')
+    api.POST.mockResolvedValue(ok(board()))
+    await ema.setBoardClosed(board({ status: 'closed' }), false)
+    expect(callTo('POST', '/ema-boards/{id}/reopen')).toBeDefined()
+    expect(confirm).not.toHaveBeenCalled()
   })
 
   it('marks the artist away and back, saying so', async () => {
@@ -322,12 +305,11 @@ describe('review', () => {
 
   it('says why a post failed and re-reads the plaques', async () => {
     const ema = useEmaStore()
-    const ui = useUiStore()
     ema.selectedBoard = board()
     ema.plaques = [plaque()]
     api.POST.mockResolvedValue(problem('Someone else is reviewing this plaque.'))
     await ema.review(ema.plaques[0]!, 'approve')
-    expect(ui.toast.message).toBe('Someone else is reviewing this plaque.')
+    expect(lastToast()?.title).toBe('Someone else is reviewing this plaque.')
     expect(callTo('GET', '/ema-boards/{id}/plaques')).toBeDefined()
   })
 })

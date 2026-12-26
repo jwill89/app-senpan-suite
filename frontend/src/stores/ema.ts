@@ -20,7 +20,6 @@ import {
   type FestivalStallOccupant,
 } from '@/api/client'
 import { apiUpload } from '@/lib/api'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { loadFestivalMaps, loadFestivalStalls } from '@/lib/festivalSources'
 import { nextUid } from '@/lib/uid'
 import { withLoading } from '@/lib/withLoading'
@@ -43,7 +42,15 @@ function blankWindow(after?: EmaWindowForm): EmaWindowForm {
   }
 }
 
-/** The form for editing a board, its days in their local wall-clock times. */
+/** What a board saved without a title is called, from before one was asked for. */
+const UNTITLED = 'Ema Plaques'
+
+/** A board with a title to show and to act on by name. */
+function named(b: EmaBoard): EmaBoard {
+  return b.title ? b : { ...b, title: UNTITLED }
+}
+
+/** The form for editing a board. */
 export function emaBoardForm(b: EmaBoard): EmaBoardForm {
   return {
     id: b.id,
@@ -60,8 +67,8 @@ export function emaBoardForm(b: EmaBoard): EmaBoardForm {
     windows: b.windows.map((w) => ({
       id: w.id,
       label: w.label,
-      startAt: utcToDatetimeLocal(w.startAt),
-      endAt: utcToDatetimeLocal(w.endAt),
+      startAt: w.startAt,
+      endAt: w.endAt,
       webhookUrl: w.webhookUrl,
       artistLimit: w.artistLimit,
       artistCount: w.artistCount,
@@ -85,7 +92,7 @@ export function copyEmaBoardForm(b: EmaBoard): EmaBoardForm {
     id: 0,
     festivalMapId: null,
     occupantId: null,
-    title: `${b.title || 'Ema Plaques'} (Copy)`,
+    title: `${b.title || UNTITLED} (Copy)`,
     windows: f.windows.length
       ? f.windows.map((w) => ({
           id: 0,
@@ -105,7 +112,7 @@ function blankForm(): EmaBoardForm {
     id: 0,
     festivalMapId: null,
     occupantId: null,
-    title: 'Ema Plaques',
+    title: UNTITLED,
     templateImage: '',
     instructions: '',
     discordLink: '',
@@ -144,9 +151,6 @@ export const useEmaStore = defineStore('ema', () => {
   const waitingTotal = computed(() =>
     boards.value.reduce((n, b) => n + b.pendingCount + b.requestedCount, 0),
   )
-  /** Boards still taking plaques, and the closed ones, for the list's two halves. */
-  const openBoards = computed(() => boards.value.filter((b) => b.status === 'open'))
-  const closedBoards = computed(() => boards.value.filter((b) => b.status !== 'open'))
   /** A Close, Reopen or artist switch in flight. */
   const changing = ref(false)
 
@@ -162,27 +166,32 @@ export const useEmaStore = defineStore('ema', () => {
   async function loadBoards(): Promise<void> {
     await withLoading(boardsLoading, async () => {
       try {
-        boards.value = (await unwrap(api.GET('/ema-boards'))).boards
+        boards.value = (await unwrap(api.GET('/ema-boards'))).boards.map(named)
       } catch (e) {
         ui.notify((e as Error).message, 'error')
       }
     })
   }
 
-  async function openBoard(id: number): Promise<void> {
-    try {
-      selectedBoard.value = await unwrap(api.GET('/ema-boards/{id}', { params: { path: { id } } }))
-    } catch (e) {
-      ui.notify((e as Error).message, 'error')
-      return
+  /** Whether a board's page is still the one open, asked again once a read has come back. */
+  function isOpen(id: number): boolean {
+    return selectedBoard.value?.id === id
+  }
+
+  /** Opens a board's page: what its row says at once, its days and plaques as they are read. */
+  async function viewBoard(b: EmaBoard): Promise<void> {
+    selectedBoard.value = b
+    plaques.value = []
+    const [whole] = await Promise.all([fetchBoard(b.id), loadPlaques(b.id)])
+    if (whole && isOpen(b.id)) {
+      selectedBoard.value = whole
     }
-    await loadPlaques(id)
   }
 
   /** Reads one board with its days, or null (and says why) when it can't be read. */
   async function fetchBoard(id: number): Promise<EmaBoard | null> {
     try {
-      return await unwrap(api.GET('/ema-boards/{id}', { params: { path: { id } } }))
+      return named(await unwrap(api.GET('/ema-boards/{id}', { params: { path: { id } } })))
     } catch (e) {
       ui.notify((e as Error).message, 'error')
       return null
@@ -226,21 +235,17 @@ export const useEmaStore = defineStore('ema', () => {
     void loadFormSources()
   }
 
-  function editBoardForm(b: EmaBoard): void {
-    boardForm.value = emaBoardForm(b)
-    void loadFormSources()
-  }
-
   /**
-   * Opens the create form seeded from a board (see copyEmaBoardForm). A list row
-   * carries no days, so the whole board is read first. Returns whether the form opened.
+   * Fills the form from a board, or with `copy` a new one seeded from it (see
+   * copyEmaBoardForm); true once it is ready to show. The whole board is read first: a list
+   * row carries no days, and a save replaces them all.
    */
-  async function copyBoardForm(id: number): Promise<boolean> {
-    const b = await fetchBoard(id)
-    if (!b) {
+  async function openBoardForm(b: EmaBoard, copy = false): Promise<boolean> {
+    const whole = await fetchBoard(b.id)
+    if (!whole) {
       return false
     }
-    boardForm.value = copyEmaBoardForm(b)
+    boardForm.value = copy ? copyEmaBoardForm(whole) : emaBoardForm(whole)
     void loadFormSources()
     return true
   }
@@ -260,11 +265,11 @@ export const useEmaStore = defineStore('ema', () => {
     boardForm.value?.windows.splice(index, 1)
   }
 
-  /** Saves the form. Returns the saved board's id, or null when it was refused. */
-  async function saveBoard(): Promise<number | null> {
+  /** Saves the form; true once the board is saved. */
+  async function saveBoard(): Promise<boolean> {
     const f = boardForm.value
     if (!f || saving.value) {
-      return null
+      return false
     }
     const body: EmaBoardInput = {
       festivalMapId: f.festivalMapId ?? 0,
@@ -280,34 +285,37 @@ export const useEmaStore = defineStore('ema', () => {
       windows: f.windows.map((w) => ({
         id: w.id,
         label: w.label,
-        startAt: datetimeLocalToUtc(w.startAt),
-        endAt: datetimeLocalToUtc(w.endAt),
+        startAt: w.startAt,
+        endAt: w.endAt,
         webhookUrl: w.webhookUrl,
         artistLimit: w.artistLimit,
       })),
     }
     saving.value = true
     try {
-      let id = f.id
-      if (id) {
-        await unwrap(api.PUT('/ema-boards/{id}', { params: { path: { id } }, body }))
-      } else {
-        id = (await unwrap(api.POST('/ema-boards', { body }))).id
-      }
-      ui.notify('Plaque board saved', 'success')
+      const saved = f.id
+        ? await unwrap(api.PUT('/ema-boards/{id}', { params: { path: { id: f.id } }, body }))
+        : await unwrap(api.POST('/ema-boards', { body }))
+      ui.notify(f.id ? 'Plaque board saved' : 'Plaque board created', 'success')
       boardForm.value = null
+      if (selectedBoard.value?.id === saved.id) {
+        selectedBoard.value = named(saved)
+        // Its days may have new names, which its plaques are listed by.
+        void loadPlaques(saved.id)
+      }
       await loadBoards()
-      return id
+      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
-      return null
+      return false
     } finally {
       saving.value = false
     }
   }
 
   /** Takes a board the server answered with into the open board and the list. */
-  function takeBoard(changed: EmaBoard): void {
+  function takeBoard(answer: EmaBoard): void {
+    const changed = named(answer)
     if (selectedBoard.value?.id === changed.id) {
       selectedBoard.value = changed
     }
@@ -315,8 +323,16 @@ export const useEmaStore = defineStore('ema', () => {
     boards.value = boards.value.map((b) => (b.id === changed.id ? { ...changed, windows: [] } : b))
   }
 
-  async function setBoardStatus(b: EmaBoard, status: 'open' | 'closed'): Promise<void> {
-    if (changing.value) {
+  /** Closes (after asking) or reopens a board. */
+  async function setBoardClosed(b: EmaBoard, closed: boolean): Promise<void> {
+    if (
+      changing.value ||
+      (closed &&
+        !(await ui.confirm(
+          `Close "${b.title}"? It stops taking plaques and leaves the public pages.`,
+          { title: 'Close plaque board', confirmText: 'Close' },
+        )))
+    ) {
       return
     }
     changing.value = true
@@ -324,11 +340,12 @@ export const useEmaStore = defineStore('ema', () => {
       const params = { params: { path: { id: b.id } } }
       takeBoard(
         await unwrap(
-          status === 'closed'
+          closed
             ? api.POST('/ema-boards/{id}/close', params)
             : api.POST('/ema-boards/{id}/reopen', params),
         ),
       )
+      ui.notify(closed ? 'Plaque board closed' : 'Plaque board reopened', 'success')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     } finally {
@@ -367,24 +384,24 @@ export const useEmaStore = defineStore('ema', () => {
     }
   }
 
-  async function deleteBoard(b: EmaBoard): Promise<boolean> {
+  /** Deletes a board after asking. */
+  async function deleteBoard(b: EmaBoard): Promise<void> {
     const ok = await ui.confirm(
-      `Delete "${b.title || 'this board'}"? Its days, its plaque record and any plaques still waiting for review go with it.`,
-      { confirmText: 'Delete', danger: true },
+      `Delete "${b.title}"? Its days, its plaque record and any plaques still waiting for review go with it.`,
+      { title: 'Delete plaque board', confirmText: 'Delete', danger: true },
     )
     if (!ok) {
-      return false
+      return
     }
     try {
       await unwrap(api.DELETE('/ema-boards/{id}', { params: { path: { id: b.id } } }))
       if (selectedBoard.value?.id === b.id) {
         selectedBoard.value = null
       }
+      ui.notify('Plaque board deleted', 'info')
       await loadBoards()
-      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
-      return false
     }
   }
 
@@ -493,25 +510,21 @@ export const useEmaStore = defineStore('ema', () => {
     mapStalls,
     reviewing,
     postingRequest,
-    openBoards,
-    closedBoards,
     changing,
     waitingTotal,
     artistRequests,
     pendingPlaques,
     loadBoards,
-    openBoard,
-    fetchBoard,
+    viewBoard,
     loadPlaques,
     newBoardForm,
-    editBoardForm,
-    copyBoardForm,
+    openBoardForm,
     cancelBoardForm,
     setFestival,
     addWindow,
     removeWindow,
     saveBoard,
-    setBoardStatus,
+    setBoardClosed,
     setArtistAway,
     deleteBoard,
     review,

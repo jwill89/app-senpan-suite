@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { axeViolations } from '@jwill89/test-a11y'
-import { expect, test, title } from './fixtures.ts'
+import { axeAAA, expect, pick, test, title, toast } from './fixtures.ts'
 import { STAFF } from './env.ts'
 
 const FORM = 'Commission Request'
@@ -28,11 +28,11 @@ test('a form with a condition, answered both ways, then exported', async ({ page
 
   // -- Staff build it ----------------------------------------------------------------
   await page.getByRole('button', { name: 'New Form' }).click()
-  await page.getByRole('dialog').getByLabel('Title').fill(FORM)
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill(FORM)
   await page.getByRole('button', { name: 'Make Form' }).click()
-  await expect(page.getByText('Form made')).toBeVisible()
+  await expect(toast(page, 'Form made')).toBeVisible()
 
-  await page.getByLabel('Type of the new question').selectOption('single_choice')
+  await pick(page.getByLabel('Type of the new question'), 'Single choice')
   await page.getByRole('button', { name: 'Add Question' }).click()
   await page.getByLabel('Question', { exact: true }).fill('Have you commissioned us before?')
   await page.getByLabel('Option 1', { exact: true }).fill('Yes')
@@ -40,17 +40,17 @@ test('a form with a condition, answered both ways, then exported', async ({ page
   await page.getByLabel('Required', { exact: true }).check()
   await page.getByRole('button', { name: /^1\. Have you commissioned us before\?/ }).click()
 
-  await page.getByLabel('Type of the new question').selectOption('short_text')
+  await pick(page.getByLabel('Type of the new question'), 'Short text')
   await page.getByRole('button', { name: 'Add Question' }).click()
   await page.getByLabel('Question', { exact: true }).fill('Who drew it?')
   // The condition starts on the question above, at its first option: Yes.
   await page.getByRole('button', { name: 'Show this question only when...' }).click()
-  await expect(page.getByLabel('Rule 1: value')).toHaveValue(/.+/)
+  await expect(page.getByLabel('Rule 1: value')).toHaveText('Yes')
   await page.getByRole('button', { name: 'Save Questions' }).click()
-  await expect(page.getByText('Questions saved')).toBeVisible()
+  await expect(toast(page, 'Questions saved')).toBeVisible()
 
   await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await expect(page.getByText('Form opened')).toBeVisible()
+  await expect(toast(page, 'Form opened')).toBeVisible()
   await page.getByRole('button', { name: 'Make Link' }).click()
   const link = await page.getByRole('textbox', { name: 'Link', exact: true }).inputValue()
   expect(link).toMatch(/\/f\/[\w-]{43}$/)
@@ -82,7 +82,7 @@ test('a form with a condition, answered both ways, then exported', async ({ page
   await visitor.close()
 
   // -- Staff see the responses and export them ----------------------------------------
-  await page.getByRole('button', { name: /^Responses/ }).click()
+  await page.getByRole('tab', { name: /^Responses/ }).click()
   const rows = page.getByRole('table').getByRole('row')
   await expect(rows.filter({ hasText: 'Yao Shi' })).toHaveCount(1)
   await expect(
@@ -107,4 +107,40 @@ test('a form with a condition, answered both ways, then exported', async ({ page
   const workbook = await readFile(await xlsx.path())
   // A workbook is a zip archive.
   expect(workbook.subarray(0, 2).toString('latin1')).toBe('PK')
+
+  // A response opens from its date.
+  await rows.filter({ hasText: 'Yao Shi' }).getByRole('button').click()
+  await expect(page.getByRole('dialog')).toContainText('Yao Shi')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click()
+  expect(await axeAAA(page)).toEqual([])
+
+  // -- The settings, then the list ----------------------------------------------------
+  await page.getByRole('tab', { name: 'Settings' }).click()
+  await page.getByRole('spinbutton', { name: 'Most Responses' }).fill('2')
+  expect(await axeAAA(page)).toEqual([])
+  await page.getByRole('button', { name: 'Save Settings' }).click()
+  await expect(toast(page, 'Settings saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  const listed = page.getByRole('row', { name: new RegExp(FORM) })
+  await expect(listed).toContainText('2 of 2')
+  await expect(listed).toContainText('Full')
+  expect(await axeAAA(page)).toEqual([])
+})
+
+test('a form is built on a phone with nothing past the edge', async ({ admin, staff }) => {
+  const form = (await (await staff.post('/api/v1/forms', { data: { title: FORM } })).json()) as {
+    id: number
+  }
+  expect(form.id).toBeGreaterThan(0)
+  await admin.setViewportSize({ width: 390, height: 800 })
+  await admin.goto('/admin/atelier/forms')
+  await admin.getByRole('button', { name: FORM, exact: true }).click()
+  await admin.getByRole('button', { name: 'Add Question' }).click()
+  await admin.getByLabel('Question', { exact: true }).fill('Have you commissioned us before?')
+  // The question's name keeps the width to be read across, not down.
+  const name = admin.getByRole('button', { name: /^1\. Have you commissioned us before\?/ })
+  expect((await name.boundingBox())?.width).toBeGreaterThan(200)
+  expect(
+    await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true)
 })

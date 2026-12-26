@@ -1,39 +1,43 @@
 <script setup lang="ts">
 /**
- * Admin Festival Map manager (Festival -> Festival Map). Screens:
+ * Admin Festival -> Festival Maps, in the layout every system whose items open and close
+ * keeps (docs/admin-ui.md). A map has one state more than the rest: only a published one is
+ * public, so Publish is an action of its own on each row and page.
  *
- *   - list:   searchable grid of map cards (base image + title + stall count +
- *             publish status), with the closed maps in a table beneath.
- *   - detail: the selected map - a read-only preview of the plan with every
- *             stall in place, its dates, and the publish controls.
- *   - form:   the create/edit form (FestivalMapFormTab), a Back sub-page.
- *
- * Only a *published* map is visible to the public, so publishing is a deliberate
- * step on the detail screen rather than a field buried in the form.
+ *   - list: the current maps, in progress and published, and the closed ones.
+ *   - detail: one map: where to share it, the plan as visitors see it, and its stalls.
+ *   - form: the create/edit/copy form (FestivalMapFormTab).
  */
-import { computed, ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import ManagerView from '@/components/common/ui/ManagerView.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import FormField from '@/components/common/ui/FormField.vue'
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { RouteLocationRaw } from 'vue-router'
+import {
+  KitButton,
+  KitCopyButton,
+  KitDataTable,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitFormField,
+  KitLoadingState,
+  KitTextField,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import FestivalMapFormTab from './FestivalMapFormTab.vue'
+import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import FestivalMapCanvas from '@/components/common/ui/FestivalMapCanvas.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import RecordAction from '@/components/common/ui/RecordAction.vue'
+import RecordActions from '@/components/common/ui/RecordActions.vue'
+import RecordList from '@/components/common/ui/RecordList.vue'
+import RecordStatus from '@/components/common/ui/RecordStatus.vue'
+import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
+import FestivalMapFormTab from './FestivalMapFormTab.vue'
+import { useRecordScreens } from '@/composables/useRecordScreens'
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
-import { assetUrl } from '@/lib/assets'
-import { formatServerTimestamp } from '@/lib/datetime'
+import { parseServerTimestamp } from '@/lib/datetime'
 import {
   MAP_EMBED_HEIGHT,
+  festivalDays,
   formatEventTime,
   mapEmbedPath,
   mapEmbedSnippet,
@@ -41,477 +45,253 @@ import {
   stallCaption,
   toPublicStalls,
 } from '@/lib/festivalmap'
-import type { FestivalMapStatus } from '@/types/api'
 import type { FestivalMap } from '@/api/client'
 
 const store = useFestivalMapsStore()
 
-type Screen = 'list' | 'detail' | 'form'
-const screen = ref<Screen>('list')
+const { selectedMap: map } = storeToRefs(store)
+const { screen, here, open, toDetail, toList, back } = useRecordScreens<'form'>(map)
 
-/**
- * The badge's wording. `published` and `closed` already read as English; only
- * the stored `in_progress` needs its underscore turned back into a space.
- */
-function statusLabel(status: string): string {
-  return status === 'in_progress' ? 'in progress' : status
+// -- The list -----------------------------------------------------------------
+const columns: KitColumn<FestivalMap>[] = [
+  {
+    key: 'stallCount',
+    label: 'Stalls',
+    sortable: true,
+    align: 'end',
+    text: (m) => String(m.stallCount),
+    sortValue: (m) => m.stallCount,
+  },
+]
+const WHEN: KitColumn<FestivalMap> = {
+  key: 'when',
+  label: 'Dates',
+  sortable: true,
+  text: (m) => festivalDays(m.times).join(' - ') || 'None yet',
+  sortValue: (m) => parseServerTimestamp(m.times[0]?.start) || null,
 }
 
-/** The badge modifier for a status (`in_progress` -> `status-badge-in-progress`). */
-function statusClass(status: string): string {
-  return `status-badge-${status.replace('_', '-')}`
+function pageOf(m: FestivalMap): RouteLocationRaw {
+  return { name: 'festival-dashboard', params: { id: store.mapPath(m) } }
 }
 
-// -- List: in-progress + published cards, closed table ------------------------
-const search = ref('')
-/** Everything still being worked on or live - the maps an admin acts on. */
-const activeMaps = computed(() => store.maps.filter((m) => m.status !== 'closed'))
-const filteredActive = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) {
-    return activeMaps.value
+// -- A map's page -------------------------------------------------------------
+/** The interactive map's own page, for Discord, and the same map alone, for another site. */
+const links = computed(() => {
+  const path = map.value ? store.mapPath(map.value) : ''
+  const embed = window.location.origin + mapEmbedPath(path)
+  return {
+    page: `${window.location.origin}/festival-maps/${path}`,
+    embed,
+    snippet: mapEmbedSnippet(embed, map.value?.title ?? ''),
   }
-  return activeMaps.value.filter((m) => m.title.toLowerCase().includes(q))
 })
 
-const closedColumns: DataColumn[] = [
-  { key: 'title', label: 'Title', sortable: true },
-  { key: 'stallCount', label: 'Stalls', align: 'right', sortable: true },
-  { key: 'createdAt', label: 'Created', sortable: true },
-  { key: 'actions', label: '', align: 'right' },
+const mapStalls = computed(() => map.value?.stalls ?? [])
+
+/** Everyone standing on the map, a stall that changes hands once for each. */
+type Occupant = FestivalMap['stalls'][number]['occupants'][number]
+const occupants = computed(() => mapStalls.value.flatMap((stall) => stall.occupants))
+const occupantColumns: KitColumn<Occupant>[] = [
+  {
+    key: 'title',
+    label: 'Stall',
+    rowHeader: true,
+    sortable: true,
+    text: (o) => occupantListLabel(o),
+  },
+  { key: 'stallType', label: 'Offers', sortable: true, text: (o) => stallCaption(o) || '-' },
+  {
+    key: 'times',
+    label: 'Here',
+    text: (o) => o.times.map(formatEventTime).join(', ') || 'All festival',
+  },
 ]
-const closedSearch = ref('')
-const closedPage = ref(1)
-const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const closedMatches = (m: FestivalMap, q: string): boolean => m.title.toLowerCase().includes(q)
-
-// -- Detail -------------------------------------------------------------------
-const selectedStalls = computed(() => store.selectedMap?.stalls ?? [])
-
-/**
- * The public link for a published map, so staff can paste it into Discord. It
- * uses the map's shortcode when it has one (`store.mapPath`), which is the whole
- * point of setting one.
- */
-const publicUrl = computed(() =>
-  store.selectedMap
-    ? `${window.location.origin}/festival-maps/${store.mapPath(store.selectedMap)}`
-    : '',
-)
-
-/**
- * The map with none of our page around it, for an <iframe> somewhere else - and
- * the tag to paste to get it there.
- *
- * The same map, not a copy of it: the embed reads the same published map through
- * the same public endpoint, so a stall added here appears on every site the
- * snippet was pasted into without anyone repasting anything.
- */
-const embedUrl = computed(() =>
-  store.selectedMap
-    ? `${window.location.origin}${mapEmbedPath(store.mapPath(store.selectedMap))}`
-    : '',
-)
-const embedSnippet = computed(() =>
-  store.selectedMap ? mapEmbedSnippet(embedUrl.value, store.selectedMap.title) : '',
-)
-/** Whether the embed panel is open. Closed by default - it is the rarer errand. */
-const showEmbed = ref(false)
-
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    /* clipboard blocked - both values are shown beside their buttons either way */
-  }
-}
 
 // -- Navigation ---------------------------------------------------------------
 function openNew(): void {
   store.newMapForm()
-  screen.value = 'form'
+  open('form')
 }
 function openMap(m: FestivalMap): void {
   store.viewMap(m)
-  screen.value = 'detail'
+  toDetail()
 }
-function backToList(): void {
-  store.selectedMap = null
-  screen.value = 'list'
+async function editMap(m: FestivalMap): Promise<void> {
+  const from = here()
+  if (await store.openMapForm(m)) {
+    open('form', from)
+  }
 }
-/** The selected map's stalls in the shape the public canvas draws. */
-const previewStalls = computed(() => toPublicStalls(selectedStalls.value))
-
-/**
- * Whether the detail fetch has landed. Edit and duplicate seed a form that saves
- * as a FULL REPLACE, so acting on a list row (which carries no stalls) would
- * delete every pitch on the map.
- */
-const detailReady = computed(() => !store.detailLoading && store.hasMapDetail(store.selectedMap))
-
-function editSelected(): void {
-  if (!store.selectedMap) {
-    return
-  }
-  if (!store.editMapForm(store.selectedMap)) {
-    return
-  }
-  screen.value = 'form'
-}
-/** Opens the create form pre-filled from this map (see copyMapForm). */
-function duplicateSelected(): void {
-  if (!store.selectedMap) {
-    return
-  }
-  if (!store.copyMapForm(store.selectedMap)) {
-    return
-  }
-  screen.value = 'form'
-}
-/**
- * Row action on the closed table: lay out next year's festival from this one
- * without opening it first - the same shortcut the closed raffle table offers.
- *
- * The row comes from the LIST, which carries no stalls (they load with the
- * detail), so a copy seeded straight off it would have an empty plan - which is
- * exactly what a duplicate exists to avoid. Fetch the detail first and copy that.
- */
 async function copyMap(m: FestivalMap): Promise<void> {
-  await store.loadMapDetail(m.id)
-  if (!store.selectedMap) {
-    return
-  }
-  // The fetch can still have failed, which leaves the stall-less list row here.
-  if (!store.copyMapForm(store.selectedMap)) {
-    return
-  }
-  screen.value = 'form'
-}
-/**
- * Where the form leaves you.
- *
- * Saving a map is rarely "done with this map": publishing it, or reading how it
- * turned out, is the usual next step. A save leaves the map selected (see
- * saveMap), so it lands on that map's own page.
- *
- * Canceling goes wherever it came FROM: back to the map when editing one, back to
- * the list when the form was a brand-new map with nothing behind it.
- */
-function onFormDone(): void {
-  screen.value = store.selectedMap ? 'detail' : 'list'
-}
-async function deleteSelected(): Promise<void> {
-  const m = store.selectedMap
-  if (!m) {
-    return
-  }
-  await store.deleteMap(m.id)
-  if (!store.selectedMap) {
-    screen.value = 'list'
+  if (await store.openMapForm(m, true)) {
+    open('form', 'list')
   }
 }
-function setStatus(status: FestivalMapStatus): void {
-  if (store.selectedMap) {
-    void store.setStatus(store.selectedMap.id, status)
+/** Deletes a map; its own page has nothing left to show, so it goes back to the list. */
+async function deleteMap(m: FestivalMap): Promise<void> {
+  await store.deleteMap(m)
+  if (!map.value) {
+    toList()
   }
+}
+function togglePublished(m: FestivalMap): void {
+  void store.setStatus(m, m.status === 'published' ? 'in_progress' : 'published')
 }
 </script>
 
 <template>
   <div class="tab-body">
     <!-- -- Form ---------------------------------------------------------------- -->
-    <FestivalMapFormTab v-if="screen === 'form'" @saved="onFormDone" @cancel="onFormDone" />
+    <FestivalMapFormTab v-if="screen === 'form'" @saved="back" @cancel="back" />
 
     <!-- -- Detail -------------------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'detail' && store.selectedMap">
-      <SubPageHeader @back="backToList">
-        {{ store.selectedMap.title }}
-        <span :class="['status-badge', statusClass(store.selectedMap.status)]">
-          {{ statusLabel(store.selectedMap.status) }}
-        </span>
+    <AdminPanel v-else-if="screen === 'detail' && map">
+      <SubPageHeader :title="map.title" @back="toList">
+        <template #status><RecordStatus :record="map" /></template>
       </SubPageHeader>
-
-      <div class="flex-toolbar flex-end mb-16">
-        <button
-          type="button"
-          class="btn-confirm btn-sm"
-          :disabled="!detailReady"
-          :title="detailReady ? undefined : 'Still loading this map'"
-          @click="editSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-        </button>
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
-          :disabled="!detailReady"
-          :title="detailReady ? undefined : 'Still loading this map'"
-          @click="duplicateSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
-        </button>
-        <CopyLinkButton
-          :to="{ name: 'festival-dashboard', params: { id: store.mapPath(store.selectedMap) } }"
-          title="Copy the link to this festival's dashboard"
+      <RecordActions
+        class="mb-16"
+        :record="map"
+        :page="pageOf(map)"
+        @edit="editMap(map)"
+        @duplicate="copyMap(map)"
+        @set-closed="store.setMapClosed(map, $event)"
+        @delete="deleteMap(map)"
+      >
+        <RecordAction
+          v-if="map.status !== 'closed'"
+          :label="map.status === 'published' ? 'Unpublish' : 'Publish'"
+          :icon="['fas', map.status === 'published' ? 'eye-slash' : 'eye']"
+          :disabled="store.changing"
+          @click="togglePublished(map)"
         />
-        <button
-          v-if="store.selectedMap.status !== 'published'"
-          type="button"
-          class="btn-view btn-sm"
-          @click="setStatus('published')"
-        >
-          <font-awesome-icon :icon="['fad', 'eye']" /> Publish
-        </button>
-        <button
-          v-if="store.selectedMap.status === 'published'"
-          type="button"
-          class="btn-neutral btn-sm"
-          @click="setStatus('in_progress')"
-        >
-          <font-awesome-icon :icon="['fad', 'eye-slash']" /> Unpublish
-        </button>
-        <button
-          v-if="store.selectedMap.status !== 'closed'"
-          type="button"
-          class="btn-neutral btn-sm"
-          @click="setStatus('closed')"
-        >
-          <font-awesome-icon :icon="['fad', 'box-archive']" /> Close
-        </button>
-        <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
-          <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-        </button>
-      </div>
+      </RecordActions>
 
-      <LoadingSpinner v-if="store.detailLoading" block label="Loading map..." />
-      <template v-else>
-        <!-- Published only: both of these are the PUBLIC map, and a map nobody
-             can see yet has no link worth handing out and no embed worth
-             pasting. -->
-        <div v-if="store.selectedMap.status === 'published'" class="mb-16">
-          <p class="flex-toolbar">
-            <button type="button" class="btn-neutral btn-sm" @click="copyText(publicUrl)">
-              <font-awesome-icon :icon="['fad', 'link']" /> Copy map link
-            </button>
-            <code class="text-xs text-muted">{{ publicUrl }}</code>
-          </p>
+      <MarkdownText v-if="map.description" :source="map.description" class="mb-16" />
+      <KitDescriptionList class="mb-16">
+        <KitDescriptionItem term="Dates">
+          <template v-if="!map.times.length">None yet</template>
+          <div v-for="(time, i) in map.times" :key="i">{{ formatEventTime(time) }}</div>
+        </KitDescriptionItem>
+      </KitDescriptionList>
 
-          <p class="flex-toolbar mt-8">
-            <button
-              type="button"
-              class="btn-neutral btn-sm"
-              :aria-expanded="showEmbed"
-              aria-controls="map-embed-panel"
-              @click="showEmbed = !showEmbed"
+      <div class="record-sections">
+        <!-- Both are the public map, so only a published one has them. -->
+        <section v-if="map.status === 'published'">
+          <h2 class="section-heading">
+            <font-awesome-icon :icon="['fad', 'link']" /> Share the Map
+          </h2>
+          <div class="form-stack">
+            <KitFormField
+              v-slot="field"
+              label="Map Link"
+              hint="The interactive map on its own page. Copy Link above is the festival's dashboard."
             >
-              <font-awesome-icon :icon="['fas', 'code']" /> Embed code
-            </button>
-            <span class="text-xs text-muted">
-              Puts the interactive map on a Carrd, or any page that takes HTML.
-            </span>
-          </p>
-
-          <div v-if="showEmbed" id="map-embed-panel" class="mt-8">
-            <FormField label="Embed on an external site (e.g. Carrd)" html-for="map-embed-snippet">
-              <div class="map-embed-code-row">
-                <input
-                  id="map-embed-snippet"
-                  readonly
-                  :value="embedSnippet"
-                  @focus="($event.target as HTMLInputElement).select()"
-                />
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  title="Copy embed code"
-                  @click="copyText(embedSnippet)"
-                >
-                  <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-                </button>
-                <a class="btn-neutral btn-sm" :href="embedUrl" target="_blank" rel="noopener">
-                  <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']" /> Preview
-                </a>
+              <div class="copy-line">
+                <KitTextField v-bind="field" :model-value="links.page" readonly />
+                <KitCopyButton :text="links.page" copied-label="Copied">
+                  <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template>
+                  Copy
+                </KitCopyButton>
               </div>
-              <template #help>
-                Paste it into the other site's HTML. The map stays live - stalls, hours and links
-                follow this map, so changes here reach every site it was pasted into without
-                repasting. It is {{ MAP_EMBED_HEIGHT }}px tall; edit that number in the snippet to
-                give the map more or less room. Only the sites listed under System -> Settings,
-                "Sites that may show a festival map in a frame", can show it.
-              </template>
-            </FormField>
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Embed Code"
+              :hint="`Puts the map on a Carrd, or any page that takes HTML, and keeps it up to date there. It is ${MAP_EMBED_HEIGHT}px tall: change that number for more or less room. The site has to be listed in Settings, under the sites that may show a festival map in a frame.`"
+            >
+              <div class="copy-line">
+                <KitTextField v-bind="field" :model-value="links.snippet" readonly />
+                <KitCopyButton :text="links.snippet" copied-label="Copied">
+                  <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template>
+                  Copy
+                </KitCopyButton>
+                <KitButton :href="links.embed" target="_blank" rel="noopener">
+                  <template #icon>
+                    <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']" />
+                  </template>
+                  Preview
+                </KitButton>
+              </div>
+            </KitFormField>
           </div>
-        </div>
+        </section>
 
-        <MarkdownText
-          v-if="store.selectedMap.description"
-          :source="store.selectedMap.description"
-        />
+        <!-- The plan drawn by the public map's own component, so the two can't differ. -->
+        <section>
+          <h2 class="section-heading">
+            <font-awesome-icon :icon="['fad', 'map-location-dot']" /> The Plan
+          </h2>
+          <KitLoadingState v-if="store.detailLoading" label="Loading map..." />
+          <FestivalMapCanvas
+            v-else
+            :map-image="map.mapImage"
+            :stalls="toPublicStalls(mapStalls)"
+            :festival-days="map.times"
+          />
+        </section>
 
-        <ul v-if="store.selectedMap.times.length" class="map-times mb-16">
-          <li v-for="(t, i) in store.selectedMap.times" :key="i">
-            <font-awesome-icon :icon="['fad', 'calendar-days']" /> {{ formatEventTime(t) }}
-          </li>
-        </ul>
-
-        <!--
-          The plan drawn by the SAME component the public map uses, against adapted
-          data: one drawing of a festival map, not two kept in step by hand.
-        -->
-        <FestivalMapCanvas
-          :map-image="store.selectedMap.mapImage"
-          :stalls="previewStalls"
-          :festival-days="store.selectedMap.times"
-        />
-
-        <h3 class="section-heading mt-16">
-          <font-awesome-icon :icon="['fad', 'shop']" /> Stalls ({{ selectedStalls.length }})
-        </h3>
-        <EmptyState
-          v-if="!selectedStalls.length"
-          :icon="['fad', 'shop']"
-          text="No stalls placed yet."
-          hint="Edit the map to drop stalls onto the plan."
-        />
-        <ul v-else class="map-times">
-          <li v-for="stall in selectedStalls" :key="stall.id">
-            <template v-for="(occupant, oi) in stall.occupants" :key="occupant.id">
-              <template v-if="oi">, then </template>
-              <strong>{{ occupantListLabel(occupant) }}</strong>
-              <template v-if="stallCaption(occupant)"> ({{ stallCaption(occupant) }})</template>
-              <template v-if="occupant.times.length">
-                - {{ occupant.times.map(formatEventTime).join(' / ') }}
-              </template>
-            </template>
-          </li>
-        </ul>
-      </template>
+        <section>
+          <h2 class="section-heading">
+            <font-awesome-icon :icon="['fad', 'shop']" /> Stalls ({{ map.stallCount }})
+          </h2>
+          <KitDataTable
+            :rows="occupants"
+            :columns="occupantColumns"
+            row-key="id"
+            label="Stalls"
+            stack-below="40rem"
+            :searchable="occupants.length > 10"
+            :page-size="25"
+            :loading="store.detailLoading"
+            empty-title="No stalls yet"
+            empty-message="Edit the map to place them on the plan."
+            no-match-title="No stalls match"
+          />
+        </section>
+      </div>
     </AdminPanel>
 
     <!-- -- List ---------------------------------------------------------------- -->
-    <template v-else>
-      <ManagerView title="Festival Maps" :icon="['fad', 'map-location-dot']">
-        <template #actions>
-          <CopyLinkButton
-            :to="{ name: 'festival-maps' }"
-            title="Copy the link to the public festivals page"
-          />
-          <button type="button" class="btn-confirm btn-sm" @click="openNew">
-            <font-awesome-icon :icon="['fas', 'plus']" /> New Map
-          </button>
-        </template>
-        <template #toolbar>
-          <SearchInput v-model="search" placeholder="Search maps..." />
-        </template>
-
-        <LoadingSpinner v-if="store.mapsLoading" block label="Loading festival maps..." />
-        <div v-else-if="filteredActive.length" class="card-grid">
-          <div
-            v-for="m in filteredActive"
-            :key="m.id"
-            class="media-card"
-            role="button"
-            tabindex="0"
-            @click="openMap(m)"
-            @keydown.enter="openMap(m)"
-            @keydown.space.prevent="openMap(m)"
-          >
-            <img
-              v-if="m.mapImage"
-              :src="assetUrl(m.mapImage)"
-              class="media-card-image"
-              alt="Festival map"
-            />
-            <div class="media-card-body">
-              <h3>{{ m.title }}</h3>
-              <p class="text-sm text-muted">
-                <span :class="['status-badge', statusClass(m.status)]">
-                  {{ statusLabel(m.status) }}
-                </span>
-                {{ m.stallCount || 0 }} stall(s)
-              </p>
-            </div>
-          </div>
-        </div>
-        <EmptyState
-          v-else
-          :icon="['fad', 'map-location-dot']"
-          text="No festival maps yet."
-          hint="Create one, pick its floor plan, then drop the stalls onto it."
-        />
-      </ManagerView>
-
-      <ManagerView
-        v-if="store.closedMaps.length"
-        title="Closed Maps"
-        :icon="['fad', 'box-archive']"
-        class="mt-16"
-      >
-        <template #toolbar>
-          <DataTableToolbar :count="closedView.total" :total="store.closedMaps.length" noun="map">
-            <template #search>
-              <SearchInput
-                v-model="closedSearch"
-                placeholder="Search closed maps..."
-                aria-label="Search closed maps"
-              />
-            </template>
-          </DataTableToolbar>
-        </template>
-        <DataTable
-          :columns="closedColumns"
-          :rows="store.closedMaps"
-          row-key="id"
-          :filter="closedSearch"
-          :filter-fn="closedMatches"
-          @update:view="closedView = $event"
+    <RecordList
+      v-else
+      title="Festival Maps"
+      :icon="['fad', 'map-location-dot']"
+      noun="maps"
+      new-label="New Map"
+      :page="{ name: 'festival-maps' }"
+      :records="store.maps"
+      :loading="store.mapsLoading"
+      :image="(m) => m.mapImage"
+      :columns="columns"
+      :when="WHEN"
+      @new="openNew"
+      @open="openMap"
+    >
+      <template #cell-when="{ row }">
+        <MomentText :text="festivalDays(row.times).join(' - ') || 'None yet'" />
+      </template>
+      <template #actions="{ row }">
+        <RecordActions
+          row
+          :record="row"
+          :page="pageOf(row)"
+          @edit="editMap(row)"
+          @duplicate="copyMap(row)"
+          @set-closed="store.setMapClosed(row, $event)"
+          @delete="deleteMap(row)"
         >
-          <template #cell-createdAt="{ row }">
-            <span class="text-sm text-muted">{{
-              formatServerTimestamp((row as FestivalMap).createdAt)
-            }}</span>
-          </template>
-          <template #cell-actions="{ row }">
-            <div class="row-actions">
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                aria-label="View"
-                title="View"
-                @click="openMap(row as FestivalMap)"
-              >
-                <font-awesome-icon :icon="['fas', 'eye']" />
-              </button>
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                aria-label="Copy to new festival map"
-                title="Copy to new festival map"
-                @click="copyMap(row as FestivalMap)"
-              >
-                <font-awesome-icon :icon="['fas', 'copy']" />
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                aria-label="Delete"
-                title="Delete"
-                @click="store.deleteMap((row as FestivalMap).id)"
-              >
-                <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
-            </div>
-          </template>
-          <template #empty><EmptyState text="No closed maps match your search." /></template>
-        </DataTable>
-        <PaginationBar
-          v-if="closedView.totalPages > 1"
-          class="mt-12"
-          :page="closedPage"
-          :total-pages="closedView.totalPages"
-          @go="(p: number) => (closedPage = p)"
-        />
-      </ManagerView>
-    </template>
+          <RecordAction
+            v-if="row.status !== 'closed'"
+            :label="row.status === 'published' ? 'Unpublish' : 'Publish'"
+            :icon="['fas', row.status === 'published' ? 'eye-slash' : 'eye']"
+            :record="row.title"
+            :disabled="store.changing"
+            @click="togglePublished(row)"
+          />
+        </RecordActions>
+      </template>
+    </RecordList>
   </div>
 </template>

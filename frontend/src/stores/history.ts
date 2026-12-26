@@ -4,11 +4,12 @@
  * live stream, which has the open page read again (stores/admin.ts).
  */
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { api, unwrap, type HistoryEntry } from '@/api/client'
 import { useUiStore } from '@/stores/ui'
 
-const PER_PAGE = 50
+/** How many entries a page holds. */
+export const HISTORY_PAGE = 50
 
 export const useHistoryStore = defineStore('history', () => {
   const ui = useUiStore()
@@ -17,14 +18,13 @@ export const useHistoryStore = defineStore('history', () => {
   const total = ref(0)
   const page = ref(1)
   const loading = ref(false)
-  const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PER_PAGE)))
 
   /** Reads page `wanted`, or the open one again. */
   async function load(wanted = page.value): Promise<void> {
     loading.value = true
     try {
       const data = await unwrap(
-        api.GET('/history', { params: { query: { page: wanted, perPage: PER_PAGE } } }),
+        api.GET('/history', { params: { query: { page: wanted, perPage: HISTORY_PAGE } } }),
       )
       entries.value = data.entries
       total.value = data.total
@@ -36,5 +36,5 @@ export const useHistoryStore = defineStore('history', () => {
     }
   }
 
-  return { entries, total, page, totalPages, loading, load }
+  return { entries, total, page, loading, load }
 })

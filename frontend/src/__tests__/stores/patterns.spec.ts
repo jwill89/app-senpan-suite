@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
 import type { Pattern, PatternCategory } from '@/api/client'
 
 // The store calls the API client; only its calls are faked (unwrap is the real
@@ -23,6 +22,10 @@ function pat(id: number, name: string, categoryId: number): Pattern {
   return { id, name, categoryId, categoryName: '', patternData: [], sortOrder: 0 }
 }
 const empty = { patterns: [], categories: [] }
+const refused = (detail: string) => ({
+  error: { status: 422, detail },
+  response: new Response(null, { status: 422 }),
+})
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -76,17 +79,26 @@ describe('loading and saving', () => {
     )
   })
 
-  it('finishPatternRename PATCHes the new name', async () => {
+  it('updatePattern PATCHes its name and category, then reads the list again', async () => {
     const s = usePatternsStore()
-    s.patterns = [pat(10, 'Row', 1)]
-    s.startPatternRename(s.patterns[0]!)
-    s.editingPatternName = 'Top Row'
-    await s.finishPatternRename(10)
+    api.GET.mockResolvedValueOnce(ok({ ...empty, patterns: [pat(10, 'Top Row', 2)] }))
+    expect(await s.updatePattern(10, 'Top Row', 2)).toBe(true)
     expect(api.PATCH).toHaveBeenCalledWith('/patterns/{id}', {
       params: { path: { id: 10 } },
-      body: { name: 'Top Row' },
+      body: { name: 'Top Row', categoryId: 2 },
     })
-    expect(s.patterns[0]!.name).toBe('Top Row')
+    expect(s.patterns.map((p) => [p.name, p.categoryId])).toEqual([['Top Row', 2]])
+  })
+
+  it('updatePattern says why it was refused, and keeps the list', async () => {
+    const s = usePatternsStore()
+    s.patterns = [pat(10, 'Row', 1)]
+    api.PATCH.mockResolvedValueOnce(refused('There is no such category.'))
+    const ui = useUiStore()
+    ui.notify = vi.fn()
+    expect(await s.updatePattern(10, 'Row', 9)).toBe(false)
+    expect(ui.notify).toHaveBeenCalledWith('There is no such category.', 'error')
+    expect(s.patterns[0]!.categoryId).toBe(1)
   })
 
   it('deletePattern DELETEs it and drops it from the list', async () => {
@@ -239,88 +251,35 @@ describe('collapse toggles', () => {
   })
 })
 
-describe('editableGroups stays in step with server state', () => {
-  /**
-   * The drag view holds shallow COPIES of the patterns so vue-draggable-plus can
-   * reorder them, which means it drifts the moment `patterns` changes underneath
-   * it. It must be rebuilt wherever `patterns` changes - deleting a pattern, renaming
-   * one, or reading the list again after a live change - or the admin edits a list
-   * that does not match what a save would write.
-   */
-  it('follows a replaced patterns array (delete, or the list read again)', async () => {
-    const s = usePatternsStore()
-    s.categories = [cat(1, 'Lines')]
-    s.patterns = [pat(10, 'Row', 1), pat(11, 'Col', 1)]
-    await nextTick()
-    expect(s.editableGroups[0]!.patterns.map((p) => p.id)).toEqual([10, 11])
+describe('reorderCategory', () => {
+  const lines = [pat(10, 'Row', 1), pat(11, 'Col', 1)]
+  const box = pat(20, 'Box', 2)
 
-    // The shape deletePattern uses.
-    s.patterns = s.patterns.filter((p) => p.id !== 10)
-    await nextTick()
-    expect(s.editableGroups[0]!.patterns.map((p) => p.id)).toEqual([11])
-  })
-
-  it('follows an in-place rename', async () => {
-    const s = usePatternsStore()
-    s.categories = [cat(1, 'Lines')]
-    s.patterns = [pat(10, 'Row', 1)]
-    await nextTick()
-    expect(s.editableGroups[0]!.patterns[0]!.name).toBe('Row')
-
-    // The shape finishPatternRename uses: mutate the object, not the array.
-    s.patterns[0]!.name = 'Top Row'
-    await nextTick()
-    expect(s.editableGroups[0]!.patterns[0]!.name).toBe('Top Row')
-  })
-
-  it('follows a new category appearing', async () => {
-    const s = usePatternsStore()
-    s.categories = [cat(1, 'Lines')]
-    s.patterns = [pat(10, 'Row', 1)]
-    await nextTick()
-    expect(s.editableGroups).toHaveLength(1)
-
-    s.categories = [cat(1, 'Lines'), cat(2, 'Shapes')]
-    s.patterns = [pat(10, 'Row', 1), pat(20, 'Box', 2)]
-    await nextTick()
-    expect(s.editableGroups.map((g) => g.category.id)).toEqual([1, 2])
-  })
-})
-
-describe('applyGroupedOrder', () => {
-  it('flattens editable groups into patterns (reassigning category) and persists each group', async () => {
+  it("shows the new order at once, saves it, and leaves the other categories' alone", async () => {
     const s = usePatternsStore()
     s.categories = [cat(1, 'Lines'), cat(2, 'Shapes')]
-    s.editableGroups = [
-      { category: cat(1, 'Lines'), patterns: [pat(11, 'Col', 1), pat(10, 'Row', 1)] },
-      { category: cat(2, 'Shapes'), patterns: [pat(12, 'Box', 1)] }, // moved from cat 1 -> 2
-    ]
-    await s.applyGroupedOrder()
-    // Flattened order + reassigned category for the moved pattern.
-    expect(s.patterns.map((p) => [p.id, p.categoryId])).toEqual([
-      [11, 1],
-      [10, 1],
-      [12, 2],
-    ])
-    expect(api.POST).toHaveBeenCalledWith('/patterns/reorder', {
+    s.patterns = [...lines, box]
+    api.POST.mockResolvedValueOnce(
+      ok({ categories: s.categories, patterns: [lines[1], lines[0], box] }),
+    )
+    const saved = s.reorderCategory(1, [lines[1]!, lines[0]!])
+    const shown = () => s.patternsByCategory.map((g) => g.patterns.map((p) => p.id))
+    expect(shown()).toEqual([[11, 10], [20]])
+    await saved
+    expect(api.POST).toHaveBeenCalledExactlyOnceWith('/patterns/reorder', {
       body: { categoryId: 1, orderedIds: [11, 10] },
     })
-    expect(api.POST).toHaveBeenCalledWith('/patterns/reorder', {
-      body: { categoryId: 2, orderedIds: [12] },
-    })
+    expect(shown()).toEqual([[11, 10], [20]])
   })
 
-  it('reloads from the server when a reorder is refused', async () => {
+  it('reads the list again when a reorder is refused', async () => {
     const s = usePatternsStore()
     s.categories = [cat(1, 'Lines')]
-    s.editableGroups = [{ category: cat(1, 'Lines'), patterns: [pat(10, 'Row', 1)] }]
-    api.POST.mockResolvedValueOnce({
-      error: { status: 422, detail: 'There is no such pattern.' },
-      response: new Response(null, { status: 422 }),
-    })
+    s.patterns = lines
+    api.POST.mockResolvedValueOnce(refused('There is no such pattern.'))
     const ui = useUiStore()
     ui.notify = vi.fn()
-    await s.applyGroupedOrder()
+    await s.reorderCategory(1, [lines[1]!, lines[0]!])
     expect(ui.notify).toHaveBeenCalledWith('There is no such pattern.', 'error')
     expect(api.GET).toHaveBeenCalledWith('/patterns')
   })

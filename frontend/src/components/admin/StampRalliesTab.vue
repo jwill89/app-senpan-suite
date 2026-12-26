@@ -1,112 +1,140 @@
 <script setup lang="ts">
 /**
- * Admin Stamp Rally manager (Festival -> Stamp Rally). Screens:
+ * Admin Stamp Rally manager, in the layout every system whose items open and close keeps
+ * (docs/admin-ui.md):
  *
- *   - list:   searchable grid of event cards (card image + title + counts).
- *   - detail: the selected event - a read-only card preview, the stamps (with
- *             pause/resume + passwords) and prizes, and links to the sub-pages.
- *   - cards:  issue participant card links + the issued-card table (copy/delete).
- *   - logs:   the event-wide "View Logs" stamp collection table - sortable, with a
- *             participant's rows always grouped together. Live-refreshed over the staff event stream.
- *   - form:   the create/edit form (StampRallyFormTab), a Back sub-page.
+ *   - list: the current rallies and the closed ones, each with every action on its row. The
+ *     Stalls column opens a dialog that pauses a rally's stalls without leaving the list.
+ *   - detail: the selected rally: its card as a visitor sees it, its stalls and its prizes.
+ *   - cards: the participants' cards, and the form that adds one while it is open.
+ *   - logs: every stamp collected, each participant's kept together, live.
+ *   - form: the create/edit/copy form (StampRallyFormTab).
+ *
+ * The cards and the log open from a row as well as from the rally's page. All state +
+ * actions come from the stampRallies store.
  */
-import { computed, ref, useTemplateRef } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import CopyLinkButton from '@/components/common/ui/CopyLinkButton.vue'
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { RouteLocationRaw } from 'vue-router'
+import {
+  KitButton,
+  KitDataTable,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitDialog,
+  KitFormField,
+  KitIconButton,
+  KitSegmentedControl,
+  KitTextField,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import ManagerView from '@/components/common/ui/ManagerView.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import RecordAction from '@/components/common/ui/RecordAction.vue'
+import RecordActions from '@/components/common/ui/RecordActions.vue'
+import RecordList from '@/components/common/ui/RecordList.vue'
+import RecordStatus from '@/components/common/ui/RecordStatus.vue'
 import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
+import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
+import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
+import RallyStalls from './RallyStalls.vue'
 import StampRallyFormTab from './StampRallyFormTab.vue'
+import { useRecordScreens } from '@/composables/useRecordScreens'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { assetUrl } from '@/lib/assets'
-import { formatServerTimestamp } from '@/lib/datetime'
-import { stallName, stampTypeShort } from '@/lib/stampcard'
-import type { StampRally, StampRallyLogEntry } from '@/api/client'
+import { momentLabel, windowLabel } from '@/lib/datetime'
+import { participantLabel } from '@/lib/participant'
+import { stampTypeShort } from '@/lib/stampcard'
+import { ACTIONS, momentColumn } from '@/lib/tables'
+import type { StampRally, StampRallyCard, StampRallyLogEntry, StampRallyPrize } from '@/api/client'
 
 const store = useStampRalliesStore()
 
-type Screen = 'list' | 'detail' | 'cards' | 'logs' | 'form'
-const screen = ref<Screen>('list')
+const { selectedRally: rally } = storeToRefs(store)
+const { screen, here, open, toDetail, toList, back } = useRecordScreens<'cards' | 'logs' | 'form'>(
+  rally,
+)
+const isOpen = computed(() => rally.value?.status === 'open')
 
-// -- List: open card grid (searchable) + closed table -------------------------
-const search = ref('')
-const filteredOpen = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) {
-    return store.openRallies
-  }
-  return store.openRallies.filter((r) => r.title.toLowerCase().includes(q))
-})
-
-const closedColumns: DataColumn[] = [
-  { key: 'title', label: 'Title', sortable: true },
-  { key: 'cardCount', label: 'Cards', align: 'right', sortable: true },
-  { key: 'completedCount', label: 'Complete', align: 'right', sortable: true },
-  { key: 'createdAt', label: 'Created', sortable: true },
-  { key: 'actions', label: '', align: 'right' },
+// -- The list -----------------------------------------------------------------
+const columns: KitColumn<StampRally>[] = [
+  { key: 'cardCount', label: 'Cards', sortable: true },
+  {
+    key: 'stalls',
+    label: 'Stalls',
+    sortable: true,
+    text: stallsLabel,
+    sortValue: (r) => r.activeStampCount,
+  },
 ]
-const closedSearch = ref('')
-const closedPage = ref(1)
-const closedView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const closedMatches = (r: StampRally, q: string): boolean => r.title.toLowerCase().includes(q)
 
-/** One-line summary of what completes a card on the selected rally. */
-const completionText = computed(() => {
-  const r = store.selectedRally
-  if (!r) {
-    return ''
-  }
-  if (r.completionMode !== 'counts') {
-    return 'A card completes when every stamp is collected.'
-  }
-  return `A card completes at ${r.requiredFood} food stamp${
-    r.requiredFood === 1 ? '' : 's'
-  } and ${r.requiredGame} game stamp${r.requiredGame === 1 ? '' : 's'}.`
-})
-
-const isClosed = computed(() => store.selectedRally?.status === 'closed')
-function toggleClosed(): void {
-  if (!store.selectedRally) {
-    return
-  }
-  void store.setRallyStatus(store.selectedRally.id, isClosed.value ? 'open' : 'closed')
+/** The rally's public page, where anyone can take a card; only one open to sign-ups has it. */
+function pageOf(r: StampRally): RouteLocationRaw | undefined {
+  return r.publicSignup ? { name: 'stamp-rally-signup', params: { id: r.id } } : undefined
 }
 
-// Inline "Manage stalls" panel on the open list cards (one expanded at a time).
-const expandedCard = ref<number | null>(null)
-function toggleManage(r: StampRally): void {
-  if (expandedCard.value === r.id) {
-    expandedCard.value = null
-  } else {
-    expandedCard.value = r.id
-    void store.loadCardStamps(r.id)
-  }
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
-// -- Detail preview (card + stamps + prizes at their placements) --------------
+/** How many stalls can be stamped at now; a closed rally's are only counted. */
+function stallsLabel(r: StampRally): string {
+  if (!r.stampCount) {
+    return 'None'
+  }
+  return r.status === 'closed'
+    ? String(r.stampCount)
+    : `${r.activeStampCount} of ${r.stampCount} open`
+}
+
+/** What finishes a card, in a line. */
+function completionLabel(r: StampRally): string {
+  return r.completionMode === 'counts'
+    ? `Complete at ${counted(r.requiredFood, 'food stamp')} and ${counted(r.requiredGame, 'game stamp')}`
+    : 'Complete at every stamp'
+}
+
+/** The rally whose stalls are being paused from the list. */
+const pausingId = ref<number | null>(null)
+const pausing = computed(() => store.rallies.find((r) => r.id === pausingId.value))
+
+async function openStalls(r: StampRally): Promise<void> {
+  pausingId.value = r.id
+  const read = await store.loadCardStamps(r.id)
+  if (pausingId.value !== r.id) {
+    // Closed again before they came.
+    store.dropCardStamps(r.id)
+  } else if (!read) {
+    closeStalls()
+  }
+}
+function closeStalls(): void {
+  if (pausingId.value !== null) {
+    store.dropCardStamps(pausingId.value)
+  }
+  pausingId.value = null
+}
+
+// -- The rally's page ---------------------------------------------------------
 /**
  * Whether the preview shows the card full (every stamp and prize, the placeholder
  * standing in for one with no art) or empty, as a new participant sees it: the
  * not-stamped placeholder on every slot, each the same size.
  */
-const previewEmpty = ref(false)
+const preview = ref<'full' | 'empty'>('full')
+const PREVIEWS = [
+  { value: 'full', label: 'Every stamp' },
+  { value: 'empty', label: 'No stamps yet' },
+] as const
 const previewItems = computed<CanvasItem[]>(() => {
-  const r = store.selectedRally
+  const r = rally.value
   if (!r) {
     return []
   }
   const item = (key: string, image: string, placement: CanvasItem['placement']) => {
-    const placeholder = previewEmpty.value || !image
+    const placeholder = preview.value === 'empty' || !image
     return { key, image: placeholder ? r.notStampedImage : image, placement, placeholder }
   }
   return [
@@ -115,116 +143,94 @@ const previewItems = computed<CanvasItem[]>(() => {
   ]
 })
 
-// -- View Logs table (sortable, grouped by participant) -----------------------
-const logColumns: DataColumn[] = [
-  { key: 'participantName', label: 'Participant', sortable: true },
-  { key: 'stallName', label: 'Stall / Vendor', sortable: true },
-  { key: 'stampType', label: 'Type', sortable: true },
-  { key: 'stampedAt', label: 'When', sortable: true, align: 'right' },
+const prizeColumns: KitColumn<StampRallyPrize>[] = [
+  { key: 'name', label: 'Prize', rowHeader: true, text: (p) => p.name || 'Unnamed prize' },
+  {
+    key: 'requiresAllStamps',
+    label: 'Shown On',
+    text: (p) => (p.requiresAllStamps ? 'A card with every stamp' : 'A complete card'),
+  },
 ]
-// The table keeps each participant's rows together via `group-by`, which is a
-// primary sort key - so a column sort still orders rows WITHIN a participant.
-const logSearch = ref('')
-const logMatches = (e: StampRallyLogEntry, q: string): boolean =>
-  e.participantName.toLowerCase().includes(q) ||
-  e.stallName.toLowerCase().includes(q) ||
-  stampTypeShort(e.stampType).toLowerCase().includes(q)
 
-const logView = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
-const logTableRef = useTemplateRef<{ exportCsv: (name?: string) => void }>('logTableRef')
+// -- The cards and the log ----------------------------------------------------
+const cardColumns: KitColumn<StampRallyCard>[] = [
+  {
+    key: 'participantName',
+    label: 'Character',
+    rowHeader: true,
+    sortable: true,
+    text: (c) => participantLabel(c.participantName, c.world),
+  },
+  { key: 'collectedCount', label: 'Stamps', sortable: true, align: 'end' },
+  {
+    key: 'completed',
+    label: 'Status',
+    sortable: true,
+    text: (c) => (c.completed ? 'Complete' : 'In progress'),
+  },
+  momentColumn('createdAt', 'Added', (c) => c.createdAt),
+  ACTIONS,
+]
 
-function resetLogs(): void {
-  logSearch.value = ''
+// The newest first in both, as in Garapon: a card just added lands on top.
+const cardSort = ref<KitSort | null>({ key: 'createdAt', direction: 'descending' })
+const logSort = ref<KitSort | null>({ key: 'stampedAt', direction: 'descending' })
+
+/** Whether a card can't be deleted yet: it holds stamps, and the rally is still open. */
+function isKept(c: StampRallyCard): boolean {
+  return isOpen.value && c.collectedCount > 0
 }
 
-function when(ts: string | null): string {
-  return ts ? formatServerTimestamp(ts) : '-'
-}
+/** The log's rows, numbered: an entry whose card and stamp are both gone has no id of its own. */
+const logRows = computed(() => store.rallyLogs.map((entry, row) => ({ ...entry, row })))
+const logColumns: KitColumn<StampRallyLogEntry & { row: number }>[] = [
+  { key: 'stallName', label: 'Stall', rowHeader: true, sortable: true, filter: true },
+  { key: 'participantName', label: 'Character', sortable: true },
+  {
+    key: 'stampType',
+    label: 'Type',
+    sortable: true,
+    filter: true,
+    text: (e) => stampTypeShort(e.stampType),
+  },
+  momentColumn('stampedAt', 'Stamped', (e) => e.stampedAt),
+]
 
 // -- Navigation ---------------------------------------------------------------
 function openNew(): void {
   store.newRallyForm()
-  screen.value = 'form'
+  open('form')
 }
 function openRally(r: StampRally): void {
   store.viewRally(r)
-  screen.value = 'detail'
+  toDetail()
 }
-function openCards(): void {
-  screen.value = 'cards'
-}
-function openLogs(): void {
-  if (store.selectedRally) {
-    void store.loadRallyLogs(store.selectedRally.id)
+/** Opens a rally's cards or its log, from its row or its own page. */
+function openPart(r: StampRally, part: 'cards' | 'logs'): void {
+  if (here() === 'list') {
+    store.viewRally(r)
   }
-  resetLogs()
-  screen.value = 'logs'
-}
-function backToDetail(): void {
-  screen.value = 'detail'
-}
-/**
- * Whether the detail fetch has actually landed. Both entry points below seed a
- * form that saves as a FULL REPLACE, so acting on a list row (which carries no
- * stamps or prizes) would delete the rally's whole card. See hasRallyDetail.
- */
-const detailReady = computed(
-  () => !store.detailLoading && store.hasRallyDetail(store.selectedRally),
-)
-
-function editSelected(): void {
-  if (!store.selectedRally) {
-    return
+  if (part === 'logs') {
+    void store.loadRallyLogs(r.id)
   }
-  if (!store.editRallyForm(store.selectedRally)) {
-    return
-  }
-  screen.value = 'form'
+  open(part)
 }
-/** Opens the create form pre-filled from this rally (see copyRallyForm). */
-function duplicateSelected(): void {
-  if (!store.selectedRally) {
-    return
+async function editRally(r: StampRally): Promise<void> {
+  const from = here()
+  if (await store.openRallyForm(r)) {
+    open('form', from)
   }
-  if (!store.copyRallyForm(store.selectedRally)) {
-    return
-  }
-  screen.value = 'form'
 }
-/**
- * Row action on the closed table: start a new rally from a past one without
- * opening it first - the same shortcut the closed raffle table offers.
- *
- * The row comes from the LIST, which carries no stamps or prizes (they load with
- * the detail), so a copy seeded straight off it would have an empty card. Fetch
- * the detail first and copy that.
- */
 async function copyRally(r: StampRally): Promise<void> {
-  await store.loadRallyDetail(r.id)
-  if (!store.selectedRally) {
-    return
+  if (await store.openRallyForm(r, true)) {
+    open('form', 'list')
   }
-  // The fetch can still have failed, which leaves the stamp-less list row here.
-  if (!store.copyRallyForm(store.selectedRally)) {
-    return
-  }
-  screen.value = 'form'
 }
-function backToList(): void {
-  store.selectedRally = null
-  screen.value = 'list'
-}
-function onFormDone(): void {
-  screen.value = 'list'
-}
-async function deleteSelected(): Promise<void> {
-  const r = store.selectedRally
-  if (!r) {
-    return
-  }
-  await store.deleteRally(r.id)
-  if (!store.selectedRally) {
-    screen.value = 'list'
+/** Deletes a rally; its own page has nothing left to show, so it goes back to the list. */
+async function deleteRally(r: StampRally): Promise<void> {
+  await store.deleteRally(r)
+  if (!rally.value) {
+    toList()
   }
 }
 </script>
@@ -232,582 +238,279 @@ async function deleteSelected(): Promise<void> {
 <template>
   <div class="tab-body">
     <!-- -- Form ---------------------------------------------------------------- -->
-    <StampRallyFormTab v-if="screen === 'form'" @saved="onFormDone" @cancel="onFormDone" />
+    <StampRallyFormTab v-if="screen === 'form'" @saved="back" @cancel="back" />
 
     <!-- -- Detail -------------------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'detail' && store.selectedRally">
-      <SubPageHeader @back="backToList">
-        {{ store.selectedRally.title }}
-        <span :class="['status-badge', 'status-badge-' + store.selectedRally.status]">
-          {{ store.selectedRally.status }}
-        </span>
+    <AdminPanel v-else-if="screen === 'detail' && rally">
+      <SubPageHeader :title="rally.title" @back="toList">
+        <template #status><RecordStatus :record="rally" /></template>
       </SubPageHeader>
-      <div class="flex-toolbar flex-end mb-16">
-        <button type="button" class="btn-neutral btn-sm" @click="openCards">
-          <font-awesome-icon :icon="['fad', 'id-card']" /> Cards ({{ store.rallyCards.length }})
-        </button>
-        <button type="button" class="btn-neutral btn-sm" @click="openLogs">
-          <font-awesome-icon :icon="['fad', 'clipboard-list']" /> View Logs
-        </button>
-        <button
-          v-if="!isClosed"
-          type="button"
-          class="btn-confirm btn-sm"
-          :disabled="!detailReady"
-          :title="detailReady ? undefined : 'Still loading this rally'"
-          @click="editSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Edit
-        </button>
-        <button
-          type="button"
-          class="btn-view btn-sm"
-          :disabled="!detailReady"
-          :title="
-            detailReady ? 'Start a new rally pre-filled from this one' : 'Still loading this rally'
-          "
-          @click="duplicateSelected"
-        >
-          <font-awesome-icon :icon="['fas', 'copy']" /> Duplicate
-        </button>
-        <CopyLinkButton
-          :to="{ name: 'stamp-rally-signup', params: { id: store.selectedRally.id } }"
-          title="Copy the link to this rally's public sign-up page"
+      <RecordActions
+        class="mb-16"
+        :record="rally"
+        :page="pageOf(rally)"
+        @edit="editRally(rally)"
+        @duplicate="copyRally(rally)"
+        @set-closed="store.setRallyClosed(rally, $event)"
+        @delete="deleteRally(rally)"
+      >
+        <RecordAction
+          :label="`Cards (${store.rallyCards.length})`"
+          :icon="['fas', 'id-card']"
+          @click="openPart(rally, 'cards')"
         />
-        <button type="button" class="btn-caution btn-sm" @click="toggleClosed">
-          <font-awesome-icon :icon="['fas', isClosed ? 'rotate' : 'lock']" />
-          {{ isClosed ? 'Reopen' : 'Close' }}
-        </button>
-        <button type="button" class="btn-danger btn-sm" @click="deleteSelected">
-          <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-        </button>
-      </div>
+        <RecordAction
+          label="Stamp Log"
+          :icon="['fas', 'clipboard-list']"
+          @click="openPart(rally, 'logs')"
+        />
+      </RecordActions>
 
-      <LoadingSpinner
-        v-if="store.detailLoading && !store.selectedRally.stamps"
-        block
-        label="Loading..."
-      />
-      <template v-else>
-        <!-- Read-only card preview -->
-        <div class="rally-preview mb-16">
-          <div class="toggle-group mb-8" role="group" aria-label="Preview the card">
-            <button
-              type="button"
-              class="toggle-btn toggle-btn--sm"
-              :class="{ 'is-active': !previewEmpty }"
-              :aria-pressed="!previewEmpty"
-              @click="previewEmpty = false"
-            >
-              Stamped
-            </button>
-            <button
-              type="button"
-              class="toggle-btn toggle-btn--sm"
-              :class="{ 'is-active': previewEmpty }"
-              :aria-pressed="previewEmpty"
-              @click="previewEmpty = true"
-            >
-              Empty
-            </button>
-          </div>
+      <div class="record-facts mb-16">
+        <div class="rally-card form-stack">
           <StampCardCanvas
-            :card-image="store.selectedRally.cardImage"
+            :card-image="rally.cardImage"
             :items="previewItems"
-            :placeholder-size="store.selectedRally.placeholderSize"
+            :placeholder-size="rally.placeholderSize"
           />
+          <KitFormField v-slot="field" label="Shown With" group>
+            <KitSegmentedControl v-bind="field" v-model="preview" :options="[...PREVIEWS]" />
+          </KitFormField>
         </div>
-
-        <!-- Stamps -->
-        <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'stamp']" /> Stamps</h3>
-        <p class="text-muted text-sm mb-8">
-          <font-awesome-icon :icon="['fad', 'circle-check']" />
-          {{ completionText }}
-        </p>
-        <div
-          v-if="store.selectedRally.stamps && store.selectedRally.stamps.length"
-          class="rally-table-wrap mb-16"
-        >
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Stall</th>
-                <th>Type</th>
-                <th>Password</th>
-                <th class="ta-center">Status</th>
-                <th class="ta-right"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="s in store.selectedRally.stamps" :key="s.id">
-                <td>{{ stallName(s.stallName, s.affiliateName) }}</td>
-                <td>
-                  <span class="badge badge--muted">{{ stampTypeShort(s.stampType) }}</span>
-                </td>
-                <td>
-                  <code>{{ s.password || '-' }}</code>
-                </td>
-                <td class="ta-center">
-                  <span v-if="s.paused" class="status-badge status-badge-closed">paused</span>
-                  <span v-else class="status-badge status-badge-open">active</span>
-                </td>
-                <td class="ta-right">
-                  <button
-                    type="button"
-                    class="btn-caution btn-sm"
-                    @click="store.setStampPaused(s.id, !s.paused)"
-                  >
-                    <font-awesome-icon :icon="['fas', s.paused ? 'rotate' : 'lock']" />
-                    {{ s.paused ? 'Resume' : 'Pause' }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <EmptyState v-else text="No stamps on this card yet." />
-
-        <!-- Prizes -->
-        <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'gift']" /> Prizes</h3>
-        <div
-          v-if="store.selectedRally.prizes && store.selectedRally.prizes.length"
-          class="prize-chips mb-8"
-        >
-          <span v-for="p in store.selectedRally.prizes" :key="p.id" class="prize-chip">
-            <img v-if="p.image" :src="assetUrl(p.image)" alt="" />
-            {{ p.name || 'Prize' }}
-            <span v-if="p.requiresAllStamps" class="badge badge--accent">All stamps</span>
-          </span>
-        </div>
-        <EmptyState v-else text="No prizes on this card yet." />
-      </template>
-    </AdminPanel>
-
-    <!-- -- Cards sub-page ------------------------------------------------------ -->
-    <AdminPanel v-else-if="screen === 'cards' && store.selectedRally">
-      <SubPageHeader @back="backToDetail">
-        <font-awesome-icon :icon="['fad', 'id-card']" /> Cards - {{ store.selectedRally.title }}
-      </SubPageHeader>
-
-      <div class="subpanel mb-16">
-        <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'id-card']" /> Issue Card</h3>
-        <div class="flex-row">
-          <FormField label="Participant Name" class="flex-1 min-w-160">
-            <input
-              v-model="store.cardAdd.participantName"
-              placeholder="Participant name"
-              aria-label="Participant name"
-              @keyup.enter="store.createCard()"
-            />
-          </FormField>
-        </div>
-        <div class="flex-toolbar flex-end">
-          <button
-            type="button"
-            class="btn-confirm btn-sm"
-            :disabled="store.creatingCard || !store.cardAdd.participantName.trim()"
-            @click="store.createCard()"
-          >
-            <LoadingSpinner v-if="store.creatingCard" label="Creating..." />
-            <template v-else
-              ><font-awesome-icon :icon="['fas', 'plus']" /> Create Card Link</template
-            >
-          </button>
-        </div>
+        <KitDescriptionList>
+          <KitDescriptionItem term="Card">{{ completionLabel(rally) }}</KitDescriptionItem>
+          <KitDescriptionItem term="Sign-up">
+            {{ rally.publicSignup ? 'Anyone, on its public page' : 'Staff hand out the cards' }}
+          </KitDescriptionItem>
+          <KitDescriptionItem term="Dates">
+            {{ windowLabel(rally.availableFrom, rally.availableTo) }}
+          </KitDescriptionItem>
+          <KitDescriptionItem v-if="rally.festivalMapName" term="Festival">
+            {{ rally.festivalMapName }}
+          </KitDescriptionItem>
+        </KitDescriptionList>
       </div>
 
-      <template v-if="store.rallyCards.length">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Participant</th>
-              <th class="ta-center">Stamps</th>
-              <th class="ta-center">Status</th>
-              <th class="ta-right"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="c in store.rallyCards" :key="c.id">
-              <td>{{ c.participantName }}</td>
-              <td class="ta-center">{{ c.collectedCount || 0 }}</td>
-              <td class="ta-center">
-                <span v-if="c.completed" class="status-badge status-badge-open">complete</span>
-                <span v-else class="text-muted text-sm">in progress</span>
-              </td>
-              <td class="ta-right">
-                <div class="row-actions">
-                  <button
-                    type="button"
-                    class="btn-view btn-sm"
-                    title="Copy link"
-                    aria-label="Copy link"
-                    @click="store.copyCardLink(c)"
-                  >
-                    <font-awesome-icon :icon="['fas', 'link']" />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-danger btn-sm"
-                    :disabled="(c.collectedCount || 0) > 0 && !isClosed"
-                    :aria-label="
-                      (c.collectedCount || 0) > 0 && !isClosed
-                        ? 'Cannot delete - card has stamps (rally is open)'
-                        : 'Delete card'
-                    "
-                    :title="
-                      (c.collectedCount || 0) > 0 && !isClosed
-                        ? 'This card has stamps - close the rally to delete it (its log is kept)'
-                        : 'Delete card'
-                    "
-                    @click="store.deleteCard(c)"
-                  >
-                    <font-awesome-icon :icon="['fas', 'trash']" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
-      <EmptyState v-else text="No cards issued yet." />
+      <h2 class="section-heading">Stalls ({{ rally.stamps.length }})</h2>
+      <RallyStalls
+        class="mb-16"
+        :stamps="rally.stamps"
+        :loading="store.detailLoading"
+        :closed="!isOpen"
+        @pause="(stamp, paused) => store.setStampPaused(stamp.id, paused)"
+      />
+
+      <h2 class="section-heading">Prizes ({{ rally.prizes.length }})</h2>
+      <KitDataTable
+        :rows="rally.prizes"
+        :columns="prizeColumns"
+        row-key="id"
+        label="Prizes"
+        stack-below="26rem"
+        :loading="store.detailLoading"
+        empty-title="No prizes on this card yet"
+      >
+        <template #cell-name="{ row }">
+          <div class="record-named">
+            <img v-if="row.image" :src="assetUrl(row.image)" class="rally-prize" alt="" />
+            {{ row.name || 'Unnamed prize' }}
+          </div>
+        </template>
+      </KitDataTable>
     </AdminPanel>
 
-    <!-- -- View Logs sub-page -------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'logs' && store.selectedRally">
-      <SubPageHeader @back="backToDetail">
-        <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Stamp Log -
-        {{ store.selectedRally.title }}
+    <!-- -- Cards --------------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'cards' && rally">
+      <SubPageHeader :icon="['fad', 'id-card']" :title="`Cards - ${rally.title}`" @back="back">
+        <template #status><RecordStatus :record="rally" /></template>
       </SubPageHeader>
 
-      <template v-if="store.rallyLogs.length">
-        <DataTableToolbar :count="logView.total" :total="store.rallyLogs.length" noun="stamp">
-          <template #search>
-            <SearchInput
-              v-model="logSearch"
-              placeholder="Search by participant or stall..."
-              aria-label="Search logs"
+      <form v-if="isOpen" class="subpanel form-stack mb-16" @submit.prevent="store.createCard()">
+        <h2 class="section-heading"><font-awesome-icon :icon="['fad', 'plus']" /> Add Card</h2>
+        <div class="form-columns">
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField
+              v-bind="field"
+              v-model="store.cardAdd.participantName"
+              autocomplete="off"
             />
-          </template>
-          <template #actions>
-            <button
-              type="button"
-              class="btn-view btn-sm"
-              :disabled="!logView.total"
-              title="Download the stamps currently shown, as CSV"
-              @click="logTableRef?.exportCsv('stamp-log')"
+          </KitFormField>
+          <WorldPicker v-model="store.cardAdd.world" placeholder="Select their world..." />
+        </div>
+        <div>
+          <KitButton type="submit" variant="success" :loading="store.creatingCard">
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+            Add Card
+          </KitButton>
+        </div>
+      </form>
+
+      <h2 class="section-heading">Cards ({{ store.rallyCards.length }})</h2>
+      <p v-if="store.rallyCards.some(isKept)" class="text-muted text-sm mb-12">
+        A card with stamps can be deleted once the rally is closed. Its stamps stay in the log.
+      </p>
+      <KitDataTable
+        v-model:sort="cardSort"
+        :rows="store.rallyCards"
+        :columns="cardColumns"
+        row-key="id"
+        label="Cards"
+        :searchable="store.rallyCards.length > 10"
+        :page-size="25"
+        stack-below="40rem"
+        :loading="store.detailLoading"
+        empty-title="No cards yet"
+      >
+        <template #cell-completed="{ row }">
+          <StatusText v-if="row.completed" tone="success">Complete</StatusText>
+          <template v-else>In progress</template>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="record-buttons">
+            <KitIconButton
+              variant="secondary"
+              size="small"
+              :label="`Copy ${row.participantName}'s card link`"
+              @click="store.copyCardLink(row)"
             >
-              <font-awesome-icon :icon="['fas', 'file-arrow-down']" /> Export CSV
-            </button>
-          </template>
-        </DataTableToolbar>
-        <DataTable
-          ref="logTableRef"
-          :columns="logColumns"
-          :rows="store.rallyLogs"
-          :row-key="(row: StampRallyLogEntry) => `${row.cardId}-${row.stampId}`"
-          :filter="logSearch"
-          :filter-fn="logMatches"
-          group-by="participantName"
-          resizable
-          @update:view="logView = $event"
-        >
-          <template #cell-stampType="{ row }">
-            <span class="badge badge--muted">{{
-              stampTypeShort((row as StampRallyLogEntry).stampType)
-            }}</span>
-          </template>
-          <template #cell-stampedAt="{ row }">
-            <span class="text-sm text-muted">{{
-              when((row as StampRallyLogEntry).stampedAt)
-            }}</span>
-          </template>
-          <template #empty><EmptyState text="No stamps match your search." /></template>
-        </DataTable>
-      </template>
-      <EmptyState v-else text="No stamps collected yet." />
+              <font-awesome-icon :icon="['fas', 'link']" />
+            </KitIconButton>
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Delete ${row.participantName}'s card`"
+              :disabled="isKept(row)"
+              @click="store.deleteCard(row)"
+            >
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </div>
+        </template>
+        <template #cell-createdAt="{ row }">
+          <MomentText :text="momentLabel(row.createdAt)" />
+        </template>
+      </KitDataTable>
+    </AdminPanel>
+
+    <!-- -- Log ----------------------------------------------------------------- -->
+    <AdminPanel v-else-if="screen === 'logs' && rally">
+      <SubPageHeader
+        :icon="['fad', 'clipboard-list']"
+        :title="`Stamp Log - ${rally.title}`"
+        @back="back"
+      >
+        <template #status><RecordStatus :record="rally" /></template>
+      </SubPageHeader>
+      <KitDataTable
+        v-model:sort="logSort"
+        :rows="logRows"
+        :columns="logColumns"
+        row-key="row"
+        label="Stamps collected"
+        group-by="participantName"
+        :searchable="logRows.length > 0"
+        search-label="Search by character or stall"
+        :csv="logRows.length ? 'stamp-log' : undefined"
+        resizable
+        stack-below="40rem"
+        :loading="store.logsLoading"
+        empty-title="No stamps collected yet"
+      >
+        <template #cell-stampedAt="{ row }">
+          <MomentText :text="momentLabel(row.stampedAt)" />
+        </template>
+      </KitDataTable>
     </AdminPanel>
 
     <!-- -- List ---------------------------------------------------------------- -->
-    <ManagerView v-else title="Stamp Rally" :icon="['fad', 'stamp']">
-      <template #actions>
-        <CopyLinkButton
-          :to="{ name: 'stamp-rallies' }"
-          title="Copy the link to the public stamp rallies page"
-        />
-        <button type="button" class="btn-confirm btn-sm" @click="openNew">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Stamp Rally
-        </button>
+    <RecordList
+      v-else
+      title="Stamp Rally"
+      :icon="['fad', 'stamp']"
+      noun="stamp rallies"
+      new-label="New Stamp Rally"
+      :page="{ name: 'stamp-rallies' }"
+      :records="store.rallies"
+      :loading="store.ralliesLoading"
+      :image="(r) => r.cardImage"
+      :columns="columns"
+      @new="openNew"
+      @open="openRally"
+    >
+      <template #note="{ row }">{{ completionLabel(row) }}</template>
+      <template #cell-cardCount="{ row }">
+        {{ row.cardCount }}
+        <span v-if="row.cardCount" class="record-list__under"
+          >{{ row.completedCount }} complete</span
+        >
       </template>
-
-      <LoadingSpinner
-        v-if="store.ralliesLoading && store.rallies.length === 0"
-        block
-        label="Loading stamp rallies..."
-      />
-      <template v-else>
-        <!-- Open rallies -->
-        <h4 class="section-heading">
-          <font-awesome-icon :icon="['fad', 'stamp']" /> Open Stamp Rallies
-        </h4>
-        <template v-if="store.openRallies.length">
-          <div class="manager-toolbar">
-            <SearchInput
-              v-model="search"
-              placeholder="Search open stamp rallies..."
-              aria-label="Search stamp rallies"
-            />
-            <span class="text-muted text-xs push-right">{{ filteredOpen.length }} open</span>
-          </div>
-          <div v-if="filteredOpen.length" class="card-grid">
-            <div
-              v-for="r in filteredOpen"
-              :key="r.id"
-              class="media-card"
-              role="button"
-              tabindex="0"
-              @click="openRally(r)"
-              @keydown.enter="openRally(r)"
-              @keydown.space.prevent="openRally(r)"
-            >
-              <img
-                v-if="r.cardImage"
-                :src="assetUrl(r.cardImage)"
-                class="media-card-image"
-                alt="Stamp card"
-              />
-              <div class="media-card-body">
-                <h3>{{ r.title }}</h3>
-                <p class="text-muted text-sm">
-                  {{ r.cardCount || 0 }} card{{ r.cardCount === 1 ? '' : 's' }} -
-                  {{ r.completedCount || 0 }} complete
-                </p>
-                <p v-if="(r.stampCount || 0) > 0" class="text-muted text-sm">
-                  <font-awesome-icon :icon="['fad', 'stamp']" />
-                  <strong
-                    :class="{ 'has-paused': (r.activeStampCount ?? 0) < (r.stampCount || 0) }"
-                  >
-                    {{ r.activeStampCount ?? 0 }}/{{ r.stampCount }}
-                  </strong>
-                  stall{{ r.stampCount === 1 ? '' : 's' }} active
-                </p>
-                <div class="rally-card-actions">
-                  <button
-                    v-if="(r.stampCount || 0) > 0"
-                    type="button"
-                    class="btn-neutral btn-sm"
-                    :aria-expanded="expandedCard === r.id"
-                    aria-label="Manage stalls"
-                    title="Pause or resume individual stalls"
-                    @click.stop="toggleManage(r)"
-                  >
-                    <font-awesome-icon :icon="['fad', 'sliders']" /> Manage stalls
-                    <span class="text-xs"
-                      ><font-awesome-icon
-                        :icon="['fas', expandedCard === r.id ? 'chevron-down' : 'chevron-right']"
-                    /></span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-danger btn-sm"
-                    aria-label="Delete stamp rally"
-                    title="Delete"
-                    @click.stop="store.deleteRally(r.id)"
-                  >
-                    <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-                  </button>
-                </div>
-
-                <!-- Inline stall pause panel (no full edit needed). -->
-                <div v-if="expandedCard === r.id" class="stall-panel" @click.stop>
-                  <div v-if="!store.cardStamps[r.id]" class="text-muted text-sm">
-                    Loading stalls...
-                  </div>
-                  <template v-else-if="store.cardStamps[r.id]?.length">
-                    <div v-for="s in store.cardStamps[r.id]" :key="s.id" class="stall-row">
-                      <span class="stall-row-name">{{
-                        stallName(s.stallName, s.affiliateName)
-                      }}</span>
-                      <span
-                        :class="[
-                          'status-badge',
-                          s.paused ? 'status-badge-closed' : 'status-badge-open',
-                        ]"
-                      >
-                        {{ s.paused ? 'paused' : 'active' }}
-                      </span>
-                      <button
-                        type="button"
-                        class="btn-caution btn-sm"
-                        @click.stop="store.setStampPausedInList(r.id, s.id, !s.paused)"
-                      >
-                        <font-awesome-icon :icon="['fas', s.paused ? 'rotate' : 'lock']" />
-                        {{ s.paused ? 'Resume' : 'Pause' }}
-                      </button>
-                    </div>
-                  </template>
-                  <div v-else class="text-muted text-sm">No stalls on this card.</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <EmptyState v-else text="No open stamp rallies match your search." />
-        </template>
-        <EmptyState v-else text="No open stamp rallies." />
-
-        <!-- Closed rallies -->
-        <h4 class="section-heading mt-20">
-          <font-awesome-icon :icon="['fad', 'lock']" /> Closed Stamp Rallies
-        </h4>
-        <template v-if="store.closedRallies.length">
-          <DataTableToolbar
-            :count="closedView.total"
-            :total="store.closedRallies.length"
-            noun="closed rally"
-            plural="closed rallies"
-          >
-            <template #search>
-              <SearchInput
-                v-model="closedSearch"
-                placeholder="Search closed stamp rallies..."
-                aria-label="Search closed stamp rallies"
-              />
-            </template>
-          </DataTableToolbar>
-          <DataTable
-            v-model:page="closedPage"
-            :columns="closedColumns"
-            :rows="store.closedRallies"
-            row-key="id"
-            :filter="closedSearch"
-            :filter-fn="closedMatches"
-            :page-size="10"
-            @update:view="closedView = $event"
-          >
-            <template #cell-cardCount="{ row }">{{ (row as StampRally).cardCount || 0 }}</template>
-            <template #cell-completedCount="{ row }">{{
-              (row as StampRally).completedCount || 0
-            }}</template>
-            <template #cell-createdAt="{ row }">
-              <span class="text-sm">{{ when((row as StampRally).createdAt) }}</span>
-            </template>
-            <template #cell-actions="{ row }">
-              <div class="row-actions">
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="View"
-                  title="View"
-                  @click="openRally(row as StampRally)"
-                >
-                  <font-awesome-icon :icon="['fas', 'eye']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-view btn-sm"
-                  aria-label="Copy to new stamp rally"
-                  title="Copy to new stamp rally"
-                  @click="copyRally(row as StampRally)"
-                >
-                  <font-awesome-icon :icon="['fas', 'copy']" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-danger btn-sm"
-                  aria-label="Delete"
-                  title="Delete"
-                  @click="store.deleteRally((row as StampRally).id)"
-                >
-                  <font-awesome-icon :icon="['fas', 'trash']" />
-                </button>
-              </div>
-            </template>
-            <template #empty
-              ><EmptyState text="No closed stamp rallies match your search."
-            /></template>
-          </DataTable>
-          <PaginationBar
-            v-if="closedView.totalPages > 1"
-            class="mt-12"
-            :page="closedPage"
-            :total-pages="closedView.totalPages"
-            @go="(p: number) => (closedPage = p)"
+      <template #cell-stalls="{ row }">
+        <KitButton
+          v-if="row.status !== 'closed' && row.stampCount"
+          size="small"
+          @click="openStalls(row)"
+        >
+          <template #icon><font-awesome-icon :icon="['fas', 'pause']" /></template>
+          {{ stallsLabel(row)
+          }}<span class="sr-only">: pause or open {{ row.title }}'s stalls</span>
+        </KitButton>
+        <template v-else>{{ stallsLabel(row) }}</template>
+      </template>
+      <template #actions="{ row }">
+        <RecordActions
+          row
+          :record="row"
+          :page="pageOf(row)"
+          @edit="editRally(row)"
+          @duplicate="copyRally(row)"
+          @set-closed="store.setRallyClosed(row, $event)"
+          @delete="deleteRally(row)"
+        >
+          <RecordAction
+            label="Cards"
+            :icon="['fas', 'id-card']"
+            :record="row.title"
+            @click="openPart(row, 'cards')"
           />
-        </template>
-        <EmptyState v-else text="No closed stamp rallies yet." />
+          <RecordAction
+            label="Stamp Log"
+            :icon="['fas', 'clipboard-list']"
+            :record="row.title"
+            @click="openPart(row, 'logs')"
+          />
+        </RecordActions>
       </template>
-    </ManagerView>
+    </RecordList>
+
+    <KitDialog
+      v-if="pausing"
+      open
+      width="wide"
+      :title="`Stalls: ${pausing.title}`"
+      @update:open="closeStalls"
+    >
+      <RallyStalls
+        :stamps="store.cardStamps[pausing.id] ?? []"
+        :loading="!store.cardStamps[pausing.id]"
+        @pause="
+          (stamp, paused) => pausing && store.setStampPausedInList(pausing.id, stamp.id, paused)
+        "
+      />
+    </KitDialog>
   </div>
 </template>
 
 <style scoped>
-.rally-table-wrap {
-  overflow-x: auto;
+/* The card is the largest thing on its page, and still leaves room for the facts beside it. */
+.rally-card {
+  flex: 1 1 20rem;
+  max-width: 32rem;
 }
 
-.rally-preview {
-  max-width: 520px;
-}
-
-.rally-card-actions {
-  margin-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-/* "X/Y active" turns to the caution color when any stall is paused. */
-.has-paused {
-  color: var(--warning);
-}
-
-/* Inline stall pause panel on a list card. */
-.stall-panel {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--control-border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  cursor: default;
-}
-
-.stall-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stall-row-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.prize-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.prize-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--panel-raised-bg);
-  border: 1px solid var(--control-border);
-  border-radius: 0;
-  padding: 4px 12px 4px 4px;
-  font-size: 0.9rem;
-}
-
-.prize-chip img {
-  width: 28px;
-  height: 28px;
-  object-fit: cover;
-  border-radius: 50%;
+.rally-prize {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
 }
 </style>

@@ -7,9 +7,13 @@
  */
 import { onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitFormField,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
 import { api, unwrap } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
@@ -27,7 +31,7 @@ const localError = ref('')
 // Cloudflare Turnstile bot check (same as login). Empty site key = disabled.
 const turnstileSiteKey = ref('')
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 onMounted(async () => {
   try {
@@ -76,57 +80,63 @@ function goLogin(): void {
 <template>
   <div class="admin-login">
     <div class="box">
-      <h2><font-awesome-icon :icon="['fad', 'user-plus']" /> Create Account</h2>
+      <h1><font-awesome-icon :icon="['fad', 'user-plus']" /> Create Account</h1>
 
       <template v-if="done">
         <p class="success-msg">{{ done }}</p>
         <div class="btns">
-          <button type="button" class="btn-action" @click="goLogin">Go to Sign In</button>
+          <KitButton variant="primary" @click="goLogin">Go to Sign In</KitButton>
         </div>
       </template>
 
       <template v-else>
         <p>Choose a username and password</p>
-        <form class="login-form" autocomplete="off" @submit.prevent="submit">
-          <FormField label="Username" html-for="reg-username">
-            <input id="reg-username" v-model="username" type="text" autocomplete="username" />
-          </FormField>
-          <FormField label="Password" html-for="reg-password" help="At least 8 characters.">
-            <input
-              id="reg-password"
+        <form class="login-form form-stack" autocomplete="off" @submit.prevent="submit">
+          <KitFormField id="reg-username" v-slot="field" label="Username">
+            <KitTextField v-bind="field" v-model="username" autocomplete="username" />
+          </KitFormField>
+          <KitFormField
+            id="reg-password"
+            v-slot="field"
+            label="Password"
+            hint="At least 8 characters."
+          >
+            <KitTextField
+              v-bind="field"
               v-model="password"
               type="password"
               autocomplete="new-password"
             />
-          </FormField>
-          <FormField label="Confirm password" html-for="reg-confirm">
-            <input id="reg-confirm" v-model="confirm" type="password" autocomplete="new-password" />
-          </FormField>
+          </KitFormField>
+          <KitFormField id="reg-confirm" v-slot="field" label="Confirm password">
+            <KitTextField
+              v-bind="field"
+              v-model="confirm"
+              type="password"
+              autocomplete="new-password"
+            />
+          </KitFormField>
           <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
-          <TurnstileWidget
+          <KitTurnstileWidget
             v-if="turnstileSiteKey"
             ref="turnstile"
+            v-model="turnstileToken"
             :site-key="turnstileSiteKey"
-            @verified="turnstileToken = $event"
-            @expired="turnstileToken = ''"
-            @error="turnstileToken = ''"
           />
           <div class="btns">
-            <button type="button" class="btn-neutral" :disabled="auth.loggingIn" @click="goLogin">
-              Back
-            </button>
-            <button
+            <KitButton :disabled="auth.loggingIn" @click="goLogin"> Back </KitButton>
+            <KitButton
               type="submit"
-              class="btn-action"
+              variant="primary"
+              :loading="auth.loggingIn"
               :disabled="auth.loggingIn || (!!turnstileSiteKey && !turnstileToken)"
             >
-              <LoadingSpinner v-if="auth.loggingIn" label="Creating..." />
-              <template v-else>Create Account</template>
-            </button>
+              Create Account
+            </KitButton>
           </div>
         </form>
-        <p v-if="localError" class="error-msg">{{ localError }}</p>
-        <p v-else-if="auth.authError" class="error-msg">{{ auth.authError }}</p>
+        <KitAlert v-if="localError" tone="error" live>{{ localError }}</KitAlert>
+        <KitAlert v-else-if="auth.authError" tone="error" live>{{ auth.authError }}</KitAlert>
       </template>
     </div>
   </div>

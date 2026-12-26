@@ -1,26 +1,32 @@
 <script setup lang="ts">
 /**
- * Admin content panel - the standard card surface every admin tab sits in.
- * Renders the shared `.admin-panel` chrome with an optional icon + title
- * heading (the heading picks up the panel's bottom-border rule automatically).
- *
- * Provide `title` (and optionally `icon`) for the common "heading + body" panel,
- * or omit `title` and supply your own header markup in the default slot when the
- * heading needs extra controls (e.g. a button on the right).
+ * The panel every admin tab stands in: the kit's page panel, with the title's icon drawn
+ * from the app's own set. Leave the title out when what it holds brings its own heading
+ * (a `SubPageHeader`, a `ManagerView`).
  */
 import type { IconPrefix } from '@fortawesome/fontawesome-svg-core'
+import { KitPagePanel } from '@jwill89/shared-components-vue'
 
 defineProps<{
   title?: string
-  /** FontAwesome icon for the heading as `[prefix, name]`, e.g. `['fad', 'gear']`
+  /** An icon before the title, as `[prefix, name]`, e.g. `['fad', 'gear']`
    * (name is `string` since the Pro kit's icon names aren't in FA's `IconName`). */
   icon?: [IconPrefix, string]
+}>()
+defineSlots<{
+  default?: () => unknown
+  /** Beside the title: whether what it holds is live. */
+  status?: () => unknown
+  /** At the header's end. */
+  actions?: () => unknown
 }>()
 </script>
 
 <template>
-  <div class="admin-panel">
-    <h3 v-if="title"><font-awesome-icon v-if="icon" :icon="icon" />{{ title }}</h3>
+  <KitPagePanel class="admin-panel" :title="title">
+    <template v-if="icon" #icon><font-awesome-icon :icon="icon" /></template>
+    <template v-if="$slots.status" #help><slot name="status" /></template>
+    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     <slot />
-  </div>
+  </KitPagePanel>
 </template>

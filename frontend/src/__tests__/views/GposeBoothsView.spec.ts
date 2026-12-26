@@ -3,9 +3,6 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { PublicGposeBooth } from '@/api/client'
 
-const push = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
-
 // The page reads the public list; only the client's call is faked.
 const listed = vi.hoisted(() => ({ booths: [] as unknown[] }))
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -17,7 +14,8 @@ vi.mock('@/api/client', async (importOriginal) => ({
 
 import GposeBoothsView from '@/views/GposeBoothsView.vue'
 import { axeFindings } from '@/__tests__/axe'
-import { byRole, hasRole } from '@/__tests__/queries'
+import { memoryRouter } from '@/__tests__/memoryRouter'
+import { byRole, closestRole, hasRole } from '@/__tests__/queries'
 
 function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
   return {
@@ -46,18 +44,14 @@ function booth(over: Partial<PublicGposeBooth> = {}): PublicGposeBooth {
   }
 }
 
-/**
- * A booth's card, by its title in the card's name: a button today, a link once the list is
- * drawn with the component kit's link cards.
- */
-function card(wrapper: VueWrapper, title: RegExp) {
-  return byRole(wrapper, ['button', 'link'], { name: title })
+/** A card as a whole, by its title: the title is its link, and the picture and lines sit beside it. */
+function card(wrapper: VueWrapper, title: string) {
+  return closestRole(wrapper, byRole(wrapper, 'link', { name: title }), 'listitem')
 }
 
 describe('GposeBoothsView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    push.mockReset()
   })
 
   it("shows a booth's first example on its card, and opens the booth", async () => {
@@ -65,18 +59,19 @@ describe('GposeBoothsView', () => {
       booth({ examples: ['images/gpose_examples/a.webp', 'images/gpose_examples/b.webp'] }),
       booth({ id: 4, title: 'Plain Gpose' }),
     ]
-    const wrapper = mount(GposeBoothsView)
+    const wrapper = mount(GposeBoothsView, {
+      global: { plugins: [memoryRouter('home', 'gpose-booth')] },
+    })
     await flushPromises()
-    const first = card(wrapper, /Lantern Gpose/)
-    const plain = card(wrapper, /Plain Gpose/)
-    expect(byRole(first, 'img', { name: 'Example gpose' }).attributes('src')).toBe(
-      '/images/gpose_examples/a.webp',
-    )
+    const first = card(wrapper, 'Lantern Gpose')
+    const plain = card(wrapper, 'Plain Gpose')
+    expect(first.get('img').attributes('src')).toBe('/images/gpose_examples/a.webp')
     expect(plain.text()).toContain('Plain Gpose')
     expect(hasRole(plain, 'img', { hidden: true })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await first.trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'gpose-booth', params: { id: '3' } })
+    expect(byRole(first, 'link', { name: 'Lantern Gpose' }).attributes('href')).toBe(
+      '/gpose-booth/3',
+    )
   })
 })

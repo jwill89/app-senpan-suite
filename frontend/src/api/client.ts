@@ -234,7 +234,7 @@ export type FormResponseColumn = Schemas['FormResponseColumn']
 export type FormResponseRow = Schemas['FormResponseRow']
 export type FormSent = Schemas['FormSent']
 export type PublicForm = Schemas['PublicForm']
-// A form's questions, named apart from the FormSection and FormField components.
+// A form's questions, named apart from the FormSection component.
 export type FormDefinition = Schemas['Definition']
 export type FormSectionDef = Schemas['Section']
 export type FormQuestion = Schemas['Question']

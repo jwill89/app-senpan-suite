@@ -6,7 +6,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api, unwrap, type Card, type CardChanges, type CardSummary } from '@/api/client'
+import { api, unwrap, type Card, type CardSummary } from '@/api/client'
 import { router } from '@/router'
 import { useUiStore } from './ui'
 
@@ -33,21 +33,15 @@ export const useCardsStore = defineStore('cards', () => {
 
   const previewCard = ref<Card | null>(null)
   const previewLoading = ref(false)
-  const previewCardEditing = ref<CardField | null>(null)
-  const previewCardEditValue = ref('')
-  /** The edited field's value when the edit began. A save sends the field only when
-   *  what was typed differs from it, so a field this person didn't change never
-   *  overwrites another admin's edit. */
-  let previewEditStart = ''
 
   /** Page + page size for the Manage Cards table. The filter -> sort -> paginate
-   *  pipeline itself lives in DataTable; the store keeps only what outlives the
+   *  pipeline itself lives in KitDataTable; the store keeps only what outlives the
    *  table (the query the toolbar binds, and the page the pager drives). */
   const cardsPage = ref(1)
   const cardsPerPage = ref(25)
 
   /** A card matches the search when its ID or player name contains the query.
-   *  Passed to DataTable as its `filter-fn`; kept here so the search semantics
+   *  Passed to KitDataTable as its `matches`; kept here so the search semantics
    *  stay testable independently of the table. */
   function cardMatches(c: CardSummary, q: string): boolean {
     return c.id.toLowerCase().includes(q) || c.playerName.toLowerCase().includes(q)
@@ -55,14 +49,12 @@ export const useCardsStore = defineStore('cards', () => {
 
   function closePreview(): void {
     previewCard.value = null
-    previewCardEditing.value = null
   }
 
   /**
    * Takes in the card list, from a load (one after `cards_changed` too), and keeps an
    * open preview in step: it shows the card's current player, note and status as
-   * they change, while a field being edited keeps what is typed in it. A preview
-   * whose card has gone closes.
+   * they change. A preview whose card has gone closes.
    */
   function setCards(list: CardSummary[]): void {
     cards.value = list
@@ -239,7 +231,6 @@ export const useCardsStore = defineStore('cards', () => {
     previewLoading.value = true
     try {
       previewCard.value = await unwrap(api.GET('/cards/{id}', { params: { path: { id } } }))
-      previewCardEditing.value = null
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     } finally {
@@ -247,33 +238,30 @@ export const useCardsStore = defineStore('cards', () => {
     }
   }
 
-  function startPreviewCardEdit(field: CardField): void {
-    previewCardEditing.value = field
-    previewEditStart = previewCard.value?.[field] ?? ''
-    previewCardEditValue.value = previewEditStart
-  }
-
   /**
-   * Saves the field being edited in the preview, when this person changed it. The
-   * PATCH carries that field alone, so the other one keeps whatever another admin
-   * saved meanwhile.
+   * Saves what was changed in the preview: only the fields given, so one this person left
+   * alone keeps whatever another admin saved meanwhile. Whether it is saved, or there was
+   * nothing to save.
    */
-  async function savePreviewCardField(field: CardField): Promise<void> {
+  async function savePreviewCard(changes: Partial<Record<CardField, string>>): Promise<boolean> {
     const card = previewCard.value
-    if (!card || previewCardEditing.value !== field) {
-      return
+    if (!card) {
+      return false
     }
-    const typed = previewCardEditValue.value.trim()
-    previewCardEditing.value = null
-    if (typed === previewEditStart.trim()) {
-      return
+    if (!Object.keys(changes).length) {
+      return true
     }
-    const body: CardChanges = field === 'playerName' ? { playerName: typed } : { details: typed }
     try {
-      takeIn(await unwrap(api.PATCH('/cards/{id}', { params: { path: { id: card.id } }, body })))
+      takeIn(
+        await unwrap(
+          api.PATCH('/cards/{id}', { params: { path: { id: card.id } }, body: changes }),
+        ),
+      )
       ui.notify('Card updated', 'success')
+      return true
     } catch (e) {
       ui.notify((e as Error).message, 'error')
+      return false
     }
   }
 
@@ -289,8 +277,6 @@ export const useCardsStore = defineStore('cards', () => {
     generatingSingle,
     previewCard,
     previewLoading,
-    previewCardEditing,
-    previewCardEditValue,
     cardMatches,
     setCards,
     closePreview,
@@ -303,7 +289,6 @@ export const useCardsStore = defineStore('cards', () => {
     approveCard,
     setProtected,
     openCardPreview,
-    startPreviewCardEdit,
-    savePreviewCardField,
+    savePreviewCard,
   }
 })

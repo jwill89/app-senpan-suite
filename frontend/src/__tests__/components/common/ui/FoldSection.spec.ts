@@ -43,7 +43,7 @@ describe('FoldSection', () => {
     expect(section.attributes('aria-labelledby')).toBe('festival-stamps-title')
 
     const button = toggle(wrapper)
-    const heading = byRole(wrapper, 'heading', { name: /Obon Matsuri Stamp Rally/, level: 3 })
+    const heading = byRole(wrapper, 'heading', { name: /Obon Matsuri Stamp Rally/, level: 2 })
     expect(heading.element.contains(button.element)).toBe(true)
     expect(heading.attributes('id')).toBe('festival-stamps-title')
     expect(button.text()).toContain('Obon Matsuri Stamp Rally')
@@ -82,11 +82,11 @@ describe('FoldSection', () => {
 
   it('puts its actions beside the heading, outside its button, at the level asked', async () => {
     const wrapper = mount(FoldSection, {
-      props: { id: 'mcdf-folder-3', title: 'Tara', collapsed: false, level: 4 },
+      props: { id: 'mcdf-folder-3', title: 'Tara', collapsed: false, level: 3 },
       slots: { default: '<p>Files</p>', actions: '<button type="button">Rename</button>' },
       attachTo: document.body,
     })
-    const heading = byRole(wrapper, 'heading', { name: 'Tara', level: 4 })
+    const heading = byRole(wrapper, 'heading', { name: 'Tara', level: 3 })
     expect(heading.attributes('id')).toBe('mcdf-folder-3-title')
     expect(heading.text()).toBe('Tara')
     const rename = byRole(wrapper, 'button', { name: 'Rename' })

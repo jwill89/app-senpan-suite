@@ -15,12 +15,20 @@
  * in line keep their places in view.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitCheckbox,
+  KitFormField,
+  KitSelect,
+  KitTextField,
+  KitTurnstileWidget,
+  type KitBadgeTone,
+} from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import type { PublicGposeBooth, PublicGposeSignup } from '@/api/client'
 import { assetUrl } from '@/lib/assets'
 import { formatGposeTime, gposePriceLabel, gposeStanding, useGposeStore } from '@/stores/gpose'
@@ -39,13 +47,13 @@ const props = withDefaults(
     /** The booth takes no sign-ups: the dashboard shows it for a gpose still there. */
     closed?: boolean
     /**
-     * The title's heading level: 4 under the dashboard's section heading, 3 right under
+     * The title's heading level: 3 under the dashboard's section heading, 2 right under
      * the booth page's own title, so the outline never skips a level. The panel's own
      * sections sit one below it.
      */
-    headingLevel?: 3 | 4
+    headingLevel?: 2 | 3
   }>(),
-  { visitorName: '', visitorWorld: '', fixedVisitor: false, closed: false, headingLevel: 4 },
+  { visitorName: '', visitorWorld: '', fixedVisitor: false, closed: false, headingLevel: 3 },
 )
 
 const emit = defineEmits<{
@@ -54,15 +62,15 @@ const emit = defineEmits<{
 
 const store = useGposeStore()
 
-const STATUS_BADGE: Record<string, string> = {
-  waiting: 'badge--accent',
-  completed: 'badge--success',
-  no_show: 'badge--danger',
-  canceled: 'badge--muted',
+const STATUS_TONE: Record<string, KitBadgeTone> = {
+  waiting: 'info',
+  completed: 'success',
+  no_show: 'error',
+  canceled: 'neutral',
 }
 
 /** The heading each of the panel's sections takes, one below its title. */
-const sectionLevel = computed<4 | 5>(() => (props.headingLevel === 3 ? 4 : 5))
+const sectionLevel = computed<3 | 4>(() => (props.headingLevel === 2 ? 3 : 4))
 const sectionHeading = computed(() => `h${sectionLevel.value}`)
 const timeslot = computed(() => props.booth.mode === 'timeslot')
 const knownVisitor = computed(
@@ -77,7 +85,7 @@ const typeId = ref(props.booth.types[0]?.typeId ?? 0)
 const slotStart = ref('')
 const joinWaitlist = ref(false)
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 const chosen = computed(() => props.booth.types.find((t) => t.typeId === typeId.value))
 /** The times the chosen type can start, as the server offered them. */
@@ -168,13 +176,12 @@ async function submit(): Promise<void> {
     <p class="text-sm text-muted m-0">
       <font-awesome-icon :icon="['fad', 'camera-retro']" /> Gposes by {{ booth.gposerName }}
     </p>
-    <p v-if="booth.gposerAway && !closed" class="form-alert form-alert-info" role="status">
-      <font-awesome-icon :icon="['fas', 'moon']" class="form-alert-icon" />
-      <span>
-        Gposes are currently on hold while {{ booth.gposerName }} is temporarily busy with other
-        work. Thank you for your patience!
-      </span>
-    </p>
+    <KitAlert v-if="booth.gposerAway && !closed" tone="info" live
+      ><template #icon><font-awesome-icon :icon="['fas', 'moon']" /></template>
+
+      Gposes are currently on hold while {{ booth.gposerName }} is temporarily busy with other work.
+      Thank you for your patience!
+    </KitAlert>
     <MarkdownText v-if="booth.description" class="game-details" :source="booth.description" />
 
     <ul class="gpose-booth-panel-types">
@@ -203,11 +210,15 @@ async function submit(): Promise<void> {
             <strong>{{ s.typeName }}</strong>
             <template v-if="s.price"> - {{ gposePriceLabel(s.price) }}</template>
           </span>
-          <span :class="['badge', STATUS_BADGE[s.status]]">{{ gposeStanding(s) }}</span>
-          <span v-if="s.price && s.paid" class="badge badge--success">Paid</span>
-          <span v-if="s.status === 'waiting' && s.calledAt" class="badge badge--warning">
-            <font-awesome-icon :icon="['fas', 'bell']" /> Called up
-          </span>
+          <StatusText :tone="STATUS_TONE[s.status]">{{ gposeStanding(s) }}</StatusText>
+          <StatusText v-if="s.price && s.paid" tone="success">Paid</StatusText>
+          <StatusText
+            v-if="s.status === 'waiting' && s.calledAt"
+            tone="warning"
+            :icon="['fas', 'bell']"
+          >
+            Called up
+          </StatusText>
           <figure v-if="s.photoUrl" class="captioned-figure gpose-booth-panel-photo">
             <figcaption>Your gpose is ready</figcaption>
             <a :href="s.photoUrl" target="_blank" rel="noopener">
@@ -217,9 +228,10 @@ async function submit(): Promise<void> {
               Save it by {{ formatGposeTime(s.photoExpiresAt) }}: it's deleted after that.
             </p>
             <div class="form-actions">
-              <a class="btn-action btn-sm" :href="s.photoUrl" download>
-                <font-awesome-icon :icon="['fas', 'download']" /> Download
-              </a>
+              <KitButton variant="primary" size="small" :href="s.photoUrl" download>
+                <template #icon><font-awesome-icon :icon="['fas', 'download']" /></template>
+                Download
+              </KitButton>
             </div>
           </figure>
         </li>
@@ -260,48 +272,50 @@ async function submit(): Promise<void> {
           Signing up as <strong>{{ visitorName }} @ {{ visitorWorld }}</strong>
         </p>
         <template v-else>
-          <FormField label="Character Name">
-            <input v-model="name" autocomplete="off" />
-          </FormField>
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField v-bind="field" v-model="name" autocomplete="off" />
+          </KitFormField>
           <WorldPicker v-model="world" />
         </template>
-        <label class="field">
-          <span class="field-label">Type of gpose</span>
-          <select v-model.number="typeId">
-            <option v-for="t in booth.types" :key="t.typeId" :value="t.typeId">
-              {{ typeLabel(t) }}
-            </option>
-          </select>
-        </label>
+        <KitFormField v-slot="field" label="Type of gpose">
+          <KitSelect
+            v-bind="field"
+            v-model="typeId"
+            :options="booth.types.map((t) => ({ value: t.typeId, label: typeLabel(t) }))"
+          />
+        </KitFormField>
         <template v-if="timeslot">
-          <label v-if="!joinWaitlist" class="field">
-            <span class="field-label">Time</span>
-            <select v-model="slotStart" :disabled="!starts.length">
-              <option v-if="!starts.length" value="">No times left for this type</option>
-              <option v-for="at in starts" :key="at" :value="at">{{ formatGposeTime(at) }}</option>
-            </select>
-          </label>
-          <label v-if="hasWaitlist" class="gpose-booth-panel-check">
-            <input v-model="joinWaitlist" type="checkbox" />
+          <KitFormField v-if="!joinWaitlist" v-slot="field" label="Time">
+            <KitSelect
+              v-bind="field"
+              v-model="slotStart"
+              :disabled="!starts.length"
+              :placeholder="starts.length ? 'Pick a time' : 'No times left for this type'"
+              :options="starts.map((at) => ({ value: at, label: formatGposeTime(at) }))"
+            />
+          </KitFormField>
+          <KitCheckbox v-if="hasWaitlist" v-model="joinWaitlist">
             Join the waitlist instead, for a slot someone misses
-          </label>
+          </KitCheckbox>
         </template>
         <p v-else-if="booth.placesLeft === 0" class="text-sm m-0">
           The places are taken: you'll join the waitlist.
         </p>
-        <TurnstileWidget
+        <KitTurnstileWidget
           v-if="turnstileSiteKey"
           ref="turnstile"
+          v-model="turnstileToken"
           :site-key="turnstileSiteKey"
-          @verified="turnstileToken = $event"
-          @expired="turnstileToken = ''"
-          @error="turnstileToken = ''"
         />
         <div class="form-actions">
-          <button type="submit" class="btn-confirm" :disabled="!ready || store.signingUp">
-            <LoadingSpinner v-if="store.signingUp" label="Signing up..." />
-            <template v-else>Sign up</template>
-          </button>
+          <KitButton
+            type="submit"
+            variant="success"
+            :loading="store.signingUp"
+            :disabled="!ready || store.signingUp"
+          >
+            Sign Up
+          </KitButton>
         </div>
       </FormSection>
     </form>

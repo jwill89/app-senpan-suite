@@ -14,13 +14,15 @@
  * stall list rather than above it.
  */
 import { computed, ref } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitAlert, KitButton, KitTextField } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import StampCardCanvas, { type CanvasItem } from '@/components/common/ui/StampCardCanvas.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { assetUrl } from '@/lib/assets'
 import { stallName, stampTypeShort } from '@/lib/stampcard'
 import { formatServerTimestamp } from '@/lib/datetime'
+import { STANDINGS, type StandingLook } from '@/lib/records'
 import type { PublicStamp, PublicStampCard } from '@/api/client'
 
 const props = withDefaults(
@@ -130,14 +132,14 @@ const canCollectMore = computed(
     progress.value.byType && (card.value?.stamps.some((s) => !s.collected && s.available) ?? false),
 )
 
-function stampStatus(s: PublicStamp): { label: string; modifier: string } {
+function stampStatus(s: PublicStamp): StandingLook {
   if (s.collected) {
-    return { label: 'Collected', modifier: 'stamp-stall-status--collected' }
+    return { label: 'Collected', tone: 'success', icon: ['fas', 'circle-check'] }
   }
   if (s.available) {
-    return { label: 'Open now', modifier: 'stamp-stall-status--open' }
+    return { label: 'Open now', tone: 'info', icon: ['fad', 'stamp'] }
   }
-  return { label: 'Closed', modifier: 'stamp-stall-status--closed' }
+  return STANDINGS.closed
 }
 
 function windowText(s: PublicStamp): string {
@@ -166,10 +168,9 @@ async function submit(): Promise<void> {
         </p>
 
         <!-- Completion banner -->
-        <div v-if="card.completed" class="callout">
-          <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> Your card is complete!<template
-            v-if="revealedPrizes.length || !lockedPrizes"
-          >
+        <KitAlert v-if="card.completed" tone="success" live title="Your card is complete!">
+          <template #icon><font-awesome-icon :icon="['fad', 'champagne-glasses']" /></template>
+          <template v-if="revealedPrizes.length || !lockedPrizes">
             Your prizes are revealed below.</template
           ><template v-if="lockedPrizes && everyStampReachable">
             Collect every stamp to reveal
@@ -177,7 +178,7 @@ async function submit(): Promise<void> {
           ><template v-else-if="canCollectMore">
             You can still collect the stamps you haven't picked up yet.</template
           >
-        </div>
+        </KitAlert>
         <!-- Progress: one tally per required type when the rally counts types,
          otherwise the whole card. -->
         <p v-else class="lead-line lead-line--tally">
@@ -189,10 +190,10 @@ async function submit(): Promise<void> {
         </p>
 
         <!-- A requirement that closed stalls put out of reach -->
-        <p v-if="!card.completed && unreachable" class="callout callout--warning">
-          <font-awesome-icon :icon="['fad', 'triangle-exclamation']" /> The stalls this card still
-          needs have closed, so it can't be finished now. Show a staff member what you collected.
-        </p>
+        <KitAlert v-if="!card.completed && unreachable" tone="warning">
+          The stalls this card still needs have closed, so it can't be finished now. Show a staff
+          member what you collected.
+        </KitAlert>
 
         <!-- The card -->
         <div class="stamp-canvas-wrap">
@@ -205,7 +206,7 @@ async function submit(): Promise<void> {
 
         <!-- Password entry (until complete, or while optional stalls remain) -->
         <form v-if="!card.completed || canCollectMore" class="stamp-entry" @submit.prevent="submit">
-          <input
+          <KitTextField
             v-model="password"
             class="stamp-entry-input"
             placeholder="Enter a stamp password"
@@ -213,14 +214,14 @@ async function submit(): Promise<void> {
             autocomplete="off"
             :disabled="store.submitting"
           />
-          <button
-            class="btn-confirm"
+          <KitButton
+            variant="success"
+            :loading="store.submitting"
             type="submit"
             :disabled="store.submitting || !password.trim()"
           >
-            <LoadingSpinner v-if="store.submitting" label="Stamping..." />
-            <template v-else><font-awesome-icon :icon="['fad', 'stamp']" /> Stamp</template>
-          </button>
+            <template #icon><font-awesome-icon :icon="['fad', 'stamp']" /></template> Stamp
+          </KitButton>
         </form>
       </div>
 
@@ -233,24 +234,23 @@ async function submit(): Promise<void> {
         />
 
         <!-- Stalls + availability -->
-        <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'stamp']" /> Stalls</h3>
+        <h2 class="section-heading"><font-awesome-icon :icon="['fad', 'stamp']" /> Stalls</h2>
         <ul class="list-stack mb-16">
           <li v-for="s in card.stamps" :key="s.id" class="stamp-stall">
             <span class="stamp-stall-name">{{ stallName(s.affiliateName) }}</span>
-            <span class="badge badge--muted">{{ stampTypeShort(s.stampType) }}</span>
+            <span class="text-muted text-sm">{{ stampTypeShort(s.stampType) }}</span>
             <span v-if="windowText(s)" class="stamp-stall-window text-muted text-xs">{{
               windowText(s)
             }}</span>
-            <span :class="['status-badge', 'stamp-stall-status', stampStatus(s).modifier]">
-              <font-awesome-icon v-if="s.collected" :icon="['fas', 'circle-check']" />
+            <StatusText :tone="stampStatus(s).tone" :icon="stampStatus(s).icon">
               {{ stampStatus(s).label }}
-            </span>
+            </StatusText>
           </li>
         </ul>
 
         <!-- Prizes + redeem instructions (once complete) -->
         <template v-if="card.completed">
-          <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'gift']" /> Your Prizes</h3>
+          <h2 class="section-heading"><font-awesome-icon :icon="['fad', 'gift']" /> Your Prizes</h2>
           <div v-if="revealedPrizes.length" class="stamp-prizes mb-16">
             <div v-for="p in revealedPrizes" :key="p.id" class="stamp-prize">
               <img v-if="p.image" :src="assetUrl(p.image)" alt="" />

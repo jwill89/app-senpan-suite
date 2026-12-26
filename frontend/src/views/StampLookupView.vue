@@ -10,9 +10,11 @@
  */
 import { onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitAlert, KitButton, KitFormField, KitTextField } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import { participantLabel } from '@/lib/participant'
 
 const router = useRouter()
@@ -36,13 +38,7 @@ function back(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="back">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Back
-      </button>
-      <h2><font-awesome-icon :icon="['fad', 'magnifying-glass']" /> Find My Links</h2>
-      <span></span>
-    </div>
+    <PageBar title="Find My Links" :icon="['fad', 'magnifying-glass']" back="Back" @back="back" />
 
     <div class="tab-body stamp-lookup-body">
       <p class="text-muted mb-16">
@@ -51,43 +47,43 @@ function back(): void {
         though capitalization doesn't matter.
       </p>
 
-      <form class="stamp-lookup-form" @submit.prevent="submit">
-        <input
-          v-model="name"
-          placeholder="Firstname Lastname"
-          maxlength="60"
-          autocomplete="off"
-          aria-label="The name you signed up with"
-          :disabled="store.lookupLoading"
-        />
-        <!-- Picked, not typed: the lookup matches the world exactly, so a typo
-             here would report that a real sign-up does not exist. -->
-        <WorldPicker
-          v-model="world"
-          label=""
-          placeholder="World..."
-          :disabled="store.lookupLoading"
-        />
-        <button
-          class="btn-confirm"
+      <form class="form-stack mb-20" @submit.prevent="submit">
+        <div class="form-line form-line--two">
+          <KitFormField v-slot="field" label="Character Name">
+            <KitTextField
+              v-bind="field"
+              v-model="name"
+              placeholder="Firstname Lastname"
+              maxlength="60"
+              autocomplete="off"
+              :disabled="store.lookupLoading"
+            />
+          </KitFormField>
+          <!-- Picked, not typed: the lookup matches the world exactly, so a typo
+               here would report that a real sign-up does not exist. -->
+          <WorldPicker v-model="world" :disabled="store.lookupLoading" />
+        </div>
+        <KitButton
+          variant="success"
+          :loading="store.lookupLoading"
           type="submit"
           :disabled="store.lookupLoading || !name.trim() || !world"
         >
-          <LoadingSpinner v-if="store.lookupLoading" label="Searching..." />
-          <template v-else
-            ><font-awesome-icon :icon="['fas', 'magnifying-glass']" /> Search</template
-          >
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'magnifying-glass']" /></template>
+          Search
+        </KitButton>
       </form>
 
       <!-- Results (null = nothing searched yet, so nothing is claimed either way) -->
       <template v-if="store.lookupResults">
         <div v-if="store.lookupResults.length" class="stamp-lookup-results">
           <div v-for="entry in store.lookupResults" :key="entry.rallyId" class="card card--padded">
-            <h3 class="mb-8">
+            <h2 class="mb-8">
               {{ entry.rallyTitle }}
-              <span v-if="entry.completed" class="badge badge--success">Complete</span>
-            </h3>
+              <StatusText v-if="entry.completed" tone="success" :icon="['fas', 'circle-check']">
+                Complete
+              </StatusText>
+            </h2>
             <!-- Which record this is. A card staff typed by hand, for one, may be
                  spelled differently from what was just searched for. -->
             <p class="text-muted text-sm mb-8">
@@ -100,13 +96,9 @@ function back(): void {
               <a :href="store.stampCardUrl(entry.cardToken)" class="stamp-signup-link-url">
                 {{ store.stampCardUrl(entry.cardToken) }}
               </a>
-              <button
-                type="button"
-                class="btn-view btn-sm"
-                @click="store.copyLink(store.stampCardUrl(entry.cardToken))"
-              >
-                <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-              </button>
+              <KitButton size="small" @click="store.copyLink(store.stampCardUrl(entry.cardToken))">
+                <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+              </KitButton>
             </div>
 
             <!--
@@ -131,13 +123,10 @@ function back(): void {
           </div>
         </div>
 
-        <div v-else class="form-alert form-alert-warning" role="status">
-          <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-          <span>
-            No open stamp rally has a sign-up under that name. Check the spelling and spacing
-            against what you entered, or ask a staff member if you're stuck.
-          </span>
-        </div>
+        <KitAlert v-else tone="warning" live>
+          No open stamp rally has a sign-up under that name. Check the spelling and spacing against
+          what you entered, or ask a staff member if you're stuck.
+        </KitAlert>
       </template>
     </div>
   </div>

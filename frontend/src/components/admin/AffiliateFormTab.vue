@@ -1,34 +1,59 @@
 <script setup lang="ts">
 /**
- * Admin Affiliate create/edit form. Name, an optional subtitle (any script), a
- * repeatable owners list, location, a single timezone for the affiliate, a
- * repeatable opening-hours editor (optional label + start + optional end),
- * markdown details, and two image pickers - the logo and the establishment
- * screenshot (both browse the shared image library).
+ * Admin affiliate create/edit form, in the groups every system's form keeps
+ * (docs/admin-ui.md): what the establishment is, when it is open, whose it is and where, and
+ * what its Discord post shows besides.
  *
- * Hosted as a Back sub-page of the Affiliates manager (AffiliatesTab): it emits
- * `saved` on a successful save and `cancel` to return to the list.
+ * Hosted by the Affiliates manager (AffiliatesTab): it emits `saved` on a successful save and
+ * `cancel` to go back.
  */
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { computed, useId } from 'vue'
+import {
+  KitButton,
+  KitFormField,
+  KitIconButton,
+  KitTextField,
+  KitTimeField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
+import FieldGroup from '@/components/common/ui/FieldGroup.vue'
+import FormSection from '@/components/common/ui/FormSection.vue'
 import ImagePicker from '@/components/common/ui/ImagePicker.vue'
-import { useAffiliatesStore } from '@/stores/affiliates'
-import { supportedTimezones } from '@/lib/constants'
+import RecordForm from '@/components/common/ui/RecordForm.vue'
+import DiscordPostPreview from './DiscordPostPreview.vue'
+import EmbedColorField from './EmbedColorField.vue'
+import TimeZoneSelect from './TimeZoneSelect.vue'
+import { affiliatePost } from '@/lib/discordPosts'
+import { useAffiliatesStore, type AffiliateHourForm } from '@/stores/affiliates'
 
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const affiliates = useAffiliatesStore()
 
-const timezones = supportedTimezones()
+const form = computed(() => affiliates.affiliateForm)
+const hoursProblem = useId()
+
+/** Whether a row of hours says something but not when it opens, which the server would drop. */
+function opensMissing(hour: AffiliateHourForm): boolean {
+  return !hour.start && !!(hour.label.trim() || hour.end)
+}
+
+const problems = computed(() => ({
+  name: form.value?.name.trim() ? '' : 'Give the affiliate a name.',
+  hours: form.value?.hours.some(opensMissing)
+    ? 'Give each one the time it opens, or remove it.'
+    : '',
+  owners: form.value?.owners.some((owner) => owner.value.trim()) ? '' : 'Name at least one owner.',
+}))
+
+/** What Send would post of it. */
+const post = computed(() => form.value && affiliatePost(form.value, location.origin))
 
 async function save(): Promise<void> {
   if (await affiliates.saveAffiliate()) {
     emit('saved')
   }
 }
+
 function cancel(): void {
   affiliates.cancelAffiliateForm()
   emit('cancel')
@@ -36,214 +61,161 @@ function cancel(): void {
 </script>
 
 <template>
-  <AdminPanel>
-    <SubPageHeader
-      :icon="['fad', 'handshake']"
-      :title="`${affiliates.affiliateForm && affiliates.affiliateForm.id ? 'Edit' : 'New'} Affiliate`"
-      @back="cancel"
-    />
-    <template v-if="affiliates.affiliateForm">
-      <FormField label="Name" required>
-        <input
-          v-model="affiliates.affiliateForm.name"
-          placeholder="Establishment name"
-          aria-label="Affiliate name"
-        />
-      </FormField>
+  <RecordForm
+    v-if="form"
+    v-slot="{ problems: shown }"
+    :title="form.id ? 'Edit Affiliate' : 'New Affiliate'"
+    :icon="['fad', 'handshake']"
+    :form="form"
+    save-label="Save Affiliate"
+    :saving="affiliates.savingAffiliate"
+    :problems="problems"
+    @save="save"
+    @cancel="cancel"
+  >
+    <FormSection title="Basics">
+      <div class="form-columns form-columns--lead">
+        <div class="form-stack">
+          <KitFormField v-slot="field" label="Name" required :error="shown.name">
+            <KitTextField v-bind="field" v-model="form.name" autocomplete="off" />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Subtitle" hint="Under the name, in any language.">
+            <KitTextField
+              v-bind="field"
+              v-model="form.subtitle"
+              placeholder="「 桃の森の床の間。」"
+              autocomplete="off"
+            />
+          </KitFormField>
+          <KitFormField v-slot="field" label="Description" group>
+            <MarkdownEditor
+              v-bind="field"
+              v-model="form.details"
+              dialect="discord"
+              placeholder="What the establishment is, and what it offers"
+            />
+          </KitFormField>
+        </div>
+        <FieldGroup label="Logo" hint="Small, in the corner of its Discord post.">
+          <ImagePicker v-model="form.logo" />
+        </FieldGroup>
+      </div>
+      <FieldGroup label="Screenshot" hint="Large, under its Discord post.">
+        <ImagePicker v-model="form.screenshot" />
+      </FieldGroup>
+    </FormSection>
 
-      <FormField
-        label="Subtitle"
-        help="A short second line under the name (any language, e.g. a Japanese phrase)."
-      >
-        <input
-          v-model="affiliates.affiliateForm.subtitle"
-          placeholder="e.g. 「 桃の森の床の間。」"
-          aria-label="Affiliate subtitle"
-        />
-      </FormField>
+    <FormSection title="Opening Hours">
+      <div class="form-columns form-columns--lead">
+        <div class="form-stack">
+          <div v-if="form.hours.length" class="record-rows">
+            <div
+              v-for="(hour, i) in form.hours"
+              :key="hour._uid"
+              class="record-row record-row--hours"
+              role="group"
+              :aria-label="hour.label.trim() || `Hours ${i + 1}`"
+            >
+              <KitFormField v-slot="field" label="Label">
+                <KitTextField
+                  v-bind="field"
+                  v-model="hour.label"
+                  placeholder="Mon-Fri"
+                  autocomplete="off"
+                />
+              </KitFormField>
+              <KitFormField v-slot="field" label="Opens" group>
+                <KitTimeField
+                  v-bind="field"
+                  v-model="hour.start"
+                  :invalid="!!shown.hours && opensMissing(hour)"
+                  :described-by="shown.hours ? hoursProblem : undefined"
+                />
+              </KitFormField>
+              <KitFormField v-slot="field" label="Closes" group>
+                <KitTimeField v-bind="field" v-model="hour.end" />
+              </KitFormField>
+              <KitIconButton
+                variant="danger"
+                size="small"
+                :label="`Remove ${hour.label.trim() || `hours ${i + 1}`}`"
+                @click="affiliates.removeHour(i)"
+              >
+                <font-awesome-icon :icon="['fas', 'trash']" />
+              </KitIconButton>
+            </div>
+          </div>
+          <p v-if="shown.hours" :id="hoursProblem" class="record-rows-problem">
+            {{ shown.hours }}
+          </p>
+          <div>
+            <KitButton variant="success" size="small" @click="affiliates.addHour()">
+              <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+              Add Hours
+            </KitButton>
+          </div>
+        </div>
+        <KitFormField v-slot="field" label="Time Zone" hint="The clock its hours are on.">
+          <TimeZoneSelect v-bind="field" v-model="form.timezone" />
+        </KitFormField>
+      </div>
+    </FormSection>
 
-      <!-- Owners (repeatable) -->
-      <FormField label="Owner(s)" help="Add one or more owners.">
-        <div class="repeater">
-          <div
-            v-for="(owner, i) in affiliates.affiliateForm.owners"
-            :key="owner._uid"
-            class="repeater-row owner-row"
-          >
-            <input v-model="owner.value" placeholder="Owner name" aria-label="Owner name" />
-            <button
-              type="button"
-              class="btn-danger btn-sm"
-              :disabled="affiliates.affiliateForm.owners.length <= 1"
-              aria-label="Remove owner"
-              title="Remove owner"
+    <FormSection title="Owners and Location" half>
+      <KitFormField v-slot="field" label="Location">
+        <KitTextField v-bind="field" v-model="form.location" autocomplete="off" />
+      </KitFormField>
+      <FieldGroup label="Owners" required :error="shown.owners">
+        <div class="record-rows">
+          <div v-for="(owner, i) in form.owners" :key="owner._uid" class="form-repeat">
+            <KitTextField
+              v-model="owner.value"
+              :aria-label="`Owner ${i + 1}`"
+              :invalid="!!shown.owners"
+              autocomplete="off"
+            />
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Remove ${owner.value.trim() || `owner ${i + 1}`}`"
+              :disabled="form.owners.length <= 1"
               @click="affiliates.removeOwner(i)"
             >
-              &times;
-            </button>
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
           </div>
-          <button type="button" class="btn-neutral btn-sm mt-8" @click="affiliates.addOwner()">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Owner
-          </button>
+          <div>
+            <KitButton variant="success" size="small" @click="affiliates.addOwner()">
+              <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template>
+              Add Owner
+            </KitButton>
+          </div>
         </div>
-      </FormField>
+      </FieldGroup>
+    </FormSection>
 
-      <FormField label="Location">
-        <input
-          v-model="affiliates.affiliateForm.location"
-          placeholder="Location"
-          aria-label="Location"
+    <FormSection title="Discord Post" half>
+      <KitFormField v-slot="field" label="Discord Link" hint="Linked from the post.">
+        <KitTextField
+          v-bind="field"
+          v-model="form.discordLink"
+          type="url"
+          placeholder="https://discord.gg/..."
+          autocomplete="off"
         />
-      </FormField>
-
-      <FormField label="Timezone" help="Anchors all the opening-hours times below.">
-        <select v-model="affiliates.affiliateForm.timezone" aria-label="Timezone">
-          <option v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</option>
-        </select>
-      </FormField>
-
-      <!-- Opening hours (repeatable) -->
-      <FormField
-        label="Time(s) Open"
-        help="Each row has an optional label (e.g. “Mon-Fri”), a start time, and an optional end time."
-      >
-        <div class="repeater">
-          <div class="repeater-row hour-row text-muted text-xs">
-            <span>Label</span>
-            <span>Start</span>
-            <span>End</span>
-            <span></span>
-          </div>
-          <div
-            v-for="(h, i) in affiliates.affiliateForm.hours"
-            :key="h._uid"
-            class="repeater-row hour-row"
-          >
-            <input v-model="h.label" placeholder="e.g. Mon-Fri" aria-label="Hours label" />
-            <input v-model="h.start" type="time" aria-label="Start time" />
-            <input v-model="h.end" type="time" aria-label="End time (optional)" />
-            <button
-              type="button"
-              class="btn-danger btn-sm"
-              :disabled="affiliates.affiliateForm.hours.length <= 1"
-              aria-label="Remove hours row"
-              title="Remove hours row"
-              @click="affiliates.removeHour(i)"
-            >
-              &times;
-            </button>
-          </div>
-          <button type="button" class="btn-neutral btn-sm mt-8" @click="affiliates.addHour()">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Time
-          </button>
-        </div>
-      </FormField>
-
-      <FormField label="Details" help="Becomes the Discord embed description.">
-        <MarkdownEditor
-          v-model="affiliates.affiliateForm.details"
-          min-height="120px"
-          placeholder="Describe the affiliate (supports markdown - bold, italics, lists, links...)"
+      </KitFormField>
+      <KitFormField v-slot="field" label="Carrd Link" hint="Linked from the post.">
+        <KitTextField
+          v-bind="field"
+          v-model="form.carrdLink"
+          type="url"
+          placeholder="https://example.carrd.co"
+          autocomplete="off"
         />
-      </FormField>
+      </KitFormField>
+      <EmbedColorField v-model="form.embedColor" />
+    </FormSection>
 
-      <!-- Discord embed presentation: accent color + the two links shown in the embed. -->
-      <FormField label="Embed color" help="Accent stripe on the Discord embed.">
-        <div class="color-field">
-          <input
-            v-model="affiliates.affiliateForm.embedColor"
-            type="color"
-            class="color-field-input"
-            aria-label="Embed accent color"
-          />
-          <code class="color-field-hex">{{ affiliates.affiliateForm.embedColor }}</code>
-          <button
-            type="button"
-            class="btn-neutral btn-sm"
-            :disabled="affiliates.affiliateForm.embedColor === '#ff3131'"
-            @click="affiliates.affiliateForm.embedColor = '#ff3131'"
-          >
-            Reset
-          </button>
-        </div>
-      </FormField>
-
-      <div class="affiliate-links-row">
-        <FormField label="Discord Link" help="Optional. Shown as a link field in the embed.">
-          <input
-            v-model="affiliates.affiliateForm.discordLink"
-            placeholder="https://discord.gg/..."
-            aria-label="Discord link"
-          />
-        </FormField>
-        <FormField label="Carrd Link" help="Optional. Shown as a link field in the embed.">
-          <input
-            v-model="affiliates.affiliateForm.carrdLink"
-            placeholder="https://example.carrd.co"
-            aria-label="Carrd link"
-          />
-        </FormField>
-      </div>
-
-      <FormField
-        label="Logo"
-        help="Used as the embed thumbnail. Pick from any image category (upload on System -> Images)."
-      >
-        <ImagePicker v-model="affiliates.affiliateForm.logo" />
-      </FormField>
-
-      <FormField
-        label="Establishment Screenshot"
-        help="Used as the large embed image. Pick from any image category (upload on System -> Images)."
-      >
-        <ImagePicker v-model="affiliates.affiliateForm.screenshot" />
-      </FormField>
-
-      <FormActions align="start">
-        <button
-          type="button"
-          class="btn-neutral"
-          :disabled="affiliates.savingAffiliate"
-          @click="cancel"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="!affiliates.affiliateForm.name.trim() || affiliates.savingAffiliate"
-          @click="save"
-        >
-          <LoadingSpinner v-if="affiliates.savingAffiliate" label="Saving..." />
-          <template v-else>Save Affiliate</template>
-        </button>
-      </FormActions>
-    </template>
-  </AdminPanel>
+    <DiscordPostPreview v-if="post" :post="post" />
+  </RecordForm>
 </template>
-
-<style scoped>
-/* Owner: a single growing text input + the small delete button.
-   The .repeater/.repeater-row objects themselves are shared (utilities.css);
-   only these per-shape grid templates are this form's own. */
-.owner-row {
-  grid-template-columns: minmax(140px, 1fr) 46px;
-}
-
-/* Hours: label + start + end + delete, header and rows sharing one template. */
-.hour-row {
-  grid-template-columns: minmax(120px, 1fr) 120px 120px 46px;
-}
-
-/* Discord + Carrd links side by side, wrapping on narrow screens. */
-.affiliate-links-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.affiliate-links-row > * {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-</style>

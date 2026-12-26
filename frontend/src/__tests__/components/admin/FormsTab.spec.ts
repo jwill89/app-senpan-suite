@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Form, FormDetail } from '@/api/client'
 
@@ -28,14 +34,16 @@ import { useFormsStore } from '@/stores/forms'
 import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
 import { form, formDetail, formResponses } from '@/__tests__/formFixtures'
-import { allByRole, byRole, byText, closestRole, hasRole, nameOf } from '@/__tests__/queries'
+import { allByRole, byRole, hasRole, nameOf } from '@/__tests__/queries'
 
 const MarkdownEditor = {
   props: ['modelValue'],
   emits: ['update:modelValue'],
   template:
-    '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+    '<textarea aria-label="Markdown" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 }
+
+enableAutoUnmount(afterEach)
 
 let list: Form[] = []
 let detail: FormDetail = formDetail()
@@ -73,49 +81,30 @@ const page = () => new DOMWrapper(document.body)
 
 const button = (w: Scope, name: string) => byRole(w, 'button', { name })
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * The current forms' cards, in order: each opens its form (a button today, a link card in the
- * component kit) and is titled by a heading.
- */
-const cards = (w: Scope) => allByRole(w, ['button', 'link']).filter((c) => hasRole(c, 'heading'))
-const titleOf = (card: DOMWrapper<Element>) => nameOf(byRole(card, 'heading'))
-
-function card(w: Scope, title: string): DOMWrapper<Element> {
-  const found = cards(w).find((c) => titleOf(c) === title)
-  if (!found) {
-    throw new Error(`no card for ${title}; the cards are ${cards(w).map(titleOf).join(', ')}`)
-  }
-  return found
-}
-
-async function openFirst(wrapper: VueWrapper): Promise<void> {
-  await card(wrapper, 'Commission Request').trigger('click')
+const press = async (w: Scope, name: string) => {
+  await button(w, name).trigger('click')
   await flushPromises()
 }
 
-/** A form's page heading: its title, then its status and whether anything is unsaved. */
-const pageHeading = (w: Scope, title: string) =>
-  byRole(w, 'heading', { name: new RegExp(`^${escaped(title)}(\\s|$)`) })
+const openFirst = (wrapper: VueWrapper) => press(wrapper, 'Commission Request')
 
-/**
- * The switch between a form's views ("Show"): pressed buttons today, which the component kit
- * may draw as a segmented control's radios or as tabs.
- */
-const VIEW = ['button', 'radio', 'tab'] as const
-const views = (w: Scope) => byRole(w, ['group', 'radiogroup', 'tablist'], { name: 'Show' })
-const view = (w: Scope, name: string) => byRole(views(w), VIEW, { name })
+/** The list's row of a form, under its title. */
+const row = (w: Scope, title: string) => byRole(w, 'row', { name: new RegExp(title) })
 
-/** The view shown: the one its switch says is pressed, checked or selected. */
-function currentView(w: Scope): DOMWrapper<Element> {
-  const on = allByRole(views(w), VIEW).filter((v) =>
-    ['aria-pressed', 'aria-checked', 'aria-selected'].some((a) => v.attributes(a) === 'true'),
-  )
-  if (on.length !== 1) {
-    throw new Error(`${String(on.length)} views are shown as current`)
-  }
-  return on[0]!
+const heading = (w: Scope, title: string) => hasRole(w, 'heading', { name: title })
+
+const tab = (w: Scope, name: RegExp) => byRole(w, 'tab', { name })
+const openTab = async (w: Scope, name: RegExp) => {
+  // Reka's tabs open on the press itself, not the click after it.
+  await tab(w, name).trigger('mousedown', { button: 0 })
+  await flushPromises()
+}
+
+/** The view shown: the tab its row says is selected. */
+const currentTab = (w: Scope) => {
+  const chosen = allByRole(w, 'tab').filter((t) => t.attributes('aria-selected') === 'true')
+  expect(chosen).toHaveLength(1)
+  return chosen[0]!
 }
 
 /** Whether the questions' builder shows: its Save Questions. */
@@ -135,62 +124,84 @@ describe('FormsTab', () => {
     serve()
   })
 
-  it('lists the current forms as cards and the closed ones in a table', async () => {
+  it('lists the current forms, drafts among them, then the closed ones', async () => {
     const wrapper = await mountTab()
-    const current = cards(wrapper)
-    expect(current.map(titleOf)).toEqual(['Commission Request', 'Draft Survey'])
-    expect(current[0]!.text()).toContain('Open')
-    expect(current[0]!.text()).toContain('2 responses')
-    expect(current[1]!.text()).toContain('Draft')
-    const closed = byRole(wrapper, ['table', 'grid'])
-    expect(closed.text()).toContain('Spring Orders')
-    expect(closed.text()).toContain('12')
+    const current = byRole(wrapper, 'table', { name: 'Current forms' })
+    expect(allByRole(current, 'rowheader').map(nameOf)).toEqual([
+      'Commission Request',
+      'Draft Survey',
+    ])
+    expect(row(current, 'Commission Request').text()).toContain('Open')
+    expect(row(current, 'Draft Survey').text()).toContain('Draft')
+    const closed = byRole(wrapper, 'table', { name: 'Closed forms' })
+    expect(row(closed, 'Spring Orders').text()).toContain('12')
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
+  })
+
+  it('opens a draft, closes and copies a link from the list', async () => {
+    const wrapper = await mountTab()
+    api.PATCH.mockResolvedValueOnce(
+      ok(formDetail({ id: 4, title: 'Draft Survey', status: 'open', refusal: '' })),
+    )
+    await press(wrapper, 'Open Draft Survey')
+    expect(api.PATCH).toHaveBeenLastCalledWith('/forms/{id}', {
+      params: { path: { id: 4 } },
+      body: { status: 'open' },
+    })
+    // Open now, it can be closed; a draft had Open in that place.
+    expect(hasRole(wrapper, 'button', { name: 'Close Draft Survey' })).toBe(true)
+    expect(hasRole(wrapper, 'button', { name: 'Open Draft Survey' })).toBe(false)
+
+    const ui = useUiStore()
+    vi.spyOn(ui, 'confirm').mockResolvedValue(true)
+    api.PATCH.mockResolvedValueOnce(ok(formDetail({ status: 'closed', refusal: 'closed' })))
+    await press(wrapper, 'Close Commission Request')
+    expect(hasRole(wrapper, 'button', { name: 'Reopen Commission Request' })).toBe(true)
+
+    const copy = vi.spyOn(ui, 'copyToClipboard').mockImplementation(() => undefined)
+    await press(wrapper, 'Copy Link Commission Request')
+    expect(copy).toHaveBeenCalledWith('https://apps.senpan.cafe/f/abc', 'Link copied')
+    expect(useFormsStore().selected).toBeNull()
   })
 
   it('makes a form from its title alone, and opens it', async () => {
     const wrapper = await mountTab()
-    await button(wrapper, 'New Form').trigger('click')
-    const dialog = byRole(page(), 'dialog', { name: 'New form' })
-    expect(button(dialog, 'Make Form').attributes('disabled')).toBeDefined()
-    expect(await axeFindings(wrapper.element)).toEqual([])
+    await press(wrapper, 'New Form')
+    const dialog = byRole(page(), 'dialog', { name: 'New Form' })
+    await press(dialog, 'Make Form')
+    expect(api.POST).not.toHaveBeenCalled()
+    expect(dialog.text()).toContain('Give the form a title.')
+    expect(await axeFindings(document.body)).toEqual([])
 
     api.POST.mockResolvedValueOnce(
       ok(formDetail({ id: 9, title: 'Lantern Orders', status: 'draft' }), 201),
     )
-    await byRole(dialog, 'textbox', { name: 'Title' }).setValue('Lantern Orders')
-    await button(dialog, 'Make Form').trigger('click')
-    await flushPromises()
+    await byRole(dialog, 'textbox', { name: 'Title (required)' }).setValue('Lantern Orders')
+    await press(dialog, 'Make Form')
     expect(api.POST).toHaveBeenCalledWith('/forms', { body: { title: 'Lantern Orders' } })
     expect(hasRole(page(), 'dialog')).toBe(false)
-    expect(nameOf(pageHeading(wrapper, 'Lantern Orders'))).toContain('Lantern Orders')
+    expect(heading(wrapper, 'Lantern Orders')).toBe(true)
     expect(showsBuilder(wrapper)).toBe(true)
-    wrapper.unmount()
   })
 
   it('shows a form’s page: its status, responses and link, then its questions', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
-    const header = nameOf(pageHeading(wrapper, 'Commission Request'))
-    expect(header).toContain('Commission Request')
-    expect(header).toContain('Open')
-    // A line of the form's facts: a list item today, a description list's definition in the kit.
-    expect(
-      closestRole(wrapper, byText(wrapper, /\b2 responses\b/), ['listitem', 'definition']).text(),
-    ).toContain('2 responses')
+    expect(heading(wrapper, 'Commission Request')).toBe(true)
+    expect(allByRole(wrapper, 'definition').map((d) => d.text())).toContain('2 responses')
     expect((byRole(wrapper, 'textbox', { name: 'Link' }).element as HTMLInputElement).value).toBe(
       'https://apps.senpan.cafe/f/abc',
     )
     expect(button(wrapper, 'New Link').exists()).toBe(true)
-    expect(currentView(wrapper).text()).toBe('Questions')
+    expect(nameOf(currentTab(wrapper))).toBe('Questions')
     expect(showsBuilder(wrapper)).toBe(true)
+    // The page is where a form is edited, so it offers no Edit.
+    expect(hasRole(wrapper, 'button', { name: 'Edit' })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     const copy = vi.spyOn(useUiStore(), 'copyToClipboard').mockImplementation(() => undefined)
-    await button(wrapper, 'Copy Link').trigger('click')
+    await press(wrapper, 'Copy Link')
     expect(copy).toHaveBeenCalledWith('https://apps.senpan.cafe/f/abc', 'Link copied')
-    wrapper.unmount()
   })
 
   it('offers to make a link for a form without one', async () => {
@@ -198,41 +209,36 @@ describe('FormsTab', () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
     expect(hasRole(wrapper, 'textbox', { name: 'Link' })).toBe(false)
-    expect(wrapper.text()).toContain('No link yet.')
+    expect(wrapper.text()).toContain('None yet.')
     expect(button(wrapper, 'Make Link').exists()).toBe(true)
     expect(hasRole(wrapper, 'button', { name: /Remove Link/ })).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
   })
 
-  it('closes an open form, and reopens a closed one', async () => {
+  it('closes an open form, and offers to reopen it', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
+    vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
     api.PATCH.mockResolvedValueOnce(ok(form({ status: 'closed', refusal: 'closed' })))
-    await button(wrapper, 'Close').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Close')
     expect(api.PATCH).toHaveBeenCalledWith('/forms/{id}', {
       params: { path: { id: 3 } },
       body: { status: 'closed' },
     })
-    expect(nameOf(pageHeading(wrapper, 'Commission Request'))).toContain('Closed')
     expect(button(wrapper, 'Reopen').exists()).toBe(true)
-    wrapper.unmount()
   })
 
   it('switches to its responses and its settings', async () => {
     const wrapper = await mountTab()
     await openFirst(wrapper)
-    await view(wrapper, 'Responses (2)').trigger('click')
-    await flushPromises()
+    await openTab(wrapper, /^Responses/)
     expect(api.GET).toHaveBeenCalledWith('/forms/{id}/responses', { params: { path: { id: 3 } } })
-    expect(byRole(wrapper, ['table', 'grid']).text()).toContain('Yao Shi')
+    expect(byRole(wrapper, 'table', { name: 'Responses' }).text()).toContain('Yao Shi')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
-    await view(wrapper, 'Settings').trigger('click')
+    await openTab(wrapper, /^Settings/)
     expect(hasRole(wrapper, 'button', { name: 'Save Settings' })).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
   })
 
   it('marks unsaved changes and asks before leaving them', async () => {
@@ -241,23 +247,20 @@ describe('FormsTab', () => {
     const forms = useFormsStore()
     forms.draft!.sections[0]!.title = 'Changed'
     await flushPromises()
-    expect(nameOf(pageHeading(wrapper, 'Commission Request'))).toContain('Unsaved changes')
-    expect(currentView(wrapper).text()).toBe('Questions * (unsaved changes)')
+    expect(wrapper.text()).toContain('Unsaved changes')
+    expect(nameOf(currentTab(wrapper))).toBe('Questions (unsaved)')
 
     const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false)
-    await button(wrapper, 'Back').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Back')
     expect(confirm).toHaveBeenCalledOnce()
     expect(forms.selected?.id).toBe(3)
     expect(await leaveGuards[0]!()).toBe(false)
 
     confirm.mockResolvedValue(true)
     expect(await leaveGuards[0]!()).toBe(true)
-    await button(wrapper, 'Back').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Back')
     expect(forms.selected).toBeNull()
-    expect(cards(wrapper).map(titleOf)).toContain('Commission Request')
-    wrapper.unmount()
+    expect(button(wrapper, 'Commission Request').exists()).toBe(true)
   })
 
   it('leaves a form with nothing unsaved without asking', async () => {
@@ -269,7 +272,6 @@ describe('FormsTab', () => {
     await flushPromises()
     expect(confirm).not.toHaveBeenCalled()
     expect(useFormsStore().selected).toBeNull()
-    wrapper.unmount()
   })
 
   it('copies a closed form into a new draft and opens it', async () => {
@@ -286,10 +288,8 @@ describe('FormsTab', () => {
         201,
       ),
     )
-    await button(wrapper, 'Copy Spring Orders to a new form').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Duplicate Spring Orders')
     expect(api.POST).toHaveBeenCalledWith('/forms/{id}/duplicate', { params: { path: { id: 5 } } })
-    expect(nameOf(pageHeading(wrapper, 'Spring Orders (Copy)'))).toContain('Spring Orders (Copy)')
-    wrapper.unmount()
+    expect(heading(wrapper, 'Spring Orders (Copy)')).toBe(true)
   })
 })

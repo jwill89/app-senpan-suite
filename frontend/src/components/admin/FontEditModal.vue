@@ -18,9 +18,13 @@
  * if the font disappears (deleted, or its last file renamed to a new base).
  */
 import { computed, ref, watch } from 'vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitButton,
+  KitDialog,
+  KitFormField,
+  KitSelect,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import { useFontsStore } from '@/stores/fonts'
 import { useUiStore } from '@/stores/ui'
 import type { FontVariant } from '@/api/client'
@@ -176,82 +180,76 @@ function formatSize(bytes: number): string {
 </script>
 
 <template>
-  <ModalOverlay
+  <KitDialog
     v-if="font"
-    :aria-label="`Edit font ${font.family}`"
-    box-style="max-width: 640px; width: min(640px, 92vw)"
-    @close="emit('close')"
+    open
+    :title="`Edit Font: ${font.family}`"
+    width="wide"
+    @update:open="emit('close')"
   >
-    <h3 class="m-0 mb-12">
-      <font-awesome-icon :icon="['fad', 'font']" /> Edit Font -
-      <span class="code-highlight">{{ font.family }}</span>
-    </h3>
-
-    <FormField
+    <KitFormField
+      id="font-edit-family"
+      v-slot="field"
       label="CSS name"
-      html-for="font-edit-family"
-      :help="`The font-family name used on external sites and in the app. Blank uses the default: '${font.base}'.`"
+      :hint="`The font-family name used on external sites and in the app. Blank uses the default: '${font.base}'.`"
     >
-      <input
-        id="font-edit-family"
-        v-model="familyDraft"
-        :placeholder="font.base"
-        aria-label="CSS font-family name"
-      />
-    </FormField>
+      <KitTextField v-bind="field" v-model="familyDraft" :placeholder="font.base" />
+    </KitFormField>
 
-    <FormField
+    <KitFormField
+      id="font-edit-serve"
+      v-slot="field"
       label="Served version"
-      html-for="font-edit-serve"
-      help="Which file external sites and the app receive. Auto serves the WOFF2 (smallest) when available."
+      hint="Which file external sites and the app receive. Auto serves the WOFF2 (smallest) when available."
     >
-      <select id="font-edit-serve" v-model="serveDraft" aria-label="Served font version">
-        <option value="">Auto (WOFF2 preferred)</option>
-        <option v-for="v in font.variants" :key="v.name + v.type" :value="v.type">
-          {{ variantLabel(v) }} - {{ formatSize(v.size) }}
-        </option>
-      </select>
-    </FormField>
+      <KitSelect
+        v-bind="field"
+        v-model="serveDraft"
+        :options="[
+          { value: '', label: 'Auto (WOFF2 preferred)' },
+          ...font.variants.map((v) => ({
+            value: v.type,
+            label: `${variantLabel(v)} - ${formatSize(v.size)}`,
+          })),
+        ]"
+      />
+    </KitFormField>
 
-    <FormField
+    <KitFormField
+      id="font-edit-origin"
+      v-slot="field"
       label="Allowed sites"
-      html-for="font-edit-origin"
-      help="External sites allowed to use THIS font (origin only, no path). This app is always allowed - no need to list it."
+      hint="External sites allowed to use THIS font (origin only, no path). This app is always allowed - no need to list it."
     >
       <div class="font-modal-row">
-        <input
-          id="font-edit-origin"
+        <KitTextField
+          v-bind="field"
           v-model="newOrigin"
           placeholder="https://mysite.carrd.co"
           @keyup.enter="addOrigin"
         />
-        <button type="button" class="btn-action btn-sm" @click="addOrigin">
-          <font-awesome-icon :icon="['fas', 'plus']" /> Add
-        </button>
+        <KitButton variant="primary" size="small" @click="addOrigin">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Add
+        </KitButton>
       </div>
-    </FormField>
+    </KitFormField>
     <ul v-if="originsDraft.length" class="font-modal-origins">
       <li v-for="o in originsDraft" :key="o">
         <span class="code-highlight">{{ o }}</span>
-        <button
-          type="button"
-          class="btn-danger btn-sm"
-          :title="`Remove ${o}`"
-          @click="removeOrigin(o)"
-        >
-          <font-awesome-icon :icon="['fas', 'trash']" /> Remove
-        </button>
+        <KitButton variant="danger" size="small" :title="`Remove ${o}`" @click="removeOrigin(o)">
+          <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Remove
+        </KitButton>
       </li>
     </ul>
     <p v-else class="text-muted text-xs mt-0 mb-12">
       No external sites yet - this font can only be used by the app itself.
     </p>
 
-    <h4 class="font-modal-files-heading">Files</h4>
+    <h3 class="font-modal-files-heading">Files</h3>
     <ul class="font-modal-files">
       <li v-for="v in font.variants" :key="v.name + v.type">
         <template v-if="renamingFile === v.name && !v.converted">
-          <input
+          <KitTextField
             v-model="renameValue"
             class="font-modal-rename"
             aria-label="New file name"
@@ -259,10 +257,10 @@ function formatSize(bytes: number): string {
             @keyup.esc="cancelRename"
           />
           <span class="font-modal-file-actions">
-            <button type="button" class="btn-confirm btn-sm" @click="commitRename(v.name)">
+            <KitButton variant="success" size="small" @click="commitRename(v.name)">
               Save
-            </button>
-            <button type="button" class="btn-neutral btn-sm" @click="cancelRename">Cancel</button>
+            </KitButton>
+            <KitButton size="small" @click="cancelRename">Cancel</KitButton>
           </span>
         </template>
         <template v-else>
@@ -274,36 +272,36 @@ function formatSize(bytes: number): string {
             </span>
           </span>
           <span v-if="!v.converted" class="font-modal-file-actions">
-            <button
-              type="button"
-              class="btn-confirm btn-sm"
+            <KitButton
+              variant="success"
+              size="small"
               title="Rename this file"
               @click="startRename(v.name)"
             >
-              <font-awesome-icon :icon="['fas', 'pen-to-square']" /> Rename
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
+              <template #icon><font-awesome-icon :icon="['fas', 'pen-to-square']" /></template>
+              Rename
+            </KitButton>
+            <KitButton
+              variant="danger"
+              size="small"
               title="Delete this file"
               @click="fonts.deleteFile(v.name)"
             >
-              <font-awesome-icon :icon="['fas', 'trash']" /> Delete
-            </button>
+              <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template> Delete
+            </KitButton>
           </span>
           <span v-else class="text-muted text-xs">managed automatically</span>
         </template>
       </li>
     </ul>
 
-    <div class="font-modal-actions">
-      <button type="button" class="btn-confirm" :disabled="!dirty || fonts.saving" @click="save">
-        <LoadingSpinner v-if="fonts.saving" label="Saving..." />
-        <template v-else>Save</template>
-      </button>
-      <button type="button" class="btn-neutral" @click="emit('close')">Close</button>
-    </div>
-  </ModalOverlay>
+    <template #footer>
+      <KitButton @click="emit('close')">Close</KitButton>
+      <KitButton variant="success" :loading="fonts.saving" :disabled="!dirty" @click="save"
+        >Save</KitButton
+      >
+    </template>
+  </KitDialog>
 </template>
 
 <style scoped>
@@ -311,11 +309,6 @@ function formatSize(bytes: number): string {
   display: flex;
   gap: 8px;
   align-items: center;
-}
-
-.font-modal-row input {
-  flex: 1;
-  min-width: 0;
 }
 
 .font-modal-origins {
@@ -377,12 +370,5 @@ function formatSize(bytes: number): string {
 .font-modal-rename {
   flex: 1;
   min-width: 0;
-}
-
-.font-modal-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 4px;
 }
 </style>

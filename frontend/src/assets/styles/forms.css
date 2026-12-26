@@ -243,11 +243,6 @@
   align-items: center;
 }
 
-.form-builder-option > input {
-  flex: 1;
-  min-width: 0;
-}
-
 /* A condition: "Show this only when" and its rules, each a row of selects. */
 .form-builder-condition {
   display: flex;
@@ -267,10 +262,6 @@
   border-radius: var(--radius);
 }
 
-.form-builder-condition-rules > select {
-  align-self: flex-start;
-}
-
 .form-builder-rule {
   display: flex;
   flex-wrap: wrap;
@@ -278,54 +269,61 @@
   align-items: center;
 }
 
-.form-builder-rule > select,
-.form-builder-rule > input {
+.form-builder-rule > * {
   flex: 1 1 10rem;
   min-width: 0;
 }
 
-/* -- Responses and settings -------------------------------------------------------- */
+/* On a phone a section's or a question's buttons go on a line of their own under its name,
+   which they would otherwise squeeze to a letter a line. */
+@media (width <= 600px) {
+  .form-builder-bar > .flex-toolbar,
+  .form-builder-section > .flex-toolbar {
+    flex-wrap: wrap;
+  }
 
-.form-responses {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  .form-builder-bar {
+    gap: 8px 12px;
+  }
+
+  .form-builder-section {
+    padding: 12px;
+  }
+
+  .form-builder-section-head,
+  .form-builder-question-head {
+    flex-wrap: wrap;
+  }
+
+  .form-builder-section-head > .section-heading,
+  .form-builder-question-toggle {
+    flex: 1 1 calc(100% - 3rem);
+  }
+
+  .form-builder-section-head > .row-actions,
+  .form-builder-question-head > .row-actions {
+    flex: 1 1 100%;
+  }
 }
 
-.form-settings {
-  max-width: 760px;
+/* -- Responses ---------------------------------------------------------------------- */
+
+/* A question can be a sentence long, so its heading wraps and its column keeps room to read
+   the answers; more of them than fit scroll within the table. */
+.form-responses thead th {
+  white-space: normal;
 }
 
-/* A response read in full: its sections, each a list of questions and answers. */
-.form-response-section {
-  margin-top: 16px;
+.form-responses thead button {
+  text-align: start;
 }
 
-.form-response-answers {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 2fr;
-  gap: 8px 16px;
-  margin: 0;
+.form-responses thead th:nth-child(n + 3) {
+  min-width: 9rem;
 }
 
-.form-response-answers > dt {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.form-response-answers > dd {
-  margin: 0;
+/* An answer keeps the lines it was typed in. */
+.form-response-answer {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-@media (width <= 600px) {
-  .form-response-answers {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-
-  .form-response-answers > dd {
-    margin-bottom: 10px;
-  }
 }

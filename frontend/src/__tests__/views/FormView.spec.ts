@@ -25,8 +25,8 @@ import { publicForm } from '@/__tests__/formFixtures'
 import { allByRole, allByText, byRole, byText, hasRole, nameOf } from '@/__tests__/queries'
 import { soon } from '../../../../shared/test/web/wait.js'
 
-const TurnstileWidget = {
-  name: 'TurnstileWidget',
+const KitTurnstileWidget = {
+  name: 'KitTurnstileWidget',
   template: '<div class="turnstile-stub" />',
   methods: { reset: vi.fn() },
 }
@@ -54,7 +54,7 @@ function serve(): void {
 async function mountView(): Promise<VueWrapper> {
   const wrapper = mount(FormView, {
     props: { id: '3' },
-    global: { stubs: { TurnstileWidget } },
+    global: { stubs: { KitTurnstileWidget } },
     attachTo: document.body,
   })
   await flushPromises()
@@ -71,7 +71,7 @@ const send = (w: VueWrapper) => button(w, 'Send').trigger('click')
 
 /** The first question: a group of choices named by its question. */
 const firstQuestion = (w: VueWrapper) =>
-  byRole(w, 'group', { name: /^Have you commissioned us before\?/ })
+  byRole(w, 'radiogroup', { name: /^Have you commissioned us before\?/ })
 
 /** The one line set in bold (strong emphasis) in the Markdown shown: the text inside `**`. */
 function bold(w: VueWrapper, text: string): string {
@@ -92,7 +92,7 @@ describe('FormView', () => {
   it('says the form opens from its link when this browser has none', async () => {
     shown = null
     const wrapper = await mountView()
-    expect(nameOf(byRole(wrapper, 'heading', { level: 2 }))).toBe('Form')
+    expect(nameOf(byRole(wrapper, 'heading', { level: 1 }))).toBe('Form')
     expect(wrapper.text()).toContain('This form opens from its link.')
     expect(offersForm(wrapper)).toBe(false)
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -100,7 +100,7 @@ describe('FormView', () => {
 
   it('shows the form under its title, with its description', async () => {
     const wrapper = await mountView()
-    expect(nameOf(byRole(wrapper, 'heading', { level: 2 }))).toBe('Commission Request')
+    expect(nameOf(byRole(wrapper, 'heading', { level: 1 }))).toBe('Commission Request')
     await soon(() => expect(bold(wrapper, 'what')).toBe('what'))
     expect(wrapper.text()).toContain('Have you commissioned us before?')
     expect(await axeFindings(wrapper.element)).toEqual([])
@@ -113,14 +113,14 @@ describe('FormView', () => {
     expect(api.POST).not.toHaveBeenCalled()
     expect(allByText(wrapper, 'One answer needs another look.')).toHaveLength(1)
     const first = firstQuestion(wrapper)
-    // Marked as assistive technology reads it: each of its choices is invalid.
+    // Marked as assistive technology reads it: the question is invalid.
+    expect(first.attributes('aria-invalid')).toBe('true')
     const choices = allByRole(first, 'radio')
-    expect(choices.map((c) => c.attributes('aria-invalid'))).toEqual(['true', 'true'])
     expect(document.activeElement).toBe(choices[0]!.element)
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     // Answering takes the problem away.
-    await byRole(first, 'radio', { name: 'No' }).setValue(true)
+    await byRole(first, 'radio', { name: 'No' }).trigger('click')
     expect(allByText(wrapper, /another look/)).toHaveLength(0)
     wrapper.unmount()
   })
@@ -128,9 +128,9 @@ describe('FormView', () => {
   it('sends only the answers to the questions shown, then confirms', async () => {
     shown = publicForm()
     const wrapper = await mountView()
-    await byRole(firstQuestion(wrapper), 'radio', { name: 'Yes' }).setValue(true)
-    await byRole(wrapper, 'textbox', { name: 'Who drew it?' }).setValue('Yao Shi')
-    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).setValue(true)
+    await byRole(firstQuestion(wrapper), 'radio', { name: 'Yes' }).trigger('click')
+    await byRole(wrapper, 'textbox', { name: /^Who drew it\?/ }).setValue('Yao Shi')
+    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).trigger('click')
 
     api.POST.mockResolvedValueOnce(
       ok({ confirmation: 'Thanks! We’ll be in touch on **Discord**.' }, 201),
@@ -141,22 +141,22 @@ describe('FormView', () => {
       params: { path: { id: 3 } },
       body: { revision: 2, answers: { qbefore1: 'ono00001' }, turnstileToken: undefined },
     })
-    expect(nameOf(byRole(wrapper, 'heading', { level: 3 }))).toContain('Response Sent')
+    expect(nameOf(byRole(wrapper, 'heading', { level: 2 }))).toContain('Response Sent')
     await soon(() => expect(bold(wrapper, 'Discord')).toBe('Discord'))
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     await button(wrapper, 'Send another response').trigger('click')
     await flushPromises()
     expect(offersForm(wrapper)).toBe(true)
-    expect(
-      (byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).element as HTMLInputElement).checked,
-    ).toBe(false)
+    expect(byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).attributes('aria-checked')).toBe(
+      'false',
+    )
     wrapper.unmount()
   })
 
   it('thanks the visitor plainly when the form has no confirmation of its own', async () => {
     const wrapper = await mountView()
-    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).setValue(true)
+    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).trigger('click')
     api.POST.mockResolvedValueOnce(ok({ confirmation: '' }, 201))
     await send(wrapper)
     await flushPromises()
@@ -165,7 +165,7 @@ describe('FormView', () => {
 
   it('shows a problem the server finds beside its question', async () => {
     const wrapper = await mountView()
-    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).setValue(true)
+    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).trigger('click')
     api.POST.mockResolvedValueOnce(
       refused(422, 'validation failed', [
         { location: 'body.answers.qbefore1', message: 'Pick one of its options.' },
@@ -200,9 +200,9 @@ describe('FormView', () => {
     const sendButton = button(wrapper, 'Send')
     expect(sendButton.attributes('disabled')).toBeDefined()
 
-    await wrapper.findComponent({ name: 'TurnstileWidget' }).vm.$emit('verified', 'tok')
+    await wrapper.findComponent({ name: 'KitTurnstileWidget' }).vm.$emit('update:modelValue', 'tok')
     expect(sendButton.attributes('disabled')).toBeUndefined()
-    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).setValue(true)
+    await byRole(firstQuestion(wrapper), 'radio', { name: 'No' }).trigger('click')
     api.POST.mockResolvedValueOnce(ok({ confirmation: '' }, 201))
     await send(wrapper)
     await flushPromises()
@@ -210,6 +210,6 @@ describe('FormView', () => {
       params: { path: { id: 3 } },
       body: { revision: 2, answers: { qbefore1: 'ono00001' }, turnstileToken: 'tok' },
     })
-    expect(TurnstileWidget.methods.reset).toHaveBeenCalled()
+    expect(KitTurnstileWidget.methods.reset).toHaveBeenCalled()
   })
 })

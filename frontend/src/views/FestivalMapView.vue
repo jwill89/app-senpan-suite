@@ -11,8 +11,8 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitEmptyState, KitLinkCard, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
@@ -47,26 +47,21 @@ function goBack(): void {
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="goBack">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Festival Maps
-      </button>
-      <h2>
-        <font-awesome-icon :icon="['fad', 'map-location-dot']" />
-        {{ store.publicMap?.title ?? 'Festival Map' }}
-      </h2>
-      <span></span>
-    </div>
+    <PageBar
+      :title="store.publicMap?.title ?? 'Festival Map'"
+      back="Festival Maps"
+      @back="goBack"
+    />
 
     <div class="tab-body content-container">
-      <LoadingSpinner v-if="store.publicLoading" block label="Loading the festival map..." />
+      <KitLoadingState v-if="store.publicLoading" label="Loading the festival map..." />
 
-      <EmptyState
+      <KitEmptyState
         v-else-if="!found || !store.publicMap"
-        :icon="['fad', 'map-location-dot']"
-        text="That festival map isn't available."
-        hint="It may not be published yet, or the festival is over."
-      />
+        title="That festival map isn't available."
+        message="It may not be published yet, or the festival is over."
+        ><template #icon><font-awesome-icon :icon="['fad', 'map-location-dot']" /></template
+      ></KitEmptyState>
 
       <template v-else>
         <MarkdownText v-if="store.publicMap.description" :source="store.publicMap.description" />
@@ -77,10 +72,12 @@ function goBack(): void {
           </li>
         </ul>
 
-        <RouterLink :to="{ name: 'festival-dashboard', params: { id } }" class="link-card mb-16">
-          <font-awesome-icon :icon="['fad', 'ticket']" />
-          <span>Open the festival dashboard</span>
-        </RouterLink>
+        <KitLinkCard
+          :to="{ name: 'festival-dashboard', params: { id } }"
+          title="Open the festival dashboard"
+          class="link-row mb-16"
+          ><template #icon><font-awesome-icon :icon="['fad', 'ticket']" /></template
+        ></KitLinkCard>
 
         <FestivalMapWidget :map="store.publicMap" />
       </template>

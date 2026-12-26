@@ -13,8 +13,10 @@
  * dashboard), the drum sits beside the prizes rather than above them.
  */
 import { computed } from 'vue'
+import { KitAlert, KitDataTable, type KitColumn } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import BallSwatch from '@/components/common/ui/BallSwatch.vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
 import GaraponWheel from '@/components/player/GaraponWheel.vue'
 import { useGaraponsStore } from '@/stores/garapons'
 import { assetUrl } from '@/lib/assets'
@@ -55,6 +57,20 @@ function onSettled(resp: GaraponDrawResult): void {
 /** Whether there is a drum or a standing to show beside the prizes. */
 const hasStage = computed(() => !!garapons.publicPlayer || isClosed.value || !!garapons.lastWin)
 
+/** The visitor's own draws, each keyed by its place, since a draw has no id of its own. */
+const draws = computed(() => garapons.publicDraws.map((draw, place) => ({ ...draw, place })))
+
+const BALL = { key: 'ball', label: 'Ball', align: 'center', sortable: false } as const
+const PRIZE_COLUMNS: KitColumn<(typeof garapons.otherPrizes)[number]>[] = [
+  BALL,
+  { key: 'name', label: 'Prize', sortable: false, rowHeader: true },
+]
+const DRAW_COLUMNS: KitColumn<(typeof draws.value)[number]>[] = [
+  BALL,
+  { key: 'prizeName', label: 'Prize', sortable: false, rowHeader: true },
+  { key: 'drawnAt', label: 'When', align: 'end', sortable: false },
+]
+
 function when(ts: string | null): string {
   return ts ? formatServerTimestamp(ts) : ''
 }
@@ -89,11 +105,11 @@ function when(ts: string | null): string {
         </p>
 
         <!-- Congratulations banner -->
-        <div v-if="garapons.lastWin" class="callout">
-          <BallSwatch :color="garapons.lastWin.ballColor" />
-          <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> Congratulations, you've won
-          <strong>{{ garapons.lastWin.prizeName }}</strong>!
-        </div>
+        <KitAlert v-if="garapons.lastWin" tone="success" live title="Congratulations!">
+          <template #icon><font-awesome-icon :icon="['fad', 'champagne-glasses']" /></template>
+          You've won <BallSwatch :color="garapons.lastWin.ballColor" />
+          <strong>{{ garapons.lastWin.prizeName }}</strong>.
+        </KitAlert>
 
         <!-- The drum (open + a link to draw with) -->
         <div v-if="!isClosed && garapons.publicPlayer" class="garapon-wheel-wrap">
@@ -104,9 +120,9 @@ function when(ts: string | null): string {
       <div class="two-pane-aside">
         <!-- Grand prize showcase -->
         <div v-if="garapons.grandPrize" class="mb-16">
-          <h3 class="section-heading">
+          <h2 class="section-heading">
             <font-awesome-icon :icon="['fad', 'trophy']" /> Grand Prize
-          </h3>
+          </h2>
           <div class="garapon-grand">
             <img
               v-if="garapons.publicGarapon.grandPrizeImage"
@@ -130,50 +146,30 @@ function when(ts: string | null): string {
 
         <!-- Other prizes -->
         <div v-if="garapons.otherPrizes.length" class="mb-16">
-          <h3 class="section-heading">
+          <h2 class="section-heading">
             <font-awesome-icon :icon="['fad', 'gift']" /> Other Prizes
-          </h3>
-          <table class="data-table w-full">
-            <thead>
-              <tr>
-                <th class="ta-center">Ball</th>
-                <th>Prize</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="p in garapons.otherPrizes" :key="p.id">
-                <td class="ta-center">
-                  <BallSwatch :color="p.ballColor" />
-                </td>
-                <td>{{ p.name }}</td>
-              </tr>
-            </tbody>
-          </table>
+          </h2>
+          <KitDataTable
+            :rows="garapons.otherPrizes"
+            :columns="PRIZE_COLUMNS"
+            row-key="id"
+            label="Other prizes"
+          >
+            <template #cell-ball="{ row }"><BallSwatch :color="row.ballColor" /></template>
+          </KitDataTable>
         </div>
 
         <!-- Player's record -->
         <div v-if="garapons.publicDraws.length" class="mb-16">
-          <h3 class="section-heading">
+          <h2 class="section-heading">
             <font-awesome-icon :icon="['fad', 'clipboard-list']" /> Your Prizes
-          </h3>
-          <table class="data-table w-full">
-            <thead>
-              <tr>
-                <th class="ta-center">Ball</th>
-                <th>Prize</th>
-                <th class="ta-right">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(d, i) in garapons.publicDraws" :key="i">
-                <td class="ta-center">
-                  <BallSwatch :color="d.ballColor" />
-                </td>
-                <td>{{ d.prizeName }}</td>
-                <td class="ta-right text-sm text-muted">{{ when(d.drawnAt) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          </h2>
+          <KitDataTable :rows="draws" :columns="DRAW_COLUMNS" row-key="place" label="Your prizes">
+            <template #cell-ball="{ row }"><BallSwatch :color="row.ballColor" /></template>
+            <template #cell-drawnAt="{ row }">
+              <MomentText :text="when(row.drawnAt)" />
+            </template>
+          </KitDataTable>
         </div>
       </div>
     </div>

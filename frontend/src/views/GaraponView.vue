@@ -9,7 +9,8 @@
  * (never the URL) so it opens able to draw.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitLinkCard, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import GaraponPanel from '@/components/player/GaraponPanel.vue'
 import { useGaraponsStore } from '@/stores/garapons'
 import { festivalConnectState } from '@/stores/festivalDashboard'
@@ -53,27 +54,25 @@ const festivalTarget = computed(() => {
 
 <template>
   <div v-if="garapons.publicGarapon">
-    <div class="topbar">
-      <span></span>
-      <h2>{{ garapons.publicGarapon.title }}</h2>
-      <span></span>
-    </div>
+    <PageBar :title="garapons.publicGarapon.title" />
 
     <div class="tab-body content-container content-container--narrow">
-      <RouterLink v-if="festivalTarget" :to="festivalTarget" class="link-card mb-16">
-        <font-awesome-icon :icon="['fad', 'map-location-dot']" />
-        <span>Open the festival dashboard</span>
-      </RouterLink>
+      <KitLinkCard
+        v-if="festivalTarget"
+        :to="festivalTarget"
+        title="Open the festival dashboard"
+        class="link-row mb-16"
+        ><template #icon><font-awesome-icon :icon="['fad', 'map-location-dot']" /></template
+      ></KitLinkCard>
       <!-- Linked Stamp Rally card: shown only when this drawing link was issued
            alongside a paired rally card. -->
-      <router-link
+      <KitLinkCard
         v-else-if="garapons.publicStampCardToken"
         :to="{ name: 'stamp-card', params: { token: garapons.publicStampCardToken } }"
-        class="link-card mb-16"
-      >
-        <font-awesome-icon :icon="['fad', 'stamp']" />
-        <span>View your Stamp Rally card</span>
-      </router-link>
+        title="View your Stamp Rally card"
+        class="link-row mb-16"
+        ><template #icon><font-awesome-icon :icon="['fad', 'stamp']" /></template
+      ></KitLinkCard>
 
       <GaraponPanel :token="token" />
     </div>
@@ -89,6 +88,6 @@ const festivalTarget = computed(() => {
 
   <!-- Loading -->
   <div v-else-if="garapons.publicLoading" class="tab-body">
-    <LoadingSpinner block label="Loading garapon..." />
+    <KitLoadingState label="Loading garapon..." />
   </div>
 </template>

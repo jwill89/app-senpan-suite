@@ -1,138 +1,122 @@
 <script setup lang="ts">
 /**
- * A form's settings: its title, the description above its questions, the confirmation
- * shown once a response is sent, when it takes responses, and the most it takes. Its
- * status, questions and link are changed elsewhere on its page. Saved together, apart
- * from the questions.
+ * A form's settings, in the groups every system's form keeps (docs/admin-ui.md): its title,
+ * the description above its questions and the confirmation shown once a response is sent,
+ * then when it takes responses and the most it takes. Its status, questions and link are
+ * changed elsewhere on its page. Saved together, apart from the questions.
  */
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { nextTick, useTemplateRef } from 'vue'
+import {
+  KitDatePicker,
+  KitFormField,
+  KitNumberField,
+  KitSaveBar,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormRow from '@/components/common/ui/FormRow.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import { useFormsStore } from '@/stores/forms'
 
 const forms = useFormsStore()
+const fields = useTemplateRef<HTMLDivElement>('fields')
+
+/** Saves the settings, or goes to the first the save refused. */
+async function save(): Promise<void> {
+  if (!(await forms.saveSettings())) {
+    await nextTick()
+    fields.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }
+}
 </script>
 
 <template>
-  <form
-    v-if="forms.settingsForm"
-    class="form-settings"
-    novalidate
-    @submit.prevent="forms.saveSettings()"
-  >
-    <FormSection title="Wording">
-      <FormField label="Title" required>
-        <input
-          v-model="forms.settingsForm.title"
-          type="text"
-          maxlength="200"
-          aria-required="true"
-          :aria-invalid="forms.settingsProblems.title ? 'true' : undefined"
-          :aria-describedby="
-            forms.settingsProblems.title ? 'form-settings-title-problem' : undefined
-          "
-        />
-        <p
-          v-if="forms.settingsProblems.title"
-          id="form-settings-title-problem"
-          class="form-question-problem"
-        >
-          {{ forms.settingsProblems.title }}
-        </p>
-      </FormField>
-      <FormField
-        label="Description"
-        help="Shown above the questions. Markdown; leave empty for none."
-      >
-        <MarkdownEditor v-model="forms.settingsForm.description" min-height="100px" />
-      </FormField>
-      <FormField
-        label="Confirmation"
-        help="Shown once a response is sent. Markdown; leave empty for a plain thank-you."
-      >
-        <MarkdownEditor v-model="forms.settingsForm.confirmation" min-height="80px" />
-      </FormField>
-    </FormSection>
-
-    <FormSection
-      title="Taking Responses"
-      description="An open form takes responses inside this window, until it holds the most it takes."
-    >
-      <FormRow>
-        <FormField label="Opens" help="Empty to take responses as soon as it is open.">
-          <input
-            v-model="forms.settingsForm.availableFrom"
-            type="datetime-local"
-            :aria-invalid="forms.settingsProblems.availableFrom ? 'true' : undefined"
-            :aria-describedby="
-              forms.settingsProblems.availableFrom
-                ? 'form-settings-availableFrom-problem'
-                : undefined
-            "
+  <div v-if="forms.settingsForm" ref="fields" class="record-form">
+    <div class="record-form-groups">
+      <FormSection title="Basics">
+        <KitFormField v-slot="field" label="Title" required :error="forms.settingsProblems.title">
+          <KitTextField
+            v-bind="field"
+            v-model="forms.settingsForm.title"
+            :maxlength="200"
+            autocomplete="off"
           />
-          <p
-            v-if="forms.settingsProblems.availableFrom"
-            id="form-settings-availableFrom-problem"
-            class="form-question-problem"
+        </KitFormField>
+        <div class="form-columns">
+          <KitFormField
+            v-slot="field"
+            label="Description"
+            hint="Shown above the questions."
+            :error="forms.settingsProblems.description"
+            group
           >
-            {{ forms.settingsProblems.availableFrom }}
-          </p>
-        </FormField>
-        <FormField label="Closes" help="Empty for no end.">
-          <input
-            v-model="forms.settingsForm.availableTo"
-            type="datetime-local"
-            :aria-invalid="forms.settingsProblems.availableTo ? 'true' : undefined"
-            :aria-describedby="
-              forms.settingsProblems.availableTo ? 'form-settings-availableTo-problem' : undefined
-            "
-          />
-          <p
-            v-if="forms.settingsProblems.availableTo"
-            id="form-settings-availableTo-problem"
-            class="form-question-problem"
+            <MarkdownEditor
+              v-bind="field"
+              v-model="forms.settingsForm.description"
+              :limit="10000"
+            />
+          </KitFormField>
+          <KitFormField
+            v-slot="field"
+            label="Confirmation"
+            hint="Shown once a response is sent. Empty: a plain thank-you."
+            :error="forms.settingsProblems.confirmation"
+            group
           >
-            {{ forms.settingsProblems.availableTo }}
-          </p>
-        </FormField>
-      </FormRow>
-      <FormField label="Most responses" help="0 for no limit.">
-        <input
-          v-model.number="forms.settingsForm.maxResponses"
-          type="number"
-          min="0"
-          step="1"
-          class="max-w-160"
-          :aria-invalid="forms.settingsProblems.maxResponses ? 'true' : undefined"
-          :aria-describedby="
-            forms.settingsProblems.maxResponses ? 'form-settings-maxResponses-problem' : undefined
-          "
-        />
-        <p
-          v-if="forms.settingsProblems.maxResponses"
-          id="form-settings-maxResponses-problem"
-          class="form-question-problem"
-        >
-          {{ forms.settingsProblems.maxResponses }}
-        </p>
-      </FormField>
-    </FormSection>
+            <MarkdownEditor
+              v-bind="field"
+              v-model="forms.settingsForm.confirmation"
+              :limit="5000"
+            />
+          </KitFormField>
+        </div>
+      </FormSection>
 
-    <FormActions>
-      <span v-if="forms.settingsDirty" class="badge badge--warning">Unsaved changes</span>
-      <button
-        type="submit"
-        class="btn-confirm"
-        :disabled="!forms.settingsDirty || forms.savingSettings"
+      <FormSection
+        title="Taking Responses"
+        description="An open form takes responses between these dates, until it holds the most it takes."
       >
-        <LoadingSpinner v-if="forms.savingSettings" label="Saving..." />
-        <template v-else>
-          <font-awesome-icon :icon="['fas', 'floppy-disk']" /> Save Settings
-        </template>
-      </button>
-    </FormActions>
-  </form>
+        <div class="form-columns">
+          <KitFormField
+            v-slot="field"
+            label="Opens"
+            hint="Empty: as soon as the form is open."
+            :error="forms.settingsProblems.availableFrom"
+            group
+          >
+            <KitDatePicker v-bind="field" v-model="forms.settingsForm.availableFrom" time />
+          </KitFormField>
+          <KitFormField
+            v-slot="field"
+            label="Closes"
+            hint="Empty: open until you close it."
+            :error="forms.settingsProblems.availableTo"
+            group
+          >
+            <KitDatePicker v-bind="field" v-model="forms.settingsForm.availableTo" time />
+          </KitFormField>
+          <KitFormField
+            v-slot="field"
+            label="Most Responses"
+            hint="0 for no limit."
+            :error="forms.settingsProblems.maxResponses"
+          >
+            <KitNumberField
+              v-bind="field"
+              :model-value="forms.settingsForm.maxResponses"
+              :min="0"
+              @update:model-value="forms.settingsForm.maxResponses = $event ?? 0"
+            />
+          </KitFormField>
+        </div>
+      </FormSection>
+    </div>
+    <KitSaveBar
+      :state="forms.savingSettings ? 'saving' : 'dirty'"
+      :dirty-text="forms.settingsDirty ? 'You have unsaved changes.' : 'No changes yet.'"
+      save-label="Save Settings"
+      discard-label="Discard"
+      @save="save"
+      @discard="forms.discardSettings()"
+    />
+  </div>
 </template>

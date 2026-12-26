@@ -26,7 +26,7 @@ function emptyBoxes(wrapper: VueWrapper): DOMWrapper<Element>[] {
 describe('ManagerView', () => {
   it('renders title + icon in the header', () => {
     const wrapper = mount(ManagerView, { props: { title: 'Patterns', icon: ['fad', 'grid'] } })
-    const heading = byRole(wrapper, 'heading', { name: 'Patterns', level: 3 })
+    const heading = byRole(wrapper, 'heading', { name: 'Patterns', level: 2 })
     expect(heading.text()).toBe('Patterns')
     // <font-awesome-icon> is globally stubbed, its icon's name as `data-icon` (see vitest.setup.ts).
     expect(heading.find('[data-icon="grid"]').exists()).toBe(true)

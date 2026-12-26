@@ -1,54 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
-  utcToDatetimeLocal,
-  datetimeLocalToUtc,
   parseServerTimestamp,
   formatServerTimestamp,
   windowLabel,
   windowTiming,
 } from '@/lib/datetime'
-
-describe('datetime helpers', () => {
-  it('returns empty string for empty/invalid input', () => {
-    expect(utcToDatetimeLocal('')).toBe('')
-    expect(utcToDatetimeLocal(null)).toBe('')
-    expect(utcToDatetimeLocal(undefined)).toBe('')
-    expect(utcToDatetimeLocal('not-a-date')).toBe('')
-    expect(datetimeLocalToUtc('')).toBe('')
-    expect(datetimeLocalToUtc(null)).toBe('')
-    expect(datetimeLocalToUtc('not-a-date')).toBe('')
-  })
-
-  it('round-trips a local input value through UTC unchanged', () => {
-    // local -> UTC -> local is identity regardless of the runner's timezone.
-    const local = '2026-06-13T20:00'
-    expect(utcToDatetimeLocal(datetimeLocalToUtc(local))).toBe(local)
-  })
-
-  it('produces a UTC RFC-3339 (Z) string from a local input', () => {
-    const iso = datetimeLocalToUtc('2026-06-13T20:00')
-    expect(iso).toMatch(/Z$/)
-    // It denotes the same instant as parsing the local value as local time.
-    expect(new Date(iso).getTime()).toBe(new Date('2026-06-13T20:00').getTime())
-  })
-
-  it('treats a legacy naive timestamp (no zone) as UTC', () => {
-    // A zone-less value must be read as UTC - same instant as the explicit Z form.
-    expect(utcToDatetimeLocal('2026-06-13T20:00')).toBe(
-      utcToDatetimeLocal('2026-06-13T20:00:00.000Z'),
-    )
-  })
-
-  it('converts a UTC instant to the matching local wall-clock', () => {
-    // Build a UTC instant, then check the helper yields that instant's local time.
-    const d = new Date(Date.UTC(2026, 5, 13, 20, 0)) // 2026-06-13T20:00:00Z
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const expected =
-      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-      `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-    expect(utcToDatetimeLocal('2026-06-13T20:00:00.000Z')).toBe(expected)
-  })
-})
 
 describe('parseServerTimestamp', () => {
   it('returns NaN for empty/invalid input', () => {
@@ -96,6 +52,11 @@ describe('an event window', () => {
 
   it('writes it in a line, or says it is always open', () => {
     expect(windowLabel(null, null)).toBe('Always open')
-    expect(windowLabel('2026-08-01T11:00:00Z', null)).toMatch(/ - -$/)
+    expect(windowLabel('2026-08-01T11:00:00Z', null)).toMatch(/^From .*2026/)
+    expect(windowLabel(null, '2026-08-01T11:00:00Z')).toMatch(/^Until .*2026/)
+    const both = windowLabel('2026-08-01T11:00:00Z', '2026-08-03T11:30:00Z')
+    expect(both.split(' - ')).toHaveLength(2)
+    // To the minute: a window is never set to the second.
+    expect(both).not.toMatch(/:\d\d:\d\d/)
   })
 })

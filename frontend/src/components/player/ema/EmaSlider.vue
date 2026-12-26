@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * A labeled range slider for the Ema designer, on the player's `.opacity-slider`
- * look (the stamp opacity control), with the current value beside the track.
+ * One of the Ema designer's sliders: its name, the kit's slider and the value it stands at.
  *
  * `update:modelValue` fires on every step for a live preview; `change` fires once
  * the slider is let go, which is when the designer records an undo step - one per
  * drag, not one per pixel.
  */
-import { computed } from 'vue'
+import { useId } from 'vue'
+import { KitSlider } from '@jwill89/shared-components-vue'
 
 const props = withDefaults(
   defineProps<{
@@ -24,37 +24,24 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ change: [] }>()
 const value = defineModel<number>({ required: true })
+const id = useId()
 
-/** Highlight fill ending at the thumb's center; the thumb is 16px (see player.css). */
-const fill = computed(() => {
-  const share = (value.value - props.min) / (props.max - props.min || 1)
-  return `calc((100% - 16px) * ${Math.min(1, Math.max(0, share))} + 8px)`
-})
-
-const shown = computed(() =>
-  props.percent ? `${Math.round(value.value * 100)}%` : `${value.value}${props.unit}`,
-)
-
-function onInput(e: Event): void {
-  value.value = Number((e.target as HTMLInputElement).value)
-}
+const shown = (n: number): string =>
+  props.percent ? `${Math.round(n * 100)}%` : `${n}${props.unit}`
 </script>
 
 <template>
-  <div class="opacity-slider ema-slider">
-    <span class="label">{{ label }}</span>
-    <input
-      type="range"
+  <div class="setting-row">
+    <span :id="id" class="setting-row-label">{{ label }}</span>
+    <KitSlider
+      v-model="value"
+      :labelled-by="id"
       :min="min"
       :max="max"
       :step="step"
-      :value="value"
-      :aria-label="label"
-      :aria-valuetext="shown"
-      :style="{ '--fill': fill }"
-      @input="onInput"
-      @change="emit('change')"
+      :value-text="shown"
+      show-value
+      @commit="emit('change')"
     />
-    <span class="opacity-val">{{ shown }}</span>
   </div>
 </template>

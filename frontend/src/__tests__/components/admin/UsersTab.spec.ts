@@ -60,7 +60,7 @@ const row = (wrapper: VueWrapper, username: string) =>
 const buttons = (tr: DOMWrapper<Element>) => allByRole(tr, 'button').map(nameOf)
 
 /** The account editor, found in the page: the component kit draws a dialog in a portal. */
-const editor = () => byRole(new DOMWrapper(document.body), 'dialog', { name: 'Edit user' })
+const editor = () => byRole(new DOMWrapper(document.body), 'dialog', { name: /^Edit User/ })
 
 /** Whether the editor's Account active and Administrator boxes can be changed. */
 function accountBoxesDisabled(): boolean[] {
@@ -83,7 +83,6 @@ describe('the Users tab', () => {
   it("offers no way to change or delete an owner, nor another admin a link to the owner's Discord", async () => {
     const wrapper = await mountAs(otherAdmin)
     const tr = row(wrapper, 'mochi')
-    expect(tr.text()).toContain('Owner account')
     expect(tr.text()).toContain('Owner')
     expect(buttons(tr)).toEqual([])
     expect(buttons(row(wrapper, 'sora'))).toEqual(['Discord', 'Edit', 'Delete'])

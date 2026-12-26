@@ -13,15 +13,22 @@
  */
 import { computed, ref } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
+import {
+  KitAlert,
+  KitButton,
+  KitDialog,
+  KitEmptyState,
+  KitFormField,
+  KitIconButton,
+  KitSelect,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
 import type { FormSectionDef } from '@/api/client'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import FormRenderer from '@/components/player/FormRenderer.vue'
 import FormBuilderCondition from './FormBuilderCondition.vue'
 import FormBuilderQuestion from './FormBuilderQuestion.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import {
   MAX_QUESTIONS,
   MAX_SECTIONS,
@@ -217,53 +224,52 @@ async function save(): Promise<void> {
 
 <template>
   <div v-if="def" class="form-builder">
-    <p v-if="forms.changedElsewhere" class="form-alert form-alert-warning">
-      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-      <span>
-        These questions were saved from another page since you opened them. Saving now would
-        overwrite those changes, so it's refused:
-        <button type="button" class="btn-caution btn-sm" @click="forms.discardChanges()">
+    <KitAlert
+      v-if="forms.changedElsewhere"
+      tone="warning"
+      live
+      title="These questions were saved from another page"
+    >
+      Saving now would overwrite those changes, so it's refused. Reading them again loses what you
+      changed here.
+      <template #actions>
+        <KitButton variant="warning" size="small" @click="forms.discardChanges()">
           Read Them Again
-        </button>
-        (your changes here are lost).
-      </span>
-    </p>
+        </KitButton>
+      </template>
+    </KitAlert>
 
     <div class="form-builder-bar">
-      <span v-if="forms.questionsDirty" class="badge badge--warning">Unsaved changes</span>
-      <span v-else class="text-muted text-sm">Saved</span>
+      <StatusText v-if="forms.questionsDirty" tone="warning">Unsaved changes</StatusText>
+      <StatusText v-else>Saved</StatusText>
       <div class="flex-toolbar flex-toolbar--tight">
-        <button type="button" class="btn-view btn-sm" @click="openPreview">
-          <font-awesome-icon :icon="['fas', 'eye']" /> Preview
-        </button>
-        <button
-          type="button"
-          class="btn-neutral btn-sm"
+        <KitButton size="small" @click="openPreview">
+          <template #icon><font-awesome-icon :icon="['fas', 'eye']" /></template> Preview
+        </KitButton>
+        <KitButton
+          size="small"
           :disabled="!forms.questionsDirty || forms.savingDefinition"
           @click="discard"
         >
-          <font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Discard
-        </button>
-        <button
-          type="button"
-          class="btn-confirm btn-sm"
+          <template #icon><font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /></template>
+          Discard
+        </KitButton>
+        <KitButton
+          variant="success"
+          size="small"
+          :loading="forms.savingDefinition"
           :disabled="!forms.questionsDirty || forms.savingDefinition"
           @click="save"
         >
-          <LoadingSpinner v-if="forms.savingDefinition" label="Saving..." />
-          <template v-else>
-            <font-awesome-icon :icon="['fas', 'floppy-disk']" /> Save Questions
-          </template>
-        </button>
+          <template #icon><font-awesome-icon :icon="['fas', 'floppy-disk']" /></template> Save
+          Questions
+        </KitButton>
       </div>
     </div>
 
-    <p v-if="problemCount" class="form-alert form-alert-danger">
-      <font-awesome-icon :icon="['fas', 'circle-exclamation']" class="form-alert-icon" />
-      <span>
-        {{ forms.definitionProblem || 'Some questions need another look: each is marked below.' }}
-      </span>
-    </p>
+    <KitAlert v-if="problemCount" tone="error">
+      {{ forms.definitionProblem || 'Some questions need another look: each is marked below.' }}
+    </KitAlert>
 
     <VueDraggable
       v-model="def.sections"
@@ -283,52 +289,52 @@ async function save(): Promise<void> {
           <span class="drag-handle" data-section-handle title="Drag to move" aria-hidden="true">
             <font-awesome-icon :icon="['fad', 'bars']" />
           </span>
-          <h4 :id="`form-section-${s.key}-heading`" class="section-heading m-0 flex-1">
+          <h3 :id="`form-section-${s.key}-heading`" class="section-heading m-0 flex-1">
             Section {{ si + 1 }}<template v-if="s.title">: {{ s.title }}</template>
-          </h4>
+          </h3>
           <div class="row-actions">
-            <button
-              type="button"
-              class="btn-neutral btn-sm"
+            <KitIconButton
+              size="small"
               :disabled="si === 0"
-              :aria-label="`Move section ${si + 1} up`"
+              :label="`Move section ${si + 1} up`"
               title="Move up"
               @click="moveSection(si, -1)"
             >
               <font-awesome-icon :icon="['fas', 'arrow-up']" />
-            </button>
-            <button
-              type="button"
-              class="btn-neutral btn-sm"
+            </KitIconButton>
+            <KitIconButton
+              size="small"
               :disabled="si === def.sections.length - 1"
-              :aria-label="`Move section ${si + 1} down`"
+              :label="`Move section ${si + 1} down`"
               title="Move down"
               @click="moveSection(si, 1)"
             >
               <font-awesome-icon :icon="['fas', 'arrow-down']" />
-            </button>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
+            </KitIconButton>
+            <KitIconButton
+              variant="danger"
+              size="small"
               :disabled="def.sections.length <= 1"
-              :aria-label="`Delete section ${si + 1}`"
+              :label="`Delete section ${si + 1}`"
               title="Delete section"
               @click="removeSection(si)"
             >
               <font-awesome-icon :icon="['fas', 'trash']" />
-            </button>
+            </KitIconButton>
           </div>
         </div>
 
-        <FormField label="Title" help="Its heading; leave empty for none.">
-          <input v-model="s.title" type="text" maxlength="200" />
-        </FormField>
-        <FormField
+        <KitFormField v-slot="field" label="Title" hint="Its heading; leave empty for none.">
+          <KitTextField v-bind="field" v-model="s.title" maxlength="200" />
+        </KitFormField>
+        <KitFormField
+          v-slot="field"
           label="Description"
-          help="Shown under its heading. Markdown; leave empty for none."
+          hint="Shown under its heading; empty for none."
+          group
         >
-          <MarkdownEditor v-model="s.description" min-height="60px" />
-        </FormField>
+          <MarkdownEditor v-bind="field" v-model="s.description" :limit="5000" short />
+        </KitFormField>
         <FormBuilderCondition
           v-model="s.showIf"
           :definition="def"
@@ -363,56 +369,45 @@ async function save(): Promise<void> {
             @remove="removeQuestion(s, qi)"
           />
         </VueDraggable>
-        <EmptyState v-if="!s.questions.length" text="No questions in this section yet." />
+        <KitEmptyState v-if="!s.questions.length" title="No questions in this section yet." />
 
         <div class="flex-toolbar flex-toolbar--tight">
           <label class="sr-only" :for="`form-section-${s.key}-new-type`">
             Type of the new question
           </label>
-          <select
+          <KitSelect
             :id="`form-section-${s.key}-new-type`"
-            :value="newType[s.key] ?? 'short_text'"
-            @change="newType[s.key] = ($event.target as HTMLSelectElement).value as QuestionType"
-          >
-            <option v-for="t in QUESTION_TYPES" :key="t.value" :value="t.value">
-              {{ t.label }}
-            </option>
-          </select>
-          <button
-            type="button"
-            class="btn-confirm btn-sm"
+            :model-value="newType[s.key] ?? 'short_text'"
+            :options="QUESTION_TYPES.map((t) => ({ value: t.value, label: t.label }))"
+            @update:model-value="newType[s.key] = $event"
+          />
+          <KitButton
+            variant="success"
+            size="small"
             :disabled="questionCount >= MAX_QUESTIONS"
             @click="addQuestion(s)"
           >
-            <font-awesome-icon :icon="['fas', 'plus']" /> Add Question
-          </button>
+            <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Add Question
+          </KitButton>
         </div>
       </section>
     </VueDraggable>
 
-    <button
-      type="button"
-      class="btn-confirm"
+    <KitButton
+      variant="success"
       :disabled="def.sections.length >= MAX_SECTIONS"
       @click="addSection"
     >
-      <font-awesome-icon :icon="['fas', 'plus']" /> Add Section
-    </button>
+      <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> Add Section
+    </KitButton>
 
-    <ModalOverlay
-      v-if="previewing"
-      aria-label="Preview of the form"
-      :box-style="{ maxWidth: '760px' }"
-      @close="previewing = false"
+    <KitDialog
+      v-model:open="previewing"
+      width="wide"
+      :title="`Preview: ${forms.selected?.title ?? ''}`"
+      description="As a visitor sees it, with what is unsaved. Answers here go nowhere."
     >
-      <div class="sub-page-header">
-        <h3>Preview: {{ forms.selected?.title }}</h3>
-        <button type="button" class="btn-neutral btn-sm" @click="previewing = false">Close</button>
-      </div>
-      <p class="text-muted text-sm">
-        As a visitor sees it, with what is unsaved. Answers here go nowhere.
-      </p>
-      <FormRenderer v-model:answers="previewAnswers" :definition="def" :heading-level="4" />
-    </ModalOverlay>
+      <FormRenderer v-model:answers="previewAnswers" :definition="def" :heading-level="3" />
+    </KitDialog>
   </div>
 </template>

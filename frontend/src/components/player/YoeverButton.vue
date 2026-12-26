@@ -10,6 +10,7 @@
  * card+game, so it survives a refresh).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { KitButton } from '@jwill89/shared-components-vue'
 import { usePlayerStore } from '@/stores/player'
 import { primeAudio } from '@/lib/sound'
 
@@ -69,15 +70,14 @@ function onTrigger(): void {
 </script>
 
 <template>
-  <button
+  <KitButton
     v-if="player.playerGame"
-    type="button"
-    class="btn-view btn-sm"
+    size="small"
     :disabled="!canTrigger"
     :title="title"
     @click="onTrigger"
   >
-    <font-awesome-icon :icon="['fad', 'megaphone']" />
+    <template #icon><font-awesome-icon :icon="['fad', 'megaphone']" /></template>
     <span>{{ onCooldown ? `Yoever ${countdown}` : "It's Yoever" }}</span>
-  </button>
+  </KitButton>
 </template>

@@ -161,24 +161,24 @@ describe('McdfLibraryTab', () => {
       ok(mcdfFolder({ id: 2, name: 'Armor', files: [], links: [], bytes: 0 }), 201),
     )
     await button(wrapper, 'New Folder').trigger('click')
-    const made = byRole(page(), 'dialog', { name: 'New folder' })
+    const made = byRole(page(), 'dialog', { name: 'New Folder' })
     expect(made.text()).toContain('New Folder')
     expect(await axeFindings(made.element)).toEqual([])
-    await byRole(made, 'textbox', { name: 'Name' }).setValue('Armor')
+    await byRole(made, 'textbox', { name: /^Name/ }).setValue('Armor')
     await send(made, 'Make Folder')
     await flushPromises()
 
     expect(api.POST).toHaveBeenCalledWith('/mcdf-folders', { body: { name: 'Armor' } })
     expect(router.currentRoute.value.query.open).toBe('2')
-    expect(byRole(page(), 'dialog', { name: 'Links of Armor' }).text()).toContain('Links: Armor')
+    expect(byRole(page(), 'dialog', { name: 'Links: Armor' }).text()).toContain('Links: Armor')
     wrapper.unmount()
   })
 
   it('renames a folder, showing a refused name beside its field', async () => {
     const wrapper = await mountTab()
     await button(wrapper, 'Rename Glamours').trigger('click')
-    const renaming = byRole(page(), 'dialog', { name: 'Rename folder' })
-    const input = byRole(renaming, 'textbox', { name: 'Name' })
+    const renaming = byRole(page(), 'dialog', { name: 'Rename Folder' })
+    const input = byRole(renaming, 'textbox', { name: /^Name/ })
     expect((input.element as HTMLInputElement).value).toBe('Glamours')
 
     await input.setValue('Glam: Summer')
@@ -200,7 +200,7 @@ describe('McdfLibraryTab', () => {
   it('shows a folder’s links, makes one and pauses one', async () => {
     const wrapper = await mountTab()
     await button(wrapper, 'Links of Glamours').trigger('click')
-    const links = byRole(page(), 'dialog', { name: 'Links of Glamours' })
+    const links = byRole(page(), 'dialog', { name: 'Links: Glamours' })
     expect(links.text()).toContain('Tara')
     expect(byRole(links, 'textbox', { name: 'Folder link' }).element).toHaveProperty(
       'value',
@@ -208,7 +208,7 @@ describe('McdfLibraryTab', () => {
     )
     expect(await axeFindings(links.element)).toEqual([])
 
-    const label = () => byRole(links, 'textbox', { name: "New link's label" })
+    const label = () => byRole(links, 'textbox', { name: /^New link's label/ })
     await label().setValue('tara')
     expect(links.text()).toContain('Another link has this label')
     await label().setValue('')

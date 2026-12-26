@@ -21,9 +21,16 @@
  */
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitFormField,
+  KitLoadingState,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
 import { useStampRalliesStore } from '@/stores/stampRallies'
 import { assetUrl } from '@/lib/assets'
 import { api, unwrap } from '@/api/client'
@@ -46,7 +53,7 @@ const world = ref('')
 // Cloudflare Turnstile bot check (empty site key = disabled).
 const turnstileSiteKey = ref('')
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 /** What this browser saved for this rally, if it signed up here before. */
 const saved = ref<SavedRallySignup | undefined>()
@@ -121,13 +128,6 @@ onMounted(async () => {
 })
 watch(rallyId, () => load())
 
-function onTurnstileVerified(token: string): void {
-  turnstileToken.value = token
-}
-function onTurnstileCleared(): void {
-  turnstileToken.value = ''
-}
-
 async function submit(): Promise<void> {
   const ok = await store.signUp(rallyId.value, name.value, world.value, turnstileToken.value)
   // The token is single-use, so a rejected attempt (a taken name, most often)
@@ -141,32 +141,22 @@ async function submit(): Promise<void> {
 function back(): void {
   void router.push({ name: 'stamp-rallies' })
 }
-
-function goLookup(): void {
-  void router.push({ name: 'stamp-lookup' })
-}
 </script>
 
 <template>
   <div>
-    <div class="topbar">
-      <button type="button" class="btn-neutral btn-sm" @click="back">
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Back
-      </button>
-      <h2>{{ rally?.title ?? 'Stamp Rally' }}</h2>
-      <span></span>
-    </div>
+    <PageBar :title="rally?.title ?? 'Stamp Rally'" back="Back" @back="back" />
 
     <div class="tab-body stamp-signup-body">
-      <LoadingSpinner v-if="store.signupLoading && !rally" block label="Loading rally..." />
+      <KitLoadingState v-if="store.signupLoading && !rally" label="Loading rally..." />
 
       <template v-else-if="rally">
         <!-- The links: just issued, or restored from this device (see `issued`) -->
         <div v-if="issued" class="stamp-signup-result">
-          <h3 class="mb-8">
+          <h2 class="mb-8">
             <font-awesome-icon :icon="['fad', 'circle-check']" />
             {{ justSignedUp ? "You're signed up!" : "You're already signed up" }}
-          </h3>
+          </h2>
           <p class="mb-16">
             Signed up as <strong class="code-highlight">{{ issued.name }}</strong> for
             <strong>{{ issued.rallyTitle }}</strong>.
@@ -177,9 +167,9 @@ function goLookup(): void {
             <a :href="cardLink" target="_blank" rel="noopener" class="stamp-signup-link-url">
               {{ cardLink }}
             </a>
-            <button type="button" class="btn-view btn-sm" @click="store.copyLink(cardLink)">
-              <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-            </button>
+            <KitButton size="small" @click="store.copyLink(cardLink)">
+              <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+            </KitButton>
           </div>
 
           <div v-if="garaponLink" class="stamp-signup-link">
@@ -187,9 +177,9 @@ function goLookup(): void {
             <a :href="garaponLink" target="_blank" rel="noopener" class="stamp-signup-link-url">
               {{ garaponLink }}
             </a>
-            <button type="button" class="btn-view btn-sm" @click="store.copyLink(garaponLink)">
-              <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-            </button>
+            <KitButton size="small" @click="store.copyLink(garaponLink)">
+              <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template> Copy
+            </KitButton>
           </div>
 
           <!--
@@ -198,18 +188,15 @@ function goLookup(): void {
             but never a drawing link - a draw cannot be undone and a character name
             is public. Saying "look them up" for both is what would strand someone.
           -->
-          <div class="form-alert form-alert-warning mt-16" role="alert">
-            <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-            <span>
-              <strong>Save these links.</strong> This browser remembers them, so they will be here
-              when you come back on this device - but clearing your browser data loses them. Your
-              stamp card can also be
-              <button type="button" class="link-btn" @click="goLookup">looked up by name</button>;
-              <template v-if="garaponLink"
-                >your draw link cannot, so keep that one somewhere safe or ask a staff member.
-              </template>
-            </span>
-          </div>
+          <KitAlert class="mt-16" tone="warning" live>
+            <strong>Save these links.</strong> This browser remembers them, so they will be here
+            when you come back on this device - but clearing your browser data loses them. Your
+            stamp card can also be
+            <RouterLink :to="{ name: 'stamp-lookup' }">looked up by name</RouterLink>;
+            <template v-if="garaponLink"
+              >your draw link cannot, so keep that one somewhere safe or ask a staff member.
+            </template>
+          </KitAlert>
 
           <p v-if="!justSignedUp" class="stamp-signup-lookup-line">
             Not your device?
@@ -236,23 +223,24 @@ function goLookup(): void {
           </div>
 
           <form class="stamp-signup-form" @submit.prevent="submit">
-            <FormSection title="Get Your Stamp Card" :level="3">
-              <div class="field">
-                <label class="field-label" for="stamp-signup-name">Character Name</label>
-                <input
-                  id="stamp-signup-name"
-                  v-model="name"
-                  placeholder="Firstname Lastname"
-                  maxlength="60"
-                  autocomplete="off"
-                  :disabled="store.submitting"
-                />
-                <p class="text-muted text-sm mt-4">
+            <FormSection title="Get Your Stamp Card" :level="2">
+              <KitFormField label="Character Name">
+                <template #default="field">
+                  <KitTextField
+                    v-bind="field"
+                    v-model="name"
+                    placeholder="Firstname Lastname"
+                    maxlength="60"
+                    autocomplete="off"
+                    :disabled="store.submitting"
+                  />
+                </template>
+                <template #hint>
                   Use your <strong>full in-game character name</strong>. Staff match sign-ups to
                   characters when handing out prizes, so a nickname can leave you unrecognized. The
                   same name and world can only sign up once per rally.
-                </p>
-              </div>
+                </template>
+              </KitFormField>
 
               <!--
                 The world is picked, not typed. It is stored in its own field here,
@@ -263,17 +251,17 @@ function goLookup(): void {
 
               <!-- Cloudflare Turnstile bot check (only when a site key is configured). -->
               <div v-if="turnstileSiteKey" class="turnstile-row">
-                <TurnstileWidget
+                <KitTurnstileWidget
                   ref="turnstile"
+                  v-model="turnstileToken"
                   :site-key="turnstileSiteKey"
-                  @verified="onTurnstileVerified"
-                  @expired="onTurnstileCleared"
-                  @error="onTurnstileCleared"
                 />
               </div>
 
-              <button
-                class="btn-confirm stamp-signup-submit"
+              <KitButton
+                variant="success"
+                class="stamp-signup-submit"
+                :loading="store.submitting"
                 type="submit"
                 :disabled="
                   store.submitting ||
@@ -282,15 +270,14 @@ function goLookup(): void {
                   (!!turnstileSiteKey && !turnstileToken)
                 "
               >
-                <LoadingSpinner v-if="store.submitting" label="Signing up..." />
-                <template v-else> <font-awesome-icon :icon="['fad', 'stamp']" /> Sign Up </template>
-              </button>
+                <template #icon><font-awesome-icon :icon="['fad', 'stamp']" /></template> Sign Up
+              </KitButton>
             </FormSection>
           </form>
 
           <p class="stamp-signup-lookup-line">
             Already signed up?
-            <button type="button" class="link-btn" @click="goLookup">Find my links</button>
+            <RouterLink :to="{ name: 'stamp-lookup' }">Find my links</RouterLink>
           </p>
         </template>
       </template>

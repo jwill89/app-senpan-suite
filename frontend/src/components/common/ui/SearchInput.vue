@@ -1,24 +1,13 @@
 <script setup lang="ts">
-/**
- * Search box with a leading magnifying-glass icon, `v-model`'d to a string.
- * Used in manager toolbars.
- */
-withDefaults(defineProps<{ modelValue: string; placeholder?: string; ariaLabel?: string }>(), {
-  placeholder: 'Search...',
-  ariaLabel: 'Search',
-})
-defineEmits<{ 'update:modelValue': [value: string] }>()
+/** A list's search box, its label over it as a kit table's own search has, so every page's reads alike. */
+import { KitFormField, KitTextField } from '@jwill89/shared-components-vue'
+
+defineProps<{ label: string }>()
+const search = defineModel<string>({ required: true })
 </script>
 
 <template>
-  <span class="search-input">
-    <font-awesome-icon :icon="['fad', 'magnifying-glass']" />
-    <input
-      :value="modelValue"
-      type="search"
-      :placeholder="placeholder"
-      :aria-label="ariaLabel"
-      @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    />
-  </span>
+  <KitFormField v-slot="field" :label="label" class="search-input">
+    <KitTextField v-bind="field" v-model="search" type="search" autocomplete="off" />
+  </KitFormField>
 </template>

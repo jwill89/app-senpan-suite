@@ -15,7 +15,7 @@ describe('LinkView', () => {
   ])('says why a link opened nothing (%s)', async (error, heading, text) => {
     route.query = { error }
     const wrapper = mount(LinkView)
-    expect(wrapper.get('h2').text()).toBe(heading)
+    expect(wrapper.get('h1').text()).toBe(heading)
     expect(wrapper.text()).toContain(text)
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
@@ -24,7 +24,7 @@ describe('LinkView', () => {
     const queries: Record<string, string>[] = [{ error: 'other' }, {}]
     for (const query of queries) {
       route.query = query
-      expect(mount(LinkView).get('h2').text()).toBe('Link Not Valid')
+      expect(mount(LinkView).get('h1').text()).toBe('Link Not Valid')
     }
   })
 })

@@ -3,85 +3,65 @@
  * A form's responses: Submitted, then a column per question in the form's current
  * order, each answer read against the revision it answered (the server's reading, the
  * one the exports use too). Questions since removed are columns of their own, marked
- * "(removed)", behind a switch. A row opens the whole response, section by section.
+ * "(removed)", behind a switch. Its date opens the whole response, section by section.
  *
  * Search, paging, select boxes for Delete Selected, Delete All, and the two exports.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import DataTableToolbar from '@/components/common/ui/DataTableToolbar.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import SearchInput from '@/components/common/ui/SearchInput.vue'
-import type { FormResponseColumn } from '@/api/client'
-import { formatServerTimestamp } from '@/lib/datetime'
+import {
+  KitButton,
+  KitCheckbox,
+  KitDataTable,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitDialog,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
+import type { FormResponseRow, FormResponseColumn } from '@/api/client'
+import { momentLabel } from '@/lib/datetime'
+import { momentColumn } from '@/lib/tables'
 import { useFormsStore } from '@/stores/forms'
-
-/** A response as a table row: its answers under `c_<key>`, so no key can clash. */
-type Row = Record<string, string | number> & { id: number; submittedAt: string; revision: number }
 
 const forms = useFormsStore()
 
-const search = ref('')
-const page = ref(1)
-const view = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
+const sort = ref<KitSort | null>({ key: 'submittedAt', direction: 'descending' })
 const selected = ref<(string | number)[]>([])
 const showRemoved = ref(false)
-const viewing = ref<Row | null>(null)
+const viewing = ref<FormResponseRow | null>(null)
 
+const rows = computed<FormResponseRow[]>(() => forms.responses?.responses ?? [])
 const allColumns = computed<FormResponseColumn[]>(() => forms.responses?.columns ?? [])
 const hasRemoved = computed(() => allColumns.value.some((c) => c.removed))
-const shownColumns = computed(() => allColumns.value.filter((c) => showRemoved.value || !c.removed))
-const cellKey = (key: string): string => `c_${key}`
 const columnLabel = (c: FormResponseColumn): string =>
   c.removed ? `(removed) ${c.label}` : c.label
 
-const columns = computed<DataColumn[]>(() => [
-  { key: 'submittedAt', label: 'Submitted', sortable: true },
-  ...shownColumns.value.map((c) => ({
-    key: cellKey(c.key),
-    label: columnLabel(c),
-    sortable: true,
-  })),
-  { key: 'actions', label: '', align: 'right', noExport: true },
+/** The questions' columns are keyed apart from the table's own, so no question's key can clash. */
+const columns = computed<KitColumn<FormResponseRow>[]>(() => [
+  {
+    ...momentColumn<FormResponseRow>('submittedAt', 'Submitted', (r) => r.submittedAt),
+    rowHeader: true,
+  },
+  ...allColumns.value
+    .filter((c) => showRemoved.value || !c.removed)
+    .map((c) => ({
+      key: `c_${c.key}`,
+      label: columnLabel(c),
+      sortable: true,
+      text: (r: FormResponseRow) => r.cells[c.key] ?? '',
+    })),
 ])
-
-const rows = computed<Row[]>(() =>
-  (forms.responses?.responses ?? []).map((r) => {
-    const row: Row = { id: r.id, submittedAt: r.submittedAt, revision: r.revision }
-    for (const c of allColumns.value) {
-      row[cellKey(c.key)] = r.cells[c.key] ?? ''
-    }
-    return row
-  }),
-)
-
-/** Searches the answers shown and when each was sent. */
-function matches(row: Row, q: string): boolean {
-  return [
-    formatServerTimestamp(row.submittedAt),
-    ...shownColumns.value.map((c) => row[cellKey(c.key)]),
-  ].some((v) =>
-    String(v ?? '')
-      .toLowerCase()
-      .includes(q),
-  )
-}
 
 /** The response being viewed, by section: each question it was asked and its answer. */
 const viewedSections = computed(() => {
-  const row = viewing.value
-  if (!row) {
+  const response = viewing.value
+  if (!response) {
     return []
   }
   const out: { title: string; answers: { key: string; label: string; answer: string }[] }[] = []
   for (const c of allColumns.value) {
-    const answer = String(row[cellKey(c.key)] ?? '')
+    const answer = response.cells[c.key] ?? ''
     if (c.removed && !answer) {
       continue
     }
@@ -113,148 +93,107 @@ async function deleteSelected(): Promise<void> {
   }
 }
 
-async function deleteOne(row: Row): Promise<void> {
-  if (await forms.deleteResponses([row.id])) {
+async function deleteOne(response: FormResponseRow): Promise<void> {
+  if (await forms.deleteResponses([response.id])) {
     viewing.value = null
   }
 }
 </script>
 
 <template>
-  <div class="form-responses">
-    <LoadingSpinner
-      v-if="forms.responsesLoading && !forms.responses"
-      block
-      label="Loading responses..."
-    />
-    <template v-else>
-      <DataTableToolbar :count="view.total" :total="rows.length" noun="response">
-        <template #search>
-          <SearchInput
-            v-model="search"
-            placeholder="Search responses..."
-            aria-label="Search responses"
-          />
-        </template>
-        <template #filters>
-          <label v-if="hasRemoved" class="checkbox-inline">
-            <input v-model="showRemoved" type="checkbox" />
-            Show removed questions
-          </label>
-        </template>
-        <template #actions>
-          <button
-            type="button"
-            class="btn-view btn-sm"
-            :disabled="!rows.length || !!forms.exporting"
-            @click="forms.exportResponses('csv')"
-          >
-            <LoadingSpinner v-if="forms.exporting === 'csv'" label="Exporting..." />
-            <template v-else><font-awesome-icon :icon="['fas', 'file-csv']" /> Export CSV</template>
-          </button>
-          <button
-            type="button"
-            class="btn-view btn-sm"
-            :disabled="!rows.length || !!forms.exporting"
-            @click="forms.exportResponses('xlsx')"
-          >
-            <LoadingSpinner v-if="forms.exporting === 'xlsx'" label="Exporting..." />
-            <template v-else>
-              <font-awesome-icon :icon="['fas', 'file-excel']" /> Export Excel
-            </template>
-          </button>
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :disabled="!selected.length"
-            @click="deleteSelected"
-          >
-            <font-awesome-icon :icon="['fas', 'trash']" /> Delete Selected
-            <template v-if="selected.length">({{ selected.length }})</template>
-          </button>
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :disabled="!rows.length"
-            @click="forms.deleteAllResponses()"
-          >
-            <font-awesome-icon :icon="['fas', 'trash']" /> Delete All
-          </button>
-        </template>
-      </DataTableToolbar>
+  <div class="record-sections">
+    <section class="form-stack form-responses">
+      <div class="form-adds">
+        <KitButton
+          size="small"
+          :disabled="!rows.length || !!forms.exporting"
+          @click="forms.exportResponses('csv')"
+        >
+          <template #icon><font-awesome-icon :icon="['fas', 'file-csv']" /></template>
+          {{ forms.exporting === 'csv' ? 'Exporting...' : 'Export CSV' }}
+        </KitButton>
+        <KitButton
+          size="small"
+          :disabled="!rows.length || !!forms.exporting"
+          @click="forms.exportResponses('xlsx')"
+        >
+          <template #icon><font-awesome-icon :icon="['fas', 'file-excel']" /></template>
+          {{ forms.exporting === 'xlsx' ? 'Exporting...' : 'Export Excel' }}
+        </KitButton>
+        <KitButton
+          size="small"
+          variant="danger"
+          :disabled="!selected.length"
+          @click="deleteSelected"
+        >
+          <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+          Delete Selected<template v-if="selected.length"> ({{ selected.length }})</template>
+        </KitButton>
+        <KitButton
+          size="small"
+          variant="danger"
+          :disabled="!rows.length"
+          @click="forms.deleteAllResponses()"
+        >
+          <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+          Delete All
+        </KitButton>
+        <KitCheckbox v-if="hasRemoved" v-model="showRemoved">Show removed questions</KitCheckbox>
+      </div>
 
-      <DataTable
-        v-if="rows.length"
-        v-model:page="page"
+      <KitDataTable
+        v-model:sort="sort"
         v-model:selected="selected"
-        :columns="columns"
         :rows="rows"
+        :columns="columns"
         row-key="id"
-        :filter="search"
-        :filter-fn="matches"
-        :page-size="25"
-        :default-sort="{ key: 'submittedAt', dir: 'desc' }"
+        label="Responses"
+        searchable
+        search-label="Search responses"
         selectable
-        @update:view="view = $event"
+        :row-label="(r) => `the response sent ${momentLabel(r.submittedAt)}`"
+        :page-size="25"
+        stack-below="40rem"
+        :loading="forms.responsesLoading && !forms.responses"
+        loading-label="Loading responses..."
+        empty-title="No responses yet"
+        empty-message="Each one shows here as it is sent."
+        no-match-title="No responses match your search"
       >
         <template #cell-submittedAt="{ row }">
-          <span class="nowrap">{{ formatServerTimestamp(row.submittedAt) }}</span>
+          <button type="button" class="record-open" @click="viewing = row">
+            <MomentText :text="momentLabel(row.submittedAt)" />
+          </button>
         </template>
-        <template #cell-actions="{ row }">
-          <div class="row-actions">
-            <button
-              type="button"
-              class="btn-view btn-sm"
-              aria-label="View this response"
-              title="View"
-              @click="viewing = row"
-            >
-              <font-awesome-icon :icon="['fas', 'eye']" />
-            </button>
-          </div>
-        </template>
-        <template #empty>
-          <EmptyState text="No responses match your search." />
-        </template>
-      </DataTable>
-      <EmptyState v-else :icon="['fad', 'clipboard-list']" text="No responses yet." />
-      <PaginationBar
-        v-if="view.totalPages > 1"
-        class="mt-12"
-        :page="page"
-        :total-pages="view.totalPages"
-        @go="(p: number) => (page = p)"
-      />
-    </template>
+      </KitDataTable>
+    </section>
 
-    <ModalOverlay
+    <KitDialog
       v-if="viewing"
-      aria-label="A response"
-      :box-style="{ maxWidth: '760px' }"
-      @close="viewing = null"
+      open
+      width="wide"
+      :title="`Response Sent ${momentLabel(viewing.submittedAt)}`"
+      :description="`Answered revision ${String(viewing.revision)} of the questions.`"
+      @update:open="!$event && (viewing = null)"
     >
-      <div class="sub-page-header">
-        <h3>Response sent {{ formatServerTimestamp(viewing.submittedAt) }}</h3>
-        <button type="button" class="btn-neutral btn-sm" @click="viewing = null">Close</button>
-      </div>
-      <p class="text-muted text-sm">Answered revision {{ viewing.revision }} of the questions.</p>
-      <section v-for="s in viewedSections" :key="s.title" class="form-response-section">
-        <h4 class="section-heading">{{ s.title }}</h4>
-        <dl class="form-response-answers">
-          <template v-for="a in s.answers" :key="a.key">
-            <dt>{{ a.label }}</dt>
-            <dd>
-              <template v-if="a.answer">{{ a.answer }}</template>
+      <div class="form-stack">
+        <section v-for="s in viewedSections" :key="s.title">
+          <h3 class="section-heading">{{ s.title }}</h3>
+          <KitDescriptionList>
+            <KitDescriptionItem v-for="a in s.answers" :key="a.key" :term="a.label">
+              <span v-if="a.answer" class="form-response-answer">{{ a.answer }}</span>
               <span v-else class="text-muted">No answer</span>
-            </dd>
-          </template>
-        </dl>
-      </section>
-      <div class="form-actions">
-        <button type="button" class="btn-danger btn-sm" @click="deleteOne(viewing)">
-          <font-awesome-icon :icon="['fas', 'trash']" /> Delete Response
-        </button>
+            </KitDescriptionItem>
+          </KitDescriptionList>
+        </section>
       </div>
-    </ModalOverlay>
+      <template #footer>
+        <KitButton variant="danger" @click="deleteOne(viewing)">
+          <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+          Delete Response
+        </KitButton>
+        <KitButton @click="viewing = null">Close</KitButton>
+      </template>
+    </KitDialog>
   </div>
 </template>

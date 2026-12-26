@@ -55,14 +55,14 @@ export const RAFFLE_LOOKUP_MIN_QUERY = 2
 export const BINGO_LETTERS = ['B', 'I', 'N', 'G', 'O'] as const
 
 /** Draw delay options offered in the admin Draw control (seconds). */
-export const DRAW_DELAY_OPTIONS = [0, 3, 5, 10, 15, 20, 30, 45, 60] as const
+export const DRAW_DELAY_OPTIONS: readonly number[] = [0, 3, 5, 10, 15, 20, 30, 45, 60]
 
 /**
  * "Time Between Calls" options for the auto-draw control (seconds). Kept within
  * the backend's accepted range (bingo.MinAutoInterval..MaxAutoInterval); the
  * gap a player perceives between numbers is this value plus the draw delay.
  */
-export const AUTO_INTERVAL_OPTIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300] as const
+export const AUTO_INTERVAL_OPTIONS: readonly number[] = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300]
 
 /** Default "Time Between Calls" when auto is first switched on (seconds). */
 export const DEFAULT_AUTO_INTERVAL = 30

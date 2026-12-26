@@ -4,6 +4,12 @@
 
 /* ================================================================
    1. RESET & BASE - Global resets, typography
+
+   The rules for bare elements sit in `@layer base` (layers.css), under the
+   component kit's own layer. The few that stay out of it, because they are
+   heavier than some of Senpan's classes and have to keep winning over them,
+   leave the kit's parts alone by name instead: `:where()` adds no weight, so
+   they weigh what they did.
    ================================================================ */
 
 /* Prevent Vue template flash before mount */
@@ -15,118 +21,114 @@
    <svg class="svg-inline--fa"> via the <font-awesome-icon> component. This
    margin separates the icon from the text that follows it, and is also the
    graceful fallback for the flex layout below. */
-button .svg-inline--fa,
-h1 .svg-inline--fa,
-h2 .svg-inline--fa,
-h3 .svg-inline--fa,
-h4 .svg-inline--fa {
+button:where(:not([class*='kit-'])) .svg-inline--fa,
+h1:where(:not([class*='kit-'])) .svg-inline--fa,
+h2:where(:not([class*='kit-'])) .svg-inline--fa,
+h3:where(:not([class*='kit-'])) .svg-inline--fa,
+h4:where(:not([class*='kit-'])) .svg-inline--fa {
   margin-right: 0.35em;
 }
 
 /* Buttons whose direct child is an FA icon lay the icon (and its label, if any)
-   out with inline-flex + `gap` - the same idiom as `.player-actions .btn-sm`.
+   out with inline-flex + `gap`.
    The spacing then falls only BETWEEN the icon and a following label, so an
    icon-only button has nothing to space against and the glyph stays centered. A
    bare `margin-right` can't tell the two apart, because the label is a text
    node, not an element (so `:only-child`/`:last-child` match the icon either
-   way). The full-width sidebar nav items are excluded: they keep their block
-   layout and the margin-based spacing above (gap would be inert on a block, and
-   removing the margin would un-space their label). */
-button:has(> .svg-inline--fa):not(.admin-nav-items button) {
+   way). */
+button:where(:not([class*='kit-'])):has(> .svg-inline--fa) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35em;
 }
 
-button:has(> .svg-inline--fa):not(.admin-nav-items button) > .svg-inline--fa {
+button:where(:not([class*='kit-'])):has(> .svg-inline--fa) > .svg-inline--fa {
   margin-right: 0;
 }
 
-/* Box-sizing reset for all elements */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@layer base {
+  /* Box-sizing reset for all elements */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-/* Montserrat is the body face (bundled, fonts.css) - it pairs with
-   the Bulgari display face. Set from --body-font so small chrome nested inside
-   a heading can name the same face instead of inheriting the display one (see
-   tokens.css). */
-body {
-  font-family: var(--body-font);
-  background: var(--page-bg);
-  color: var(--text);
-  min-height: 100vh;
-}
+  /* Montserrat is the body face (bundled, fonts.css) - it pairs with
+     the Bulgari display face. Set from --body-font so small chrome nested inside
+     a heading can name the same face instead of inheriting the display one (see
+     tokens.css). */
+  body {
+    font-family: var(--body-font);
+    background: var(--page-bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
 
-/* Links use --accent (the high-contrast accent paired with --text-on-accent),
-   not --accent-2: --accent-2 doubles as a light-text button fill, so it can't
-   also be a readable link color on dark surfaces. */
-a {
-  color: var(--accent);
-}
+  /* Links use --accent (the high-contrast accent paired with --text-on-accent),
+     not --accent-2: --accent-2 doubles as a light-text button fill, so it can't
+     also be a readable link color on dark surfaces. */
+  a {
+    color: var(--accent);
+  }
 
-/* Default button styles - all buttons inherit these unless overridden */
-button {
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
-  border-radius: var(--radius);
-  padding: 10px 20px;
-  font-size: 0.95rem;
-  font-weight: 600;
+  /* Default button styles - all buttons inherit these unless overridden */
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-size: 0.95rem;
+    font-weight: 600;
 
-  /* line-height 1 makes a button's content exactly one em tall whether it holds
-     text or a single icon, so icon-only and text buttons of the same size class
-     are identical in height. (Icon buttons are inline-flex - see above - so their
-     height is the icon's 1em; without this, text buttons stand taller by the
-     default line-height's extra ~0.3em. The vertical padding supplies the visual
-     breathing room, so a tight line-height doesn't crowd the label.) */
-  line-height: 1;
-  transition: all 0.15s;
+    /* line-height 1 makes a button's content exactly one em tall whether it holds
+       text or a single icon, so icon-only and text buttons of the same size class
+       are identical in height. (Icon buttons are inline-flex - see above - so their
+       height is the icon's 1em; without this, text buttons stand taller by the
+       default line-height's extra ~0.3em. The vertical padding supplies the visual
+       breathing room, so a tight line-height doesn't crowd the label.) */
+    line-height: 1;
+    transition: all 0.15s;
+  }
 }
 
 /* Subtle press feedback on all buttons */
-button:active {
+button:where(:not([class*='kit-'])):active {
   transform: scale(0.97);
 }
 
-/* Default input/select styles */
-input,
-select,
-textarea {
-  font-family: inherit;
-  border: 2px solid var(--control-border);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  font-size: 1rem;
-  background: var(--input-bg);
-  color: var(--text);
-  outline: none;
+@layer base {
+  /* Default input/select styles */
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    border: 2px solid var(--control-border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 1rem;
+    background: var(--input-bg);
+    color: var(--text);
+    outline: none;
+  }
 }
 
-input:focus,
-textarea:focus {
+input:where(:not([class*='kit-'])):focus,
+textarea:where(:not([class*='kit-'])):focus {
   border-color: var(--accent-2);
 }
 
-/* A text area is a control like any other (the rule above); only its own two
-   needs are added: it grows downward when dragged, and it reads as prose. */
-textarea {
-  resize: vertical;
-  line-height: 1.4;
-}
-
-/* A date and time box is never narrower than its date, time and picker button:
-   squeezed below that, the browser clips the time. A row that lays these out sizes
-   its columns to fit (`.event-time-row`), and a field in a FormRow that holds one
-   keeps it whole by wrapping instead (`.form-row`). */
-input[type='datetime-local'] {
-  min-width: max-content;
+@layer base {
+  /* A text area is a control like any other (the rule above); only its own two
+     needs are added: it grows downward when dragged, and it reads as prose. */
+  textarea {
+    resize: vertical;
+    line-height: 1.4;
+  }
 }
 
 /* Placeholder text - an explicit, theme-aware color so it clears WCAG AA
@@ -140,44 +142,59 @@ textarea::placeholder {
   opacity: 1;
 }
 
-/* -- Heading register -------------------------------------------------------
-   Headings DEFAULT to the body face at 700. `--header-font` is a high-contrast
-   display serif, and below roughly 1.5rem its thin strokes and tight apertures
-   stop being readable - which is exactly the size most headings sit at: the item
-   titles in every manager list (announcements, affiliates, reading lists, ...) and
-   the sub-section labels inside settings forms. Those are data and dense chrome,
-   so they get a bolder body face instead, which is what makes them scannable.
+@layer base {
+  /* -- Heading register -------------------------------------------------------
+     Headings DEFAULT to the body face at 700. `--header-font` is a high-contrast
+     display serif, and below roughly 1.5rem its thin strokes and tight apertures
+     stop being readable - which is exactly the size most headings sit at: the item
+     titles in every manager list (announcements, affiliates, reading lists, ...) and
+     the sub-section labels inside settings forms. Those are data and dense chrome,
+     so they get a bolder body face instead, which is what makes them scannable.
 
-   The display face is reserved for the headings that have the SIZE to carry it:
-   the one title that owns a screen, and a panel's title. Enumerating those (rather
-   than applying the display face to every h1-h4 and opting small ones out) also
-   makes the safe treatment the default - a heading nobody thought about renders
-   readable rather than ornamental.
+     The display face is reserved for the headings that have the SIZE to carry it:
+     the one title that owns a screen, and a panel's title. Enumerating those (rather
+     than applying the display face to every h1-h4 and opting small ones out) also
+     makes the safe treatment the default - a heading nobody thought about renders
+     readable rather than ornamental.
 
-   Weight stays 700 for both: the display face may ship a single weight, but the
-   synthesized bold holds up. The
-   separator rule under a heading is NOT set here - it belongs to the heading's
-   level (utilities.css section 3 for page-level, admin.css for panel-level). */
-h1,
-h2,
-h3,
-h4 {
-  font-family: inherit;
-  font-style: normal;
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: normal;
+     Weight stays 700 for both: the display face may ship a single weight, but the
+     synthesized bold holds up. The
+     separator rule under a heading is NOT set here - it belongs to the heading's
+     level (utilities.css section 3 for page-level, admin.css for panel-level). */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: inherit;
+    font-style: normal;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  /* The page's title is its `h1`, in the page bar, so a panel's title is an `h2` and
+     what it holds an `h3`. Each stands at the size its place in the page asks for, below
+     the browser's own for its level. */
+  h2 {
+    font-size: 1.17em;
+  }
+
+  h3 {
+    font-size: 1em;
+  }
+
+  h4 {
+    font-size: 0.95em;
+  }
 }
 
-/* Display-face titles: page-level (the topbar, manager and sub-page headers, the
+/* Display-face titles: page-level (the page bar, manager and sub-page headers, the
    auth box) and panel-level. `--header-font` is admin-set in System -> Settings and
    applied as an inline style on <html> by applyHeaderFont() (lib/theme.ts). */
 h1,
-.topbar h2,
-.manager-header > h3,
-.sub-page-header > h3,
-.admin-panel > h3:first-child,
-.admin-login .box h2,
+.manager-header > h2,
+.sub-page-header > h2,
+.admin-panel .kit-page-panel__title,
 .home-card--primary h2 {
   font-family: var(--header-font);
   text-transform: uppercase;
@@ -189,6 +206,7 @@ h1,
    not an uppercase display-face title. */
 .markdown-text :is(h1, h2, h3, h4, h5, h6) {
   font-family: inherit;
+  font-size: revert;
   text-transform: none;
   letter-spacing: normal;
 }
@@ -207,118 +225,10 @@ h1,
   margin-top: 0.5em;
 }
 
-/* -- Button system --
-   ONE solid shape for every button: intent is carried by the FILL color only,
-   never by size or border style (a bordered button reads as heavier than its
-   solid siblings - a misleading hierarchy). Each intent sets --btn-fill +
-   --btn-text; the shared rule applies them. Hover is derived by darkening the fill via color-mix, EXCEPT where the theme owns a
-   hover color of its own: `action` and `view` also set --btn-fill-hover from
-   --accent-hover / --accent-2-hover, so a theme keeps authority over the hovered
-   state. The five semantic colors + the raised surface cover all six intents.
-
-   Intent = consequence, not verb:
-     confirm  save / add / edit / create / apply      -> --success (green)
-     action   send / generate / publish / set active  -> --accent  (brand)
-     view     open / view / preview / copy / browse    -> --accent-2
-     caution  skip / reset / end game / halftime       -> --warning (amber)
-     danger   delete / remove / clear                  -> --danger  (red)
-     neutral  cancel / close / back                    -> raised surface */
-.btn-confirm {
-  --btn-fill: var(--success);
-  --btn-text: var(--text-on-fill);
-}
-
-.btn-action {
-  --btn-fill: var(--accent);
-  --btn-fill-hover: var(--accent-hover);
-  --btn-text: var(--text-on-accent);
-}
-
-.btn-view {
-  --btn-fill: var(--accent-2);
-  --btn-fill-hover: var(--accent-2-hover);
-  --btn-text: var(--text-on-fill);
-}
-
-/* Caution uses a fixed dark ink (not --text-on-accent, which goes light in
-   light themes) so --warning can stay a bright amber/yellow in every theme. */
-.btn-caution {
-  --btn-fill: var(--warning);
-  --btn-text: #1f1a06;
-}
-
-.btn-danger {
-  --btn-fill: var(--danger);
-  --btn-text: var(--text-on-fill);
-}
-
-/* Neutral fills with `--control-border` (not a panel surface) so it stays
-   visible even when it sits ON a `--panel-raised-bg` box - a solid fill, never a
-   ghost/transparent border. It's the lowest-emphasis intent but still a real,
-   readable button on any surface. */
-.btn-neutral {
-  --btn-fill: var(--control-border);
-  --btn-text: var(--text);
-}
-
-.btn-confirm,
-.btn-action,
-.btn-view,
-.btn-caution,
-.btn-danger,
-.btn-neutral {
-  background: var(--btn-fill);
-  color: var(--btn-text);
-
-  /* These classes are worn by <a> as often as by <button> - an external link
-     styled as a button. Without this the anchor keeps the browser's underline and
-     reads as half link, half button. A thing is one or the other: a button looks
-     like a button, and .link-btn is what a link-shaped control uses. */
-  text-decoration: none;
-}
-
-/* One hover language: darken the fill ~15%. Neutral is a dark surface, so it
-   lightens toward the text color instead to keep the feedback visible. */
-.btn-confirm:hover,
-.btn-action:hover,
-.btn-view:hover,
-.btn-caution:hover,
-.btn-danger:hover {
-  /* An intent with its own hover TOKEN uses it, so a theme keeps authority over
-     the hovered color; the rest derive a darkening from their fill. */
-  background: var(--btn-fill-hover, color-mix(in srgb, var(--btn-fill) 85%, #000));
-}
-
-.btn-neutral:hover {
-  background: color-mix(in srgb, var(--btn-fill) 82%, var(--text));
-}
-
-/* Button size modifiers */
-.btn-sm {
-  padding: 8px 16px;
-  font-size: 0.88rem;
-}
-
-.btn-lg {
-  padding: 14px 32px;
-  font-size: 1.1rem;
-}
-
-/* Touch targets: on coarse-pointer (touch) devices every button - including the
-   compact `.btn-sm` icon buttons in manager rows/tables - meets the 44x44px
-   minimum (WCAG 2.5.5 / platform HIG). Scoped to `pointer: coarse` so desktop
-   mouse users keep the denser sizing. */
+/* Touch targets: on coarse-pointer (touch) devices each of Senpan's own buttons meets the
+   44x44px minimum (WCAG 2.5.5); the kit's buttons are that size everywhere. */
 @media (pointer: coarse) {
-  button,
-  .btn-sm,
-  input[type='color'] {
+  button:where(:not([class*='kit-'])) {
     min-height: 44px;
-  }
-
-  /* Icon-only buttons also need the horizontal target. */
-  .row-actions button,
-  .list-row__actions button,
-  .manager-view__actions button {
-    min-width: 44px;
   }
 }

@@ -10,16 +10,26 @@
  * whenever the admin area is entered, including via a direct link / refresh.
  * Logout closes the live stream implicitly (App's route watcher) and returns home.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  KitAlert,
+  KitButton,
+  KitDescriptionItem,
+  KitDescriptionList,
+  KitDialog,
+  KitDrawer,
+  KitFormField,
+  KitIconButton,
+  KitLoadingState,
+  KitTextField,
+} from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import WinnerVerifyModal from '@/components/admin/WinnerVerifyModal.vue'
 import HalftimePromptModal from '@/components/admin/HalftimePromptModal.vue'
 import EndGameModal from '@/components/admin/EndGameModal.vue'
 import CardPreviewModal from '@/components/admin/CardPreviewModal.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { formatServerTimestamp } from '@/lib/datetime'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -110,29 +120,17 @@ if (auth.hasPermission('teahouse-tea-rooms')) {
   armAudioOnFirstGesture()
 }
 
-// -- Mobile nav drawer --------------------------------------------------------
-// On narrow viewports the sidebar collapses into a hamburger-triggered drawer
-// (see assets/styles/admin.css). Selecting a nav item navigates, so close the
-// drawer on every route change; tapping the backdrop closes it too.
-const navOpen = ref(false)
-watch(
-  () => router.currentRoute.value.fullPath,
-  () => {
-    navOpen.value = false
-  },
-)
-
-// The hamburger toggle (and drawer backdrop) only exist on narrow viewports where
-// the sidebar collapses into a drawer. We drive this from matchMedia and `v-if`
-// rather than CSS `display`, so a custom theme's generic button styling can't
-// accidentally re-show the button on desktop (where the sidebar is always shown).
+// -- The navigation on a phone ------------------------------------------------
+// Beside the page where there is room, and in a drawer behind the top bar's button where there
+// isn't. A link followed in the drawer closes it.
 const NARROW_QUERY = '(max-width: 768px)'
+const navOpen = ref(false)
 const isNarrow = ref(false)
 let navMql: MediaQueryList | null = null
 function syncIsNarrow(): void {
   isNarrow.value = !!navMql?.matches
   if (!isNarrow.value) {
-    navOpen.value = false // back to desktop -> ensure the drawer is closed
+    navOpen.value = false
   }
 }
 onMounted(() => {
@@ -354,34 +352,32 @@ function fmtPasskeyTime(ts: string | null): string {
 
 <template>
   <div>
-    <div class="topbar">
-      <div class="flex gap-sm">
-        <button
-          v-if="isNarrow"
-          type="button"
-          class="btn-neutral btn-sm admin-nav-toggle"
-          :aria-expanded="navOpen"
-          aria-label="Toggle navigation menu"
-          @click="navOpen = !navOpen"
-        >
-          <font-awesome-icon :icon="['fad', 'bars']" />
-        </button>
-        <h2><font-awesome-icon :icon="['fad', 'gear']" /> Admin Dashboard</h2>
-      </div>
-      <div class="topbar-actions">
-        <span v-if="auth.user" class="topbar-user text-muted">
+    <PageBar title="Admin Dashboard" :icon="['fad', 'gear']">
+      <template v-if="isNarrow" #start>
+        <KitDrawer v-model:open="navOpen" title="Admin pages" side="start">
+          <template #trigger>
+            <KitIconButton label="Open the navigation" title="Open the navigation">
+              <font-awesome-icon :icon="['fad', 'bars']" />
+            </KitIconButton>
+          </template>
+          <AdminSidebar
+            @access-token="onAccessToken"
+            @change-password="onChangePassword"
+            @manage-passkeys="onManagePasskeys"
+            @logout="logout"
+          />
+        </KitDrawer>
+      </template>
+      <template v-if="auth.user" #actions>
+        <span class="admin-user text-muted">
           <font-awesome-icon :icon="['fad', 'user']" /> {{ auth.user.username }}
         </span>
-      </div>
-    </div>
+      </template>
+    </PageBar>
 
     <div class="admin-layout">
-      <!-- Backdrop behind the mobile drawer; only exists in the narrow drawer mode. -->
-      <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- a tap-outside backdrop; the menu toggle in the top bar is the keyboard way to close the drawer -->
-      <div v-if="isNarrow && navOpen" class="admin-nav-backdrop" @click="navOpen = false"></div>
-
       <AdminSidebar
-        :class="{ 'is-open': navOpen }"
+        v-if="!isNarrow"
         @access-token="onAccessToken"
         @change-password="onChangePassword"
         @manage-passkeys="onManagePasskeys"
@@ -401,263 +397,180 @@ function fmtPasskeyTime(ts: string | null): string {
     <EndGameModal />
     <CardPreviewModal />
 
-    <ModalOverlay
-      v-if="showChangePw"
-      :aria-label="hasPassword ? 'Change password' : 'Set a password'"
-      box-style="max-width: 420px"
-      @close="showChangePw = false"
+    <KitDialog
+      v-model:open="showChangePw"
+      width="narrow"
+      :title="hasPassword ? 'Change Password' : 'Set a Password'"
+      :description="
+        hasPassword
+          ? undefined
+          : 'This account signs in with Discord and has no password yet. Set one to sign in with your username and password too.'
+      "
+      :submit-label="hasPassword ? 'Change Password' : 'Set Password'"
+      :busy="savingPw"
+      @submit="submitChangePw"
     >
-      <h3>
-        <font-awesome-icon :icon="['fad', 'lock']" />
-        {{ hasPassword ? 'Change Password' : 'Set a Password' }}
-      </h3>
-      <p v-if="!hasPassword" class="text-muted access-token-intro mb-12">
-        This account signs in with Discord and has no password yet. Set one to sign in with your
-        username and password too.
-      </p>
-      <form autocomplete="off" @submit.prevent="submitChangePw">
-        <FormField v-if="hasPassword" label="Current password" html-for="cur-pw">
-          <input id="cur-pw" v-model="currentPw" type="password" autocomplete="current-password" />
-        </FormField>
-        <FormField label="New password" html-for="new-pw">
-          <input
-            id="new-pw"
-            v-model="newPw"
-            type="password"
-            autocomplete="new-password"
-            placeholder="At least 8 characters"
-          />
-        </FormField>
-        <FormField label="Confirm new password" html-for="confirm-pw">
-          <input id="confirm-pw" v-model="confirmPw" type="password" autocomplete="new-password" />
-        </FormField>
-        <p v-if="pwError" class="error-msg">{{ pwError }}</p>
-        <div class="modal-actions">
-          <button
-            type="button"
-            class="btn-neutral"
-            :disabled="savingPw"
-            @click="showChangePw = false"
-          >
-            Cancel
-          </button>
-          <button type="submit" class="btn-action" :disabled="savingPw">
-            <LoadingSpinner v-if="savingPw" label="Saving..." />
-            <template v-else>{{ hasPassword ? 'Change Password' : 'Set Password' }}</template>
-          </button>
-        </div>
-      </form>
-    </ModalOverlay>
+      <KitFormField v-if="hasPassword" id="cur-pw" v-slot="field" label="Current password">
+        <KitTextField
+          v-bind="field"
+          v-model="currentPw"
+          type="password"
+          autocomplete="current-password"
+        />
+      </KitFormField>
+      <KitFormField id="new-pw" v-slot="field" label="New password">
+        <KitTextField
+          v-bind="field"
+          v-model="newPw"
+          type="password"
+          autocomplete="new-password"
+          placeholder="At least 8 characters"
+        />
+      </KitFormField>
+      <KitFormField id="confirm-pw" v-slot="field" label="Confirm new password">
+        <KitTextField
+          v-bind="field"
+          v-model="confirmPw"
+          type="password"
+          autocomplete="new-password"
+        />
+      </KitFormField>
 
-    <ModalOverlay
-      v-if="showToken"
-      aria-label="Personal access token"
-      box-style="max-width: 540px"
-      @close="showToken = false"
+      <KitAlert v-if="pwError" tone="error" live>{{ pwError }}</KitAlert>
+    </KitDialog>
+
+    <KitDialog
+      v-model:open="showToken"
+      title="Access Token"
+      description="A personal access token lets an external client, such as the FFXIV plugin, sign in to this server as you, with your exact permissions. Treat it like a password: anyone who has it can act as your account. One that goes unused for 90 days stops working."
     >
-      <h3><font-awesome-icon :icon="['fad', 'key']" /> Access Token</h3>
-      <p class="text-muted access-token-intro">
-        A personal access token lets an external client - such as the FFXIV plugin - sign in to this
-        server as you, with your exact permissions. Treat it like a password: anyone who has it can
-        act as your account. One that goes unused for 90 days stops working.
-      </p>
-
-      <p v-if="tokenLoading"><LoadingSpinner label="Loading..." /></p>
+      <KitLoadingState v-if="tokenLoading" label="Loading the token…" />
 
       <!-- Freshly generated token: revealed exactly once. -->
       <template v-else-if="newToken">
-        <FormField
-          label="Your new token - copy it now, it won't be shown again"
-          html-for="pat-value"
+        <KitFormField
+          v-slot="field"
+          label="Your new token"
+          hint="Copy it now: it won't be shown again. Paste it into the plugin's settings. Generating or revoking a token later invalidates this one immediately."
         >
-          <div class="copy-field">
-            <input
-              id="pat-value"
-              class="copy-field-input"
-              :value="newToken"
-              readonly
-              @focus="($event.target as HTMLInputElement).select()"
-            />
-            <button type="button" class="btn-neutral" @click="copyToken">
-              <font-awesome-icon :icon="['fas', 'copy']" /> Copy
-            </button>
-          </div>
-        </FormField>
-        <p class="text-muted access-token-note">
-          Paste it into the plugin's settings. Generating or revoking a token later invalidates this
-          one immediately.
-        </p>
-        <div class="modal-actions">
-          <button type="button" class="btn-action" @click="showToken = false">Done</button>
-        </div>
+          <KitTextField
+            v-bind="field"
+            :model-value="newToken"
+            readonly
+            @focus="($event.target as HTMLInputElement).select()"
+          >
+            <template #button>
+              <KitButton @click="copyToken">
+                <template #icon><font-awesome-icon :icon="['fas', 'copy']" /></template>
+                Copy
+              </KitButton>
+            </template>
+          </KitTextField>
+        </KitFormField>
       </template>
 
       <!-- Existing-token metadata + controls. -->
       <template v-else>
         <template v-if="tokenInfo">
-          <dl class="access-token-meta">
-            <dt class="text-muted">Token</dt>
-            <dd>
-              <code>{{ tokenInfo.prefix }}...</code>
-            </dd>
-            <dt class="text-muted">Created</dt>
-            <dd>{{ fmtTokenTime(tokenInfo.createdAt) }}</dd>
-            <dt class="text-muted">Last used</dt>
-            <dd>{{ fmtTokenTime(tokenInfo.lastUsedAt) }}</dd>
-            <dt class="text-muted">{{ tokenEnded ? 'Stopped working' : 'Stops working' }}</dt>
-            <dd>
+          <KitDescriptionList>
+            <KitDescriptionItem term="Token"
+              ><code>{{ tokenInfo.prefix }}...</code></KitDescriptionItem
+            >
+            <KitDescriptionItem term="Created">{{
+              fmtTokenTime(tokenInfo.createdAt)
+            }}</KitDescriptionItem>
+            <KitDescriptionItem term="Last used">{{
+              fmtTokenTime(tokenInfo.lastUsedAt)
+            }}</KitDescriptionItem>
+            <KitDescriptionItem :term="tokenEnded ? 'Stopped working' : 'Stops working'">
               {{ tokenInfo.endsAt ? fmtTokenTime(tokenInfo.endsAt) : 'Already'
               }}{{ tokenEnded ? '' : ', unless used before then' }}
-            </dd>
-          </dl>
-          <p class="text-muted access-token-note">
+            </KitDescriptionItem>
+          </KitDescriptionList>
+          <p class="text-muted text-sm">
             For security the token itself can't be shown again. If you've lost it, regenerate to get
-            a new one - the old token stops working immediately.
+            a new one: the old token stops working immediately.
           </p>
         </template>
         <p v-else>You don't have an access token yet. Generate one to connect a plugin.</p>
-
-        <p v-if="tokenError" class="error-msg">{{ tokenError }}</p>
-
-        <div class="modal-actions">
-          <button
-            v-if="tokenInfo"
-            type="button"
-            class="btn-danger"
-            :disabled="tokenBusy"
-            @click="revokeToken"
-          >
-            <font-awesome-icon :icon="['fas', 'trash']" /> Revoke
-          </button>
-          <button type="button" class="btn-action" :disabled="tokenBusy" @click="generateToken">
-            <LoadingSpinner v-if="tokenBusy" label="Working..." />
-            <template v-else>
-              <font-awesome-icon :icon="tokenInfo ? ['fas', 'rotate'] : ['fad', 'key']" />
-              {{ tokenInfo ? 'Regenerate' : 'Generate token' }}
-            </template>
-          </button>
-        </div>
+        <KitAlert v-if="tokenError" tone="error" live>{{ tokenError }}</KitAlert>
       </template>
-    </ModalOverlay>
 
-    <ModalOverlay
-      v-if="showPasskeys"
-      aria-label="Passkeys"
-      box-style="max-width: 520px"
-      @close="showPasskeys = false"
+      <template v-if="!tokenLoading" #footer>
+        <KitButton v-if="newToken" variant="primary" @click="showToken = false">Done</KitButton>
+        <template v-else>
+          <KitButton v-if="tokenInfo" variant="danger" :disabled="tokenBusy" @click="revokeToken">
+            <template #icon><font-awesome-icon :icon="['fas', 'trash']" /></template>
+            Revoke
+          </KitButton>
+          <KitButton variant="primary" :loading="tokenBusy" @click="generateToken">
+            <template #icon
+              ><font-awesome-icon :icon="tokenInfo ? ['fas', 'rotate'] : ['fad', 'key']"
+            /></template>
+            {{ tokenInfo ? 'Regenerate' : 'Generate Token' }}
+          </KitButton>
+        </template>
+      </template>
+    </KitDialog>
+
+    <KitDialog
+      v-model:open="showPasskeys"
+      title="Passkeys"
+      description="A passkey lets you sign in with your device's fingerprint, face, PIN, or a security key instead of your password. You can add more than one, such as one for each device; your other ways to sign in still work too."
+      submit-label="Add Passkey"
+      cancel-label="Close"
+      :busy="passkeyBusy"
+      @submit="addPasskey"
     >
-      <h3><font-awesome-icon :icon="['fad', 'user-key']" /> Passkeys</h3>
-      <p class="text-muted access-token-intro">
-        A passkey lets you sign in with your device's fingerprint, face, PIN, or a security key
-        instead of your password. You can add more than one (e.g. one per device); your other ways
-        to sign in still work too.
-      </p>
-
-      <p v-if="passkeysLoading"><LoadingSpinner label="Loading..." /></p>
+      <KitLoadingState v-if="passkeysLoading" label="Loading your passkeys…" />
       <template v-else>
         <ul v-if="passkeys.length" class="passkey-list">
           <li v-for="pk in passkeys" :key="pk.id" class="passkey-row">
             <span class="passkey-info">
-              <font-awesome-icon :icon="['fad', 'user-key']" />
               <strong>{{ pk.name }}</strong>
-              <span class="text-muted text-xs">
-                Added {{ fmtPasskeyTime(pk.createdAt) }} - Last used
+              <span class="text-muted text-sm">
+                Added {{ fmtPasskeyTime(pk.createdAt) }}, last used
                 {{ fmtPasskeyTime(pk.lastUsedAt) }}
               </span>
             </span>
-            <button
-              type="button"
-              class="btn-danger btn-sm"
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Remove passkey ${pk.name}`"
               :disabled="passkeyBusy"
-              :aria-label="`Remove passkey ${pk.name}`"
               @click="removePasskey(pk.id)"
             >
               <font-awesome-icon :icon="['fas', 'trash']" />
-            </button>
+            </KitIconButton>
           </li>
         </ul>
         <p v-else class="text-muted">No passkeys yet.</p>
+        <KitFormField id="pk-name" v-slot="field" label="Name this passkey (optional)">
+          <KitTextField
+            v-bind="field"
+            v-model="newPasskeyName"
+            placeholder="e.g. My Laptop"
+            maxlength="60"
+          />
+        </KitFormField>
+        <KitFormField v-if="hasPassword" id="pk-password" v-slot="field" label="Your password">
+          <KitTextField
+            v-bind="field"
+            v-model="passkeyPassword"
+            type="password"
+            autocomplete="current-password"
+          />
+        </KitFormField>
 
-        <form class="passkey-add" @submit.prevent="addPasskey">
-          <FormField label="Name this passkey (optional)" html-for="pk-name">
-            <input
-              id="pk-name"
-              v-model="newPasskeyName"
-              placeholder="e.g. My Laptop"
-              maxlength="60"
-            />
-          </FormField>
-          <FormField v-if="hasPassword" label="Your password" html-for="pk-password">
-            <input
-              id="pk-password"
-              v-model="passkeyPassword"
-              type="password"
-              autocomplete="current-password"
-              required
-            />
-          </FormField>
-          <p v-if="passkeyError" class="error-msg">{{ passkeyError }}</p>
-          <div class="modal-actions">
-            <button
-              type="button"
-              class="btn-neutral"
-              :disabled="passkeyBusy"
-              @click="showPasskeys = false"
-            >
-              Close
-            </button>
-            <button type="submit" class="btn-action" :disabled="passkeyBusy">
-              <LoadingSpinner v-if="passkeyBusy" label="Working..." />
-              <template v-else>
-                <font-awesome-icon :icon="['fad', 'user-key']" /> Add Passkey
-              </template>
-            </button>
-          </div>
-        </form>
+        <KitAlert v-if="passkeyError" tone="error" live>{{ passkeyError }}</KitAlert>
       </template>
-    </ModalOverlay>
+    </KitDialog>
   </div>
 </template>
 
 <style scoped>
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.topbar-user {
+.admin-user {
   font-size: 0.85rem;
-}
-
-.modal-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-
-.access-token-intro {
-  font-size: 0.9rem;
-}
-
-.access-token-note {
-  font-size: 0.85rem;
-}
-
-.access-token-meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
-  margin: 0 0 12px;
-}
-
-.access-token-meta dt {
-  font-size: 0.85rem;
-}
-
-.access-token-meta dd {
-  margin: 0;
 }
 
 .passkey-list {
@@ -684,9 +597,5 @@ function fmtPasskeyTime(ts: string | null): string {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-}
-
-.passkey-add {
-  margin-top: 8px;
 }
 </style>

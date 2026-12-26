@@ -9,8 +9,8 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import { KitEmptyState, KitLoadingState } from '@jwill89/shared-components-vue'
+import PageBar from '@/components/common/ui/PageBar.vue'
 import FestivalEmaSection from '@/components/player/FestivalEmaSection.vue'
 import FestivalVisitorBand from '@/components/player/FestivalVisitorBand.vue'
 import { useTopicFeed } from '@/composables/useTopicFeed'
@@ -54,28 +54,19 @@ useTopicFeed(
 
 <template>
   <div>
-    <div class="topbar">
-      <button
-        type="button"
-        class="btn-neutral btn-sm"
-        @click="router.push({ name: 'ema-plaques' })"
-      >
-        <font-awesome-icon :icon="['fas', 'arrow-left']" /> Ema Plaques
-      </button>
-      <h2>
-        <font-awesome-icon :icon="['fad', 'torii-gate']" />
-        {{ board?.title ?? 'Ema Plaques' }}
-      </h2>
-      <span></span>
-    </div>
+    <PageBar
+      :title="board?.title ?? 'Ema Plaques'"
+      back="Ema Plaques"
+      @back="router.push({ name: 'ema-plaques' })"
+    />
     <div class="tab-body content-container festival-dash">
-      <LoadingSpinner v-if="ema.loading && !board" block label="Loading the plaque board..." />
-      <EmptyState
+      <KitLoadingState v-if="ema.loading && !board" label="Loading the plaque board..." />
+      <KitEmptyState
         v-else-if="ema.notFound || !board"
-        :icon="['fad', 'torii-gate']"
-        text="That plaque board isn't open."
-        hint="It may not have started yet, or it was taken down."
-      />
+        title="That plaque board isn't open."
+        message="It may not have started yet, or it was taken down."
+        ><template #icon><font-awesome-icon :icon="['fad', 'torii-gate']" /></template
+      ></KitEmptyState>
       <template v-else>
         <header class="festival-dash-header">
           <p class="text-sm m-0">
@@ -86,9 +77,8 @@ useTopicFeed(
                 params: { id: board.festivalPath },
                 hash: '#festival-ema',
               }"
+              >open the festival dashboard</RouterLink
             >
-              open the festival dashboard
-            </RouterLink>
             to follow your plaques with the rest of the festival.
           </p>
           <FestivalVisitorBand
@@ -105,7 +95,7 @@ useTopicFeed(
           :turnstile-site-key="turnstileSiteKey"
           :visitor-name="ema.visitorName"
           :visitor-world="ema.visitorWorld"
-          :heading-level="3"
+          :heading-level="2"
           @sent="ema.refresh()"
           @stale="ema.refresh()"
         />

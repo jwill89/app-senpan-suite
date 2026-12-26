@@ -18,10 +18,16 @@
  * while staff mark the artist away, saying they'll be back later.
  */
 import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDialog,
+  KitTextarea,
+  KitTurnstileWidget,
+  type KitBadgeTone,
+} from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import ModalOverlay from '@/components/common/ModalOverlay.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import type { FestivalEma } from '@/api/client'
 import { ApiError } from '@/lib/api'
 import { assetUrl } from '@/lib/assets'
@@ -37,10 +43,10 @@ const props = withDefaults(
     /** Who the visitor said they are, at the top of the page; '' until they say. */
     visitorName: string
     visitorWorld: string
-    /** The level of each option's heading: 4 under the dashboard's section, 3 on the board's own page. */
-    headingLevel?: 3 | 4
+    /** The level of each option's heading: 3 under the dashboard's section, 3 on the board's own page. */
+    headingLevel?: 2 | 3
   }>(),
-  { headingLevel: 4 },
+  { headingLevel: 3 },
 )
 
 const emit = defineEmits<{
@@ -61,12 +67,12 @@ const EmaDesigner = defineAsyncComponent(() => import('@/components/player/ema/E
  * Status wording for the visitor's own plaques. A plaque staff turned down isn't
  * listed: "not approved" read as "not approved yet", so the warning bar says it.
  */
-const STATUS: Record<string, { text: string; badge: string }> = {
-  pending: { text: 'Waiting for staff', badge: 'badge--warning' },
-  posting: { text: 'Being posted', badge: 'badge--warning' },
-  posted: { text: 'Posted to Discord', badge: 'badge--success' },
-  requested: { text: 'With the artist', badge: 'badge--accent' },
-  complete: { text: 'The artist finished it', badge: 'badge--success' },
+const STATUS: Record<string, { text: string; tone: KitBadgeTone }> = {
+  pending: { text: 'Waiting for staff', tone: 'warning' },
+  posting: { text: 'Being posted', tone: 'warning' },
+  posted: { text: 'Posted to Discord', tone: 'success' },
+  requested: { text: 'With the artist', tone: 'info' },
+  complete: { text: 'The artist finished it', tone: 'success' },
 }
 
 const listedPlaques = computed(() => props.ema.plaques.filter((p) => p.status !== 'rejected'))
@@ -121,7 +127,7 @@ const designerOpen = ref(false)
 const design = ref<Blob | null>(null)
 const designPreview = ref('')
 const designToken = ref('')
-const designWidget = useTemplateRef<InstanceType<typeof TurnstileWidget>>('designWidget')
+const designWidget = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('designWidget')
 /** The designer's Google Fonts, read when it first opens. */
 const fonts = ref<string[]>([])
 
@@ -160,7 +166,7 @@ function closeDesigner(): void {
 const designer = useTemplateRef<{ confirmDiscard: () => Promise<boolean> }>('designer')
 
 /**
- * Escape (or the backdrop) closes the modal from outside the designer, so it asks
+ * Escape, the Close button or the backdrop closes the dialog from outside the designer, so it asks
  * the designer first: the plaque lives only there, and it knows whether anything
  * would be lost (nothing added, or already downloaded, closes without a question).
  */
@@ -217,7 +223,7 @@ async function sendDesign(): Promise<void> {
 
 const requestText = ref('')
 const requestToken = ref('')
-const requestWidget = useTemplateRef<InstanceType<typeof TurnstileWidget>>('requestWidget')
+const requestWidget = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('requestWidget')
 
 async function sendRequest(): Promise<void> {
   const sent = await send(
@@ -264,24 +270,26 @@ async function sendRequest(): Promise<void> {
           <strong>{{ p.windowLabel }}</strong> -
           {{ p.kind === 'site' ? 'designed here' : `asked of ${ema.artistName}` }}
         </span>
-        <span :class="['badge', STATUS[p.status]?.badge ?? 'badge--muted']">
+        <StatusText :tone="STATUS[p.status]?.tone">
           {{ STATUS[p.status]?.text ?? p.status }}
-        </span>
+        </StatusText>
       </li>
     </ul>
 
-    <p v-if="ema.hasPlaqueThisWindow" class="callout">
-      <font-awesome-icon :icon="['fad', 'torii-gate']" /> You've hung your plaque for
-      {{ currentWindow?.label ?? 'today' }}. You can write another on the next plaque day.
-    </p>
-    <p v-else-if="rejectedToday" class="form-alert form-alert-warning" role="status">
-      <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-      <span>Your plaque was not approved by staff. Please design another one.</span>
-    </p>
-    <p v-else-if="currentWindow && !visitorName" class="form-alert form-alert-info">
-      <font-awesome-icon :icon="['fas', 'circle-info']" class="form-alert-icon" />
-      <span>Please enter your name at the top of the page to send a plaque.</span>
-    </p>
+    <KitAlert
+      v-if="ema.hasPlaqueThisWindow"
+      tone="success"
+      :title="`You've hung your plaque for ${currentWindow?.label ?? 'today'}`"
+    >
+      <template #icon><font-awesome-icon :icon="['fad', 'torii-gate']" /></template>
+      You can write another on the next plaque day.
+    </KitAlert>
+    <KitAlert v-else-if="rejectedToday" tone="warning" live>
+      Your plaque was not approved by staff. Please design another one.
+    </KitAlert>
+    <KitAlert v-else-if="currentWindow && !visitorName" tone="info">
+      Please enter your name at the top of the page to send a plaque.
+    </KitAlert>
 
     <div class="festival-ema-options">
       <!-- 1. Do it yourself -->
@@ -303,18 +311,20 @@ async function sendRequest(): Promise<void> {
           Discord.
         </p>
         <div class="form-actions">
-          <a class="btn-action btn-sm" :href="assetUrl(ema.templateImage)" download>
-            <font-awesome-icon :icon="['fas', 'download']" /> Save the Template
-          </a>
-          <a
+          <KitButton variant="primary" size="small" :href="assetUrl(ema.templateImage)" download>
+            <template #icon><font-awesome-icon :icon="['fas', 'download']" /></template> Save the
+            Template
+          </KitButton>
+          <KitButton
             v-if="ema.discordLink"
-            class="btn-neutral btn-sm"
+            size="small"
             :href="ema.discordLink"
             target="_blank"
             rel="noopener noreferrer"
           >
-            <font-awesome-icon :icon="['fab', 'discord']" /> Post It in Discord
-          </a>
+            <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Post It in
+            Discord
+          </KitButton>
         </div>
       </section>
 
@@ -331,14 +341,10 @@ async function sendRequest(): Promise<void> {
           over, then post it to Discord with your name.
         </p>
         <div class="form-actions">
-          <button
-            type="button"
-            class="btn-action btn-sm"
-            :disabled="!canSend"
-            @click="openDesigner"
-          >
-            <font-awesome-icon :icon="['fad', 'palette']" /> Open the Designer
-          </button>
+          <KitButton variant="primary" size="small" :disabled="!canSend" @click="openDesigner">
+            <template #icon><font-awesome-icon :icon="['fad', 'palette']" /></template> Open the
+            Designer
+          </KitButton>
         </div>
       </section>
 
@@ -350,52 +356,45 @@ async function sendRequest(): Promise<void> {
         <p class="text-sm m-0">
           Describe the plaque you'd like and {{ ema.artistName }} will make it and post it for you.
         </p>
-        <p v-if="ema.artistAway" class="form-alert form-alert-info" role="status">
-          <font-awesome-icon :icon="['fas', 'moon']" class="form-alert-icon" />
-          <span>
-            {{ ema.artistName }} has stepped away for now and will be back to take requests later.
-            Please check back in a little while!
-          </span>
-        </p>
-        <p
-          v-else-if="currentWindow && artistFull"
-          class="form-alert form-alert-warning"
-          role="status"
-        >
-          <font-awesome-icon :icon="['fas', 'triangle-exclamation']" class="form-alert-icon" />
-          <span>{{ ema.artistName }}'s requests for {{ currentWindow.label }} are full.</span>
-        </p>
+        <KitAlert v-if="ema.artistAway" tone="info" live
+          ><template #icon><font-awesome-icon :icon="['fas', 'moon']" /></template>
+
+          {{ ema.artistName }} has stepped away for now and will be back to take requests later.
+          Please check back in a little while!
+        </KitAlert>
+        <KitAlert v-else-if="currentWindow && artistFull" tone="warning" live>
+          {{ ema.artistName }}'s requests for {{ currentWindow.label }} are full.
+        </KitAlert>
         <p v-else-if="currentWindow && artistLeft !== null" class="text-sm text-muted m-0">
           {{ artistLeft }} {{ artistLeft === 1 ? 'request' : 'requests' }} left for
           {{ currentWindow.label }}.
         </p>
         <form class="festival-dash-form" @submit.prevent="sendRequest">
-          <textarea
+          <KitTextarea
             v-model="requestText"
-            rows="4"
-            maxlength="2000"
+            :rows="4"
+            :limit="2000"
             :placeholder="`What should ${ema.artistName} draw and write?`"
             :aria-label="`Your request for ${ema.artistName}`"
             :disabled="!canAsk"
-          ></textarea>
-          <TurnstileWidget
+          />
+          <KitTurnstileWidget
             v-if="turnstileSiteKey && canAsk"
             ref="requestWidget"
+            v-model="requestToken"
             :site-key="turnstileSiteKey"
-            @verified="requestToken = $event"
-            @expired="requestToken = ''"
-            @error="requestToken = ''"
           />
           <div class="form-actions">
-            <button
+            <KitButton
               type="submit"
-              class="btn-confirm btn-sm"
+              variant="success"
+              size="small"
               :disabled="
                 !canAsk || busy || !requestText.trim() || (!!turnstileSiteKey && !requestToken)
               "
             >
               Send to {{ ema.artistName }}
-            </button>
+            </KitButton>
           </div>
         </form>
       </section>
@@ -403,11 +402,12 @@ async function sendRequest(): Promise<void> {
 
     <!-- The designer, full screen. The confirm step replaces it on screen without
          unmounting it, so going back to edit keeps the plaque as it was. -->
-    <ModalOverlay
+    <KitDialog
       v-if="designerOpen"
-      class="festival-ema-designer-modal"
-      aria-label="Plaque designer"
-      @close="onModalClose"
+      open
+      width="widest"
+      :title="design ? 'Send This Plaque?' : 'Plaque Designer'"
+      @update:open="onModalClose"
     >
       <EmaDesigner
         v-show="!design"
@@ -419,7 +419,6 @@ async function sendRequest(): Promise<void> {
         @cancel="closeDesigner"
       />
       <div v-if="design" class="festival-ema-confirm">
-        <h3 class="festival-ema-option-title">Send this plaque?</h3>
         <img
           v-if="designPreview"
           :src="designPreview"
@@ -431,27 +430,24 @@ async function sendRequest(): Promise<void> {
           <strong>{{ visitorName }} @ {{ visitorWorld }}</strong> for
           {{ currentWindow?.label ?? 'today' }}.
         </p>
-        <TurnstileWidget
+        <KitTurnstileWidget
           v-if="turnstileSiteKey"
           ref="designWidget"
+          v-model="designToken"
           :site-key="turnstileSiteKey"
-          @verified="designToken = $event"
-          @expired="designToken = ''"
-          @error="designToken = ''"
         />
         <div class="form-actions">
-          <button
-            type="button"
-            class="btn-confirm"
+          <KitButton
+            variant="success"
+            :loading="busy"
             :disabled="!canSend || busy || (!!turnstileSiteKey && !designToken)"
             @click="sendDesign"
           >
-            <LoadingSpinner v-if="busy" label="Sending..." />
-            <template v-else>Send for Posting</template>
-          </button>
-          <button type="button" class="btn-neutral" @click="backToEditing">Back to Editing</button>
+            Send for Posting
+          </KitButton>
+          <KitButton @click="backToEditing">Back to Editing</KitButton>
         </div>
       </div>
-    </ModalOverlay>
+    </KitDialog>
   </div>
 </template>

@@ -19,9 +19,7 @@ import { byRole, hasRole } from '@/__tests__/queries'
 
 // Stub the real Turnstile widget so its script-loading onMounted never runs.
 const stubs = {
-  TurnstileWidget: { name: 'TurnstileWidget', template: '<div />' },
-  LoadingSpinner: true,
-  FormField: { template: '<div class="ff"><slot /></div>' },
+  KitTurnstileWidget: { name: 'KitTurnstileWidget', template: '<div />' },
 }
 
 /** The form's submit button, by the name it reads. */
@@ -31,7 +29,7 @@ function loginButton(wrapper: VueWrapper) {
 
 /** Whether the bot check is drawn: the widget itself, since Cloudflare's frame has no role here. */
 function hasChallenge(wrapper: VueWrapper): boolean {
-  return wrapper.findComponent({ name: 'TurnstileWidget' }).exists()
+  return wrapper.findComponent({ name: 'KitTurnstileWidget' }).exists()
 }
 
 describe('AdminLoginView Turnstile', () => {
@@ -50,7 +48,7 @@ describe('AdminLoginView Turnstile', () => {
     expect(loginButton(wrapper).attributes('disabled')).toBeDefined()
 
     // Simulate a completed challenge -> login enables.
-    await wrapper.findComponent({ name: 'TurnstileWidget' }).vm.$emit('verified', 'tok')
+    await wrapper.findComponent({ name: 'KitTurnstileWidget' }).vm.$emit('update:modelValue', 'tok')
     expect(loginButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
@@ -67,7 +65,7 @@ describe('AdminLoginView Turnstile', () => {
     config.mockResolvedValue({ turnstileSiteKey: 'site-123', discordSignIn: true })
     // The real FormField, whose label names each field.
     const wrapper = mount(AdminLoginView, {
-      global: { stubs: { TurnstileWidget: stubs.TurnstileWidget, LoadingSpinner: true } },
+      global: { stubs: { KitTurnstileWidget: stubs.KitTurnstileWidget } },
     })
     await flushPromises()
     useAuthStore().authError = 'Invalid username or password.'

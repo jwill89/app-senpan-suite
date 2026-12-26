@@ -306,6 +306,15 @@ export function applyNumberFlourish(path: string | null | undefined): void {
   }
 }
 
+/** What is worked out from the theme, and so again each time one is applied. */
+const followers = new Set<() => void>()
+
+/** Calls `follower` after each theme applied from now on; returns what stops it. */
+export function onThemeApplied(follower: () => void): () => void {
+  followers.add(follower)
+  return () => followers.delete(follower)
+}
+
 /** Injects or updates the custom CSS <style> element in the document head. */
 export function applyCustomCSS(css: string): void {
   let el = document.getElementById('bingo-custom-theme') as HTMLStyleElement | null
@@ -316,4 +325,7 @@ export function applyCustomCSS(css: string): void {
     document.head.appendChild(el)
   }
   el.textContent = css
+  followers.forEach((follower) => {
+    follower()
+  })
 }

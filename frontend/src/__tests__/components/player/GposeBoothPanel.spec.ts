@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { PublicGposeBooth, PublicGposeSignup } from '@/api/client'
 
@@ -13,7 +13,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import GposeBoothPanel from '@/components/player/GposeBoothPanel.vue'
 import { axeFindings } from '@/__tests__/axe'
 import { controlLabeled } from '@/__tests__/labels'
-import { allByRole } from '@/__tests__/queries'
+import { allByRole, byRole, nameOf } from '@/__tests__/queries'
 
 const T1 = '2026-08-01T18:00:00Z'
 const T2 = '2026-08-01T18:15:00Z'
@@ -87,6 +87,9 @@ function notices(wrapper: ReturnType<typeof mountPanel>): string[] {
   return allByRole(wrapper, ['status', 'alert']).map((b) => b.text())
 }
 
+// Two panels at once would hold the same ids, so a label would name two controls.
+enableAutoUnmount(afterEach)
+
 describe('GposeBoothPanel', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -115,7 +118,8 @@ describe('GposeBoothPanel', () => {
       fixedVisitor: true,
     })
     expect(wrapper.text()).toContain('Signing up as')
-    expect(wrapper.findAll('select')[1]?.findAll('option')).toHaveLength(2)
+    // The first of the two times is picked for them.
+    expect(byRole(wrapper, 'combobox', { name: 'Time' }).text()).not.toBe('')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     api.POST.mockResolvedValueOnce(ok(signup({ slotStart: T1, slotEnd: T2, position: 0 }), 201))
@@ -138,8 +142,8 @@ describe('GposeBoothPanel', () => {
       visitorWorld: 'Gilgamesh',
       fixedVisitor: true,
     })
-    await wrapper.get('input[type="checkbox"]').setValue(true)
-    expect(wrapper.findAll('select')).toHaveLength(1)
+    await byRole(wrapper, 'checkbox', { name: /^Join the waitlist/ }).trigger('click')
+    expect(allByRole(wrapper, 'combobox').map(nameOf)).toEqual(['Type of gpose'])
     api.POST.mockResolvedValueOnce(ok(signup({ waitlisted: true }), 201))
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -221,16 +225,16 @@ describe('GposeBoothPanel', () => {
   it('sets its title at the level the page asks for, its sections one below', async () => {
     const examples = ['images/gpose_examples/a.png']
     const levels = (w: ReturnType<typeof mountPanel>) =>
-      w.findAll('h3, h4, h5').map((h) => `${h.element.tagName} ${h.text()}`)
+      w.findAll('h2, h3, h4').map((h) => `${h.element.tagName} ${h.text()}`)
 
     // Under the festival dashboard's section heading.
     const dashboard = mountPanel({ booth: booth({ examples }), signups: [signup()] })
-    expect(levels(dashboard)).toEqual(['H4 Lantern Gpose', 'H5 Your sign-ups', 'H5 Example gposes'])
+    expect(levels(dashboard)).toEqual(['H3 Lantern Gpose', 'H4 Your sign-ups', 'H4 Example gposes'])
     dashboard.unmount()
 
     // Right under the booth page's own title.
-    const page = mountPanel({ booth: booth({ examples }), signups: [signup()], headingLevel: 3 })
-    expect(levels(page)).toEqual(['H3 Lantern Gpose', 'H4 Your sign-ups', 'H4 Example gposes'])
+    const page = mountPanel({ booth: booth({ examples }), signups: [signup()], headingLevel: 2 })
+    expect(levels(page)).toEqual(['H2 Lantern Gpose', 'H3 Your sign-ups', 'H3 Example gposes'])
     expect(await axeFindings(page.element)).toEqual([])
     page.unmount()
   })

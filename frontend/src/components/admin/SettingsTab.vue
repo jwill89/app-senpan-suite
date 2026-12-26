@@ -3,8 +3,8 @@
  * Admin Settings tab - the app's general, gameplay, fonts and branding, and
  * book-club settings, including the header/board font (with live preview).
  *
- * The header/board font is chosen from a single combo box grouped into two
- * <optgroup>s: fonts uploaded via System -> Font Upload (listed first) and
+ * The header/board font is chosen from a single searched list in two groups:
+ * fonts uploaded via System -> Font Upload (listed first) and
  * Google Fonts (the live API list when an API key is set, else the shared
  * FALLBACK_GOOGLE_FONTS list). Uploaded fonts' @font-face rules are registered
  * (applyUploadedFonts) so they preview live and can be selected. A saved
@@ -12,11 +12,18 @@
  * editing settings never silently drops it.
  */
 import { computed, onMounted, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitButton,
+  KitCombobox,
+  KitFormField,
+  KitNumberField,
+  KitTextField,
+  KitTextarea,
+} from '@jwill89/shared-components-vue'
 import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import FormActions from '@/components/common/ui/FormActions.vue'
+import OptionRow from '@/components/common/ui/OptionRow.vue'
 import { FALLBACK_GOOGLE_FONTS } from '@/lib/constants'
 import { applyUploadedFonts } from '@/lib/theme'
 import { useAppStore } from '@/stores/app'
@@ -89,6 +96,22 @@ const customHeaderFont = computed(() => {
   return f
 })
 
+/** Every font the header can take: a saved one the lists don't have, the uploaded, then Google's. */
+const headerFonts = computed(() => [
+  ...(customHeaderFont.value
+    ? [{ value: customHeaderFont.value, label: `${customHeaderFont.value} (custom)` }]
+    : []),
+  ...uploadedFontFamilies.value.map((f) => ({ value: f, label: f, group: 'Uploaded Fonts' })),
+  ...fontOptions.value
+    .filter((f) => !uploadedFontFamilies.value.includes(f))
+    .map((f) => ({ value: f, label: f, group: 'Google Fonts' })),
+])
+
+function setHeaderFont(font: string): void {
+  app.settings.headerFont = font
+  app.previewHeaderFont()
+}
+
 // Load the uploaded-font list and (re)register its @font-face rules so they
 // preview live here and reflect any uploads/deletes done on the Font Upload tab.
 // Re-applying the header font afterwards lets a saved uploaded font preview as
@@ -113,284 +136,245 @@ watch(
 <template>
   <div class="tab-body">
     <AdminPanel title="Settings" :icon="['fad', 'gear']">
-      <!-- Grouped into logical sections laid out in a responsive two-column flex
-           layout: cards fill the row, capped at two per row, collapsing to one
-           column on mobile so the page isn't one long scroll. -->
-      <div class="settings-grid">
-        <!-- General ----------------------------------------------------- -->
-        <section class="settings-section">
-          <h4 class="section-heading"><font-awesome-icon :icon="['fad', 'sliders']" /> General</h4>
-          <FormField label="App Title" help="Displayed in the browser tab and home page header.">
-            <input v-model="app.settings.appTitle" placeholder="My App" aria-label="App title" />
-          </FormField>
-          <FormField
-            help="Shown on the home page above the board-ID field where players join a game."
-          >
-            <template #label>
-              Bingo Join Prompt
-              <span class="text-muted fw-normal">(Markdown supported)</span>
-            </template>
-            <MarkdownEditor
-              v-model="app.settings.bingoJoinPrompt"
-              min-height="100px"
-              placeholder="Enter your unique bingo board ID to play"
+      <!-- Two columns of about one height, each a stack of cards, and one column where
+           there isn't room for two. -->
+      <div class="settings-columns">
+        <div class="form-stack">
+          <!-- General ----------------------------------------------------- -->
+          <section class="settings-card form-stack">
+            <h3 class="section-heading">
+              <font-awesome-icon :icon="['fad', 'sliders']" /> General
+            </h3>
+            <KitFormField
+              v-slot="field"
+              label="App Title"
+              hint="Displayed in the browser tab and home page header."
+            >
+              <KitTextField v-bind="field" v-model="app.settings.appTitle" placeholder="My App" />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Bingo Join Prompt"
+              hint="Shown on the home page above the board-ID field where players join a game. Markdown."
+              group
+            >
+              <MarkdownEditor
+                v-bind="field"
+                v-model="app.settings.bingoJoinPrompt"
+                :limit="500"
+                placeholder="Enter your unique bingo board ID to play"
+              />
+            </KitFormField>
+            <OptionRow
+              v-model="app.settings.hideBingo"
+              label="Hide Bingo"
+              hint="Takes Join Bingo and Custom Card off the public home page, for a stretch when no game is running. Existing board and request links keep working."
             />
-          </FormField>
-          <FormField
-            label="Hide Bingo"
-            help="Takes Join Bingo and Custom Card off the public home page, for a stretch when no game is running. Existing board and request links keep working."
-          >
-            <button
-              type="button"
-              class="switch"
-              role="switch"
-              :class="{ 'is-on': app.hideBingo }"
-              :aria-checked="app.hideBingo"
-              aria-label="Hide Bingo on the public home page"
-              @click="app.settings.hideBingo = !app.settings.hideBingo"
+            <OptionRow
+              v-model="app.settings.hideCustomCards"
+              label="Hide Custom Cards"
+              hint="Takes only the Custom Card request off the public home page, for when requests are closed but games are still running. Hide Bingo already hides it. Existing request links keep working."
+            />
+            <KitFormField
+              v-slot="field"
+              label="Allowed sites for the public tea-room API"
+              hint="Sites whose pages may read the public tea-room data from a browser, one origin per line, such as https://senpan.cafe. https://*.example.com covers every subdomain. Leave empty to allow none."
             >
-              <span class="switch-knob"></span>
-            </button>
-          </FormField>
-          <FormField
-            label="Allowed sites for the public tea-room API"
-            help="Sites whose pages may read the public tea-room data from a browser, one origin per line, such as https://senpan.cafe. https://*.example.com covers every subdomain. Leave empty to allow none."
-          >
-            <textarea
-              v-model="teaRoomOrigins"
-              rows="3"
-              placeholder="https://senpan.cafe&#10;https://*.senpan.cafe"
-              aria-label="Allowed sites for the public tea-room API"
-            ></textarea>
-          </FormField>
-          <FormField
-            label="Sites that may show a festival map in a frame"
-            help="Sites whose pages may embed a festival map (the snippet the Festival Map page hands out), one origin per line, such as https://senpan.cafe. https://*.example.com covers every subdomain. Leave empty to allow none."
-          >
-            <textarea
-              v-model="embedOrigins"
-              rows="3"
-              placeholder="https://senpan.cafe&#10;https://*.senpan.cafe"
-              aria-label="Sites that may show a festival map in a frame"
-            ></textarea>
-          </FormField>
-          <FormField
-            label="Hide Custom Cards"
-            help="Takes only the Custom Card request off the public home page, for when requests are closed but games are still running. Hide Bingo already hides it. Existing request links keep working."
-          >
-            <button
-              type="button"
-              class="switch"
-              role="switch"
-              :class="{ 'is-on': app.hideCustomCards }"
-              :aria-checked="app.hideCustomCards"
-              aria-label="Hide Custom Cards on the public home page"
-              @click="app.settings.hideCustomCards = !app.settings.hideCustomCards"
+              <KitTextarea
+                v-bind="field"
+                v-model="teaRoomOrigins"
+                :rows="3"
+                placeholder="https://senpan.cafe&#10;https://*.senpan.cafe"
+              />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Sites that may show a festival map in a frame"
+              hint="Sites whose pages may embed a festival map (the snippet the Festival Map page hands out), one origin per line, such as https://senpan.cafe. https://*.example.com covers every subdomain. Leave empty to allow none."
             >
-              <span class="switch-knob"></span>
-            </button>
-          </FormField>
-        </section>
-
-        <!-- Gameplay ----------------------------------------------------- -->
-        <section class="settings-section">
-          <h4 class="section-heading"><font-awesome-icon :icon="['fad', 'dice']" /> Gameplay</h4>
-          <!-- The draw delay is set live on the Game page (in-game "Draw Delay"
+              <KitTextarea
+                v-bind="field"
+                v-model="embedOrigins"
+                :rows="3"
+                placeholder="https://senpan.cafe&#10;https://*.senpan.cafe"
+              />
+            </KitFormField>
+          </section>
+        </div>
+        <div class="form-stack">
+          <!-- Gameplay ----------------------------------------------------- -->
+          <section class="settings-card form-stack">
+            <h3 class="section-heading"><font-awesome-icon :icon="['fad', 'dice']" /> Gameplay</h3>
+            <!-- The draw delay is set live on the Game page (in-game "Draw Delay"
                selector), which persists + broadcasts it, so it isn't set here. -->
-          <FormField
-            label="Frequent Winner Threshold"
-            help="How many wins before a player is flagged as a frequent winner."
-          >
-            <input
-              v-model.number="app.settings.frequentWinnerThreshold"
-              type="number"
-              min="1"
-              max="100"
-              aria-label="Frequent winner threshold"
-            />
-          </FormField>
-          <FormField
-            label="Frequent Winner Lookback (hours)"
-            help="Time window to check for frequent winners (1-168 hours)."
-          >
-            <input
-              v-model.number="app.settings.frequentWinnerHours"
-              type="number"
-              min="1"
-              max="168"
-              aria-label="Frequent winner hours"
-            />
-          </FormField>
-          <FormField
-            label='"It&apos;s Yoever" Cooldown (seconds)'
-            help="How long each player must wait between triggering the It's Yoever reaction (0-3600; 0 disables the limit)."
-          >
-            <input
-              v-model.number="app.settings.yoeverCooldownSeconds"
-              type="number"
-              min="0"
-              max="3600"
-              aria-label="It's Yoever cooldown seconds"
-            />
-          </FormField>
-          <FormField
-            label="Custom Card Cost (gil)"
-            help="Gil price shown on the public Personal Card Requests page for a custom bingo card."
-          >
-            <input
-              v-model.number="app.settings.customCardCost"
-              type="number"
-              min="0"
-              max="1000000000"
-              aria-label="Custom card cost in gil"
-            />
-          </FormField>
-        </section>
-
-        <!-- Fonts & Branding --------------------------------------------- -->
-        <section class="settings-section">
-          <h4 class="section-heading">
-            <font-awesome-icon :icon="['fad', 'font']" /> Fonts &amp; Branding
-          </h4>
-          <!-- The key is one of the integrations, which only an admin reads or
+            <KitFormField
+              v-slot="field"
+              label="Frequent Winner Threshold"
+              hint="How many wins before a player is flagged as a frequent winner."
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="app.settings.frequentWinnerThreshold"
+                :min="1"
+                :max="100"
+                @update:model-value="app.settings.frequentWinnerThreshold = $event ?? 1"
+              />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Frequent Winner Lookback (hours)"
+              hint="Time window to check for frequent winners (1-168 hours)."
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="app.settings.frequentWinnerHours"
+                :min="1"
+                :max="168"
+                @update:model-value="app.settings.frequentWinnerHours = $event ?? 1"
+              />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label='"It&apos;s Yoever" Cooldown (seconds)'
+              hint="How long each player must wait between triggering the It's Yoever reaction (0-3600; 0 disables the limit)."
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="app.settings.yoeverCooldownSeconds"
+                :min="0"
+                :max="3600"
+                @update:model-value="app.settings.yoeverCooldownSeconds = $event ?? 0"
+              />
+            </KitFormField>
+            <KitFormField
+              v-slot="field"
+              label="Custom Card Cost (gil)"
+              hint="Gil price shown on the public Personal Card Requests page for a custom bingo card."
+            >
+              <KitNumberField
+                v-bind="field"
+                :model-value="app.settings.customCardCost"
+                :min="0"
+                :max="1000000000"
+                @update:model-value="app.settings.customCardCost = $event ?? 0"
+              />
+            </KitFormField>
+          </section>
+          <!-- Book Clubs ----------------------------------------------------- -->
+          <section class="settings-card form-stack">
+            <h3 class="section-heading">
+              <font-awesome-icon :icon="['fad', 'book-open-cover']" /> Book Clubs
+            </h3>
+            <KitFormField
+              v-slot="field"
+              label="AniList API URL"
+              hint='GraphQL endpoint for the "Pull from AniList" lookup when adding reading list items. No API key needed.'
+            >
+              <KitTextField
+                v-bind="field"
+                v-model="app.settings.aniListApiUrl"
+                placeholder="https://graphql.anilist.co"
+              />
+            </KitFormField>
+          </section>
+          <!-- Fonts & Branding --------------------------------------------- -->
+          <section class="settings-card form-stack">
+            <h3 class="section-heading">
+              <font-awesome-icon :icon="['fad', 'font']" /> Fonts &amp; Branding
+            </h3>
+            <!-- The key is one of the integrations, which only an admin reads or
                saves (GET/PUT /api/v1/settings/integrations). -->
-          <FormField v-if="auth.isAdmin" label="Google Fonts API Key">
-            <input
-              v-model="app.integrations.googleFontsApiKey"
-              placeholder="Enter API key for font autocomplete"
-              aria-label="Google Fonts API key"
-              type="password"
-              autocomplete="off"
-            />
-            <template #help>
-              Optional. Enables full font autocomplete from Google Fonts.
-              <a
-                href="https://developers.google.com/fonts/docs/developer_api#APIKey"
-                target="_blank"
-                rel="noopener"
-                >Get a free key <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']"
-              /></a>
-            </template>
-          </FormField>
-          <FormField html-for="header-font-select">
-            <template #label>Header / Board Font</template>
-            <div class="flex gap-sm">
-              <select
-                id="header-font-select"
-                v-model="app.settings.headerFont"
-                aria-label="Header font"
-                class="field-input-full"
-                @change="app.previewHeaderFont()"
-              >
-                <option v-if="customHeaderFont" :value="customHeaderFont">
-                  {{ customHeaderFont }} (custom)
-                </option>
-                <optgroup v-if="uploadedFontFamilies.length" label="Uploaded Fonts">
-                  <option
-                    v-for="f in uploadedFontFamilies"
-                    :key="'up-' + f"
-                    :value="f"
-                    :style="{ fontFamily: `'${f}', serif` }"
+            <KitFormField v-if="auth.isAdmin" label="Google Fonts API Key">
+              <template #default="field">
+                <KitTextField
+                  v-bind="field"
+                  v-model="app.integrations.googleFontsApiKey"
+                  type="password"
+                  placeholder="Enter API key for font autocomplete"
+                  autocomplete="off"
+                />
+              </template>
+              <template #hint>
+                Optional. Enables full font autocomplete from Google Fonts.
+                <a
+                  href="https://developers.google.com/fonts/docs/developer_api#APIKey"
+                  target="_blank"
+                  rel="noopener"
+                  >Get a free key <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']"
+                /></a>
+              </template>
+            </KitFormField>
+            <KitFormField label="Header / Board Font">
+              <template #default="field">
+                <div class="flex gap-sm">
+                  <KitCombobox
+                    v-bind="field"
+                    :model-value="app.settings.headerFont || null"
+                    class="flex-1"
+                    :options="headerFonts"
+                    placeholder="Search the fonts"
+                    empty-text="No font by that name"
+                    @update:model-value="setHeaderFont"
+                  />
+                  <KitButton
+                    href="https://fonts.google.com"
+                    target="_blank"
+                    rel="noopener"
+                    class="nowrap"
                   >
-                    {{ f }}
-                  </option>
-                </optgroup>
-                <optgroup label="Google Fonts">
-                  <option v-for="f in fontOptions" :key="'g-' + f" :value="f">{{ f }}</option>
-                </optgroup>
-              </select>
-              <a
-                href="https://fonts.google.com"
-                target="_blank"
-                rel="noopener"
-                class="btn-view btn-sm nowrap"
-                >Browse Fonts <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']"
-              /></a>
+                    Browse Fonts <font-awesome-icon :icon="['fas', 'arrow-up-right-from-square']" />
+                  </KitButton>
+                </div>
+              </template>
+              <template #hint>
+                Choose a Google font or one uploaded under System -> Font Upload (uploaded fonts are
+                listed first). The preview below updates live.
+              </template>
+            </KitFormField>
+            <div
+              class="font-preview"
+              :style="{ fontFamily: '\'' + (app.settings.headerFont || 'Arapey') + '\', serif' }"
+            >
+              <span class="font-preview-bingo">B I N G O</span><br />
+              <span class="font-preview-numbers">1 &nbsp; 23 &nbsp; 45 &nbsp; 67</span><br />
+              <span class="font-preview-title">
+                {{ app.settings.appTitle || 'App Title' }}
+              </span>
             </div>
-            <template #help>
-              Choose a Google font or one uploaded under System -> Font Upload (uploaded fonts are
-              listed first). The preview below updates live.
-            </template>
-          </FormField>
-          <div
-            class="font-preview"
-            :style="{ fontFamily: '\'' + (app.settings.headerFont || 'Arapey') + '\', serif' }"
-          >
-            <span class="font-preview-bingo">B I N G O</span><br />
-            <span class="font-preview-numbers">1 &nbsp; 23 &nbsp; 45 &nbsp; 67</span><br />
-            <span class="font-preview-title">
-              {{ app.settings.appTitle || 'App Title' }}
-            </span>
-          </div>
-        </section>
-
-        <!-- Book Clubs ----------------------------------------------------- -->
-        <section class="settings-section">
-          <h4 class="section-heading">
-            <font-awesome-icon :icon="['fad', 'book-open-cover']" /> Book Clubs
-          </h4>
-          <FormField
-            label="AniList API URL"
-            help='GraphQL endpoint for the "Pull from AniList" lookup when adding reading list items. No API key needed.'
-          >
-            <input
-              v-model="app.settings.aniListApiUrl"
-              placeholder="https://graphql.anilist.co"
-              aria-label="AniList API URL"
-            />
-          </FormField>
-        </section>
+          </section>
+        </div>
       </div>
 
       <FormActions align="start">
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="app.savingSettings"
+        <KitButton
+          variant="success"
+          :loading="app.savingSettings"
           @click="app.saveSettings(auth.isAdmin)"
         >
-          <LoadingSpinner v-if="app.savingSettings" label="Saving..." />
-          <template v-else>Save Settings</template>
-        </button>
+          Save Settings
+        </KitButton>
       </FormActions>
     </AdminPanel>
   </div>
 </template>
 
 <style scoped>
-/* Two-column flex layout: each logical group is a raised card. The ~50% basis
-   (half the 20px gap subtracted) caps the row at two cards - a third can never
-   fit - and `min-width: min(100%, 340px)` drops it to a single column once a
-   card can't hold ~340px (mobile), without overflowing very narrow screens. */
-.settings-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-start;
+.settings-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px 20px;
+  align-items: start;
   margin-bottom: 20px;
 }
 
-.settings-section {
-  flex: 1 1 calc(50% - 10px);
-  min-width: min(100%, 340px);
+.settings-card {
+  padding: 16px 18px;
   background: var(--panel-raised-bg);
   border-radius: var(--radius);
-  padding: 16px 18px;
 }
 
-/* The shared .section-heading object sets color + bottom margin; just clear the
-   default heading top margin so it sits flush with the card top. */
-.settings-section > .section-heading {
-  margin-top: 0;
-}
-
-/* Last field/preview in a card shouldn't add trailing space below the card. */
-.settings-section > :last-child {
-  margin-bottom: 0;
-}
-
-.settings-section .font-preview {
-  margin-top: 4px;
+.settings-card > .section-heading {
+  margin: 0;
 }
 
 /* The three sample lines inside the live font preview (chosen header font). */

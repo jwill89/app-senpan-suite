@@ -4,7 +4,6 @@ import type {
   PublicStamp,
   PublicStampCard,
   StampRally,
-  StampRallyLogEntry,
   StampRallyStamp,
   StampSignup,
 } from '@/api/client'
@@ -36,7 +35,8 @@ const maps = vi.hoisted(() => ({
   mapDetail: vi.fn(async () => ({ map: { stalls: [] } as unknown as FestivalMap })),
 }))
 
-import { useStampRalliesStore, groupedByParticipant } from '@/stores/stampRallies'
+import { useStampRalliesStore } from '@/stores/stampRallies'
+import { soon } from '../../../../shared/test/web/wait.js'
 import { useUiStore } from '@/stores/ui'
 
 /** What the store passes a call: the path parameters and the body. */
@@ -48,18 +48,6 @@ interface CallInit {
 /** The call to `path` among a method's calls, as `[path, init]`. */
 function callTo(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string) {
   return api[method].mock.calls.find(([p]) => p === path) as [string, CallInit] | undefined
-}
-
-function logRow(over: Partial<StampRallyLogEntry>): StampRallyLogEntry {
-  return {
-    cardId: 1,
-    participantName: 'A',
-    stampId: 1,
-    stallName: 'X',
-    stampType: 'food',
-    stampedAt: null,
-    ...over,
-  }
 }
 
 function publicCard(over: Partial<PublicStampCard> = {}): PublicStampCard {
@@ -153,22 +141,6 @@ beforeEach(() => {
   )
 })
 
-describe('groupedByParticipant', () => {
-  it('keeps each participant rows contiguous, groups ordered by first appearance', () => {
-    const rows = [
-      logRow({ participantName: 'Bo', stampId: 1 }),
-      logRow({ participantName: 'Aria', stampId: 2 }),
-      logRow({ participantName: 'Bo', stampId: 3 }), // belongs with the first "Bo" block
-      logRow({ participantName: 'Aria', stampId: 4 }),
-    ]
-    const out = groupedByParticipant(rows)
-    // Groups keyed on participant name (the snapshot, which survives card deletion).
-    expect(out.map((r) => r.participantName)).toEqual(['Bo', 'Bo', 'Aria', 'Aria'])
-    // permutation: same length, same stamp ids present
-    expect(out.map((r) => r.stampId).sort()).toEqual([1, 2, 3, 4])
-  })
-})
-
 describe('admin', () => {
   it('loadRallies populates the list', async () => {
     api.GET.mockResolvedValueOnce(ok({ stampRallies: [rally({ id: 1 }), rally({ id: 2 })] }))
@@ -177,7 +149,7 @@ describe('admin', () => {
     expect(s.rallies).toHaveLength(2)
   })
 
-  it('splits rallies into open and closed by status', () => {
+  it('openRallies leaves the closed ones out', () => {
     const s = useStampRalliesStore()
     s.rallies = [
       rally({ id: 1, status: 'open' }),
@@ -185,25 +157,37 @@ describe('admin', () => {
       rally({ id: 3, status: 'open' }),
     ]
     expect(s.openRallies.map((r) => r.id)).toEqual([1, 3])
-    expect(s.closedRallies.map((r) => r.id)).toEqual([2])
   })
 
-  it('setRallyStatus updates the selected + listed rally', async () => {
+  it('setRallyClosed closes the selected + listed rally once the admin agrees', async () => {
+    const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(true)
     api.POST.mockResolvedValueOnce(ok(rally({ status: 'closed' })))
     const s = useStampRalliesStore()
-    s.rallies = [rally({ id: 1, status: 'open' })]
+    s.rallies = [rally({ id: 1, title: 'Lanterns', status: 'open' })]
     s.selectedRally = s.rallies[0]!
-    await s.setRallyStatus(1, 'closed')
+    await s.setRallyClosed(s.rallies[0]!, true)
+    expect(confirm.mock.calls[0]?.[0]).toBe(
+      'Close "Lanterns"? It takes no more stamps and no more sign-ups.',
+    )
     expect(callTo('POST', '/stamp-rallies/{id}/close')?.[1].params.path).toEqual({ id: 1 })
     expect(s.rallies[0]!.status).toBe('closed')
     expect(s.selectedRally.status).toBe('closed')
   })
 
-  it('setRallyStatus reopens through its own verb', async () => {
+  it('setRallyClosed leaves the rally open when the answer is no', async () => {
+    vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false)
+    const s = useStampRalliesStore()
+    s.rallies = [rally({ id: 1, status: 'open' })]
+    await s.setRallyClosed(s.rallies[0]!, true)
+    expect(api.POST).not.toHaveBeenCalled()
+    expect(s.rallies[0]!.status).toBe('open')
+  })
+
+  it('setRallyClosed reopens through its own verb, without asking', async () => {
     api.POST.mockResolvedValueOnce(ok(rally({ status: 'open' })))
     const s = useStampRalliesStore()
     s.rallies = [rally({ id: 1, status: 'closed' })]
-    await s.setRallyStatus(1, 'open')
+    await s.setRallyClosed(s.rallies[0]!, false)
     expect(callTo('POST', '/stamp-rallies/{id}/reopen')).toBeDefined()
     expect(s.rallies[0]!.status).toBe('open')
   })
@@ -330,6 +314,49 @@ describe('admin', () => {
     s.rallyForm!.title = 'Renamed'
     expect(await s.saveRally()).toBe(true)
     expect(callTo('PUT', '/stamp-rallies/{id}')?.[1].params.path).toEqual({ id: 4 })
+  })
+
+  it('saveRally reads the open rally again once it is edited from its page', async () => {
+    const saved = rally({ id: 4, title: 'Renamed' })
+    api.PUT.mockResolvedValueOnce(ok(saved))
+    api.GET.mockImplementation((path: string) =>
+      Promise.resolve(
+        ok(path === '/stamp-rallies' ? { stampRallies: [] } : { stampRally: saved, cards: [] }),
+      ),
+    )
+    const s = useStampRalliesStore()
+    s.selectedRally = rally({ id: 4 })
+    s.newRallyForm()
+    s.rallyForm!.id = 4
+    s.rallyForm!.title = 'Renamed'
+    expect(await s.saveRally()).toBe(true)
+    expect(s.selectedRally.title).toBe('Renamed')
+  })
+
+  it('keeps the stalls being paused from the list fresh, until the admin is done', async () => {
+    let paused = false
+    api.GET.mockImplementation((path: string) =>
+      Promise.resolve(
+        ok(
+          path === '/stamp-rallies'
+            ? { stampRallies: [rally({ id: 1 })] }
+            : { stampRally: rally({ id: 1, stamps: [{ id: 10, paused } as never] }), cards: [] },
+        ),
+      ),
+    )
+    const s = useStampRalliesStore()
+    await s.loadCardStamps(1)
+    expect(s.cardStamps[1]![0]!.paused).toBe(false)
+
+    paused = true
+    await s.loadRallies()
+    await soon(() => expect(s.cardStamps[1]![0]!.paused).toBe(true))
+
+    s.dropCardStamps(1)
+    api.GET.mockClear()
+    await s.loadRallies()
+    expect(callTo('GET', '/stamp-rallies/{id}')).toBeUndefined()
+    expect(s.cardStamps).toEqual({})
   })
 })
 
@@ -606,21 +633,21 @@ describe('public sign-up + lookup', () => {
 })
 
 describe('cards', () => {
-  it('createCard issues a card under the trimmed name and copies its link', async () => {
+  it('createCard issues a card under the trimmed name and world, and copies its link', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn(async () => undefined) } })
     api.POST.mockResolvedValueOnce(ok({ id: 5, token: 'tok', participantName: 'Tataru' }, 201))
     api.GET.mockResolvedValueOnce(ok({ stampRally: rally({ id: 4 }), cards: [] }))
     const s = useStampRalliesStore()
     s.selectedRally = rally({ id: 4 })
-    s.cardAdd = { participantName: '  Tataru  ' }
+    s.cardAdd = { participantName: '  Tataru  ', world: 'Balmung' }
     await s.createCard()
     const call = callTo('POST', '/stamp-rallies/{id}/cards')
     expect(call?.[1].params.path).toEqual({ id: 4 })
-    expect(call?.[1].body).toEqual({ participantName: 'Tataru' })
+    expect(call?.[1].body).toEqual({ participantName: 'Tataru', world: 'Balmung' })
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       expect.stringMatching(/\/stamp-card\/tok$/),
     )
-    expect(s.cardAdd.participantName).toBe('')
+    expect(s.cardAdd).toEqual({ participantName: '', world: '' })
   })
 
   it('deleteCard asks first, then removes the card from the list', async () => {
@@ -639,7 +666,7 @@ describe('cards', () => {
   })
 })
 
-describe('copyRallyForm', () => {
+describe('openRallyForm', () => {
   /** A rally with the pieces a duplicate has to carry over - and the ones it must not. */
   function sourceRally(): StampRally {
     return rally({
@@ -689,17 +716,21 @@ describe('copyRallyForm', () => {
     })
   }
 
-  /** Reads a rally's detail through the store, as the manager does before it edits one. */
-  async function detailed(store: ReturnType<typeof useStampRalliesStore>, r: StampRally) {
+  /** Opens the form on a rally, or on a copy of it, the server answering with `r` whole. */
+  async function opened(
+    store: ReturnType<typeof useStampRalliesStore>,
+    r: StampRally,
+    copy = false,
+  ) {
     api.GET.mockResolvedValueOnce(ok({ stampRally: r, cards: [] }))
-    await store.loadRallyDetail(r.id)
-    return store.selectedRally!
+    // From its row in the list, which carries neither its stamps nor its prizes.
+    expect(await store.openRallyForm({ ...r, stamps: [], prizes: [] }, copy)).toBe(true)
+    return store.rallyForm!
   }
 
   it('carries the reusable content and marks the title as a copy', async () => {
     const store = useStampRalliesStore()
-    store.copyRallyForm(await detailed(store, sourceRally()))
-    const f = store.rallyForm!
+    const f = await opened(store, sourceRally(), true)
 
     expect(f.title).toBe('Obon Rally (Copy)')
     expect(f.cardImage).toBe('images/rally/card.png')
@@ -719,34 +750,45 @@ describe('copyRallyForm', () => {
   })
 
   /**
-   * A save is a FULL REPLACE, and the admin LIST leaves stamps/prizes empty. So
-   * seeding the form from a list row and saving it would delete every stamp on the
-   * rally, taking every participant's collected rows with it. Both entry points
-   * must refuse a rally that has not had its detail loaded.
+   * A save is a FULL REPLACE, and the admin LIST leaves stamps/prizes empty. So a form
+   * filled from a row and saved would delete every stamp on the rally, taking every
+   * participant's collected rows with it: the rally is always read whole first.
    */
-  it('refuses a rally whose detail has not loaded, rather than seeding an empty card', () => {
+  it('fills the form from the rally read whole, never from its row', async () => {
     const store = useStampRalliesStore()
-    const listRow = { ...sourceRally(), stamps: [], prizes: [] }
-
-    expect(store.hasRallyDetail(listRow)).toBe(false)
-    expect(store.editRallyForm(listRow)).toBe(false)
-    expect(store.copyRallyForm(listRow)).toBe(false)
-    // Nothing was seeded, so there is no way to save the destructive payload.
-    expect(store.rallyForm).toBeNull()
+    const f = await opened(store, sourceRally())
+    expect(callTo('GET', '/stamp-rallies/{id}')?.[1].params.path).toEqual({ id: 7 })
+    expect(f.id).toBe(7)
+    expect(f.stamps.map((stamp) => stamp.id)).toEqual([41])
+    expect(f.prizes.map((prize) => prize.name)).toEqual(['Grand'])
+    expect(f.availableFrom).toBe('2026-08-01T00:00:00.000Z')
+    expect(f.stamps[0]!.activeTo).toBe('2026-08-02T00:00:00.000Z')
   })
 
-  it('accepts a rally read by its detail', async () => {
+  it('opens no form when the rally cannot be read, and says why', async () => {
     const store = useStampRalliesStore()
-    const r = await detailed(store, sourceRally())
-    expect(store.hasRallyDetail(r)).toBe(true)
-    expect(store.editRallyForm(r)).toBe(true)
-    expect(store.rallyForm!.stamps).toHaveLength(1)
+    const notify = vi.spyOn(useUiStore(), 'notify')
+    api.GET.mockResolvedValueOnce(failed(404, 'No such stamp rally.'))
+    expect(await store.openRallyForm(sourceRally())).toBe(false)
+    // Nothing was seeded, so there is no way to save the destructive payload.
+    expect(store.rallyForm).toBeNull()
+    expect(notify).toHaveBeenCalledWith('No such stamp rally.', 'error')
+  })
+
+  it('reads the rally once, however often Edit is pressed meanwhile', async () => {
+    const store = useStampRalliesStore()
+    api.GET.mockResolvedValue(ok({ stampRally: sourceRally(), cards: [] }))
+    const presses = await Promise.all([
+      store.openRallyForm(sourceRally()),
+      store.openRallyForm(sourceRally()),
+    ])
+    expect(presses).toEqual([true, false])
+    expect(api.GET).toHaveBeenCalledOnce()
   })
 
   it('drops every id so saving creates instead of overwriting the original', async () => {
     const store = useStampRalliesStore()
-    store.copyRallyForm(await detailed(store, sourceRally()))
-    const f = store.rallyForm!
+    const f = await opened(store, sourceRally(), true)
 
     expect(f.id).toBe(0)
     expect(f.stamps[0]!.id).toBe(0)
@@ -755,8 +797,7 @@ describe('copyRallyForm', () => {
 
   it('clears the dates and paused flags tied to the run that already happened', async () => {
     const store = useStampRalliesStore()
-    store.copyRallyForm(await detailed(store, sourceRally()))
-    const f = store.rallyForm!
+    const f = await opened(store, sourceRally(), true)
 
     expect(f.availableFrom).toBe('')
     expect(f.availableTo).toBe('')
@@ -771,8 +812,7 @@ describe('copyRallyForm', () => {
     const source = sourceRally()
     source.festivalMapId = 4
     source.stamps[0]!.occupantId = 21
-    store.copyRallyForm(await detailed(store, source))
-    const f = store.rallyForm!
+    const f = await opened(store, source, true)
 
     // The original's stalls still exist, so nothing on the server would clear
     // these - next year's rally would silently name last year's stalls.
@@ -783,7 +823,7 @@ describe('copyRallyForm', () => {
   it('leaves the original untouched', async () => {
     const store = useStampRalliesStore()
     const source = sourceRally()
-    store.copyRallyForm(await detailed(store, source))
+    await opened(store, source, true)
     store.rallyForm!.title = 'Something else'
     store.rallyForm!.stamps[0]!.password = 'changed'
 

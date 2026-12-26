@@ -5,6 +5,7 @@
  * useGposeAlerts' `turns`, from the moment the visitor's alert first goes off until
  * staff mark the sign-up done, canceled or a no-show.
  */
+import { KitAlert } from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import type { GposeTurnDue } from '@/composables/useGposeAlerts'
 
@@ -13,11 +14,15 @@ defineProps<{ turns: readonly GposeTurnDue[] }>()
 
 <template>
   <div v-if="turns.length" class="stack">
-    <section v-for="t in turns" :key="t.boothTitle" class="callout ta-left mb-0">
-      <h3 class="section-heading m-0">
-        <font-awesome-icon :icon="['fad', 'camera-retro']" /> It's your turn at {{ t.boothTitle }}!
-      </h3>
+    <KitAlert
+      v-for="t in turns"
+      :key="t.boothTitle"
+      tone="success"
+      live
+      :title="`It's your turn at ${t.boothTitle}!`"
+    >
+      <template #icon><font-awesome-icon :icon="['fad', 'camera-retro']" /></template>
       <MarkdownText class="game-details" :source="t.details" />
-    </section>
+    </KitAlert>
   </div>
 </template>

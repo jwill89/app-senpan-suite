@@ -10,18 +10,15 @@
  *
  * All state + actions come from the affiliates store.
  */
-import { computed, ref } from 'vue'
-import { VueDraggable } from 'vue-draggable-plus'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { ref } from 'vue'
+import { KitButton, KitIconButton } from '@jwill89/shared-components-vue'
 import ManagerView from '@/components/common/ui/ManagerView.vue'
-import AdminPanel from '@/components/common/ui/AdminPanel.vue'
 import ListRow from '@/components/common/ui/ListRow.vue'
-import SubPageHeader from '@/components/common/ui/SubPageHeader.vue'
+import OrderedList from '@/components/common/ui/OrderedList.vue'
 import SearchInput from '@/components/common/ui/SearchInput.vue'
-import FormField from '@/components/common/ui/FormField.vue'
-import FormActions from '@/components/common/ui/FormActions.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import AffiliateFormTab from './AffiliateFormTab.vue'
+import WebhookForm from './WebhookForm.vue'
 import { useAffiliatesStore } from '@/stores/affiliates'
 import { assetUrl } from '@/lib/assets'
 import type { Affiliate } from '@/api/client'
@@ -30,14 +27,6 @@ const store = useAffiliatesStore()
 
 type Screen = 'list' | 'form' | 'webhook'
 const screen = ref<Screen>('list')
-
-// Drag-reorder is only allowed when the full list is shown (search cleared):
-// reordering a filtered subset would be ambiguous to persist. Mirrors Tea Rooms.
-const canReorder = computed(() => !store.search.trim())
-const visibleIds = computed(() => new Set(store.filteredAffiliates.map((a) => a.id)))
-function onReorder(): void {
-  void store.reorder(store.affiliates.map((a) => a.id))
-}
 
 /** The image to show on a row: the logo if set, otherwise the establishment screenshot. */
 function rowImage(a: Affiliate): string {
@@ -57,14 +46,11 @@ function onFormDone(): void {
   screen.value = 'list'
 }
 
-// -- Webhook sub-page ---------------------------------------------------------
-const webhookDraft = ref('')
 function openWebhook(): void {
-  webhookDraft.value = store.webhookUrl
   screen.value = 'webhook'
 }
-async function submitWebhook(): Promise<void> {
-  if (await store.saveWebhook(webhookDraft.value)) {
+async function submitWebhook(url: string): Promise<void> {
+  if (await store.saveWebhook(url)) {
     screen.value = 'list'
   }
 }
@@ -76,64 +62,29 @@ async function submitWebhook(): Promise<void> {
     <AffiliateFormTab v-if="screen === 'form'" @saved="onFormDone" @cancel="onFormDone" />
 
     <!-- -- Webhook ------------------------------------------------------------- -->
-    <AdminPanel v-else-if="screen === 'webhook'">
-      <SubPageHeader
-        :icon="['fab', 'discord']"
-        title="Affiliates Discord Webhook"
-        @back="screen = 'list'"
-      />
-      <p class="text-muted text-sm mb-16">
-        Every affiliate posts to this one channel webhook. In Discord: Channel Settings ->
-        Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.
-      </p>
-      <FormField
-        label="Discord webhook URL"
-        help="Leave blank to disable posting. Only Discord webhook URLs are accepted."
-      >
-        <input
-          v-model="webhookDraft"
-          placeholder="https://discord.com/api/webhooks/..."
-          aria-label="Discord webhook URL"
-        />
-      </FormField>
-      <FormActions align="start">
-        <button
-          type="button"
-          class="btn-neutral"
-          :disabled="store.savingWebhook"
-          @click="screen = 'list'"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-confirm"
-          :disabled="store.savingWebhook"
-          @click="submitWebhook"
-        >
-          <LoadingSpinner v-if="store.savingWebhook" label="Saving..." />
-          <template v-else>Save Webhook</template>
-        </button>
-      </FormActions>
-    </AdminPanel>
+    <WebhookForm
+      v-else-if="screen === 'webhook'"
+      system="Affiliates"
+      note="Every affiliate is posted to this one channel."
+      :url="store.webhookUrl"
+      :saving="store.savingWebhook"
+      @save="submitWebhook"
+      @cancel="screen = 'list'"
+    />
 
     <!-- -- List ---------------------------------------------------------------- -->
     <ManagerView v-else title="Affiliates" :icon="['fad', 'handshake']">
       <template #actions>
-        <button type="button" class="btn-view btn-sm" @click="openWebhook">
-          <font-awesome-icon :icon="['fab', 'discord']" /> Webhook
-        </button>
-        <button type="button" class="btn-confirm btn-sm" @click="openNew">
-          <font-awesome-icon :icon="['fas', 'plus']" /> New Affiliate
-        </button>
+        <KitButton size="small" @click="openWebhook">
+          <template #icon><font-awesome-icon :icon="['fab', 'discord']" /></template> Webhook
+        </KitButton>
+        <KitButton variant="success" size="small" @click="openNew">
+          <template #icon><font-awesome-icon :icon="['fas', 'plus']" /></template> New Affiliate
+        </KitButton>
       </template>
 
       <template #toolbar>
-        <SearchInput
-          v-model="store.search"
-          placeholder="Search affiliates..."
-          aria-label="Search affiliates"
-        />
+        <SearchInput v-model="store.search" label="Search affiliates" />
       </template>
 
       <div v-if="!store.webhookUrl && store.affiliates.length" class="text-muted text-xs mb-12">
@@ -143,128 +94,86 @@ async function submitWebhook(): Promise<void> {
         affiliates.
       </div>
 
-      <LoadingSpinner
-        v-if="store.affiliatesLoading && store.affiliates.length === 0"
-        block
-        label="Loading affiliates..."
-      />
-      <template v-else>
-        <p v-if="store.affiliates.length > 1" class="text-muted text-xs mb-12">
-          <template v-if="canReorder">
-            <font-awesome-icon :icon="['fad', 'bars']" /> Drag a row by its handle to reorder the
-            list. The order is saved automatically.
+      <OrderedList
+        v-slot="{ row }"
+        v-model="store.affiliates"
+        :shown="store.filteredAffiliates"
+        noun="affiliates"
+        :row-label="(item) => item.name"
+        new-label="New Affiliate"
+        :loading="store.affiliatesLoading"
+        @reorder="store.reorder"
+      >
+        <ListRow>
+          <template #media>
+            <span
+              class="list-row__swatch"
+              :style="{ background: row.embedColor || '#ff3131' }"
+              aria-hidden="true"
+            ></span>
+            <img
+              v-if="rowImage(row)"
+              :src="assetUrl(rowImage(row))"
+              class="media-cover media-cover--wide"
+              alt="Affiliate logo"
+            />
+            <div v-else class="media-cover media-cover--wide media-empty">
+              <font-awesome-icon :icon="['fad', 'handshake']" />
+            </div>
           </template>
-          <template v-else>Clear the search to drag-and-drop reorder the list.</template>
-        </p>
 
-        <VueDraggable
-          v-if="store.affiliates.length"
-          v-show="store.filteredAffiliates.length"
-          v-model="store.affiliates"
-          class="list-rows"
-          handle=".drag-handle"
-          :animation="150"
-          ghost-class="is-dragging"
-          :disabled="!canReorder"
-          @end="onReorder"
-        >
-          <ListRow v-for="a in store.affiliates" v-show="visibleIds.has(a.id)" :key="a.id">
-            <template #media>
-              <span
-                v-if="canReorder"
-                class="drag-handle"
-                title="Drag to reorder"
-                aria-label="Drag to reorder"
-              >
-                <font-awesome-icon :icon="['fad', 'bars']" />
-              </span>
-              <span
-                class="list-row__swatch"
-                :style="{ background: a.embedColor || '#ff3131' }"
-                aria-hidden="true"
-              ></span>
-              <img
-                v-if="rowImage(a)"
-                :src="assetUrl(rowImage(a))"
-                class="media-cover media-cover--wide"
-                alt="Affiliate logo"
-              />
-              <div v-else class="media-cover media-cover--wide media-empty">
-                <font-awesome-icon :icon="['fad', 'handshake']" />
-              </div>
-            </template>
+          <h3 class="list-row__title">{{ row.name }}</h3>
+          <p v-if="row.subtitle" class="text-sm text-muted list-row__meta">
+            {{ row.subtitle }}
+          </p>
+          <p v-if="row.owners.length" class="text-sm text-muted list-row__meta">
+            <font-awesome-icon :icon="['fad', 'user']" /> {{ row.owners.join(', ') }}
+          </p>
+          <p v-if="row.location" class="text-sm text-muted list-row__meta">
+            <font-awesome-icon :icon="['fad', 'location-dot']" /> {{ row.location }}
+          </p>
+          <p
+            v-if="row.discordLink || row.carrdLink || row.hours.length"
+            class="list-row__meta status-line"
+          >
+            <StatusText v-if="row.discordLink" :icon="['fab', 'discord']">Discord</StatusText>
+            <StatusText v-if="row.carrdLink" :icon="['fas', 'link']">Carrd</StatusText>
+            <StatusText v-if="row.hours.length" :icon="['fad', 'clock']">
+              {{ row.hours.length }} open time{{ row.hours.length === 1 ? '' : 's' }}
+            </StatusText>
+          </p>
 
-            <h4 class="list-row__title">{{ a.name }}</h4>
-            <p v-if="a.subtitle" class="text-sm text-muted list-row__meta list-row__meta--inline">
-              {{ a.subtitle }}
-            </p>
-            <p
-              v-if="a.owners.length"
-              class="text-sm text-muted list-row__meta list-row__meta--inline"
+          <template #actions>
+            <KitButton
+              variant="primary"
+              size="small"
+              :loading="store.postingId === row.id"
+              title="Post to Discord now"
+              @click="store.postAffiliate(row)"
             >
-              <font-awesome-icon :icon="['fad', 'user']" /> {{ a.owners.join(', ') }}
-            </p>
-            <p v-if="a.location" class="text-sm text-muted list-row__meta list-row__meta--inline">
-              <font-awesome-icon :icon="['fad', 'location-dot']" /> {{ a.location }}
-            </p>
-            <p
-              v-if="a.discordLink || a.carrdLink || a.hours.length"
-              class="list-row__meta list-row__meta--inline"
+              <template #icon><font-awesome-icon :icon="['fas', 'paper-plane']" /></template> Post
+            </KitButton>
+            <KitIconButton
+              variant="success"
+              size="small"
+              :label="`Edit ${row.name}`"
+              title="Edit"
+              @click="openEdit(row)"
             >
-              <span v-if="a.discordLink" class="badge badge--accent">Discord</span>
-              <span v-if="a.carrdLink" class="badge badge--muted">Carrd</span>
-              <span v-if="a.hours.length" class="badge badge--muted">
-                {{ a.hours.length }} open time{{ a.hours.length === 1 ? '' : 's' }}
-              </span>
-            </p>
-
-            <template #actions>
-              <button
-                type="button"
-                class="btn-action btn-sm"
-                :disabled="store.postingId === a.id"
-                title="Post to Discord now"
-                @click="store.postAffiliate(a)"
-              >
-                <LoadingSpinner v-if="store.postingId === a.id" label="Posting..." />
-                <template v-else
-                  ><font-awesome-icon :icon="['fas', 'paper-plane']" /> Post</template
-                >
-              </button>
-              <button
-                type="button"
-                class="btn-confirm btn-sm"
-                aria-label="Edit"
-                title="Edit"
-                @click="openEdit(a)"
-              >
-                <font-awesome-icon :icon="['fas', 'pen-to-square']" />
-              </button>
-              <button
-                type="button"
-                class="btn-danger btn-sm"
-                aria-label="Delete"
-                title="Delete"
-                @click="store.deleteAffiliate(a.id)"
-              >
-                <font-awesome-icon :icon="['fas', 'trash']" />
-              </button>
-            </template>
-          </ListRow>
-        </VueDraggable>
-        <EmptyState
-          v-if="store.affiliates.length && !store.filteredAffiliates.length"
-          text="No affiliates match your search."
-        />
-        <EmptyState
-          v-else-if="!store.affiliates.length"
-          text="No affiliates yet. Create one with “New Affiliate”."
-        />
-      </template>
+              <font-awesome-icon :icon="['fas', 'pen-to-square']" />
+            </KitIconButton>
+            <KitIconButton
+              variant="danger"
+              size="small"
+              :label="`Delete ${row.name}`"
+              title="Delete"
+              @click="store.deleteAffiliate(row.id)"
+            >
+              <font-awesome-icon :icon="['fas', 'trash']" />
+            </KitIconButton>
+          </template>
+        </ListRow>
+      </OrderedList>
     </ManagerView>
   </div>
 </template>
-
-<style scoped>
-/* vue-draggable-plus ghost while dragging a row. */
-</style>

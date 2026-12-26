@@ -27,30 +27,6 @@
   font-size: 1.1rem;
 }
 
-/* A link drawn as a tinted card: from a drawing link to its stamp card, or from
-   either to the festival dashboard. Worn by a <button> and an <a> alike. */
-.link-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 360px;
-  margin-inline: auto;
-  padding: 10px 16px;
-  background: color-mix(in srgb, var(--accent-2) 16%, transparent);
-  border: 1px solid var(--accent-2);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.link-card:hover {
-  background: color-mix(in srgb, var(--accent-2) 28%, transparent);
-}
-
 /* -- Stamp card ------------------------------------------------------------ */
 
 .stamp-canvas-wrap {
@@ -86,32 +62,10 @@
   font-weight: 600;
 }
 
-.stamp-stall-window {
+/* The times and the state at the row's far end, together. */
+.stamp-stall-window,
+.stamp-stall-name + .text-muted + .status-text {
   margin-left: auto;
-}
-
-/* The stall's state, worn with `.status-badge`. */
-.stamp-stall-status {
-  margin-left: 8px;
-}
-
-.stamp-stall-window + .stamp-stall-status {
-  margin-left: 0;
-}
-
-.stamp-stall-status--collected {
-  background: var(--success);
-  color: var(--text-on-fill);
-}
-
-.stamp-stall-status--open {
-  background: var(--highlight);
-  color: var(--text-on-accent);
-}
-
-.stamp-stall-status--closed {
-  background: var(--control-border);
-  color: var(--text-muted);
 }
 
 .stamp-prizes {
@@ -221,12 +175,6 @@
   border-radius: var(--radius);
 }
 
-.festival-raffle-about summary {
-  cursor: pointer;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
 /* -- Gil lottery pot ----------------------------------------------------------- */
 
 /* The pot on a gil lottery's panel, kept live from the page's stream. */
@@ -302,19 +250,6 @@
   width: 100%;
   aspect-ratio: 842 / 595;
   object-fit: contain;
-}
-
-/* The designer fills the screen: it needs the room, and on a phone there is no
-   backdrop worth keeping around it. */
-.festival-ema-designer-modal .modal-overlay__box {
-  display: flex;
-  flex-direction: column;
-  width: 100vw;
-  max-width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
-  padding: 0;
-  overflow: auto;
 }
 
 /* The send step, shown in the designer's place. */
@@ -403,22 +338,6 @@
   color: var(--text-muted);
 }
 
-/* The description stays folded: a returning visitor came for their card, not the
-   blurb. Its summary reads as a control, smaller than the days above it, and the
-   text it opens is set as prose on its own raised ground. */
-.festival-dash-about summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--accent);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.festival-dash-about .game-details {
-  margin-top: 10px;
-  background: var(--panel-raised-bg);
-}
-
 /* Who is visiting: the foot of the header card, its actions at the far end. */
 .festival-dash-visitor {
   display: flex;
@@ -446,29 +365,38 @@
   max-width: 520px;
 }
 
+/* What sends a public form fills its foot, on every page that has one. */
+.festival-dash-form .form-actions > .kit-button[type='submit'] {
+  flex: 1 1 auto;
+}
+
 .festival-dash-form > .field {
   margin-bottom: 0;
 }
 
 /* The tiles: the at-a-glance summary on every screen, and on a phone the picker
-   for which section is shown. Each is a button the size of a thumb. */
+   for which section is shown. Each is a button the size of a thumb. All seven fit one
+   line of a wide page, and two stand to a line on a phone. */
 .festival-dash-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
+/* The value takes the whole width under the icon and the label, so a pot in the hundreds
+   of millions has room on one line. */
 .festival-dash-tile {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
   align-items: center;
-  column-gap: 12px;
+  gap: 4px 8px;
   min-height: 56px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   text-align: left;
   background: var(--panel-bg);
   color: var(--text);
-  border: 2px solid var(--panel-raised-bg);
+  border: var(--kit-control-border-width) solid var(--control-border);
   font-weight: 400;
 }
 
@@ -481,8 +409,7 @@
 }
 
 .festival-dash-tile-icon {
-  grid-row: span 2;
-  font-size: 1.5rem;
+  font-size: 1.1rem;
   color: var(--highlight);
 }
 
@@ -492,7 +419,10 @@
 }
 
 .festival-dash-tile-value {
-  font-size: 1.05rem;
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
   font-weight: 700;
 }
 

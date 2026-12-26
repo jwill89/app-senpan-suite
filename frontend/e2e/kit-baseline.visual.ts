@@ -171,11 +171,7 @@ test.describe('admin', () => {
 
   test('patterns', async ({ admin }) => {
     await admin.goto('/admin/bingo/patterns')
-    await shot(
-      admin,
-      'admin-patterns',
-      admin.getByRole('button', { name: `Rename pattern ${PATTERN}` }),
-    )
+    await shot(admin, 'admin-patterns', admin.getByRole('button', { name: `Edit ${PATTERN}` }))
   })
 
   test('raffles', async ({ admin, raffle }) => {
@@ -199,7 +195,7 @@ test.describe('admin', () => {
     await shot(
       admin,
       'admin-announcement-form',
-      admin.getByRole('textbox', { name: /^The announcement body/ }),
+      admin.getByRole('textbox', { name: 'Description (required)' }),
     )
   })
 

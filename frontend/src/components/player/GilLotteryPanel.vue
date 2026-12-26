@@ -11,12 +11,19 @@
  * why the confirmation says what to pay and how.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitDisclosure,
+  KitFormField,
+  KitNumberField,
+  KitTextField,
+  KitTurnstileWidget,
+} from '@jwill89/shared-components-vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import FormField from '@/components/common/ui/FormField.vue'
 import FormSection from '@/components/common/ui/FormSection.vue'
 import WorldPicker from '@/components/common/ui/WorldPicker.vue'
+import StatusText from '@/components/common/ui/StatusText.vue'
 import {
   formatGil,
   gilLotteryChancesLabel,
@@ -30,6 +37,7 @@ import {
 import { assetUrl } from '@/lib/assets'
 import { formatServerTimestamp } from '@/lib/datetime'
 import { participantLabel } from '@/lib/participant'
+import { PAYMENTS, STANDINGS } from '@/lib/records'
 import type { GilLotteryEnterResult, GilLotteryStanding, PublicGilLottery } from '@/api/client'
 
 const props = withDefaults(
@@ -45,29 +53,22 @@ const props = withDefaults(
     /** Cloudflare Turnstile site key ('' = the check is off). */
     turnstileSiteKey: string
     /**
-     * The title's heading level: 4 under the dashboard's section heading, 3 right under
+     * The title's heading level: 3 under the dashboard's section heading, 2 right under
      * the lottery page's own title, so the outline never skips a level.
      */
-    headingLevel?: 3 | 4
+    headingLevel?: 2 | 3
     /**
      * Shows the lottery's image as a thumbnail beside its title, as the dashboard's raffle
      * cards show their prize. The lottery's own page shows it full size above instead.
      */
     thumbnail?: boolean
   }>(),
-  { visitorName: '', visitorWorld: '', fixedVisitor: false, headingLevel: 4, thumbnail: true },
+  { visitorName: '', visitorWorld: '', fixedVisitor: false, headingLevel: 3, thumbnail: true },
 )
 
 const emit = defineEmits<{
   entered: [result: GilLotteryEnterResult, name: string, world: string]
 }>()
-
-/** Payment wording and badge tint, as on the raffles. */
-const PAYMENT_LABELS: Record<string, { text: string; badge: string }> = {
-  paid: { text: 'Paid', badge: 'badge--success' },
-  partial: { text: 'Partly paid', badge: 'badge--warning' },
-  unpaid: { text: 'Not paid yet', badge: 'badge--muted' },
-}
 
 const store = useGilLotteriesStore()
 
@@ -83,9 +84,11 @@ const roomCap = computed(() => (Number.isFinite(room.value) ? room.value : null)
 const least = computed(() =>
   single.value && held.value === 0 ? Math.max(props.lottery.minGil, 1) : 1,
 )
-const payment = computed(() =>
-  props.entry ? (PAYMENT_LABELS[props.entry.paymentState] ?? null) : null,
-)
+const amountLabel = computed(() => {
+  const words = single.value ? `Gil to ${props.entry ? 'add' : 'enter'}` : 'Tickets'
+  return roomCap.value === null ? words : `${words} (up to ${roomCap.value.toLocaleString()})`
+})
+const payment = computed(() => (props.entry ? (PAYMENTS[props.entry.paymentState] ?? null) : null))
 const isWinner = computed(() => {
   const w = props.lottery.winner
   return (
@@ -100,7 +103,7 @@ const isWinner = computed(() => {
 const confirmation = ref<GilLotteryEnterResult | null>(null)
 const formOpen = ref(false)
 /** The form's heading, a level under the panel's title, worded as the button that opens it. */
-const formLevel = computed<4 | 5>(() => (props.headingLevel === 3 ? 4 : 5))
+const formLevel = computed<3 | 4>(() => (props.headingLevel === 2 ? 3 : 4))
 const formTitle = computed(() =>
   props.entry ? (single.value ? 'Add to My Entry' : 'Buy More Tickets') : 'Enter This Lottery',
 )
@@ -108,7 +111,7 @@ const name = ref(props.visitorName)
 const world = ref(props.visitorWorld)
 const amount = ref(least.value)
 const turnstileToken = ref('')
-const turnstile = useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstile')
+const turnstile = useTemplateRef<InstanceType<typeof KitTurnstileWidget>>('turnstile')
 
 watch(
   () => [props.visitorName, props.visitorWorld] as const,
@@ -175,10 +178,12 @@ async function submit(): Promise<void> {
       <div>
         <component :is="`h${headingLevel}`" class="festival-raffle-title">
           <font-awesome-icon :icon="['fad', 'sack-dollar']" /> {{ lottery.title }}
-          <span v-if="lottery.running" class="status-badge status-badge-open">running</span>
-          <span v-else-if="lottery.status === 'closed'" class="status-badge status-badge-closed">
-            closed
-          </span>
+          <StatusText v-if="lottery.running" tone="success" :icon="STANDINGS.open.icon">
+            Running
+          </StatusText>
+          <StatusText v-else-if="lottery.status === 'closed'" :icon="STANDINGS.closed.icon">
+            Closed
+          </StatusText>
         </component>
         <p v-if="lottery.stallName" class="text-sm text-muted m-0">
           <font-awesome-icon :icon="['fad', 'store']" /> {{ lottery.stallName }}
@@ -218,15 +223,14 @@ async function submit(): Promise<void> {
       <span>
         You've entered <strong>{{ gilLotteryHeld(lottery, entry) }}</strong>
       </span>
-      <span v-if="payment" :class="['badge', payment.badge]">{{ payment.text }}</span>
+      <StatusText v-if="payment" :tone="payment.tone">{{ payment.label }}</StatusText>
       <span v-if="entry.due > 0" class="text-sm">{{ formatGil(entry.due) }} to pay</span>
     </p>
 
     <!-- Drawn and confirmed. -->
-    <div v-if="isWinner" class="callout">
-      <font-awesome-icon :icon="['fad', 'champagne-glasses']" /> You won
-      {{ formatGil(lottery.prize) }}!
-    </div>
+    <KitAlert v-if="isWinner" tone="success" :title="`You won ${formatGil(lottery.prize)}!`"
+      ><template #icon><font-awesome-icon :icon="['fad', 'champagne-glasses']" /></template
+    ></KitAlert>
     <p v-else-if="lottery.winner" class="text-sm m-0">
       <font-awesome-icon :icon="['fad', 'trophy']" /> Won by
       <strong>{{ participantLabel(lottery.winner.characterName, lottery.winner.world) }}</strong>
@@ -252,20 +256,25 @@ async function submit(): Promise<void> {
       </figure>
     </div>
 
-    <details v-if="lottery.description" class="festival-raffle-about">
-      <summary>About this lottery</summary>
+    <!-- Folded among a festival's other sections; on the lottery's own page it is in view. -->
+    <KitDisclosure v-if="lottery.description && thumbnail" summary="About this lottery">
       <MarkdownText class="game-details" :source="lottery.description" />
-    </details>
+    </KitDisclosure>
+    <MarkdownText
+      v-else-if="lottery.description"
+      class="game-details"
+      :source="lottery.description"
+    />
 
     <!-- Entering. -->
     <template v-if="lottery.running">
       <p v-if="room < least" class="text-sm text-muted m-0">
         Your entry is as large as this lottery allows.
       </p>
-      <button v-else-if="!formOpen" type="button" class="btn-action btn-sm" @click="toggleForm">
-        <font-awesome-icon :icon="['fas', 'ticket']" />
+      <KitButton v-else-if="!formOpen" variant="primary" @click="toggleForm">
+        <template #icon><font-awesome-icon :icon="['fas', 'ticket']" /></template>
         {{ entry ? (single ? 'Add to my entry' : 'Buy more tickets') : 'Enter this lottery' }}
-      </button>
+      </KitButton>
 
       <form v-else class="festival-dash-form" @submit.prevent="submit">
         <FormSection :title="formTitle" :level="formLevel">
@@ -273,45 +282,37 @@ async function submit(): Promise<void> {
             Entering as <strong>{{ participantLabel(visitorName, visitorWorld) }}</strong>
           </p>
           <template v-else>
-            <FormField label="Character Name">
-              <input v-model="name" autocomplete="off" />
-            </FormField>
+            <KitFormField v-slot="field" label="Character Name">
+              <KitTextField v-bind="field" v-model="name" autocomplete="off" />
+            </KitFormField>
             <WorldPicker v-model="world" />
           </template>
-          <label class="field">
-            <span class="field-label">
-              <template v-if="single">
-                Gil to {{ entry ? 'add' : 'enter' }}
-                <template v-if="roomCap !== null"> (up to {{ roomCap.toLocaleString() }})</template>
-              </template>
-              <template v-else>
-                Tickets
-                <template v-if="roomCap !== null"> (up to {{ roomCap }})</template>
-              </template>
-            </span>
-            <input
-              v-model.number="amount"
-              type="number"
+          <KitFormField v-slot="field" :label="amountLabel">
+            <KitNumberField
+              v-bind="field"
+              :model-value="amount"
               :min="least"
               :max="roomCap ?? undefined"
-              step="1"
+              @update:model-value="amount = $event ?? least"
             />
-          </label>
+          </KitFormField>
           <p class="m-0"><strong>To pay:</strong> {{ formatGil(cost) }}</p>
-          <TurnstileWidget
+          <KitTurnstileWidget
             v-if="turnstileSiteKey"
             ref="turnstile"
+            v-model="turnstileToken"
             :site-key="turnstileSiteKey"
-            @verified="turnstileToken = $event"
-            @expired="turnstileToken = ''"
-            @error="turnstileToken = ''"
           />
           <div class="form-actions">
-            <button type="submit" class="btn-confirm" :disabled="!ready || store.entering">
-              <LoadingSpinner v-if="store.entering" label="Entering..." />
-              <template v-else>Enter</template>
-            </button>
-            <button type="button" class="btn-neutral" @click="toggleForm">Cancel</button>
+            <KitButton
+              type="submit"
+              variant="success"
+              :loading="store.entering"
+              :disabled="!ready || store.entering"
+            >
+              Enter
+            </KitButton>
+            <KitButton @click="toggleForm">Cancel</KitButton>
           </div>
         </FormSection>
       </form>

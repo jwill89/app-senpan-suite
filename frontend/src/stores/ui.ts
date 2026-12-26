@@ -1,12 +1,14 @@
 /**
- * UI store: global toast notifications + sticky alerts + clipboard helper.
+ * UI store: toast notifications, sticky alerts, the question before an action, and copying.
  *
- * Toasts auto-dismiss after 5.5s so admins have time to read them before they
- * fade. Alerts are the other kind: they ask someone to go and do something, so
- * they stack and stay until dismissed.
+ * Toasts and questions are the component kit's, drawn by its hosts in App.vue; this keeps
+ * Senpan's short calls for them, and its defaults. A toast goes by itself after a while.
+ * Alerts are the other kind: they ask someone to go and do something, so they stack and
+ * stay until dismissed (StickyAlerts.vue).
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { confirm as askFirst, copyText, useToast } from '@jwill89/shared-components-vue'
 import type { FeedStatus } from '@/lib/feed'
 
 export type ToastType = 'info' | 'success' | 'error'
@@ -22,29 +24,19 @@ export interface UiAlert {
   icon?: string
 }
 
-/** Options for a themed confirm dialog (used instead of the native window.confirm). */
+/** What the question before an action may set besides its words. */
 export interface ConfirmOptions {
   title?: string
   /** Label for the confirm button (default "Confirm"). */
   confirmText?: string
   /** Label for the cancel button (default "Cancel"). */
   cancelText?: string
-  /** Style the confirm button as destructive (red). Default true. */
+  /** Whether going ahead can't be undone, which the button's color says. Default true. */
   danger?: boolean
 }
 
-interface ConfirmState extends Required<ConfirmOptions> {
-  show: boolean
-  message: string
-}
-
 export const useUiStore = defineStore('ui', () => {
-  const toast = ref<{ show: boolean; message: string; type: ToastType }>({
-    show: false,
-    message: '',
-    type: 'info',
-  })
-  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  const toasts = useToast()
 
   // -- Route loading ----------------------------------------------------------
   // True while a route navigation is in flight (async guard + lazy chunk fetch),
@@ -62,74 +54,32 @@ export const useUiStore = defineStore('ui', () => {
     feedStatus.value = s
   }
 
-  // -- Themed confirm dialog --------------------------------------------------
-  const confirmState = ref<ConfirmState>({
-    show: false,
-    message: '',
-    title: 'Are you sure?',
-    confirmText: 'Confirm',
-    cancelText: 'Cancel',
-    danger: true,
-  })
-  let confirmResolve: ((value: boolean) => void) | null = null
-
   /**
-   * Shows a themed confirmation modal and resolves to the user's choice.
-   * An async stand-in for the native `window.confirm`.
+   * Asks before an action, and resolves to whether to go ahead.
    *
    * @example if (!(await ui.confirm('Delete this?'))) return
    */
   function confirm(message: string, opts: ConfirmOptions = {}): Promise<boolean> {
-    // If a previous confirm is somehow open, resolve it false first.
-    if (confirmResolve) {
-      confirmResolve(false)
-    }
-    confirmState.value = {
-      show: true,
+    return askFirst({
       message,
       title: opts.title ?? 'Are you sure?',
-      confirmText: opts.confirmText ?? 'Confirm',
-      cancelText: opts.cancelText ?? 'Cancel',
+      confirmLabel: opts.confirmText ?? 'Confirm',
+      cancelLabel: opts.cancelText ?? 'Cancel',
       danger: opts.danger ?? true,
-    }
-    return new Promise<boolean>((resolve) => {
-      confirmResolve = resolve
     })
   }
 
-  /** Resolves the open confirm dialog with the given result and closes it. */
-  function resolveConfirm(result: boolean): void {
-    confirmState.value.show = false
-    const r = confirmResolve
-    confirmResolve = null
-    if (r) {
-      r(result)
-    }
-  }
-
   /**
-   * Displays a toast that auto-dismisses after `duration` ms (default 5.5s).
-   * Pass a longer duration for important messages (e.g. winner alerts). The
-   * toast can also be dismissed early by the user via `dismissToast()`.
+   * Shows a toast that goes by itself: after `duration` ms where a message needs longer to
+   * read (a winner's), else after its kind's while. Whoever reads it can dismiss it sooner.
    */
-  function notify(message: string, type: ToastType = 'info', duration = 5500): void {
-    clearTimeout(toastTimer)
-    toast.value = { show: true, message, type }
-    toastTimer = setTimeout(() => {
-      toast.value.show = false
-    }, duration)
-  }
-
-  /** Hides the current toast immediately (e.g. when the user clicks it). */
-  function dismissToast(): void {
-    clearTimeout(toastTimer)
-    toast.value.show = false
+  function notify(message: string, type: ToastType = 'info', duration?: number): void {
+    toasts[type](message, undefined, duration === undefined ? {} : { duration })
   }
 
   // -- Sticky alerts ------------------------------------------------------------
-  // Separate from the toast because the toast has ONE slot and a timer: a "Saved"
-  // landing a second later would wipe an alert someone still has to act on, and two
-  // alerts at once would lose the first.
+  // Apart from the toasts, which go by themselves: someone still has to act on an alert,
+  // and who raised it takes it down when there is nothing left to do.
   const alerts = ref<UiAlert[]>([])
   let nextAlertId = 1
 
@@ -148,26 +98,21 @@ export const useUiStore = defineStore('ui', () => {
   /** Copies text to the clipboard and shows a toast. Pass `successMsg` to combine
    *  the copy confirmation into a caller-specific message (one toast, not two). */
   function copyToClipboard(text: string, successMsg = 'Copied to clipboard!'): void {
-    navigator.clipboard
-      .writeText(text)
-      .then(() => notify(successMsg, 'success'))
-      .catch(() => notify('Failed to copy', 'error'))
+    void copyText(text).then((copied) =>
+      copied ? notify(successMsg, 'success') : notify('Failed to copy', 'error'),
+    )
   }
 
   return {
-    toast,
-    confirmState,
     routeLoading,
     setRouteLoading,
     feedStatus,
     setFeedStatus,
     notify,
-    dismissToast,
     alerts,
     alert,
     dismissAlert,
     confirm,
-    resolveConfirm,
     copyToClipboard,
   }
 })

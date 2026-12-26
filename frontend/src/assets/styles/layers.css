@@ -1,0 +1,8 @@
+/*
+ * The order of the cascade layers, declared before any stylesheet that fills one.
+ *
+ * `kit` holds every style the component kit ships, and `base` Senpan's rules for bare
+ * elements beneath it, so a rule here never restyles one of the kit's parts. Senpan's own
+ * classes sit in no layer, which puts them over both.
+ */
+@layer base, kit;

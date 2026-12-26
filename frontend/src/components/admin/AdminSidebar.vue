@@ -1,22 +1,19 @@
 <script setup lang="ts">
 /**
- * Admin sidebar navigation - accordion sections (Bingo / Senpan Tea House /
- * Festival / Atelier Yao / System). Section headers are pure accordion toggles:
- * clicking one shows/hides the items it contains and never navigates, and any
- * number of sections can be open at once (independent toggles). Only the items
- * navigate (via the router). A section is hidden entirely when the account can't
- * access any of its pages. The active item's highlight reads from the admin
- * store, which the router guard keeps in sync with the matched route.
- *
- * The nav items are intentionally <button>s (with programmatic router.push),
- * not <RouterLink>/<a>: the stylesheets target `.admin-nav-items button`, so
- * anchors would lose the sidebar's styling. The RouterLink perks (middle-click /
- * open-in-new-tab) aren't worth that here.
+ * The admin's navigation: its pages under five headings, each folding its own away, then the
+ * account's own actions and the versions running. A page the account may not open is left out,
+ * and a heading goes with its last page. The heading holding the page on screen opens by
+ * itself; the others stay as they were left until the admin is next opened.
  */
-import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import {
+  KitButton,
+  KitDisclosure,
+  KitNavList,
+  type KitNavItem,
+} from '@jwill89/shared-components-vue'
 import { adminTabRouteName } from '@/router'
-import { useAdminStore, type AdminSection, type AdminTab } from '@/stores/admin'
+import type { AdminTab } from '@/stores/admin'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStore } from '@/stores/game'
 import { useCardsStore } from '@/stores/cards'
@@ -30,16 +27,14 @@ import { useGilLotteriesStore } from '@/stores/gilLotteries'
 import { BOOK_CLUBS } from '@/lib/constants'
 import AppVersions from '@/components/admin/AppVersions.vue'
 
-// Change Password / Logout are actions, not navigation: the sidebar emits them so
-// the admin shell (which owns the change-password modal + session) handles them.
+// The account's actions open dialogs or end the session, which the admin's shell holds.
 const emit = defineEmits<{
   'access-token': []
   'change-password': []
   'manage-passkeys': []
   logout: []
 }>()
-const router = useRouter()
-const admin = useAdminStore()
+
 const auth = useAuthStore()
 const game = useGameStore()
 const cards = useCardsStore()
@@ -51,467 +46,158 @@ const ema = useEmaStore()
 const gpose = useGposeStore()
 const lotteries = useGilLotteriesStore()
 
-// "User Options" isn't tied to a route/tab, so it tracks its own accordion state.
-const userOptionsOpen = ref(false)
-
-/** Whether the current account may access a page (admins -> everything). */
-function can(key: string): boolean {
-  return auth.hasPermission(key)
+interface Page {
+  tab: AdminTab
+  label: string
+  icon: string
+  /** How many are open, or waiting, written after its name while there are any. */
+  count?: number
+  /** Only an admin's: no permission grants it. */
+  adminOnly?: boolean
 }
 
-/** Book clubs the current account may access (filtered so the template can
- * `v-for` without a per-row `v-show`). */
-const visibleClubs = computed(() => BOOK_CLUBS.filter((c) => can(`bookclub-${c.slug}`)))
-
-// Section visibility: show a section only when the account can access at least
-// one of its pages (admins see all). The System section also appears for admins
-// because the Users page lives there.
-const showBingo = computed(() =>
-  ['bingo-game', 'bingo-cards', 'bingo-winners-log', 'bingo-patterns', 'bingo-presets'].some(can),
-)
-const showTeahouse = computed(() =>
-  [
-    'teahouse-announcements',
-    'teahouse-affiliates',
-    'teahouse-tea-rooms',
-    ...BOOK_CLUBS.map((c) => `bookclub-${c.slug}`),
-  ].some(can),
-)
-// The Festival section hosts Raffles, whose page keeps its `teahouse-raffles`
-// permission and route id.
-const showFestival = computed(() =>
-  [
-    'festival-map',
-    'festival-garapon',
-    'festival-stamp-rally',
-    'festival-ema',
-    'festival-gpose',
-    'festival-gil-lottery',
-    'teahouse-raffles',
-  ].some(can),
-)
-const showAtelier = computed(() =>
-  ['atelier-fonts', 'atelier-carrd', 'atelier-forms', 'atelier-mcdf'].some(can),
-)
-const showSystem = computed(
-  () => auth.isAdmin || ['system-settings', 'system-themes', 'system-images'].some(can),
-)
-
-/** Navigate to an admin tab (items navigate; headers don't - see toggleSection). */
-function go(tab: AdminTab): void {
-  void router.push({ name: adminTabRouteName(tab) })
-}
-
-// Which sections are expanded. Headers are independent accordion toggles: each
-// shows/hides its own items and never navigates, and any number can be open at
-// once. A section auto-opens when navigation makes it active (so the highlighted
-// item is visible); manually opened/closed sections are otherwise left alone.
-const openSections = reactive(new Set<AdminSection>([admin.adminSection]))
-watch(
-  () => admin.adminTab,
-  () => {
-    openSections.add(admin.adminSection)
+const sections = computed<{ heading: string; pages: Page[] }[]>(() => [
+  {
+    heading: 'Bingo',
+    pages: [
+      { tab: 'bingo-game', label: game.adminGameLabel, icon: 'gamepad' },
+      { tab: 'bingo-cards', label: 'Manage Cards', icon: 'id-card', count: cards.cards.length },
+      { tab: 'bingo-patterns', label: 'Patterns', icon: 'grid' },
+      { tab: 'bingo-presets', label: 'Game Presets', icon: 'ballot' },
+      { tab: 'bingo-winners-log', label: 'Winners Log', icon: 'trophy' },
+    ],
   },
+  {
+    heading: 'Senpan Tea House',
+    pages: [
+      { tab: 'teahouse-affiliates', label: 'Affiliates', icon: 'handshake' },
+      { tab: 'teahouse-announcements', label: 'Announcements', icon: 'megaphone' },
+      { tab: 'teahouse-tea-rooms', label: 'Tea Rooms', icon: 'booth-curtain' },
+      ...BOOK_CLUBS.map((club) => ({
+        tab: `bookclub-${club.slug}` as AdminTab,
+        label: club.name,
+        icon: club.icon,
+      })),
+    ],
+  },
+  {
+    heading: 'Festival',
+    pages: [
+      {
+        tab: 'festival-map',
+        label: 'Festival Map',
+        icon: 'map-location-dot',
+        count: festivalMaps.publishedMaps.length,
+      },
+      {
+        tab: 'festival-garapon',
+        label: 'Garapon',
+        icon: 'ferris-wheel',
+        count: garapons.openGarapons.length,
+      },
+      // Raffles keep the id and the permission they had under the tea house.
+      {
+        tab: 'teahouse-raffles',
+        label: 'Raffles',
+        icon: 'ticket',
+        count: raffles.openRaffles.length,
+      },
+      {
+        tab: 'festival-stamp-rally',
+        label: 'Stamp Rally',
+        icon: 'stamp',
+        count: stampRallies.openRallies.length,
+      },
+      { tab: 'festival-ema', label: 'Ema Plaques', icon: 'torii-gate', count: ema.waitingTotal },
+      {
+        tab: 'festival-gpose',
+        label: 'Gpose Booth',
+        icon: 'camera-retro',
+        count: gpose.openBooths.length,
+      },
+      {
+        tab: 'festival-gil-lottery',
+        label: 'Gil Lottery',
+        icon: 'sack-dollar',
+        count: lotteries.openLotteries.length,
+      },
+    ],
+  },
+  {
+    heading: 'Atelier Yao',
+    pages: [
+      { tab: 'atelier-carrd', label: 'Carrd Upload', icon: 'images' },
+      { tab: 'atelier-fonts', label: 'Font Upload', icon: 'font' },
+      { tab: 'atelier-forms', label: 'Forms', icon: 'list-check' },
+      { tab: 'atelier-mcdf', label: 'MCDF Library', icon: 'clothes-hanger' },
+    ],
+  },
+  {
+    heading: 'System',
+    pages: [
+      { tab: 'system-images', label: 'Images', icon: 'images' },
+      { tab: 'system-themes', label: 'Themes', icon: 'palette' },
+      { tab: 'system-users', label: 'Users', icon: 'users-gear', adminOnly: true },
+      { tab: 'system-settings', label: 'Settings', icon: 'gear' },
+      { tab: 'system-history', label: 'History', icon: 'clock-rotate-left', adminOnly: true },
+      { tab: 'system-logs', label: 'Logs', icon: 'clipboard-clock', adminOnly: true },
+    ],
+  },
+])
+
+type NavPage = KitNavItem & Pick<Page, 'tab' | 'icon'>
+
+const items = computed<NavPage[]>(() =>
+  sections.value.flatMap(({ heading, pages }) =>
+    pages
+      .filter((page) => (page.adminOnly ? auth.isAdmin : auth.hasPermission(page.tab)))
+      .map(({ tab, label, icon, count }) => ({
+        tab,
+        icon,
+        label: count ? `${label} (${String(count)})` : label,
+        to: { name: adminTabRouteName(tab) },
+        group: heading,
+      })),
+  ),
 )
-
-/** Whether a section's items are expanded. */
-function isOpen(section: AdminSection): boolean {
-  return openSections.has(section)
-}
-
-/** Accordion toggle for a section header (no navigation; independent per section). */
-function toggleSection(section: AdminSection): void {
-  if (openSections.has(section)) {
-    openSections.delete(section)
-  } else {
-    openSections.add(section)
-  }
-}
 </script>
 
 <template>
-  <nav class="admin-sidebar">
-    <!-- Bingo section -->
-    <div v-if="showBingo" class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': isOpen('bingo') }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isOpen('bingo')"
-        aria-controls="admin-nav-items-bingo"
-        @click="toggleSection('bingo')"
-        @keydown.enter.prevent="toggleSection('bingo')"
-        @keydown.space.prevent="toggleSection('bingo')"
-      >
-        <span><font-awesome-icon :icon="['fad', 'circle-dot']" /> Bingo</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon :icon="['fas', isOpen('bingo') ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="isOpen('bingo')" id="admin-nav-items-bingo" class="admin-nav-items">
-        <button
-          v-if="can('bingo-game')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'bingo-game' }"
-          @click="go('bingo-game')"
-        >
-          <font-awesome-icon :icon="['fad', 'gamepad']" /> {{ game.adminGameLabel }}
+  <div class="admin-sidebar">
+    <!-- Its own folding on a phone is off: the shell puts the whole sidebar in a drawer there. -->
+    <KitNavList label="Admin pages" :items="items" foldable fold-below="0px">
+      <template #icon="{ item }">
+        <span class="admin-nav-icon">
+          <font-awesome-icon :icon="['fad', (item as NavPage).icon]" fixed-width />
           <span
-            v-if="game.currentGame"
+            v-if="(item as NavPage).tab === 'bingo-game' && game.currentGame"
             class="live-dot nav-live-dot"
-            role="status"
-            aria-label="Game in progress"
           ></span>
-        </button>
-        <button
-          v-if="can('bingo-cards')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'bingo-cards' }"
-          @click="go('bingo-cards')"
-        >
-          <font-awesome-icon :icon="['fad', 'id-card']" /> Manage Cards
-          <span v-if="cards.cards.length" class="nav-count">({{ cards.cards.length }})</span>
-        </button>
-        <button
-          v-if="can('bingo-patterns')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'bingo-patterns' }"
-          @click="go('bingo-patterns')"
-        >
-          <font-awesome-icon :icon="['fad', 'grid']" /> Patterns
-        </button>
-        <button
-          v-if="can('bingo-presets')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'bingo-presets' }"
-          @click="go('bingo-presets')"
-        >
-          <font-awesome-icon :icon="['fad', 'ballot']" /> Game Presets
-        </button>
-        <button
-          v-if="can('bingo-winners-log')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'bingo-winners-log' }"
-          @click="go('bingo-winners-log')"
-        >
-          <font-awesome-icon :icon="['fad', 'trophy']" /> Winners Log
-        </button>
-      </div>
-    </div>
+        </span>
+      </template>
+    </KitNavList>
 
-    <!-- Senpan Tea House section (Announcements + Raffles + the book clubs) -->
-    <div v-if="showTeahouse" class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': isOpen('teahouse') }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isOpen('teahouse')"
-        aria-controls="admin-nav-items-teahouse"
-        @click="toggleSection('teahouse')"
-        @keydown.enter.prevent="toggleSection('teahouse')"
-        @keydown.space.prevent="toggleSection('teahouse')"
-      >
-        <span><font-awesome-icon :icon="['fad', 'torii-gate']" /> Senpan Tea House</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon
-            :icon="['fas', isOpen('teahouse') ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="isOpen('teahouse')" id="admin-nav-items-teahouse" class="admin-nav-items">
-        <button
-          v-if="can('teahouse-affiliates')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'teahouse-affiliates' }"
-          @click="go('teahouse-affiliates')"
-        >
-          <font-awesome-icon :icon="['fad', 'handshake']" /> Affiliates
-        </button>
-        <button
-          v-if="can('teahouse-announcements')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'teahouse-announcements' }"
-          @click="go('teahouse-announcements')"
-        >
-          <font-awesome-icon :icon="['fad', 'megaphone']" /> Announcements
-        </button>
-        <button
-          v-if="can('teahouse-tea-rooms')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'teahouse-tea-rooms' }"
-          @click="go('teahouse-tea-rooms')"
-        >
-          <font-awesome-icon :icon="['fad', 'booth-curtain']" /> Tea Rooms
-        </button>
-        <button
-          v-for="club in visibleClubs"
-          :key="club.slug"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === `bookclub-${club.slug}` }"
-          @click="go(`bookclub-${club.slug}` as AdminTab)"
-        >
-          <font-awesome-icon :icon="['fad', club.icon]" /> {{ club.name }}
-        </button>
-      </div>
-    </div>
+    <KitDisclosure class="admin-account" summary="User Options">
+      <KitButton variant="plain" @click="emit('access-token')">
+        <template #icon><font-awesome-icon :icon="['fad', 'key']" fixed-width /></template>
+        Access Token
+      </KitButton>
+      <KitButton variant="plain" @click="emit('change-password')">
+        <template #icon><font-awesome-icon :icon="['fad', 'lock']" fixed-width /></template>
+        Change Password
+      </KitButton>
+      <KitButton variant="plain" @click="emit('manage-passkeys')">
+        <template #icon><font-awesome-icon :icon="['fad', 'user-key']" fixed-width /></template>
+        Add Passkey
+      </KitButton>
+      <KitButton variant="plain" @click="emit('logout')">
+        <template #icon
+          ><font-awesome-icon :icon="['fas', 'arrow-right-from-bracket']" fixed-width
+        /></template>
+        Logout
+      </KitButton>
+    </KitDisclosure>
 
-    <!-- Festival section (Festival Map + Garapon + Raffles + Stamp Rally) -->
-    <div v-if="showFestival" class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': isOpen('festival') }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isOpen('festival')"
-        aria-controls="admin-nav-items-festival"
-        @click="toggleSection('festival')"
-        @keydown.enter.prevent="toggleSection('festival')"
-        @keydown.space.prevent="toggleSection('festival')"
-      >
-        <span><font-awesome-icon :icon="['fad', 'pot-food']" /> Festival</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon
-            :icon="['fas', isOpen('festival') ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="isOpen('festival')" id="admin-nav-items-festival" class="admin-nav-items">
-        <button
-          v-if="can('festival-map')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-map' }"
-          @click="go('festival-map')"
-        >
-          <font-awesome-icon :icon="['fad', 'map-location-dot']" /> Festival Map
-          <span v-if="festivalMaps.publishedMaps.length" class="nav-count">
-            ({{ festivalMaps.publishedMaps.length }})
-          </span>
-        </button>
-        <button
-          v-if="can('festival-garapon')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-garapon' }"
-          @click="go('festival-garapon')"
-        >
-          <font-awesome-icon :icon="['fad', 'ferris-wheel']" /> Garapon
-          <span v-if="garapons.openGarapons.length" class="nav-count">
-            ({{ garapons.openGarapons.length }})
-          </span>
-        </button>
-        <button
-          v-if="can('teahouse-raffles')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'teahouse-raffles' }"
-          @click="go('teahouse-raffles')"
-        >
-          <font-awesome-icon :icon="['fad', 'ticket']" /> Raffles
-          <span v-if="raffles.openRaffles.length" class="nav-count">
-            ({{ raffles.openRaffles.length }})
-          </span>
-        </button>
-        <button
-          v-if="can('festival-stamp-rally')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-stamp-rally' }"
-          @click="go('festival-stamp-rally')"
-        >
-          <font-awesome-icon :icon="['fad', 'stamp']" /> Stamp Rally
-          <span v-if="stampRallies.openRallies.length" class="nav-count">
-            ({{ stampRallies.openRallies.length }})
-          </span>
-        </button>
-        <button
-          v-if="can('festival-ema')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-ema' }"
-          @click="go('festival-ema')"
-        >
-          <font-awesome-icon :icon="['fad', 'torii-gate']" /> Ema Plaques
-          <span v-if="ema.waitingTotal" class="nav-count">({{ ema.waitingTotal }})</span>
-        </button>
-        <button
-          v-if="can('festival-gpose')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-gpose' }"
-          @click="go('festival-gpose')"
-        >
-          <font-awesome-icon :icon="['fad', 'camera-retro']" /> Gpose Booth
-          <span v-if="gpose.openBooths.length" class="nav-count">
-            ({{ gpose.openBooths.length }})
-          </span>
-        </button>
-        <button
-          v-if="can('festival-gil-lottery')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'festival-gil-lottery' }"
-          @click="go('festival-gil-lottery')"
-        >
-          <font-awesome-icon :icon="['fad', 'sack-dollar']" /> Gil Lottery
-          <span v-if="lotteries.openLotteries.length" class="nav-count">
-            ({{ lotteries.openLotteries.length }})
-          </span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Atelier Yao section -->
-    <div v-if="showAtelier" class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': isOpen('atelier') }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isOpen('atelier')"
-        aria-controls="admin-nav-items-atelier"
-        @click="toggleSection('atelier')"
-        @keydown.enter.prevent="toggleSection('atelier')"
-        @keydown.space.prevent="toggleSection('atelier')"
-      >
-        <span><font-awesome-icon :icon="['fad', 'compass-drafting']" /> Atelier Yao</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon :icon="['fas', isOpen('atelier') ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="isOpen('atelier')" id="admin-nav-items-atelier" class="admin-nav-items">
-        <button
-          v-if="can('atelier-carrd')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'atelier-carrd' }"
-          @click="go('atelier-carrd')"
-        >
-          <font-awesome-icon :icon="['fad', 'images']" /> Carrd Upload
-        </button>
-        <button
-          v-if="can('atelier-fonts')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'atelier-fonts' }"
-          @click="go('atelier-fonts')"
-        >
-          <font-awesome-icon :icon="['fad', 'font']" /> Font Upload
-        </button>
-        <button
-          v-if="can('atelier-forms')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'atelier-forms' }"
-          @click="go('atelier-forms')"
-        >
-          <font-awesome-icon :icon="['fad', 'list-check']" /> Forms
-        </button>
-        <button
-          v-if="can('atelier-mcdf')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'atelier-mcdf' }"
-          @click="go('atelier-mcdf')"
-        >
-          <font-awesome-icon :icon="['fad', 'clothes-hanger']" /> MCDF Library
-        </button>
-      </div>
-    </div>
-
-    <!-- System section -->
-    <div v-if="showSystem" class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': isOpen('system') }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isOpen('system')"
-        aria-controls="admin-nav-items-system"
-        @click="toggleSection('system')"
-        @keydown.enter.prevent="toggleSection('system')"
-        @keydown.space.prevent="toggleSection('system')"
-      >
-        <span><font-awesome-icon :icon="['fad', 'gears']" /> System</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon :icon="['fas', isOpen('system') ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="isOpen('system')" id="admin-nav-items-system" class="admin-nav-items">
-        <button
-          v-if="can('system-images')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-images' }"
-          @click="go('system-images')"
-        >
-          <font-awesome-icon :icon="['fad', 'images']" /> Images
-        </button>
-        <button
-          v-if="can('system-themes')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-themes' }"
-          @click="go('system-themes')"
-        >
-          <font-awesome-icon :icon="['fad', 'palette']" /> Themes
-        </button>
-        <button
-          v-if="auth.isAdmin"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-users' }"
-          @click="go('system-users')"
-        >
-          <font-awesome-icon :icon="['fad', 'users-gear']" /> Users
-        </button>
-        <button
-          v-if="can('system-settings')"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-settings' }"
-          @click="go('system-settings')"
-        >
-          <font-awesome-icon :icon="['fad', 'gear']" /> Settings
-        </button>
-        <button
-          v-if="auth.isAdmin"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-history' }"
-          @click="go('system-history')"
-        >
-          <font-awesome-icon :icon="['fad', 'clock-rotate-left']" /> History
-        </button>
-        <button
-          v-if="auth.isAdmin"
-          type="button"
-          :class="{ 'is-active': admin.adminTab === 'system-logs' }"
-          @click="go('system-logs')"
-        >
-          <font-awesome-icon :icon="['fad', 'clipboard-clock']" /> Logs
-        </button>
-      </div>
-    </div>
-    <!-- User Options (Change Password / Logout) - actions, not navigation. -->
-    <div class="admin-nav-section">
-      <div
-        class="admin-nav-header"
-        :class="{ 'is-open': userOptionsOpen }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="userOptionsOpen"
-        aria-controls="admin-nav-items-user-options"
-        @click="userOptionsOpen = !userOptionsOpen"
-        @keydown.enter.prevent="userOptionsOpen = !userOptionsOpen"
-        @keydown.space.prevent="userOptionsOpen = !userOptionsOpen"
-      >
-        <span><font-awesome-icon :icon="['fad', 'user']" /> User Options</span>
-        <span class="nav-chevron"
-          ><font-awesome-icon :icon="['fas', userOptionsOpen ? 'chevron-down' : 'chevron-right']"
-        /></span>
-      </div>
-      <div v-show="userOptionsOpen" id="admin-nav-items-user-options" class="admin-nav-items">
-        <button type="button" @click="emit('access-token')">
-          <font-awesome-icon :icon="['fad', 'key']" /> Access Token
-        </button>
-        <button type="button" @click="emit('change-password')">
-          <font-awesome-icon :icon="['fad', 'lock']" /> Change Password
-        </button>
-        <button type="button" @click="emit('manage-passkeys')">
-          <font-awesome-icon :icon="['fad', 'user-key']" /> Add Passkey
-        </button>
-        <button type="button" @click="emit('logout')">
-          <font-awesome-icon :icon="['fas', 'arrow-right-from-bracket']" /> Logout
-        </button>
-      </div>
-    </div>
-
-    <!-- Frontend/backend version readout (compatibility check). -->
     <AppVersions />
-  </nav>
+  </div>
 </template>

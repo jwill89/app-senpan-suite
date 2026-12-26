@@ -63,6 +63,18 @@ function withTree<T>(scope: Scope, read: () => T): T {
   }
 }
 
+/**
+ * An element's accessible name, by axe, or by its `<label>` where axe finds none: axe doesn't
+ * read one on a button, which is what the kit's select is, though every browser does.
+ */
+function accessibleName(element: Element): string {
+  const name = commons.text.accessibleText(element)
+  if (name || !(element instanceof HTMLButtonElement)) {
+    return name
+  }
+  return [...element.labels].map((label) => commons.text.accessibleText(label)).join(' ')
+}
+
 function headingLevel(element: Element): number | null {
   const aria = element.getAttribute('aria-level')
   if (aria) {
@@ -98,7 +110,7 @@ function filterByRole(
     if (options.level !== undefined && headingLevel(element) !== options.level) {
       return false
     }
-    return options.name === undefined || matches(commons.text.accessibleText(element), options.name)
+    return options.name === undefined || matches(accessibleName(element), options.name)
   })
 }
 
@@ -135,7 +147,7 @@ export function byRole(scope: Scope, role: Role, options: RoleOptions = {}): DOM
     const found = filterByRole(candidates, role, options)
     if (found.length !== 1) {
       const names = filterByRole(candidates, role, { hidden: options.hidden }).map(({ element }) =>
-        JSON.stringify(squash(commons.text.accessibleText(element))),
+        JSON.stringify(squash(accessibleName(element))),
       )
       throw new Error(
         `Found ${String(found.length)} ${describe(role, options)}; the ${String(role)}s here are named ${names.join(', ') || '(none)'}`,
@@ -152,7 +164,7 @@ export function hasRole(scope: Scope, role: Role, options: RoleOptions = {}): bo
 
 /** The accessible name of an element, as a screen reader announces it. */
 export function nameOf(target: Scope): string {
-  return withTree(target, () => squash(commons.text.accessibleText(target.element)))
+  return withTree(target, () => squash(accessibleName(target.element)))
 }
 
 /**

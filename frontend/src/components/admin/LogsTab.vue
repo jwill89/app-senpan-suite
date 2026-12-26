@@ -1,50 +1,42 @@
 <script setup lang="ts">
 /**
  * Admin Server Logs tab (admin-only) - a live-tailing viewer over the backend's
- * structured JSON log, rendered through the shared DataTable.
+ * structured JSON log.
  *
  * On mount it loads a filtered snapshot from `GET /api/v1/logs`; while open, each
  * new server log line arrives on the admin's live stream (`log` event) and is
  * prepended by the logs store. Common HTTP-request fields (method, status,
- * duration, ip, path) are promoted to typed, colored columns; any other fields
- * expand to full JSON (DataTable's #detail slot). Entries are paginated with a
- * per-page control; the "Debug" toggle flips the server's runtime level live and
+ * duration, ip, path) are promoted to typed, colored columns; every field shows as
+ * JSON under a row that is opened. The search and the level are the server's to
+ * answer, over the whole log, so the table shows what it is given; the "Debug" toggle flips the server's runtime level live and
  * "Live" pauses the feed for inspection.
  */
-import { onMounted, ref, useId } from 'vue'
+import { onMounted, ref } from 'vue'
+import {
+  KitButton,
+  KitDataTable,
+  KitFormField,
+  KitSelect,
+  type KitColumn,
+} from '@jwill89/shared-components-vue'
 import AdminPanel from '@/components/common/ui/AdminPanel.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import DataTable, {
-  type DataColumn,
-  type DataTableView,
-} from '@/components/common/ui/DataTable.vue'
-import PaginationBar from '@/components/common/ui/PaginationBar.vue'
-import { useLogsStore, type LogRow } from '@/stores/logs'
+import { useLogsStore, type LogLevelFilter, type LogRow } from '@/stores/logs'
 
 const logs = useLogsStore()
-/** Ties each toolbar caption to its select. */
-const fieldId = useId()
 
-const columns: DataColumn[] = [
-  { key: '_expand', label: '', srLabel: 'Details', width: '24px' },
-  { key: 'time', label: 'Time', width: '108px' },
-  { key: 'level', label: 'Level', width: '56px' },
-  { key: 'method', label: 'Method', width: '58px' },
-  { key: 'status', label: 'Status', width: '52px' },
-  { key: 'dur', label: 'Dur', width: '68px' },
-  { key: 'ip', label: 'IP', width: '120px' },
-  { key: 'user', label: 'User', width: '116px' },
-  { key: 'msg', label: 'Path / Message' },
+/** The levels the view can start from. */
+const LEVELS: { value: LogLevelFilter; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'debug', label: 'Debug+' },
+  { value: 'info', label: 'Info+' },
+  { value: 'warn', label: 'Warn+' },
+  { value: 'error', label: 'Error' },
 ]
 
-// -- Pagination ---------------------------------------------------------------
-// The table paginates the in-memory buffer (and keeps the page in range as the
-// buffer shrinks on a filter change or the entry cap); this side just holds the
-// page and the totals the table reports back.
 const page = ref(1)
 const perPage = ref(50)
-const view = ref<DataTableView>({ total: 0, totalPages: 1, facets: {} })
+/** The rows opened to show their fields. */
+const expanded = ref<(string | number)[]>([])
 function resetToFirstPage(): void {
   page.value = 1
 }
@@ -64,11 +56,11 @@ function onLevelChange(): void {
 }
 
 // -- Field accessors (fields is a free-form map; coerce safely) ----------------
-function field(row: LogRow, key: string): unknown {
+function valueOf(row: LogRow, key: string): unknown {
   return row.fields?.[key]
 }
 function fieldStr(row: LogRow, key: string): string {
-  const v = field(row, key)
+  const v = valueOf(row, key)
   if (v == null) {
     return ''
   }
@@ -81,7 +73,7 @@ function fieldStr(row: LogRow, key: string): string {
   return JSON.stringify(v)
 }
 function fieldNum(row: LogRow, key: string): number | null {
-  const v = field(row, key)
+  const v = valueOf(row, key)
   if (typeof v === 'number') {
     return v
   }
@@ -191,6 +183,28 @@ function levelClass(level: string): string {
   return 'log-level log-level--info'
 }
 
+const columns: KitColumn<LogRow>[] = [
+  {
+    key: 'time',
+    label: 'Time',
+    rowHeader: true,
+    width: '8rem',
+    text: (row) => shortTime(row.time),
+  },
+  { key: 'level', label: 'Level', width: '5rem' },
+  { key: 'method', label: 'Method', width: '6rem', text: methodLabel },
+  { key: 'status', label: 'Status', width: '5rem', text: (row) => fieldStr(row, 'status') },
+  {
+    key: 'dur',
+    label: 'Took',
+    width: '6rem',
+    text: (row) => formatDuration(fieldNum(row, 'duration')),
+  },
+  { key: 'ip', label: 'IP', width: '9rem', text: (row) => fieldStr(row, 'ip') },
+  { key: 'user', label: 'User', width: '8rem', text: (row) => actorLabel(row) || '-' },
+  { key: 'msg', label: 'Path / Message', text: (row) => fieldStr(row, 'path') || row.message },
+]
+
 onMounted(() => void logs.load())
 </script>
 
@@ -198,163 +212,124 @@ onMounted(() => void logs.load())
   <!-- `logs-tab` scopes the diagnostic hue palette declared in <style> below. -->
   <div class="tab-body logs-tab">
     <AdminPanel title="Server Logs" :icon="['fad', 'clipboard-clock']">
-      <div class="flex-toolbar mb-12">
-        <label :for="`${fieldId}-level`" class="text-muted text-xs">Show:</label>
-        <select
-          :id="`${fieldId}-level`"
-          v-model="logs.level"
-          aria-label="Minimum level to show"
-          class="w-100"
-          @change="onLevelChange"
-        >
-          <option value="">All</option>
-          <option value="debug">Debug+</option>
-          <option value="info">Info+</option>
-          <option value="warn">Warn+</option>
-          <option value="error">Error</option>
-        </select>
-        <input
-          v-model="logs.query"
-          type="search"
-          class="log-search"
-          placeholder="Filter text..."
-          aria-label="Filter logs by text"
-          @input="onQueryInput"
-        />
-        <button
-          type="button"
-          class="btn-sm"
-          :class="logs.live ? 'btn-confirm' : 'btn-view'"
-          :title="logs.live ? 'Pause live tail' : 'Resume live tail'"
-          @click="logs.toggleLive()"
-        >
-          <font-awesome-icon :icon="['fas', logs.live ? 'pause' : 'play']" />
-          {{ logs.live ? 'Live' : 'Paused' }}
-          <span v-if="logs.live" class="live-dot" role="status" aria-label="Live"></span>
-        </button>
-        <button
-          type="button"
-          class="btn-sm"
-          :class="logs.serverLevel === 'debug' ? 'btn-caution' : 'btn-view'"
-          :disabled="logs.settingLevel"
-          :title="
-            logs.serverLevel === 'debug'
-              ? 'Server-wide DEBUG logging is ON - click to turn off'
-              : 'Turn on server-wide DEBUG logging (live, no restart)'
-          "
-          @click="logs.setDebug(logs.serverLevel !== 'debug')"
-        >
-          <font-awesome-icon :icon="['fad', 'bug']" />
-          Debug {{ logs.serverLevel === 'debug' ? 'On' : 'Off' }}
-        </button>
-        <label :for="`${fieldId}-per-page`" class="text-muted text-xs">Per page:</label>
-        <select
-          :id="`${fieldId}-per-page`"
-          v-model.number="perPage"
-          aria-label="Entries per page"
-          class="w-70"
-          @change="resetToFirstPage"
-        >
-          <option :value="25">25</option>
-          <option :value="50">50</option>
-          <option :value="100">100</option>
-          <option :value="200">200</option>
-        </select>
-        <span class="text-muted text-xs push-right">{{ logs.entries.length }} shown</span>
-        <button type="button" class="btn-view btn-sm" title="Clear the view" @click="logs.clear()">
-          <font-awesome-icon :icon="['fas', 'eraser']" /> Clear
-        </button>
-      </div>
-
       <p v-if="logs.truncated" class="text-muted text-xs mb-12">
         Showing the most recent lines; older history is in the rotated log files
         <code v-if="logs.file">({{ logs.file }})</code>.
       </p>
 
-      <LoadingSpinner
-        v-if="logs.loading && logs.entries.length === 0"
-        block
-        label="Loading logs..."
-      />
-      <template v-else>
-        <DataTable
-          v-model:page="page"
-          :columns="columns"
-          :rows="logs.entries"
-          row-key="_id"
-          :page-size="perPage"
-          resizable
-          class="log-table"
-          @update:view="view = $event"
-        >
-          <template #cell-_expand="{ row, expanded }">
-            <span v-if="row.fields" class="log-caret"
-              ><font-awesome-icon :icon="['fas', expanded ? 'chevron-down' : 'chevron-right']"
-            /></span>
-          </template>
-          <template #cell-time="{ row }">
-            <span class="log-time" :title="row.time">{{ shortTime(row.time) }}</span>
-          </template>
-          <template #cell-level="{ row }">
-            <span :class="levelClass(row.level)">{{ row.level || '-' }}</span>
-          </template>
-          <template #cell-method="{ row }">
-            <span v-if="methodLabel(row)" :class="methodClass(row)">{{ methodLabel(row) }}</span>
-          </template>
-          <template #cell-status="{ row }">
-            <span
-              v-if="fieldNum(row, 'status') !== null"
-              :class="statusClass(fieldNum(row, 'status')!)"
-              >{{ fieldNum(row, 'status') }}</span
-            >
-          </template>
-          <template #cell-dur="{ row }">
-            <span class="log-dur">{{ formatDuration(fieldNum(row, 'duration')) }}</span>
-          </template>
-          <template #cell-ip="{ row }">
-            <span class="log-ip">{{ fieldStr(row, 'ip') }}</span>
-          </template>
-          <template #cell-user="{ row }">
-            <span :class="actorClass(row)" :title="fieldStr(row, 'auth')">{{
-              actorLabel(row) || '-'
-            }}</span>
-          </template>
-          <template #cell-msg="{ row, expanded }">
-            <span v-if="fieldStr(row, 'path')" class="log-path">{{ fieldStr(row, 'path') }}</span>
-            <span v-if="messageText(row)" class="log-msg-text">{{ messageText(row) }}</span>
-            <span v-if="!expanded && extraFieldsPreview(row)" class="log-fields-preview">{{
-              extraFieldsPreview(row)
-            }}</span>
-          </template>
-          <template #detail="{ row }">
-            <pre class="log-detail">{{ JSON.stringify(row.fields, null, 2) }}</pre>
-          </template>
-          <template #empty>
-            <EmptyState v-if="!logs.loading" text="No log entries match the current filters." />
-          </template>
-        </DataTable>
-        <PaginationBar
-          class="mt-12"
-          :page="page"
-          :total-pages="view.totalPages"
-          @go="(p: number) => (page = p)"
-        />
-      </template>
+      <KitDataTable
+        v-model:search="logs.query"
+        v-model:page="page"
+        v-model:page-size="perPage"
+        v-model:expanded="expanded"
+        :rows="logs.entries"
+        :columns="columns"
+        row-key="_id"
+        label="Log entries"
+        searchable
+        search-label="Search the log"
+        :matches="() => true"
+        :count-text="(shown) => `${shown} shown`"
+        :page-sizes="[25, 50, 100, 200]"
+        detail-label="Fields"
+        resizable
+        stack-below="56rem"
+        class="log-table"
+        :loading="logs.loading"
+        loading-label="Loading logs..."
+        empty-title="No log entries"
+        empty-message="None match the level and the search."
+        @update:search="onQueryInput"
+      >
+        <template #toolbar>
+          <KitFormField v-slot="field" label="Show" class="log-show">
+            <KitSelect
+              v-bind="field"
+              v-model="logs.level"
+              :options="LEVELS"
+              @update:model-value="onLevelChange"
+            />
+          </KitFormField>
+          <KitButton
+            :pressed="logs.live"
+            :title="logs.live ? 'Pause live tail' : 'Resume live tail'"
+            @click="logs.toggleLive()"
+          >
+            <template #icon
+              ><font-awesome-icon :icon="['fas', logs.live ? 'pause' : 'play']"
+            /></template>
+            Live
+          </KitButton>
+          <KitButton
+            :pressed="logs.serverLevel === 'debug'"
+            :disabled="logs.settingLevel"
+            :title="
+              logs.serverLevel === 'debug'
+                ? 'Server-wide DEBUG logging is ON - click to turn off'
+                : 'Turn on server-wide DEBUG logging (live, no restart)'
+            "
+            @click="logs.setDebug(logs.serverLevel !== 'debug')"
+          >
+            <template #icon><font-awesome-icon :icon="['fad', 'bug']" /></template>
+            Debug
+          </KitButton>
+          <KitButton title="Clear the view" @click="logs.clear()">
+            <template #icon><font-awesome-icon :icon="['fas', 'eraser']" /></template> Clear
+          </KitButton>
+        </template>
+        <template #cell-time="{ row }">
+          <span class="log-time" :title="row.time">{{ shortTime(row.time) }}</span>
+        </template>
+        <template #cell-level="{ row }">
+          <span :class="levelClass(row.level)">{{ row.level || '-' }}</span>
+        </template>
+        <template #cell-method="{ row }">
+          <span v-if="methodLabel(row)" :class="methodClass(row)">{{ methodLabel(row) }}</span>
+        </template>
+        <template #cell-status="{ row }">
+          <span
+            v-if="fieldNum(row, 'status') !== null"
+            :class="statusClass(fieldNum(row, 'status')!)"
+            >{{ fieldNum(row, 'status') }}</span
+          >
+        </template>
+        <template #cell-dur="{ row }">
+          <span class="log-dur">{{ formatDuration(fieldNum(row, 'duration')) }}</span>
+        </template>
+        <template #cell-ip="{ row }">
+          <span class="log-ip">{{ fieldStr(row, 'ip') }}</span>
+        </template>
+        <template #cell-user="{ row }">
+          <span :class="actorClass(row)" :title="fieldStr(row, 'auth')">{{
+            actorLabel(row) || '-'
+          }}</span>
+        </template>
+        <template #cell-msg="{ row }">
+          <span v-if="fieldStr(row, 'path')" class="log-path">{{ fieldStr(row, 'path') }}</span>
+          <span v-if="messageText(row)" class="log-msg-text">{{ messageText(row) }}</span>
+          <span
+            v-if="!expanded.includes(row._id) && extraFieldsPreview(row)"
+            class="log-fields-preview"
+            >{{ extraFieldsPreview(row) }}</span
+          >
+        </template>
+        <template #detail="{ row }">
+          <pre class="log-detail">{{
+            JSON.stringify({ time: row.time, ...row.fields }, null, 2)
+          }}</pre>
+        </template>
+      </KitDataTable>
     </AdminPanel>
   </div>
 </template>
 
 <style scoped>
-.log-search {
-  width: 180px;
+.log-show {
+  width: 9rem;
 }
 
 .log-table {
   font-size: 0.85rem;
-}
-
-.log-caret {
-  color: var(--text-muted);
 }
 
 .log-time,
@@ -428,7 +403,6 @@ onMounted(() => void logs.load())
    any ground, still obviously red/amber/green. */
 .logs-tab {
   --log-ink: 62%;
-  --log-tint: 16%;
   --log-red: color-mix(in srgb, #e53131 var(--log-ink), var(--text));
   --log-amber: color-mix(in srgb, #f5a623 var(--log-ink), var(--text));
   --log-blue: color-mix(in srgb, #4aa3df var(--log-ink), var(--text));
@@ -437,11 +411,8 @@ onMounted(() => void logs.load())
   --log-violet: color-mix(in srgb, #9b59b6 var(--log-ink), var(--text));
 }
 
-/* Level badges. */
+/* Levels. */
 .log-level {
-  display: inline-block;
-  padding: 0.05rem 0.4rem;
-  border-radius: 0;
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -449,29 +420,22 @@ onMounted(() => void logs.load())
 
 .log-level--error {
   color: var(--log-red);
-  background: color-mix(in srgb, #e53131 var(--log-tint), transparent);
 }
 
 .log-level--warn {
   color: var(--log-amber);
-  background: color-mix(in srgb, #f5a623 var(--log-tint), transparent);
 }
 
 .log-level--info {
   color: var(--log-blue);
-  background: color-mix(in srgb, #4aa3df var(--log-tint), transparent);
 }
 
 .log-level--debug {
   color: var(--text-muted);
-  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
 }
 
-/* Method badges. */
+/* Methods. */
 .log-method {
-  display: inline-block;
-  padding: 0.05rem 0.35rem;
-  border-radius: 0;
   font-size: 0.68rem;
   font-weight: 700;
   font-family: ui-monospace, monospace;
@@ -479,32 +443,26 @@ onMounted(() => void logs.load())
 
 .log-method--get {
   color: var(--log-blue);
-  background: color-mix(in srgb, #4aa3df var(--log-tint), transparent);
 }
 
 .log-method--post {
   color: var(--log-green);
-  background: color-mix(in srgb, #2ecc71 var(--log-tint), transparent);
 }
 
 .log-method--put {
   color: var(--log-amber);
-  background: color-mix(in srgb, #f5a623 var(--log-tint), transparent);
 }
 
 .log-method--patch {
   color: var(--log-orange);
-  background: color-mix(in srgb, #e67e22 var(--log-tint), transparent);
 }
 
 .log-method--delete {
   color: var(--log-red);
-  background: color-mix(in srgb, #e53131 var(--log-tint), transparent);
 }
 
 .log-method--ws {
   color: var(--log-violet);
-  background: color-mix(in srgb, #9b59b6 var(--log-tint), transparent);
 }
 
 /* Status codes. */

@@ -135,8 +135,8 @@ function onCanvasPointerDown(e: PointerEvent): void {
       </div>
     </div>
     <p class="placement-hint text-muted text-xs">
-      Drag an item to move - drag the corner to resize - drag the top handle to rotate. Positions
-      are saved as a share of the card, so they scale to any screen.
+      Drag an item to move it, its corner to resize it, and the handle above it to turn it. The
+      numbers below do the same.
     </p>
   </div>
 </template>

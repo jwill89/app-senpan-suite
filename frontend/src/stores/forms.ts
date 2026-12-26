@@ -22,12 +22,11 @@ import {
   type PublicForm,
 } from '@/api/client'
 import { ApiError, problemErrors } from '@/lib/api'
-import { datetimeLocalToUtc, utcToDatetimeLocal } from '@/lib/datetime'
 import { dispositionFileName, triggerDownload } from '@/lib/download'
 import { conditionProblems, problemsByKey, problemTarget, type Answers } from '@/lib/formLogic'
 import { useUiStore } from './ui'
 
-/** The settings form's model: the window as `datetime-local` values in this admin's wall clock. */
+/** The settings form's model: the window as UTC text, '' for an end left open. */
 export interface FormSettingsModel {
   title: string
   description: string
@@ -40,26 +39,6 @@ export interface FormSettingsModel {
 /** What sending a response came to. */
 export type SendOutcome =
   { sent: true; confirmation: string } | { sent: false; problems: Record<string, string> }
-
-/** A form's status as its badge says it. */
-export function formStatusLabel(f: Pick<Form, 'status' | 'refusal'>): string {
-  if (f.status === 'draft') {
-    return 'Draft'
-  }
-  if (f.status === 'closed') {
-    return 'Closed'
-  }
-  switch (f.refusal) {
-    case 'upcoming':
-      return 'Scheduled'
-    case 'ended':
-      return 'Window passed'
-    case 'full':
-      return 'Full'
-    default:
-      return 'Open'
-  }
-}
 
 /** "3 responses", "1 response", "3 of 50 responses". */
 export function responsesLabel(f: Pick<Form, 'responses' | 'maxResponses'>): string {
@@ -74,9 +53,8 @@ function settingsOf(f: Form): FormSettingsModel {
     title: f.title,
     description: f.description,
     confirmation: f.confirmation,
-    // Stored as UTC; the inputs show this admin's own wall clock.
-    availableFrom: utcToDatetimeLocal(f.availableFrom),
-    availableTo: utcToDatetimeLocal(f.availableTo),
+    availableFrom: f.availableFrom ?? '',
+    availableTo: f.availableTo ?? '',
     maxResponses: f.maxResponses,
   }
 }
@@ -100,9 +78,6 @@ export const useFormsStore = defineStore('forms', () => {
   // Guards loadForm against an earlier, slower read landing last.
   let detailSeq = 0
 
-  const openForms = computed(() => forms.value.filter((f) => f.status !== 'closed'))
-  const closedForms = computed(() => forms.value.filter((f) => f.status === 'closed'))
-
   async function loadForms(): Promise<void> {
     formsLoading.value = true
     try {
@@ -114,7 +89,7 @@ export const useFormsStore = defineStore('forms', () => {
     }
   }
 
-  /** Puts a form the server answered in the list too, so its card agrees. */
+  /** Puts a form the server answered in the list too, so its row agrees. */
   function takeIntoList(d: FormDetail): void {
     const { definition: _definition, link: _link, ...form } = d
     const at = forms.value.findIndex((f) => f.id === d.id)
@@ -170,6 +145,13 @@ export const useFormsStore = defineStore('forms', () => {
     settingsForm.value = settingsOf(f)
     settingsBase.value = JSON.stringify(settingsForm.value)
     settingsProblems.value = {}
+  }
+
+  /** Puts the settings back as they were saved. */
+  function discardSettings(): void {
+    if (selected.value) {
+      resetSettings(selected.value)
+    }
   }
 
   /**
@@ -296,8 +278,8 @@ export const useFormsStore = defineStore('forms', () => {
       title: s.title.trim(),
       description: s.description,
       confirmation: s.confirmation,
-      availableFrom: datetimeLocalToUtc(s.availableFrom) || null,
-      availableTo: datetimeLocalToUtc(s.availableTo) || null,
+      availableFrom: s.availableFrom || null,
+      availableTo: s.availableTo || null,
       maxResponses: Number.isFinite(s.maxResponses) ? Math.max(0, Math.floor(s.maxResponses)) : 0,
     }
     savingSettings.value = true
@@ -323,17 +305,16 @@ export const useFormsStore = defineStore('forms', () => {
     }
   }
 
-  /** Opens, closes or drafts the open form. */
-  async function setStatus(status: Form['status']): Promise<void> {
-    const f = selected.value
-    if (!f) {
-      return
-    }
+  /** Opens, closes or drafts a form. */
+  async function setStatus(f: Form, status: Form['status']): Promise<void> {
     try {
       const d = await unwrap(
         api.PATCH('/forms/{id}', { params: { path: { id: f.id } }, body: { status } }),
       )
-      selected.value = { ...d, definition: selected.value?.definition ?? d.definition }
+      if (selected.value?.id === f.id) {
+        // The questions may be an unsaved draft: only the form's own fields are taken.
+        selected.value = { ...d, definition: selected.value.definition }
+      }
       takeIntoList(d)
       ui.notify(
         status === 'open' ? 'Form opened' : status === 'closed' ? 'Form closed' : 'Form drafted',
@@ -342,6 +323,20 @@ export const useFormsStore = defineStore('forms', () => {
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     }
+  }
+
+  /** Closes a form after asking, or opens it again. */
+  async function setFormClosed(f: Form, closed: boolean): Promise<void> {
+    if (
+      closed &&
+      !(await ui.confirm(`Close "${f.title}"? It stops taking responses until it is reopened.`, {
+        title: 'Close form',
+        confirmText: 'Close',
+      }))
+    ) {
+      return
+    }
+    await setStatus(f, closed ? 'closed' : 'open')
   }
 
   /** Saves the draft of the questions. Returns true when they were saved. */
@@ -416,6 +411,7 @@ export const useFormsStore = defineStore('forms', () => {
       !(await ui.confirm(`Delete "${f.title}"?${held} Its link stops working.`, {
         title: 'Delete form',
         confirmText: 'Delete',
+        danger: true,
       }))
     ) {
       return false
@@ -436,12 +432,16 @@ export const useFormsStore = defineStore('forms', () => {
 
   // -- The link -------------------------------------------------------------------------
 
-  /** Makes the open form a new link and copies it; the old one stops working. */
-  async function makeLink(): Promise<void> {
-    const f = selected.value
-    if (!f) {
-      return
+  /** Notes a form's link, or that it has none, on its page and in the list. */
+  function takeLink(id: number, link: string | null): void {
+    if (selected.value?.id === id) {
+      selected.value = { ...selected.value, link, hasLink: !!link }
     }
+    forms.value = forms.value.map((x) => (x.id === id ? { ...x, hasLink: !!link } : x))
+  }
+
+  /** Makes a form a new link and copies it; the old one stops working. */
+  async function makeLink(f: Form): Promise<void> {
     if (
       f.hasLink &&
       !(await ui.confirm(
@@ -455,21 +455,16 @@ export const useFormsStore = defineStore('forms', () => {
       const { link } = await unwrap(
         api.POST('/forms/{id}/link', { params: { path: { id: f.id } } }),
       )
-      if (selected.value?.id === f.id) {
-        selected.value = { ...selected.value, link, hasLink: true }
-        takeIntoList(selected.value)
-      }
+      takeLink(f.id, link)
       ui.copyToClipboard(link, 'New link copied')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     }
   }
 
-  /** Takes the open form's link away. */
-  async function deleteLink(): Promise<void> {
-    const f = selected.value
+  /** Takes a form's link away. */
+  async function deleteLink(f: Form): Promise<void> {
     if (
-      !f ||
       !(await ui.confirm(
         'Take the link away? It stops working, and anyone who opened it can no longer answer.',
         { title: 'Remove link', confirmText: 'Remove' },
@@ -479,20 +474,29 @@ export const useFormsStore = defineStore('forms', () => {
     }
     try {
       await unwrap(api.DELETE('/forms/{id}/link', { params: { path: { id: f.id } } }))
-      if (selected.value?.id === f.id) {
-        selected.value = { ...selected.value, link: null, hasLink: false }
-        takeIntoList(selected.value)
-      }
+      takeLink(f.id, null)
       ui.notify('Link removed', 'info')
     } catch (e) {
       ui.notify((e as Error).message, 'error')
     }
   }
 
-  function copyLink(): void {
-    const link = selected.value?.link
-    if (link) {
-      ui.copyToClipboard(link, 'Link copied')
+  /** Copies a form's link, making its first where it has none. A list row carries no link, so it is read. */
+  async function copyLink(f: Form): Promise<void> {
+    if (!f.hasLink) {
+      await makeLink(f)
+      return
+    }
+    try {
+      const link =
+        selected.value?.id === f.id
+          ? selected.value.link
+          : (await unwrap(api.GET('/forms/{id}', { params: { path: { id: f.id } } }))).link
+      if (link) {
+        ui.copyToClipboard(link, 'Link copied')
+      }
+    } catch (e) {
+      ui.notify((e as Error).message, 'error')
     }
   }
 
@@ -692,8 +696,6 @@ export const useFormsStore = defineStore('forms', () => {
     creating,
     selected,
     detailLoading,
-    openForms,
-    closedForms,
     draft,
     draftRevision,
     changedElsewhere,
@@ -718,7 +720,9 @@ export const useFormsStore = defineStore('forms', () => {
     discardChanges,
     createForm,
     saveSettings,
+    discardSettings,
     setStatus,
+    setFormClosed,
     saveDefinition,
     duplicateForm,
     deleteForm,

@@ -19,13 +19,14 @@
  * visitor can navigate off it inside the frame.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { KitEmptyState, KitLoadingState } from '@jwill89/shared-components-vue'
 import FestivalMapWidget from '@/components/common/ui/FestivalMapWidget.vue'
+import { useAppStore } from '@/stores/app'
 import { useFestivalMapsStore } from '@/stores/festivalMaps'
 
 const props = defineProps<{ id: string }>()
 
+const app = useAppStore()
 const store = useFestivalMapsStore()
 
 /** false once a load has come back empty - an unpublished or deleted map. */
@@ -45,17 +46,18 @@ watch(() => props.id, load)
 
 <template>
   <div class="map-embed-page">
-    <LoadingSpinner v-if="store.publicLoading" block label="Loading the festival map..." />
+    <h1 class="sr-only">{{ app.settings.appTitle || 'Senpan App Suite' }}</h1>
+    <KitLoadingState v-if="store.publicLoading" label="Loading the festival map..." />
 
     <!-- Worth stating rather than showing an empty frame: an embed outlives the
          page it was pasted into, so the first person to see this is usually a
          visitor on someone else's site after the festival was closed. -->
-    <EmptyState
+    <KitEmptyState
       v-else-if="!found || !store.publicMap"
-      :icon="['fad', 'map-location-dot']"
-      text="That festival map isn't available."
-      hint="It may not be published yet, or the festival is over."
-    />
+      title="That festival map isn't available."
+      message="It may not be published yet, or the festival is over."
+      ><template #icon><font-awesome-icon :icon="['fad', 'map-location-dot']" /></template
+    ></KitEmptyState>
 
     <FestivalMapWidget v-else :map="store.publicMap" embedded />
   </div>

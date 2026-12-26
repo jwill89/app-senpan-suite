@@ -7,6 +7,7 @@
  * (still fully editable afterwards). v-model is the 5x5 number grid (0 = blank/FREE).
  */
 import { computed } from 'vue'
+import { KitButton } from '@jwill89/shared-components-vue'
 import { BINGO_LETTERS, columnRange, randomBoard } from '@/lib/constants'
 
 const props = defineProps<{ modelValue: number[][] }>()
@@ -96,9 +97,9 @@ const invalidCells = computed(() => {
         </template>
       </template>
     </div>
-    <button type="button" class="btn-view btn-sm mt" @click="randomize">
-      <font-awesome-icon :icon="['fas', 'dice']" /> Generate Random
-    </button>
+    <KitButton size="small" class="mt" @click="randomize">
+      <template #icon><font-awesome-icon :icon="['fas', 'dice']" /></template> Generate Random
+    </KitButton>
   </div>
 </template>
 

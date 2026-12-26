@@ -7,14 +7,21 @@
  * through the server.
  */
 import { computed, ref } from 'vue'
-import ImageLightbox from '@/components/common/ImageLightbox.vue'
-import DataTable, { type DataColumn } from '@/components/common/ui/DataTable.vue'
-import EmptyState from '@/components/common/ui/EmptyState.vue'
+import {
+  KitButton,
+  KitDataTable,
+  KitIconButton,
+  openLightbox,
+  type KitColumn,
+  type KitSort,
+} from '@jwill89/shared-components-vue'
+import MomentText from '@/components/common/ui/MomentText.vue'
 import type { McdfFile, McdfFolder } from '@/api/client'
 import { API_V1_BASE } from '@/lib/api'
-import { formatServerTimestamp } from '@/lib/datetime'
+import { momentLabel } from '@/lib/datetime'
 import { formatSize } from '@/lib/format'
 import { useMcdfStore } from '@/stores/mcdf'
+import { ACTIONS, momentColumn } from '@/lib/tables'
 
 const props = defineProps<{
   folder: McdfFolder
@@ -24,13 +31,15 @@ const props = defineProps<{
 
 const mcdf = useMcdfStore()
 
-const columns: DataColumn[] = [
-  { key: 'screenshot', label: 'Screenshot', width: '112px', noExport: true },
-  { key: 'name', label: 'MCDF', sortable: true },
-  { key: 'uploadedAt', label: 'Uploaded', sortable: true, width: '190px' },
-  { key: 'via', label: 'Via', sortable: true, width: '160px' },
+const sort = ref<KitSort | null>({ key: 'uploadedAt', direction: 'descending' })
+
+const columns: KitColumn<McdfFile>[] = [
+  { key: 'screenshot', label: 'Screenshot', width: '8rem' },
+  { key: 'name', label: 'MCDF', sortable: true, rowHeader: true },
+  momentColumn('uploadedAt', 'Uploaded', (f) => f.uploadedAt),
+  { key: 'via', label: 'Via', sortable: true },
   { key: 'comment', label: 'Comment' },
-  { key: 'actions', label: '', align: 'right', noExport: true },
+  ACTIONS,
 ]
 
 function matches(f: McdfFile, query: string): boolean {
@@ -50,16 +59,33 @@ const filtered = computed(() => {
 const fileUrl = (f: McdfFile, what: 'thumbnail' | 'screenshot' | 'download'): string =>
   `${API_V1_BASE}/mcdf-files/${String(f.id)}/${what}`
 
-const viewing = ref<McdfFile | null>(null)
+/** Shows a file's screenshot as large as the window allows. */
+function view(file: McdfFile): void {
+  openLightbox([
+    {
+      src: fileUrl(file, 'screenshot'),
+      alt: `The screenshot of ${file.name}`,
+      caption: file.name,
+    },
+  ])
+}
 </script>
 
 <template>
   <div>
-    <DataTable
-      :columns="columns"
+    <KitDataTable
+      v-model:sort="sort"
       :rows="filtered"
+      :columns="columns"
       row-key="id"
-      :default-sort="{ key: 'uploadedAt', dir: 'desc' }"
+      :label="`${folder.name}'s MCDFs`"
+      stack-below="50rem"
+      :empty-title="folder.files.length ? 'No MCDFs here match the search' : 'No MCDFs yet'"
+      :empty-message="
+        folder.files.length
+          ? undefined
+          : 'Make an upload link for this folder from Links, and send it to whoever has the MCDF.'
+      "
     >
       <template #cell-screenshot="{ row }">
         <button
@@ -67,7 +93,7 @@ const viewing = ref<McdfFile | null>(null)
           type="button"
           class="zoom-thumb"
           :aria-label="`Open the screenshot of ${row.name}`"
-          @click="viewing = row"
+          @click="view(row)"
         >
           <img :src="fileUrl(row, 'thumbnail')" class="mcdf-folder-files-thumb" alt="" />
         </button>
@@ -82,63 +108,43 @@ const viewing = ref<McdfFile | null>(null)
         </span>
       </template>
       <template #cell-name="{ row }">
-        <strong class="mcdf-folder-files-name">{{ row.name }}</strong>
-        <span class="text-muted text-xs">{{ formatSize(row.mcdfBytes) }}</span>
+        <span class="mcdf-folder-files-name">{{ row.name }}</span>
+        <span class="record-list__under">{{ formatSize(row.mcdfBytes) }}</span>
       </template>
       <template #cell-uploadedAt="{ row }">
-        <span class="text-sm">{{ formatServerTimestamp(row.uploadedAt) }}</span>
+        <MomentText :text="momentLabel(row.uploadedAt)" />
       </template>
       <template #cell-via="{ row }">
-        <span class="text-sm">{{ row.via }}</span>
-        <span v-if="row.linkId === null" class="text-muted text-xs"> (revoked)</span>
+        {{ row.via }}
+        <span v-if="row.linkId === null" class="record-list__under">Revoked</span>
       </template>
       <template #cell-comment="{ row }">
-        <span class="mcdf-folder-files-comment text-sm">{{ row.comment }}</span>
+        <span class="mcdf-folder-files-comment">{{ row.comment }}</span>
       </template>
       <template #cell-actions="{ row }">
-        <div class="row-actions">
-          <a
+        <div class="record-buttons">
+          <KitButton
             v-if="mcdf.available"
             :href="fileUrl(row, 'download')"
-            class="btn-view btn-sm"
+            size="small"
             :aria-label="`Download ${row.name}`"
             title="Download"
           >
             <font-awesome-icon :icon="['fas', 'download']" />
-          </a>
-          <button
-            type="button"
-            class="btn-danger btn-sm"
-            :aria-label="`Delete ${row.name}`"
+          </KitButton>
+          <KitIconButton
+            variant="danger"
+            size="small"
+            :label="`Delete ${row.name}`"
             title="Delete"
             :disabled="!mcdf.available"
             @click="mcdf.deleteFile(row)"
           >
             <font-awesome-icon :icon="['fas', 'trash']" />
-          </button>
+          </KitIconButton>
         </div>
       </template>
-      <template #empty>
-        <EmptyState v-if="folder.files.length" text="No MCDFs in this folder match the search." />
-        <EmptyState
-          v-else
-          text="No MCDFs yet."
-          hint="Make an upload link for this folder from Links, and send it to whoever has the MCDF."
-        />
-      </template>
-    </DataTable>
-
-    <ImageLightbox
-      v-if="viewing"
-      :src="fileUrl(viewing, 'screenshot')"
-      :alt="`The screenshot of ${viewing.name}`"
-      :label="`The screenshot of ${viewing.name}`"
-      @close="viewing = null"
-    >
-      <p class="m-0">
-        <strong>{{ viewing.name }}</strong>
-      </p>
-    </ImageLightbox>
+    </KitDataTable>
   </div>
 </template>
 

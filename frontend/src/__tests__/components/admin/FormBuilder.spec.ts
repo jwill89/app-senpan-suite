@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 // The builder saves through the API client; only its calls are faked (unwrap is the real one).
@@ -15,14 +21,18 @@ import { useFormsStore } from '@/stores/forms'
 import { useUiStore } from '@/stores/ui'
 import { axeFindings } from '@/__tests__/axe'
 import { formDetail } from '@/__tests__/formFixtures'
+import { choose } from '@/__tests__/kitControls'
 import { allByRole, allByText, byRole, controlledBy, hasRole, nameOf } from '@/__tests__/queries'
 
 const MarkdownEditor = {
-  props: ['modelValue'],
+  props: ['modelValue', 'labelledBy'],
   emits: ['update:modelValue'],
   template:
-    '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+    '<textarea :aria-labelledby="labelledBy" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 }
+
+// Two builders at once would hold the same ids, so a label would name two controls.
+enableAutoUnmount(afterEach)
 
 async function mountBuilder(): Promise<VueWrapper> {
   api.GET.mockResolvedValueOnce(ok(formDetail()))
@@ -82,7 +92,7 @@ describe('FormBuilderCanvas', () => {
 
   it('shows each section and its questions, closed, with what marks them', async () => {
     const wrapper = await mountBuilder()
-    expect(allByRole(wrapper, 'heading', { level: 4 }).map(nameOf)).toEqual([
+    expect(allByRole(wrapper, 'heading', { level: 3 }).map(nameOf)).toEqual([
       'Section 1: About You',
     ])
     const [first, second] = questions(wrapper)
@@ -98,7 +108,6 @@ describe('FormBuilderCanvas', () => {
     expect(shown(wrapper, 'Saved')).toBe(1)
     expect(button(wrapper, 'Save Questions').attributes('disabled')).toBeDefined()
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
   })
 
   it('opens a question and edits it in place', async () => {
@@ -125,31 +134,28 @@ describe('FormBuilderCanvas', () => {
       'No',
       'Option 3',
     ])
-    wrapper.unmount()
   })
 
   it('adds a question of the picked type at the end of its section, open', async () => {
     const wrapper = await mountBuilder()
-    await byRole(wrapper, 'combobox', { name: 'Type of the new question' }).setValue('dropdown')
+    await choose(byRole(wrapper, 'combobox', { name: 'Type of the new question' }), 'Dropdown')
     await button(wrapper, 'Add Question').trigger('click')
     const added = useFormsStore().draft!.sections[0]!.questions[2]!
     expect(added.type).toBe('dropdown')
     expect(added.options).toHaveLength(2)
     expect(isExpanded(questions(wrapper)[2]!)).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
   })
 
   it('changes the type of a question, fitting what it holds', async () => {
     const wrapper = await mountBuilder()
     await toggleOf(questions(wrapper)[1]!).trigger('click')
     const editor = editorOf(wrapper, questions(wrapper)[1]!)
-    await byRole(editor, 'combobox', { name: 'Type' }).setValue('scale')
+    await choose(byRole(editor, 'combobox', { name: 'Type' }), 'Scale')
     const q = useFormsStore().draft!.sections[0]!.questions[1]!
     expect(q.type).toBe('scale')
     expect(q.settings).toMatchObject({ from: 1, to: 5 })
     expect(editorOf(wrapper, questions(wrapper)[1]!).text()).toContain('Low end')
-    wrapper.unmount()
   })
 
   it('shows a question’s condition and changes it', async () => {
@@ -166,14 +172,14 @@ describe('FormBuilderCanvas', () => {
     const rules = byRole(second, 'group', { name: 'Show this question only when' })
     expect(nameOf(rules)).toBe('Show this question only when')
     const ruleControl = (name: string) => byRole(rules, 'combobox', { name })
-    expect((ruleControl('Rule 1: question').element as HTMLSelectElement).value).toBe('qbefore1')
-    expect((ruleControl('Rule 1: test').element as HTMLSelectElement).value).toBe('equals')
+    expect(ruleControl('Rule 1: question').text()).toBe('Have you commissioned us before?')
+    expect(ruleControl('Rule 1: test').text()).toBe('is')
     expect(await axeFindings(wrapper.element)).toEqual([])
 
     const rule = () => useFormsStore().draft!.sections[0]!.questions[1]!.showIf?.rules[0]
-    await ruleControl('Rule 1: value').setValue('ono00001')
+    await choose(ruleControl('Rule 1: value'), 'No')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'equals', value: 'ono00001' })
-    await ruleControl('Rule 1: test').setValue('answered')
+    await choose(ruleControl('Rule 1: test'), 'is answered')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'answered' })
     expect(hasRole(rules, ['combobox', 'textbox', 'spinbutton'], { name: 'Rule 1: value' })).toBe(
       false,
@@ -183,7 +189,6 @@ describe('FormBuilderCanvas', () => {
     expect(useFormsStore().draft!.sections[0]!.questions[1]!.showIf).toBeUndefined()
     await button(second, 'Show this question only when...').trigger('click')
     expect(rule()).toEqual({ question: 'qbefore1', op: 'equals', value: 'oyes0001' })
-    wrapper.unmount()
   })
 
   it('asks before deleting a question a condition names, and takes the rule with it', async () => {
@@ -195,7 +200,6 @@ describe('FormBuilderCanvas', () => {
     const left = useFormsStore().draft!.sections[0]!.questions
     expect(left.map((q) => q.key)).toEqual(['qartist1'])
     expect(left[0]!.showIf).toBeUndefined()
-    wrapper.unmount()
   })
 
   it('asks before removing an option a condition tests', async () => {
@@ -213,13 +217,12 @@ describe('FormBuilderCanvas', () => {
     await flushPromises()
     expect(draft.questions[0]!.options?.map((o) => o.label)).toEqual(['No'])
     expect(draft.questions[1]!.showIf).toBeUndefined()
-    wrapper.unmount()
   })
 
   it('moves a question into the next section at the end of its own', async () => {
     const wrapper = await mountBuilder()
     await button(wrapper, 'Add Section').trigger('click')
-    expect(allByRole(wrapper, 'heading', { level: 4 }).map(nameOf)).toEqual([
+    expect(allByRole(wrapper, 'heading', { level: 3 }).map(nameOf)).toEqual([
       'Section 1: About You',
       'Section 2',
     ])
@@ -232,7 +235,6 @@ describe('FormBuilderCanvas', () => {
 
     await button(wrapper, 'Move section 2 up').trigger('click')
     expect(useFormsStore().draft!.sections[0]!.questions[0]!.key).toBe('qartist1')
-    wrapper.unmount()
   })
 
   it('won’t save a condition naming a question below it, and marks it', async () => {
@@ -249,7 +251,6 @@ describe('FormBuilderCanvas', () => {
     expect(flagged.text()).toContain('Needs a look')
     expect(isExpanded(flagged)).toBe(true)
     expect(await axeFindings(wrapper.element)).toEqual([])
-    wrapper.unmount()
   })
 
   it('saves the questions', async () => {
@@ -260,21 +261,19 @@ describe('FormBuilderCanvas', () => {
     await flushPromises()
     expect(api.PUT).toHaveBeenCalledOnce()
     expect(shown(wrapper, 'Saved')).toBe(1)
-    wrapper.unmount()
   })
 
   it('previews the form as a visitor answers it', async () => {
     const wrapper = await mountBuilder()
     await button(wrapper, 'Preview').trigger('click')
-    const dialog = byRole(page(), 'dialog', { name: 'Preview of the form' })
-    expect(nameOf(byRole(dialog, 'heading', { level: 3 }))).toBe('Preview: Commission Request')
+    const dialog = byRole(page(), 'dialog', { name: 'Preview: Commission Request' })
+    expect(nameOf(byRole(dialog, 'heading', { level: 2 }))).toBe('Preview: Commission Request')
     expect(dialog.text()).not.toContain('Who drew it?')
-    await byRole(dialog, 'radio', { name: 'Yes' }).setValue(true)
+    await byRole(dialog, 'radio', { name: 'Yes' }).trigger('click')
     expect(dialog.text()).toContain('Who drew it?')
     expect(await axeFindings(wrapper.element)).toEqual([])
     await button(dialog, 'Close').trigger('click')
     expect(hasRole(page(), 'dialog')).toBe(false)
-    wrapper.unmount()
   })
 
   it('says when the questions were saved from another page', async () => {
@@ -287,6 +286,5 @@ describe('FormBuilderCanvas', () => {
     await flushPromises()
     expect(useFormsStore().draftRevision).toBe(4)
     expect(shown(wrapper, /saved from another page/)).toBe(0)
-    wrapper.unmount()
   })
 })

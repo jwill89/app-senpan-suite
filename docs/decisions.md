@@ -39,3 +39,6 @@ The decisions worth remembering, one dated line each, newest last. The larger on
 - 2026-12-07 — The MCDF upload page asks no one's name: an upload link's label says who it is for, staff make one link per person sending to a folder, and each MCDF records the link it came through.
 - 2026-12-07 — The MCDF Library holds 20 GiB in all, counting each MCDF and its screenshot and holding an upload's room from the moment it starts, with no limit per folder; an MCDF is at most 2 GiB.
 - 2026-12-07 — The MCDF Library leaves out Discord notices for new uploads and a page in the plugin.
+- 2026-12-25 — Similar admin pages behave alike: systems that list current and closed items share one list, one order of actions and one order of form groups ([admin-ui.md](admin-ui.md)). A page with a job of its own keeps its own shape.
+- 2026-12-25 — An admin can do from the list what doesn't need the item opened, so a row carries every action the item's page has.
+- 2026-12-25 — An on or off choice in a form is drawn as a full row with a line on what it does, never a bare checkbox, which people missed.
