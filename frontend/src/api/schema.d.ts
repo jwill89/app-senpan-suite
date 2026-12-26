@@ -9654,6 +9654,8 @@ export interface components {
        * @description Seconds a drawn number waits before players see it, so the caller can announce it first.
        */
       defaultDrawDelay: number
+      /** @description Whether a player's board leaves out the brief pulse on the square whose number was just called. */
+      disableBingoHints: boolean
       /** @description The sites whose pages may show a festival map in a frame (/embed/festival-maps/...), each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none. */
       embedOrigins: string[]
       /**
@@ -9725,6 +9727,8 @@ export interface components {
        * @description Seconds a drawn number waits before players see it, so the caller can announce it first.
        */
       defaultDrawDelay: number
+      /** @description Whether a player's board leaves out the brief pulse on the square whose number was just called. */
+      disableBingoHints: boolean
       /** @description The sites whose pages may show a festival map in a frame (/embed/festival-maps/...), each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none. */
       embedOrigins: string[]
       /**

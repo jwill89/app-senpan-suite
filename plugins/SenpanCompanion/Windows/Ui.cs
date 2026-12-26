@@ -48,14 +48,14 @@ internal static class Ui
 
     // Primary CTA = the web --accent (tan), which needs dark text (--text-on-accent).
     private static readonly Vector4 Primary = Rgb(0xD6, 0xBD, 0xAE);             // --accent
-    private static readonly Vector4 PrimaryHover = Rgb(0xC4, 0xA9, 0x99);        // --accent-hover
+    private static readonly Vector4 PrimaryHover = Rgb(0xC4, 0xA9, 0x99);        // a step darker
     private static readonly Vector4 PrimaryActive = Rgb(0xB3, 0x98, 0x88);       // darker still
     private static readonly Vector4 PrimaryText = Rgb(0x1A, 0x1C, 0x17);         // --text-on-accent
 
     // Secondary = the web --accent-2 (dark olive), light text.
     private static readonly Vector4 Secondary = Rgb(0x47, 0x4B, 0x3C);           // --accent-2
     private static readonly Vector4 SecondaryHover = Rgb(0x56, 0x5A, 0x48);
-    private static readonly Vector4 SecondaryActive = Rgb(0x3A, 0x3D, 0x30);     // --accent-2-hover
+    private static readonly Vector4 SecondaryActive = Rgb(0x3A, 0x3D, 0x30);     // a step darker
 
     private static readonly Vector4 Danger = Rgb(0x9A, 0x20, 0x18);              // --danger
     private static readonly Vector4 DangerHover = Rgb(0xB5, 0x2A, 0x20);

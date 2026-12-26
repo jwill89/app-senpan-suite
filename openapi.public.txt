@@ -561,6 +561,7 @@ Settings.appTitle
 Settings.bingoJoinPrompt
 Settings.customCardCost
 Settings.defaultDrawDelay
+Settings.disableBingoHints
 Settings.embedOrigins
 Settings.frequentWinnerHours
 Settings.frequentWinnerThreshold

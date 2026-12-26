@@ -42,7 +42,18 @@ const props = defineProps<{
   isWinningPatternCell?: (ri: number, ci: number) => boolean
 }>()
 
-const emit = defineEmits<{ cellClick: [ri: number, ci: number, cell: number] }>()
+const emit = defineEmits<{
+  cellClick: [ri: number, ci: number, cell: number]
+  /** Player mode: a hinted square's pulse has played to its end. */
+  hintEnd: []
+}>()
+
+/** The pulse's own end, among whatever else a square may animate (player.css names it). */
+function onAnimationEnd(event: AnimationEvent): void {
+  if (event.animationName.startsWith('called-hint')) {
+    emit('hintEnd')
+  }
+}
 
 /**
  * Whether the secondary stamp (plain colored circle) applies to a stamped cell:
@@ -88,6 +99,7 @@ function usesSecondaryStamp(ri: number, ci: number): boolean {
             role="button"
             tabindex="0"
             :aria-pressed="isStamped ? isStamped(ri, ci) : false"
+            @animationend="onAnimationEnd"
             @click="emit('cellClick', ri, ci, cell)"
             @keydown.enter="emit('cellClick', ri, ci, cell)"
             @keydown.space.prevent="emit('cellClick', ri, ci, cell)"

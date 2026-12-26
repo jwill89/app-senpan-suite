@@ -259,6 +259,11 @@ watch(
                 @update:model-value="app.settings.customCardCost = $event ?? 0"
               />
             </KitFormField>
+            <OptionRow
+              v-model="app.settings.disableBingoHints"
+              label="Disable Bingo Hints"
+              hint="A player's square pulses twice when its number is called, as a hint to stamp it. It never stamps the square, and numbers called before they joined don't pulse. This turns the pulse off for everyone."
+            />
           </section>
           <!-- Book Clubs ----------------------------------------------------- -->
           <section class="settings-card form-stack">

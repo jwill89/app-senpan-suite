@@ -122,6 +122,9 @@ export function useLiveEvents() {
       g.calledNumbers.push(drawn.number)
       g.totalCalled = g.calledNumbers.length
       player.lastDrawn = drawn
+      if (app.bingoHints) {
+        player.hintNumber(drawn.number)
+      }
       if (player.soundMode !== 'off') {
         playEvent('draw', player.soundMode)
         vibrate(60)

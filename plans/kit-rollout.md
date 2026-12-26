@@ -2,7 +2,7 @@
 
 Written 2026-12-01 against app 5.13.0 and shared-components-vue v0.16.1, from Senpan's code and the 35 themes saved in `devdata/database.sqlite`. The kit's own plan, and the order every app moves in, is shared-components-vue's `PLAN.md`; this file covers only what is Senpan's.
 
-**Status:** all nine steps are done, on kit v0.31.0 (2026-12-26). One thing in step 9 waits on the owner: whether the two theme colors nothing reads any more, `accent-hover` and `accent-2-hover`, leave the theme editor.
+**Status:** all nine steps are done, on kit v0.31.0 (2026-12-26).
 
 ## Why Senpan gains the most
 
@@ -58,7 +58,7 @@ Measured with the kit's own `pairRatio()` on the built-in theme and all 35 saved
 | One fixed `color-mix()` toward `--text` in a stylesheet (85% for the tones, 55% for the border) | 25 of 36, and the tones are washed nearly to the text color in every theme, light ones too |
 | Worked out for each theme: the least mix toward `--text` that clears every pair the color sits in | 35 of 36 |
 
-The third keeps each theme's hue wherever the theme allows it. Light themes keep their reds and greens nearly as chosen (Sharlayan (Light) keeps both exactly), and dark ones lighten them about 55 to 80% toward the text. Warning goes the other way: it stands nearly as chosen in the dark themes (0 to 27%) and darkens 70 to 90% in the light ones, where amber can't be read as words. The one theme left, Toji, misses two hover pairs at 6.77:1, where its text and panel sit too close for the kit's 15% hover; an admin nudges either in the editor.
+The third keeps each theme's hue wherever the theme allows it. Light themes keep their reds and greens nearly as chosen (Sharlayan (Light) keeps both exactly), and dark ones lighten them about 55 to 80% toward the text. Warning goes the other way: it stands nearly as chosen in the dark themes (0 to 27%) and darkens 70 to 90% in the light ones, where amber can't be read as words. The one theme left, Toji, misses two hover pairs at 6.77:1, where its text and panel sit too close for the kit's 15% hover; migration 97 lightens its text to `#ede9e2`, which clears every pair.
 
 The button fills are pointed at, not worked out, since each carries its own words. Measured on 2026-12-15 on the built-in theme and all 35 saved themes, each held to 7:1 at rest and on hover: the danger and success fills pass in every theme. The warning fill passes at rest (8.12:1) and fails on today's darkened hover (5.91:1) in every theme, so its hover is mixed toward white instead (9.14:1).
 
@@ -80,7 +80,7 @@ The button fills are pointed at, not worked out, since each carries its own word
 
 ### Fields that may go afterwards
 
-Once the last `.btn` and bare input leaves, `accent-hover`, `accent-2`, `accent-2-hover` and `text-on-fill` may be read by nothing: the kit makes its hovers from the colors it already has, and draws its secondary button on the raised surface. A search shows whether each is still used (19 rules read `accent-2` and 21 `text-on-fill` today); one that isn't comes out of the editor, `theme-tokens.ts` and the Go `TokenOrder` together. Taking a field away is a removal the owner confirms (docs-and-agents.md).
+Once the last `.btn` and bare input leaves, `accent-hover`, `accent-2`, `accent-2-hover` and `text-on-fill` may be read by nothing: the kit makes its hovers from the colors it already has, and draws its secondary button on the raised surface. A search shows whether each is still used (19 rules read `accent-2` and 21 `text-on-fill` today); one that isn't comes out of the editor, `theme-tokens.ts` and the Go `TokenOrder` together. Taking a field away is a removal the owner confirms (docs-and-agents.md). `accent-hover` and `accent-2-hover` went on 2026-12-26; the other two are still read.
 
 ## Shapes and type
 
@@ -165,7 +165,7 @@ Senpan's own overlays sit at z-index 500 to 1200 and 9999; the kit's dialog is 5
 8. The public pages: raffles, lotteries, booths, stamp rallies, the player's board chrome; KitTurnstileWidget for Senpan's own.
    Done. The kit's bundle was one module, so a first visit to the home page carried all of it but the editor: 298 KiB over the wire, from 214 before step 6. Kit v0.30.1 holds a file for each component, which brought it back to 212 (measured after step 9). `vendorChunks` in `vite.config.ts` keeps the editor's libraries out of that first visit, and the build fails if they come back.
 9. Senpan's replaced components are deleted (`DataTable.vue`, `DataTableToolbar.vue`, `PaginationBar.vue`, `FormField.vue`, `TurnstileWidget.vue`, `lib/markdownEditor.ts`, with their specs, their styles and the `@tiptap/*`, `marked` and `@tanstack/vue-table` entries in `package.json` that only they use), `--kit-layer-*` comes back to the kit's scale, and the theme fields nothing reads are put to the owner: `--accent-hover` and `--accent-2-hover`, since the kit's buttons work out their own hover.
-   Done, but for those two theme fields, which wait on the owner. `@tiptap/core` stays, for the editor's emoji tool, pinned to the version the kit pins.
+   Done; the owner confirmed the two theme fields on 2026-12-26, and migration 97 takes them out of the saved themes. `@tiptap/core` stays, for the editor's emoji tool, pinned to the version the kit pins.
 
 These stay Senpan's, as the kit's plan says: the bingo board, the emoji picker, the festival map and stamp card canvases, the Ema designer, the placement editor, and ImagePicker. The public link cards move onto KitLinkCard.
 

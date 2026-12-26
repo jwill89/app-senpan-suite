@@ -8,6 +8,21 @@ Before 4.0.0 this version line was the SPA's own, released apart from the API, w
 
 ## [Unreleased]
 
+## [5.26.0] - 2026-12-26
+
+### Added
+
+- When a number is called, its square on a player's bingo board tints softly twice, as a hint to stamp it. The square is not stamped for them, and numbers called before they joined or while they were away don't pulse, but for the last one missed when a lost connection comes back. A player whose device asks for less motion sees the tint held still for a moment instead.
+- "Disable Bingo Hints" on the Settings page turns that pulse off for everyone.
+
+### Changed
+
+- The Toji theme's text is a little lighter, so every pair of its colors meets WCAG AAA, where a button's hover fell just short. If its text or panel color was changed in the theme editor, it is left as it is.
+
+### Removed
+
+- The theme editor's two hover colors, "Primary accent (hover)" and "Secondary accent (hover)". Every button works out its own hover from the theme's other colors, so changing them did nothing. Saved themes lose the two values and look the same.
+
 ## [5.25.0] - 2026-12-26
 
 ### Changed
@@ -1014,7 +1029,8 @@ Needs a one-time step at deploy (docs/ops.md, Upgrading to 5.2.0).
 
 - The CodeMirror free-form CSS theme editor; themes are now structured tokens.
 
-[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.25.0...HEAD
+[Unreleased]: https://github.com/jwill89/app-senpan-suite/compare/v5.26.0...HEAD
+[5.26.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/jwill89/app-senpan-suite/compare/v5.22.2...v5.23.0

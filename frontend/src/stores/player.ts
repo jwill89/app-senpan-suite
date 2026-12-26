@@ -156,9 +156,14 @@ export const usePlayerStore = defineStore('player', () => {
     return true
   }
 
-  // -- Live-game feedback (ambient; never tracks the player's own board) -------
+  // -- Live-game feedback (ambient; the hint aside, never about the player's own board) --
   /** The most recently called number, for the player's "last called" banner. */
   const lastDrawn = ref<DrawnNumber | null>(null)
+  /**
+   * The number whose square pulses as a hint, or null. One at most: a reopened stream
+   * sends every call the board missed, and only the last of them may light a square.
+   */
+  const hintedNumber = ref<number | null>(null)
   /** True after a game the player was watching ends (drives the end summary). */
   const gameEnded = ref(false)
   /** How many numbers were called in the game that just ended (neutral stat). */
@@ -257,6 +262,7 @@ export const usePlayerStore = defineStore('player', () => {
   watch(
     () => playerGame.value?.id,
     (id, prevId) => {
+      hintedNumber.value = null
       if (id && id !== prevId) {
         frozenPatternCells.value = null
       }
@@ -326,6 +332,23 @@ export const usePlayerStore = defineStore('player', () => {
     return stamps.value[`${ri}-${ci}`] ?? false
   }
 
+  /**
+   * Pulses the square of a number just called, when the card has it unstamped. It never
+   * stamps it. Only a call heard live comes here, never the numbers a board is read with,
+   * so joining a game under way lights nothing.
+   */
+  function hintNumber(n: number): void {
+    const board = playerCard.value?.boardData ?? []
+    if (board.some((row, ri) => row.includes(n) && !isStamped(ri, row.indexOf(n)))) {
+      hintedNumber.value = n
+    }
+  }
+
+  /** Ends the hint: its pulse has played, or the player left or stamped the square. */
+  function clearHint(): void {
+    hintedNumber.value = null
+  }
+
   function boardCellClass(ri: number, ci: number, cell: number): (string | false)[] {
     const classes: (string | false)[] = ['bingo-board__cell']
     if (cell === 0) {
@@ -333,6 +356,9 @@ export const usePlayerStore = defineStore('player', () => {
     }
     if (stamps.value[`${ri}-${ci}`]) {
       classes.push('is-stamped')
+    }
+    if (cell !== 0 && cell === hintedNumber.value) {
+      classes.push('is-hinted')
     }
     return classes
   }
@@ -343,6 +369,9 @@ export const usePlayerStore = defineStore('player', () => {
       Reflect.deleteProperty(stamps.value, key)
     } else {
       stamps.value[key] = true
+      if (playerCard.value?.boardData[ri]?.[ci] === hintedNumber.value) {
+        clearHint()
+      }
     }
     stamps.value = { ...stamps.value }
     saveStamps()
@@ -751,6 +780,9 @@ export const usePlayerStore = defineStore('player', () => {
     alertMinigame,
     cardExists,
     lastDrawn,
+    hintedNumber,
+    hintNumber,
+    clearHint,
     gameEnded,
     endedCalledCount,
     soundMode,

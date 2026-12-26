@@ -24,10 +24,8 @@
 
   /* Accents & actions */
   --accent: #d6bdae; /* Primary action / accent (primary buttons, links, focus) */
-  --accent-hover: #c4a999; /* --accent hover */
   --accent-2: #474b3c; /* Secondary action / accent (secondary buttons) -
      dark enough for --text-on-fill (AAA) */
-  --accent-2-hover: #3a3d30; /* --accent-2 hover */
   --highlight: #d6bdae; /* Highlight accent (called numbers, section headings, trim) */
 
   /* Text */

@@ -9,7 +9,7 @@
  * (e.g. bad/expired id) it redirects home. The board's live stream is opened and
  * closed by App.vue off the active route + loaded card.
  */
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { KitButton, KitDialog, KitDisclosure } from '@jwill89/shared-components-vue'
 import PageBar from '@/components/common/ui/PageBar.vue'
@@ -100,6 +100,8 @@ async function ensureLoaded(id: string): Promise<void> {
 }
 
 onMounted(() => ensureLoaded(props.cardId))
+// A hint cut short by leaving doesn't pulse again on the way back.
+onBeforeUnmount(() => player.clearHint())
 watch(
   () => props.cardId,
   (id) => ensureLoaded(id),
@@ -211,6 +213,7 @@ function onYoeverSoundToggle(): void {
           "
           :is-winning-pattern-cell="player.isWinningPatternCell"
           @cell-click="(ri, ci) => player.toggleStamp(ri, ci)"
+          @hint-end="player.clearHint()"
         />
 
         <!-- Stamp Settings & Game Controls (collapsible - set once, then tuck away) -->

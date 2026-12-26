@@ -75,22 +75,10 @@ export const THEME_TOKEN_GROUPS: ThemeTokenGroup[] = [
         default: '#d6bdae',
       },
       {
-        name: 'accent-hover',
-        label: 'Primary accent (hover)',
-        desc: 'Hover color for primary buttons and links.',
-        default: '#c4a999',
-      },
-      {
         name: 'accent-2',
         label: 'Secondary accent',
         desc: 'The selected admin tab, and the edge of whatever is picked or pointed at.',
         default: '#474b3c',
-      },
-      {
-        name: 'accent-2-hover',
-        label: 'Secondary accent (hover)',
-        desc: 'Hover color for secondary buttons.',
-        default: '#3a3d30',
       },
       {
         name: 'highlight',

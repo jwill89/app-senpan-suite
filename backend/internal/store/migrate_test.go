@@ -306,6 +306,43 @@ func TestEmaRequestsPermissionFoldsIntoEmaPlaques(t *testing.T) {
 	}
 }
 
+// Migration 97 takes the two hover colors out of every saved theme and lightens Toji's
+// text, unless an admin has changed its text or its panel since. A theme with neither
+// color, and one whose tokens can't be read, stay as they are.
+func TestThemesLetGoOfTheHoverColors(t *testing.T) {
+	path := v71Database(t,
+		`INSERT INTO styles (id, name, tokens) VALUES
+			(1, 'Both', '{"accent":"#111111","accent-hover":"#222222","accent-2-hover":"#333333","text":"#e8e3db","panel-bg":"#34302d"}'),
+			(2, 'Neither', '{"accent":"#111111"}'),
+			(3, 'Toji', '{"accent-hover":"#c0b1a1","panel-bg":"#34302d","text":"#E8E3DB"}'),
+			(4, 'Toji', '{"panel-bg":"#34302d","text":"#ffffff"}'),
+			(5, 'Toji', '{"panel-bg":"#000000","text":"#e8e3db"}'),
+			(6, 'Toji', 'not json')`,
+	)
+	s, err := New(t.Context(), path, nil)
+	if err != nil {
+		t.Fatalf("migrating a v71 database: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	for id, want := range map[int]string{
+		1: `{"accent":"#111111","text":"#e8e3db","panel-bg":"#34302d"}`,
+		2: `{"accent":"#111111"}`,
+		3: `{"panel-bg":"#34302d","text":"#ede9e2"}`,
+		4: `{"panel-bg":"#34302d","text":"#ffffff"}`,
+		5: `{"panel-bg":"#000000","text":"#e8e3db"}`,
+		6: `not json`,
+	} {
+		var got string
+		if err := s.read.QueryRowContext(t.Context(), `SELECT tokens FROM styles WHERE id = ?`, id).Scan(&got); err != nil {
+			t.Fatalf("theme %d: %v", id, err)
+		}
+		if got != want {
+			t.Errorf("theme %d tokens = %s; want %s", id, got, want)
+		}
+	}
+}
+
 // Migration 78 clears the password of the account named admin while it is still
 // "admin", the password earlier releases seeded it with: the epoch moves on and its
 // token goes, so nothing signs in with a password everyone knows, while the account and

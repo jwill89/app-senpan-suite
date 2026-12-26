@@ -322,6 +322,39 @@
   white-space: nowrap;
 }
 
+/* The square whose number was just called takes a soft tint twice, a hint and no more: the
+   player still stamps it. Amber alone nearly vanishes on a cream square, so it leans a
+   little toward the number's own color, which stands off every theme's squares. */
+.bingo-board__cell.is-hinted {
+  /* Keeps the tint over the square and behind its number. */
+  isolation: isolate;
+}
+
+.bingo-board__cell.is-hinted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--warning) 75%, var(--text-on-accent));
+  opacity: 0;
+  pointer-events: none;
+  animation: called-hint 1s ease-in-out 2;
+}
+
+@keyframes called-hint {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* The hint for a player who asked for less motion: shown still for a moment, then gone. */
+@keyframes called-hint-still {
+  from,
+  to {
+    opacity: 0.2;
+  }
+}
+
 /* Show stamp overlay only when cell is stamped */
 .bingo-board__cell.is-stamped .bingo-board__stamp-mark {
   display: flex;

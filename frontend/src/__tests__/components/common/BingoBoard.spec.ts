@@ -184,4 +184,13 @@ describe('BingoBoard', () => {
     })
     expect(await axeFindings(wrapper.element)).toEqual([])
   })
+
+  it("says when a hinted square's pulse has ended, and nothing of its other animations", async () => {
+    const wrapper = mount(BingoBoard, { props: { board: sampleBoard(), mode: 'player' } })
+    await square(wrapper, 0, 0).trigger('animationend', { animationName: 'fade-in' })
+    expect(wrapper.emitted('hintEnd')).toBeUndefined()
+    await square(wrapper, 0, 0).trigger('animationend', { animationName: 'called-hint' })
+    await square(wrapper, 0, 0).trigger('animationend', { animationName: 'called-hint-still' })
+    expect(wrapper.emitted('hintEnd')).toHaveLength(2)
+  })
 })

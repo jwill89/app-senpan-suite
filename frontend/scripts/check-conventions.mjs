@@ -383,15 +383,12 @@ if (baseline) {
 // token only it references is a knob in the UI that changes nothing in the app,
 // such as one dropped from the stylesheets while still offered in the editor.
 const EDITOR_OWNED = /(ThemeTokenEditor|theme-tokens|assets\/styles\/tokens\.css)/
-// Offered in the editor and read by nothing since the component kit draws every button. Taking a
-// field away is the owner's to confirm (plans/kit-rollout.md, step 9), so until then it is let be.
-const WAITING_TO_GO = new Set(['accent-hover', 'accent-2-hover'])
 const consumerBlob = srcFiles
   .filter((f) => !EDITOR_OWNED.test(rel(f)))
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n')
 for (const t of themeableCss) {
-  if (!WAITING_TO_GO.has(t) && !new RegExp(`var\\(\\s*--${t}\\b`).test(consumerBlob))
+  if (!new RegExp(`var\\(\\s*--${t}\\b`).test(consumerBlob))
     fail(
       'themeable token has no consumer',
       `--${t} is offered in the theme editor but no app stylesheet reads it - editing it changes nothing`,

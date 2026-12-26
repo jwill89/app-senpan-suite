@@ -104,4 +104,8 @@
   .last-drawn--pop {
     animation: none;
   }
+
+  .bingo-board__cell.is-hinted::before {
+    animation: called-hint-still 2s;
+  }
 }

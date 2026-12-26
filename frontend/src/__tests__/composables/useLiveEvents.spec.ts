@@ -179,6 +179,50 @@ describe('the board', () => {
     expect(sound.playEvent).toHaveBeenCalledTimes(1)
   })
 
+  describe("the hint on a called number's square", () => {
+    function hinting(disabled = false) {
+      const player = onBoard()
+      player.playerCard = { id: 'CARD01', boardData: [[7, 16, 0, 46, 61]] } as unknown as Card
+      const app = useAppStore()
+      app.settings.disableBingoHints = disabled
+      app.settingsLoaded = true
+      return player
+    }
+    const draw = (number: number, callOrder: number, gameId = 4) =>
+      send(event('draw', { drawn: { number, letter: 'B', callOrder } }, gameId))
+
+    it('lights only the last of the calls a reopened stream sends at once', () => {
+      const player = hinting()
+      draw(7, 1)
+      draw(16, 2)
+      draw(46, 3)
+      draw(70, 4)
+      expect(player.playerGame?.calledNumbers).toEqual([7, 16, 46, 70])
+      expect(player.hintedNumber).toBe(46)
+      expect(player.stamps).toEqual({})
+    })
+
+    it("passes over a call the board already has, and another game's", () => {
+      const player = hinting()
+      player.playerGame!.calledNumbers = [7]
+      draw(7, 1)
+      draw(16, 1, 3)
+      expect(player.hintedNumber).toBeNull()
+    })
+
+    it('lights nothing while staff have hints off, or before the settings are read', () => {
+      const player = hinting(true)
+      draw(7, 1)
+      expect(player.hintedNumber).toBeNull()
+
+      const app = useAppStore()
+      app.settings.disableBingoHints = false
+      app.settingsLoaded = false
+      draw(16, 2)
+      expect(player.hintedNumber).toBeNull()
+    })
+  })
+
   it('shows the mini-game alert for its game once', () => {
     const player = onBoard()
     player.soundMode = 'basic'

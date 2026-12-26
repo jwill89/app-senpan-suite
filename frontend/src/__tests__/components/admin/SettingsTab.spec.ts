@@ -26,6 +26,7 @@ describe('SettingsTab', () => {
   it.each([
     ['Hide Bingo', 'hideBingo'],
     ['Hide Custom Cards', 'hideCustomCards'],
+    ['Disable Bingo Hints', 'disableBingoHints'],
   ] as const)('says whether %s is on in words, and turns it on', async (label, setting) => {
     const app = useAppStore()
     const wrapper = mount(SettingsTab, {

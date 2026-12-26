@@ -106,8 +106,8 @@ func (s *seeder) themes() {
 		public bool
 		tokens map[string]string
 	}{
-		{"Lantern Night", true, map[string]string{"accent": "#e0a458", "accent-hover": "#f0b86c", "highlight": "#ffd27f"}},
-		{"Moss Garden", true, map[string]string{"accent": "#7fb685", "accent-hover": "#95c99a", "highlight": "#c8e6c9"}},
+		{"Lantern Night", true, map[string]string{"accent": "#e0a458", "highlight": "#ffd27f"}},
+		{"Moss Garden", true, map[string]string{"accent": "#7fb685", "highlight": "#c8e6c9"}},
 		{"Draft Rose", false, map[string]string{"accent": "#d98ba1", "highlight": "#f6c6d2"}},
 	} {
 		s.staff.post("/styles", obj{"name": t.name, "isPublic": t.public, "tokens": t.tokens, "boardFlourish": "", "numberFlourish": ""})

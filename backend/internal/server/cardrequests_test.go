@@ -55,12 +55,12 @@ func TestCustomCardCostSetting(t *testing.T) {
 	}
 }
 
-// The two hide flags are true or false, reach the public settings, and refuse
+// The bingo switches are true or false, reach the public settings, and refuse
 // anything else.
-func TestHideSettings(t *testing.T) {
+func TestBingoSwitches(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAdmin(t)
-	for _, field := range []string{"hideBingo", "hideCustomCards"} {
+	for _, field := range []string{"hideBingo", "hideCustomCards", "disableBingoHints"} {
 		if s := siteSettings(t, env); s[field] != false {
 			t.Fatalf("%s default = %v; want false", field, s[field])
 		}

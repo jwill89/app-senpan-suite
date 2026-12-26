@@ -37,6 +37,7 @@ type SettingsInput struct {
 	CustomCardCost          int        `json:"customCardCost" minimum:"0" maximum:"1000000000" doc:"What a personal card costs, in gil, shown on the custom card request page."`
 	HideBingo               bool       `json:"hideBingo" doc:"Whether bingo is hidden from the public pages."`
 	HideCustomCards         bool       `json:"hideCustomCards" doc:"Whether the custom card request is hidden while the rest of bingo stays."`
+	DisableBingoHints       bool       `json:"disableBingoHints" doc:"Whether a player's board leaves out the brief pulse on the square whose number was just called."`
 	TeaRoomOrigins          OriginList `json:"teaRoomOrigins" nullable:"false" doc:"The sites whose pages may read the public tea-room API from a browser, each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none."`
 	EmbedOrigins            OriginList `json:"embedOrigins" nullable:"false" doc:"The sites whose pages may show a festival map in a frame (/embed/festival-maps/...), each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none."`
 	UpdatedAt               string     `json:"updatedAt,omitempty" doc:"When the settings were last saved, as read. Sent with a save, it must still be the latest: a save made from an older copy is answered 409, so a page left open can't undo what was saved since. Left out, the save is not checked."`
@@ -141,8 +142,8 @@ func (h handlers) registerSettings(api huma.API) {
 var siteKeys = []string{
 	settings.AppTitle, settings.DefaultDrawDelay, settings.FrequentWinnerThreshold, settings.FrequentWinnerHours,
 	settings.HeaderFont, settings.AniListAPIURL, settings.BingoJoinPrompt, settings.YoeverCooldownSeconds,
-	settings.CustomCardCost, settings.HideBingo, settings.HideCustomCards, settings.TeaRoomOrigins, settings.EmbedOrigins,
-	settings.UpdatedAt,
+	settings.CustomCardCost, settings.HideBingo, settings.HideCustomCards, settings.DisableBingoHints,
+	settings.TeaRoomOrigins, settings.EmbedOrigins, settings.UpdatedAt,
 }
 
 // loadSettings reads the site's settings, each its default when never saved or
@@ -181,6 +182,7 @@ func loadSettings(ctx context.Context, q *db.Queries) (SettingsInput, error) {
 		CustomCardCost:          number(settings.CustomCardCost),
 		HideBingo:               text(settings.HideBingo) == "1",
 		HideCustomCards:         text(settings.HideCustomCards) == "1",
+		DisableBingoHints:       text(settings.DisableBingoHints) == "1",
 		TeaRoomOrigins:          OriginList(parseOrigins(stored[settings.TeaRoomOrigins])),
 		EmbedOrigins:            OriginList(parseOrigins(stored[settings.EmbedOrigins])),
 		UpdatedAt:               stored[settings.UpdatedAt],
@@ -328,6 +330,7 @@ func (h handlers) updateSettings(ctx context.Context, in *settingsInput) (*setti
 		settings.CustomCardCost:          strconv.Itoa(body.CustomCardCost),
 		settings.HideBingo:               flag(body.HideBingo),
 		settings.HideCustomCards:         flag(body.HideCustomCards),
+		settings.DisableBingoHints:       flag(body.DisableBingoHints),
 		settings.TeaRoomOrigins:          string(allowedJSON),
 		settings.EmbedOrigins:            string(embedJSON),
 	}

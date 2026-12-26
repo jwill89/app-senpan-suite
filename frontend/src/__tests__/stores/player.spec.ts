@@ -51,6 +51,65 @@ describe('boardCellClass', () => {
   })
 })
 
+describe('the hint', () => {
+  /** A board under way: 5 and 12 called before it was opened, 5 of them on the card. */
+  function joined() {
+    const player = usePlayerStore()
+    player.playerCard = {
+      id: 'CARD1',
+      boardData: [
+        [5, 16, 7],
+        [2, 0, 9],
+      ],
+    } as unknown as Card
+    player.playerGame = fakeGame
+    return player
+  }
+
+  it('lights nothing for the numbers a board is read with', () => {
+    const player = joined()
+    expect(player.isCalledPlayer(5)).toBe(true)
+    expect(player.boardCellClass(0, 0, 5)).not.toContain('is-hinted')
+  })
+
+  it("lights a called number's square, without stamping it, until its pulse ends", () => {
+    const player = joined()
+    player.hintNumber(9)
+    expect(player.boardCellClass(1, 2, 9)).toContain('is-hinted')
+    expect(player.boardCellClass(0, 0, 5)).not.toContain('is-hinted')
+    expect(player.isStamped(1, 2)).toBe(false)
+    player.clearHint()
+    expect(player.boardCellClass(1, 2, 9)).not.toContain('is-hinted')
+  })
+
+  it('passes over a number the card lacks or has stamped, keeping the one under way', () => {
+    const player = joined()
+    player.toggleStamp(0, 2)
+    player.hintNumber(9)
+    player.hintNumber(70)
+    player.hintNumber(7)
+    expect(player.hintedNumber).toBe(9)
+  })
+
+  it('goes out as its square is stamped, and stays out if the stamp is taken off', () => {
+    const player = joined()
+    player.hintNumber(9)
+    player.toggleStamp(0, 0)
+    expect(player.hintedNumber).toBe(9)
+    player.toggleStamp(1, 2)
+    player.toggleStamp(1, 2)
+    expect(player.boardCellClass(1, 2, 9)).not.toContain('is-hinted')
+  })
+
+  it('goes out with its game, never lighting the free square', () => {
+    const player = joined()
+    player.hintNumber(9)
+    player.playerGame = null
+    expect(player.hintedNumber).toBeNull()
+    expect(player.boardCellClass(1, 1, 0)).not.toContain('is-hinted')
+  })
+})
+
 describe('stamp customization', () => {
   it('setStampEmoji selects any emoji, switches to emoji mode, and persists', () => {
     const player = usePlayerStore()

@@ -22,7 +22,7 @@ var TokenOrder = []string{
 	// Backgrounds
 	"page-bg", "panel-bg", "panel-raised-bg", "control-border", "input-bg",
 	// Accents & actions
-	"accent", "accent-hover", "accent-2", "accent-2-hover", "highlight",
+	"accent", "accent-2", "highlight",
 	// Text
 	"text", "text-muted", "text-on-accent", "text-on-fill",
 	// Status

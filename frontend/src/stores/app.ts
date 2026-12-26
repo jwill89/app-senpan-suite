@@ -61,6 +61,12 @@ export const useAppStore = defineStore('app', () => {
    */
   const hideCustomCards = computed(() => settings.value.hideCustomCards)
 
+  /**
+   * Whether a player's board pulses the square whose number was just called. It waits for
+   * the settings, so a pulse staff have turned off never shows before they arrive.
+   */
+  const bingoHints = computed(() => settingsLoaded.value && !settings.value.disableBingoHints)
+
   /** Sets the active flourishes + applies the number-flourish CSS variable. */
   function applyFlourishes(board: string, number: string): void {
     activeBoardFlourish.value = board || ''
@@ -226,6 +232,7 @@ export const useAppStore = defineStore('app', () => {
     settingsLoaded,
     hideBingo,
     hideCustomCards,
+    bingoHints,
     applyFlourishes,
     loadSettings,
     loadIntegrations,

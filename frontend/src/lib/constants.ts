@@ -355,6 +355,7 @@ export const DEFAULT_SETTINGS: SettingsInput = {
   customCardCost: 0,
   hideBingo: false,
   hideCustomCards: false,
+  disableBingoHints: false,
   teaRoomOrigins: [],
   embedOrigins: [],
 }

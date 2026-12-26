@@ -32,6 +32,10 @@ updates:
       # Held on purpose: the component kit pins TipTap to one version, and the emoji tool has
       # to use the copy the kit's editor runs on, so this moves by hand with the kit.
       - dependency-name: '@tiptap/core'
+      # Held on purpose: 2.x draws the same picture of a bingo card, but is a 92 KB download
+      # in place of 5 KB, and adds an inline style the site's policy blocks on every save.
+      - dependency-name: html-to-image
+        update-types: ['version-update:semver-major']
       # The lint tools in shared/lint/web change major version together with the plugins
       # and configs that must match them, and arrive with `task shared:update`; a plugin
       # of our own for one moves with it. Minors and patches still come here.

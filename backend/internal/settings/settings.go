@@ -22,6 +22,7 @@ const (
 	CustomCardCost          = "custom_card_cost"
 	HideBingo               = "hide_bingo"
 	HideCustomCards         = "hide_custom_cards"
+	DisableBingoHints       = "disable_bingo_hints"
 	// TeaRoomOrigins is the sites whose pages may read the public tea-room API from
 	// a browser: a JSON array of origins (internal/origins). It has no default, so
 	// saved empty it stays empty and no cross-origin read is allowed.
@@ -51,4 +52,5 @@ var Defaults = map[string]string{
 	CustomCardCost:          "0",
 	HideBingo:               "0",
 	HideCustomCards:         "0",
+	DisableBingoHints:       "0",
 }

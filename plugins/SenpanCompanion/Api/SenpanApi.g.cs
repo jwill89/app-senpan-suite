@@ -17597,6 +17597,12 @@ namespace SenpanCompanion.Api
         public long DefaultDrawDelay { get; set; } = default!;
 
         /// <summary>
+        /// Whether a player's board leaves out the brief pulse on the square whose number was just called.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("disableBingoHints", Required = Newtonsoft.Json.Required.Always)]
+        public bool DisableBingoHints { get; set; } = default!;
+
+        /// <summary>
         /// The sites whose pages may show a festival map in a frame (/embed/festival-maps/...), each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("embedOrigins", Required = Newtonsoft.Json.Required.Always)]
@@ -17728,6 +17734,12 @@ namespace SenpanCompanion.Api
         /// </summary>
         [Newtonsoft.Json.JsonProperty("defaultDrawDelay", Required = Newtonsoft.Json.Required.Always)]
         public long DefaultDrawDelay { get; set; } = default!;
+
+        /// <summary>
+        /// Whether a player's board leaves out the brief pulse on the square whose number was just called.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("disableBingoHints", Required = Newtonsoft.Json.Required.Always)]
+        public bool DisableBingoHints { get; set; } = default!;
 
         /// <summary>
         /// The sites whose pages may show a festival map in a frame (/embed/festival-maps/...), each as an origin such as https://senpan.cafe. https://*.example.com covers every subdomain of example.com. Empty for none.

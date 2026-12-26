@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   osv:
-    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.13.0
+    uses: jwill89/shared-tooling/.github/workflows/osv.yml@v4.13.1
 
   fuzz:
-    uses: jwill89/shared-tooling/.github/workflows/fuzz.yml@v4.13.0
+    uses: jwill89/shared-tooling/.github/workflows/fuzz.yml@v4.13.1
     with:
       dir: backend

@@ -177,6 +177,21 @@ describe('hideCustomCards', () => {
   })
 })
 
+describe('bingoHints', () => {
+  it('waits for the settings, then is on unless staff turned it off', async () => {
+    const app = useAppStore()
+    expect(app.bingoHints).toBe(false)
+
+    settingsGet.mockResolvedValue(ok(settings({})))
+    await app.loadSettings()
+    expect(app.bingoHints).toBe(true)
+
+    settingsGet.mockResolvedValue(ok(settings({ disableBingoHints: true })))
+    await app.loadSettings()
+    expect(app.bingoHints).toBe(false)
+  })
+})
+
 describe('loadSettings', () => {
   it('keeps the settings and the uploaded fonts apart', async () => {
     const app = useAppStore()
