@@ -33,7 +33,7 @@
     "@internationalized/date": "^3.12.4",
     "@jwill89/shared-components-vue": "https://github.com/jwill89/shared-components-vue/releases/download/v0.31.0/jwill89-shared-components-vue-0.31.0.tgz",
     "@tiptap/core": "3.35.3",
-    "html-to-image": "^1.11.13",
+    "html-to-image": "^2.3.3",
     "konva": "^10.14.0",
     "markdown-it": "^15.2.1",
     "openapi-fetch": "0.17.0",
